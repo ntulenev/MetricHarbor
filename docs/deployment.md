@@ -12,6 +12,8 @@ The published application image accepts these environment settings.
 | Identity__ClientId | OIDC client ID, default harbor |
 | Identity__Secret | Confidential client secret when required by the issuer |
 | Identity__Owner | Subject for first portal administrator |
+| Database__CacheSeries | Enable the bounded point cache. See [cache scope](operations.md#reproducing-the-capacity-check) |
+| Identity__AllowPublicViewing | Installation-wide permission for administrators to enable sharing. The Helm chart sets this to false by default |
 | Identity__Demo | Disabled by default. Only enable against a dedicated seeded synthetic database |
 
 Configure the provider for code flow with PKCE and callback `/signin-oidc`. Keep the kind claim under issuer control and segregate user and service subjects. Supply secrets via deployment secret storage. For local provider testing signing keys are generated at startup. The local browser client is public and uses PKCE. The test issuer runs separately from the .NET host and is absent from the final image.
@@ -48,4 +50,13 @@ The database operator owns encrypted daily snapshots, a separate off-volume copy
 
 ## Disposable checks
 
-Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built host. The second test compares the full synthetic inventory, including an active link and grant, before quarantine. For Kubernetes use Docker, kind, kubectl, Helm 3, OpenSSL and Playwright Chromium. Set OPENSSL to the executable if needed. Pull postgres:17-alpine, busybox:1.37.0 and kindest/node:v1.34.0 first. Build the portal and fixture tags matching the solution version, then run `node build/cluster.mjs`. The script creates a temporary kubeconfig and cluster, exercises Production mode with a disposable HTTPS issuer, checks permissions and durable keys, and performs an upgrade and same-schema rollback. The fixture identity image stays separate from the deployment. This test uses port forwarding on loopback ports 15443 and 15444. External ingress and the installation's chosen provider require separate verification.
+Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built host. The second test compares the full synthetic inventory, including an active link and grant, before quarantine. For Kubernetes use Docker, kind, kubectl, Helm 3, OpenSSL and Playwright Chromium. Set OPENSSL to the executable if needed. Pull postgres:17-alpine, busybox:1.37.0 and kindest/node:v1.34.0 first. If kubectl is a wrapper, point KUBECTL to the actual binary so the runner can stop port forwarding before each rollout. Build both images for the checked-out version.
+
+```sh
+version=$(node --input-type=module -e 'import {versionTag} from "./tests/version.mjs"; console.log(versionTag.slice(1))')
+docker build --target identity -t "metricharbor-fixture:$version" .
+docker build -t "metricharbor:$version" .
+node build/cluster.mjs
+```
+
+The script creates a temporary kubeconfig and cluster, exercises Production mode with a disposable HTTPS issuer, checks permissions and durable keys, and performs an upgrade and same-schema rollback. The fixture identity image stays separate from the deployment. This test uses port forwarding on loopback ports 15443 and 15444. External ingress and the installation's chosen provider require separate verification.

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
 
@@ -6,7 +8,7 @@ export async function measure({
   origin,
   token,
   sql,
-  container,
+  output,
   restart,
   projects,
   api,
@@ -17,7 +19,6 @@ export async function measure({
   record,
   size,
   usage,
-  docker,
   ticks,
   sleep,
   quantiles,
@@ -215,8 +216,30 @@ export async function measure({
     record("loopback", quantiles(latency));
     for (const cold of [true, false]) {
       env.Database__CacheSeries = String(!cold);
-      await restart();
+      const pid = await restart();
       await login();
+      const counters = process.env.HARBOR_COUNTERS;
+      const capture = counters
+        ? promisify(execFile)(
+            counters,
+            [
+              "collect",
+              "--process-id",
+              String(pid),
+              "--duration",
+              "00:00:00:30",
+              "--format",
+              "csv",
+              "--output",
+              output + (cold ? "/disabled.csv" : "/warm.csv"),
+              "--maxHistograms",
+              "100",
+              "--counters",
+              "MetricHarbor,System.Runtime[dotnet.process.cpu.time,dotnet.process.memory.working_set]",
+            ],
+            { windowsHide: true },
+          ).catch((error) => error)
+        : null;
       for (const i of [0, 1])
         for (const concurrent of [false, true]) {
           const key = [
@@ -271,6 +294,8 @@ export async function measure({
           samples.push({ key, ...stats });
           record(key, stats);
         }
+      const result = await capture;
+      if (result instanceof Error) throw result;
     }
     record("final", {
       ledger: sql(ledger),
@@ -278,11 +303,11 @@ export async function measure({
       relations: size(),
     });
     assert.equal(sql(ledger), "3288001|34524001");
-    for (const sample of samples)
-      assert.ok(
-        sample.pages.p95 <= (sample.key.includes("ninety") ? 2000 : 5000),
-        sample.key,
-      );
+    for (const sample of samples) {
+      const limit = sample.key.includes("ninety") ? 2000 : 5000;
+      assert.ok(sample.pages.p95 <= limit, sample.key + " page p95");
+      assert.ok(sample.paint.p95 <= limit, sample.key + " browser p95");
+    }
   } finally {
     await browser.close();
   }

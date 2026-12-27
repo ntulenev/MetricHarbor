@@ -164,6 +164,31 @@ export async function datasets(ctx) {
   const fields = schema.fields;
   const dependencies = admin ? (await all(api, '/metrics')).filter(m=>m.schema.id===schema.id) : [];
   let imports = 0;
+  let batch = "";
+  async function impact() {
+    const versions = new Map(dependencies.map((m) => [m.id + "/" + m.version, m.name]));
+    const hits = [];
+    for (const draft of [true, false]) {
+      const mode = draft ? "design" : "overview";
+      const boards = await all(api, draft ? "/dashboards?draft=true" : "/dashboards");
+      for (const board of boards)
+        for (const page of board.design.pages)
+          for (const section of page.sections)
+            for (const widget of section.widgets) {
+              const name = versions.get(widget.metricId + "/" + widget.metricVersion);
+              if (!name) continue;
+              const href = "#" + [project.id, mode, board.id, page.id].join("/");
+              hits.push(html`<li>
+                ${draft ? "Draft" : "Published"} ·
+                <a href=${href}>${board.design.name} / ${page.name} / ${widget.title}</a>
+                · ${name} v${widget.metricVersion}
+              </li>`);
+            }
+    }
+    return hits;
+  }
+  /** @type {Awaited<ReturnType<typeof impact>>|undefined} */
+  let affected;
   let offset = 0,
     search = "",
     sort = "desc",
@@ -183,7 +208,12 @@ export async function datasets(ctx) {
         }),
     );
     /** @type {Item[]} */
-    const history = await api(path + "/imports?cursor="+imports+"&limit="+limit);
+    const history = batch
+      ? await api(path + "/imports/" + batch).then(
+          (receipt) => [receipt],
+          (error) => { if (error.status === 404) return []; throw error; },
+        )
+      : await api(path + "/imports?cursor=" + imports + "&limit=" + limit);
     if (turn !== iteration) return;
     show(
       html`${heading(
@@ -316,26 +346,35 @@ export async function datasets(ctx) {
           Next
         </button>
         <h2>Import history</h2>
+        <form class="row" @submit=${submit(ctx, async (d) => {
+          const key = d.batch.trim();
+          if (key && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key))
+            throw Error("Enter the full batch ID, including hyphens.");
+          imports = 0;
+          batch = key;
+          await draw(edit);
+        })}>
+          ${field("Batch ID", "batch", batch, "search", false)}
+          <button>Find receipt</button>
+          ${batch ? html`<button type="button" @click=${() => run(async () => {
+            batch = "";
+            await draw(edit);
+          })}>All imports</button>` : ""}
+        </form>
         ${table(
-          [
-            "Received",
-            "Status",
-            "Source", "Actor", "Observation range",
-            "Inserted",
-            "Updated",
-            "Rejected",
-            "Issue",
-            "Batch",
-          ],
+          ["Received", "Status", "Source", "Row changes", "Receipt"],
           history.map((r) => [
             date(r.at),
-            r.status,
-            r.channel, r.actor, r.start ? date(r.start) + " – " + date(r.end) : "—",
-            r.inserted,
-            r.updated,
-            r.rejected,
-            r.code ? r.code + " · row " + r.row + " · " + r.field : "—",
-            r.batchId,
+            html`<span class="receipt-status">${r.status}</span>`,
+            r.channel,
+            html`<span>${r.inserted} inserted · ${r.updated} updated · ${r.rejected} rejected</span>`,
+            html`<details class="receipt">
+              <summary>Batch ${r.batchId.slice(0, 8)}</summary>
+              <p>Batch ID · ${r.batchId}</p>
+              <p>Actor · ${r.actor}</p>
+              ${r.start ? html`<p>Observation range · ${date(r.start)} – ${date(r.end)}</p>` : ""}
+              ${r.code ? html`<p>${r.code}${r.row ? " · Row " + r.row : ""}${r.field ? " · " + r.field : ""}</p>` : ""}
+            </details>`,
           ]),
         )}
         <button ?disabled=${!imports} @click=${()=>run(()=>{imports-=limit;return draw();})}>Newer imports</button>
@@ -344,7 +383,17 @@ export async function datasets(ctx) {
           ? html`<details>
               <summary>Schema settings</summary>
               ${dependencies.length ? html`<p>Archived datasets cannot supply a metric. These definitions prevent archiving ·
-                ${dependencies.map(m=>m.name+" v"+m.version).join(", ")}</p>` : ""}
+                ${dependencies.map(m=>m.name+" v"+m.version).join(", ")}</p>
+                <button @click=${() => run(async () => {
+                  affected = await impact();
+                  await draw(edit);
+                })}>Check affected widgets</button>
+                <div aria-live="polite">${affected
+                  ? affected.length ? html`<ul>${affected}</ul>` : "No active widgets use these versions."
+                  : ""}</div>
+                <p>To replace this source, compare the new dataset with the original,
+                  revise the metric, select its new version in each draft, preview and republish.
+                  Historical versions keep the original dataset available.</p>` : ""}
               <form
                 class="row panel"
                 @submit=${submit(ctx, async (d) => {
@@ -360,7 +409,7 @@ export async function datasets(ctx) {
                 ${field("Name", "name", schema.name)}${select(
                   "Archived",
                   "archived",
-                  ["no", "yes"],
+                  dependencies.length ? ["no"] : ["no", "yes"],
                   schema.archived ? "yes" : "no",
                 )}<button>Update</button>
               </form>
