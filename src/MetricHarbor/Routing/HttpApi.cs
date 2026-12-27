@@ -216,7 +216,13 @@ internal static class HttpApi
             var p = (await d.ListAsync(c.Caller(), t)).SingleOrDefault(p => p.Id.Value == projectId) ?? throw new Rejection("not_found");
             return c.Reply(p, p.Revision);
         });
-        g.MapGet("/users", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.UsersAsync(c.Caller(), new(projectId), t)));
+        g.MapGet("/users", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            UserId? lookup = c.Request.Query.TryGetValue("id", out var value)
+                ? new UserId(Guid.Parse(value.ToString())) : null;
+            var users = await d.UsersAsync(c.Caller(), new(projectId), t, lookup);
+            return c.Page(users.Select(u => new { u.Id, u.Name }));
+        });
         g.MapGet("/members", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var p = await d.MembersAsync(c.Caller(), new(projectId), t);
@@ -225,7 +231,10 @@ internal static class HttpApi
         g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var (cursor, limit) = c.Window();
-            return await d.AuditAsync(c.Caller(), new(projectId), t, cursor, limit, c.Request.Query["search"].ToString());
+            DateOnly? Day(string key) => c.Request.Query.TryGetValue(key, out var value)
+                ? DateOnly.ParseExact(value.ToString(), "yyyy-MM-dd") : null;
+            return await d.AuditAsync(c.Caller(), new(projectId), t, cursor, limit,
+                c.Request.Query["search"].ToString(), Day("from"), Day("to"));
         });
         g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
             c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null, c.Expected(), t), c.Expected() + 1));

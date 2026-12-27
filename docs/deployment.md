@@ -38,6 +38,11 @@ helm test portal
 
 The internal smoke pod checks readiness over a cluster service name. It skips host-name validation for that internal address. Always verify public TLS separately. The key PVC is retained after uninstall. Reuse it with keys.existingClaim. Secrets, backups, PostgreSQL and issuer are supplied externally.
 
+## Recover installation ownership
+
+Use this offline procedure only with independent authorization and a verified backup. Stop portal traffic, verify the issuer and identity of an existing active replacement and record the operator and incident reference in the change log. With the database owner, verify both UUIDs against the users table. Run `psql -X -d restored -v current_owner=OLD_UUID -v next_owner=NEW_UUID -f src/Persistence/Recovery/transfer-owner.sql` against the intended database, substituting the verified name and IDs. The transaction verifies the outgoing owner, refuses a blocked or identical replacement and logs the outgoing and incoming IDs in installation_audit. Update Identity__Owner to the replacement subject. Restart and verify the replacement has portal access, the original identity has lost it, and project memberships are unchanged. Keep the offline operator record with the audit event.
+
+
 ## Recovery and rollback
 
 The database operator owns encrypted daily snapshots, a separate off-volume copy, a 30-day retention window and backup-age monitoring. Planning targets are RPO 24 hours and RTO 60 minutes. Confirm stricter local needs and use continuous WAL archiving where required. Restrict backup and key recovery to the recovery team. Test quarterly and after migration changes. Back up the deployment values, issuer registrations, key volume and secret-manager versions with the same change window.

@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
-await isolated(async ({ origin, token }) => {
+await isolated(async ({ origin, token, sql }) => {
   async function api(sub, path, method = "GET", body, rev) {
     return fetch(origin + "/api/v1" + path, {
       method,
@@ -29,6 +30,17 @@ await isolated(async ({ origin, token }) => {
   const one = await create("engineering", a.id),
     two = await create("store", b.id);
   assert.ok(one.id && two.id, JSON.stringify(one));
+  const scoped = "/projects/" + two.id + "/users";
+  const directory = async (path) => (await api("operator", path)).json();
+  assert.deepEqual(await directory(scoped), [{id:b.id, name:b.name}]);
+  assert.deepEqual(await directory(scoped+"?id="+c.id), [{id:c.id, name:c.name}]);
+  const unassigned = await me("editor");
+  for (const blocked of [true,false]) {
+    const r = await api("owner","/users/"+unassigned.id,"PATCH",{blocked},blocked ? 1 : 2);
+    assert.equal(r.status,200);
+    if (blocked) assert.deepEqual(await directory(scoped+"?id="+unassigned.id), []);
+  }
+  assert.equal(sql("select string_agg(action,',' order by id) from installation_audit"),"block,unblock");
   const path = "/projects/" + one.id + "/members/";
   assert.equal(
     (await api("owner", path + a.id, "DELETE", null, 1)).status,
@@ -91,6 +103,15 @@ await isolated(async ({ origin, token }) => {
       .status,
     409,
   );
+  assert.equal((await api("reader", store+"/audit?from=2020-01-02&to=2020-01-01")).status,400);
+  assert.deepEqual(await (await api("reader",store+"/audit?to=2000-01-01")).json(),[]);
   assert.equal((await api("reader", store + "/dashboards")).status, 200);
+  const changeOwner = readFileSync("src/Persistence/Recovery/transfer-owner.sql","utf8");
+  const recover = (oldId,newId) => sql("\\set current_owner "+oldId+"\n\\set next_owner "+newId+"\n"+changeOwner);
+  assert.throws(()=>recover(b.id,a.id));
+  recover(a.id,unassigned.id);
+  assert.equal((await api("owner","/users")).status,403);
+  assert.equal((await api("editor","/users")).status,200);
+  assert.equal(sql("select count(*) from installation_audit where action='owner.transfer'"),"1");
   console.log("Directory and concurrent membership checks passed");
 });

@@ -39,10 +39,13 @@ public sealed class Registry : IRegistry
     => _db.QueryAsync("select id,name,portal,blocked,revision from users order by name,id", ReadAccount);
 
     /// <inheritdoc/>
-    public async Task BlockAsync(UserId user, bool blocked, long expected)
+    public async Task BlockAsync(UserId user, bool blocked, long expected, UserId administrator, string channel)
     {
         if (await _db.ExecuteAsync("update users set blocked=$1,revision=revision+1 where id=$2 and revision=$3 and not portal", blocked, user.Value, expected) != 1)
             throw new Rejection("stale_revision");
+        await _db.ExecuteAsync("""
+            insert into installation_audit(actor, action, target, channel) values ($1,$2,$3,$4)
+            """, administrator.Value, blocked ? "block" : "unblock", user.Value, channel);
     }
 
     /// <inheritdoc/>
@@ -92,8 +95,17 @@ public sealed class Registry : IRegistry
     => _db.ExecuteAsync("insert into audit_entries(project_id,actor,action,resource,result,channel) values($1,$2,$3,$4,$5,$6)", project.Value, actor, action, resource, result, channel);
 
     /// <inheritdoc/>
-    public Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "")
-    => _db.QueryAsync("select at,actor,action,resource,result,channel from audit_entries where project_id=$1 and ($4='' or strpos(lower(concat_ws(' ',actor,action,resource,result,channel,at)),lower($4))>0) order by id desc limit $3 offset $2", r => new AuditEntry(r.GetDateTime(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)), project.Value, cursor, limit, search);
+    public Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "",
+        DateOnly? from = null, DateOnly? to = null)
+    => _db.QueryAsync("""
+        select at,actor,action,resource,result,channel from audit_entries
+        where project_id=$1
+        and ($4='' or strpos(lower(concat_ws(' ',actor,action,resource,result,channel,at)),lower($4))>0)
+        and ($5::date is null or at >= $5::date::timestamp at time zone 'UTC')
+        and ($6::date is null or at < $6::date::timestamp at time zone 'UTC')
+        order by id desc limit $3 offset $2
+        """, r => new AuditEntry(r.GetDateTime(0), r.GetString(1), r.GetString(2), r.GetString(3),
+            r.GetString(4), r.GetString(5)), project.Value, cursor, limit, search, from, to);
     private static Account ReadAccount(Npgsql.NpgsqlDataReader r) => new(new(r.GetGuid(0)), r.GetString(1), r.GetBoolean(2), r.GetBoolean(3), r.GetInt64(4));
     private readonly ISql _db;
 }

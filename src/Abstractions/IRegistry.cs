@@ -41,10 +41,16 @@ public interface IRegistry
     /// <param name="expected">
     /// Version expected by the caller.
     /// </param>
+    /// <param name="administrator">
+    /// Installation administrator making the change.
+    /// </param>
+    /// <param name="channel">
+    /// Authenticated channel for the audit record.
+    /// </param>
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task BlockAsync(UserId user, bool blocked, long expected);
+    Task BlockAsync(UserId user, bool blocked, long expected, UserId administrator, string channel);
 
     /// <summary>
     /// Projects visible to the account.
@@ -134,8 +140,15 @@ public interface IRegistry
     /// <param name="search">
     /// Literal text to find in the audit record.
     /// </param>
+    /// <param name="from">
+    /// First included UTC day.
+    /// </param>
+    /// <param name="to">
+    /// First excluded UTC day.
+    /// </param>
     /// <returns>
     /// Audit records.
     /// </returns>
-    Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "");
+    Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "",
+        DateOnly? from = null, DateOnly? to = null);
 }

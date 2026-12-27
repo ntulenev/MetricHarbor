@@ -33,7 +33,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 007. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 008. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -88,7 +88,9 @@ The first portal administrator is identified by the configured `Identity__Issuer
 
 ### Assign a project role
 
-Open **Online Store → Members** as a project administrator. Select **operator** under **Account**, choose **editor** under **Role** and select **Assign role**. Verify the new row. Repeat with another role to replace it, or use **Remove** to end membership in this project. The same account can have different roles in different projects.
+For a new member, ask them to sign in and open **Projects → My account ID**. A project administrator enters that UUID under **Members → Account ID**, chooses a role and verifies the returned name and ID before confirming. The project list shows only members. Only the portal administrator has the global directory. Audit dates use UTC and an exclusive end date.
+
+For the demo, open **Online Store → Members** as **owner**. Select **operator** under **Account**, choose **editor** under **Role** and select **Assign role**. Verify the new row. Repeat with another role to replace it, or use **Remove** to end membership in this project. The same account can have different roles in different projects.
 
 | Project role | What the person can do |
 | --- | --- |
