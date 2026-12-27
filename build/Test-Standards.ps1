@@ -42,6 +42,8 @@ try {
             Invoke-ControlBuild MetricHarbor 'internal class Log(ILogger? logger=null) {}' 'Require a logger' $vs
             Invoke-ControlBuild MetricHarbor 'internal class Route(List<MetricHarbor.Abstractions.IDatabase> db) {}' 'application ports' $vs
             Invoke-ControlBuild Models.Tests 'class Test { int _value; void Change() => _value++; }' 'fields and constants' $vs
+            # Finish with a successful compiler invocation so CI sees the restored test project.
+            Invoke-ControlBuild Models.Tests $type '' $vs
             Write-Output "Analyzer controls passed (Visual Studio = $vs)"
         }
     } finally { Pop-Location }

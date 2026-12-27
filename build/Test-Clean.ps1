@@ -59,7 +59,7 @@ try {
 
     New-FixtureFile 'tests/Suite/obj/.git'
     Assert-CleanupBlocked 'Nested repository'
-    Remove-Item -LiteralPath (Join-Path $checkout 'tests/Suite/obj/.git')
+    Remove-Item -LiteralPath (Join-Path $checkout 'tests/Suite/obj/.git') -Force
     New-FixtureFile 'Missing.slnx' '<Solution><Project Path="Missing.csproj"/></Solution>'
     Assert-CleanupBlocked 'Missing'
     Remove-Item -LiteralPath (Join-Path $checkout 'Missing.slnx')
