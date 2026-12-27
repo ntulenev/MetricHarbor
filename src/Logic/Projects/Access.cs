@@ -33,11 +33,20 @@ public sealed class Access : IAccess
 
     /// <inheritdoc/>
     public Task<Account> AccountAsync(Actor actor)
-    => _registry.IdentifyAsync(actor, _bootstrap.Matches(actor));
+    => actor == Actor.Visitor ? throw new Rejection("forbidden") : _registry.IdentifyAsync(actor, _bootstrap.Matches(actor));
 
     /// <inheritdoc/>
     public async Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management)
     {
+        if (actor == Actor.Visitor)
+        {
+            if (write || management)
+                throw new Rejection("not_found");
+            var shared = await _registry.LoadAsync(project, false);
+            if (!shared.AnonymousViewer || shared.Archived)
+                throw new Rejection("not_found");
+            return new(shared, "viewer", actor.Name, actor.Channel);
+        }
         if (actor.Service)
         {
             var current = await _registry.LoadAsync(project, write);

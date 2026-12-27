@@ -28,7 +28,11 @@ public sealed class Project
     /// <param name="members">
     /// Memberships.
     /// </param>
-    public Project(ProjectId id, ProjectSlug slug, string name, bool archived, long revision, ImmutableArray<Member> members)
+    /// <param name="anonymousViewer">
+    /// Whether visitors can read published content without signing in.
+    /// </param>
+    public Project(ProjectId id, ProjectSlug slug, string name, bool archived, long revision,
+        ImmutableArray<Member> members, bool anonymousViewer = false)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(slug);
@@ -43,6 +47,7 @@ public sealed class Project
         Archived = archived;
         Revision = revision;
         Members = members;
+        AnonymousViewer = !archived && anonymousViewer;
     }
     /// <summary>
     /// Stable project identity.
@@ -72,6 +77,14 @@ public sealed class Project
     {
         get;
     }
+    /// <summary>
+    /// Whether this active project allows anonymous viewing of published content.
+    /// </summary>
+    public bool AnonymousViewer
+    {
+        get;
+    }
+
     /// <summary>
     /// Version of project settings and membership.
     /// </summary>
@@ -137,7 +150,28 @@ public sealed class Project
         if (Archived)
             throw new Rejection("archived");
         var roster = Members.Where(m => m.UserId != user).ToImmutableArray();
-        return new(Id, Slug, Name, false, Revision + 1, role == null ? roster : roster.Add(new Member(user, role)));
+        var members = role == null ? roster : roster.Add(new Member(user, role));
+        return new(Id, Slug, Name, false, Revision + 1, members, AnonymousViewer);
+    }
+
+    /// <summary>
+    /// Changes public visibility without creating a membership.
+    /// </summary>
+    /// <param name="enabled">
+    /// Whether published content should be public.
+    /// </param>
+    /// <param name="expected">
+    /// Revision seen by the administrator.
+    /// </param>
+    /// <returns>
+    /// Updated project with a new revision.
+    /// </returns>
+    public Project SetAnonymousViewer(bool enabled, long expected)
+    {
+        Models.Revision.Check(expected, Revision);
+        if (Archived)
+            throw new Rejection("archived");
+        return new(Id, Slug, Name, false, Revision + 1, Members, enabled);
     }
 
     /// <summary>
@@ -160,6 +194,6 @@ public sealed class Project
         Models.Revision.Check(expected, Revision);
         if (Archived && archived)
             throw new Rejection("archived");
-        return new(Id, Slug, name, archived, Revision + 1, Members);
+        return new(Id, Slug, name, archived, Revision + 1, Members, AnonymousViewer);
     }
 }

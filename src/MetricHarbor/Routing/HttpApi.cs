@@ -200,6 +200,15 @@ internal static class HttpApi
         foreach (var archived in new[] { true, false })
             g.MapPost(archived ? "/archive" : "/restore", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
                 c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, null, archived, c.Expected(), t), c.Expected() + 1));
+        g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var updated = await d.SetAnonymousViewerAsync(c.Caller(), new(projectId), input.Enabled, c.Expected(), t);
+            return c.Reply(new
+            {
+                updated.AnonymousViewer,
+                updated.Revision
+            }, updated.Revision);
+        });
         g.MapPut("/members/{id:guid}", async (Guid projectId, Guid id, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
             c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), input.Role ?? throw new Rejection("invalid_request"), null, null, c.Expected(), t), c.Expected() + 1));
         g.MapDelete("/members/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IDirectoryService d, CancellationToken t) =>

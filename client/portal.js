@@ -21,6 +21,7 @@ import {
 /** @param {Document} doc @param {typeof fetch} request */
 export async function start(doc, request) {
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
+  const publicView = new URLSearchParams(location.search).get("view") === "public";
   const tag = (await (await request("/version")).json()).tag;
   doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
   const toggle = html`<button
@@ -47,7 +48,8 @@ export async function start(doc, request) {
     controller = new AbortController();
   /** @type {Api} */
   async function api(path, method = "GET", body, revision) {
-    const response = await request("/api/v1" + path, {
+    const response = await request((publicView ? "/public/v1" : "/api/v1") + path, {
+      credentials: publicView ? "omit" : "same-origin",
       method,
       signal: controller.signal,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -69,9 +71,13 @@ export async function start(doc, request) {
   }
   let me;
   try {
-    const session = await api("/me");
-    me = { ...session.account, demo: session.demo };
-    csrf = session.csrf;
+    if (publicView) {
+      me = { name: "Visitor", publicView: true, portal: false };
+    } else {
+      const session = await api("/me");
+      me = { ...session.account, demo: session.demo };
+      csrf = session.csrf;
+    }
   } catch (e) {
     render(
       html`<section class="signin">
@@ -109,6 +115,22 @@ export async function start(doc, request) {
     /** @param {any} e */
     function error(e) {
       if (signal.aborted) return;
+      if (publicView && e.status === 404) {
+        render(
+          html`<section class="signin">
+            ${harbour()}
+            <div class="masthead">${brand}<span class="spacer"></span>${toggle}</div>
+            <div class="welcome" role="alert">
+              <h1>Project unavailable</h1>
+              <p>This project is private or the link is no longer valid.</p>
+              <a class="button" href="/">Go to workspace</a>
+            </div>
+          </section>`,
+          root,
+        );
+        icons();
+        return;
+      }
       const alert = doc.getElementById("alert") || root;
       render(
         html`<div class="error">
@@ -123,13 +145,16 @@ export async function start(doc, request) {
       );
     }
     try {
-      const projects = await all(api, "/projects");
+      if (publicView && !/^[0-9a-f-]{36}$/i.test(pid)) throw { status: 404 };
+      const projects = publicView
+        ? [await api("/projects/" + pid)]
+        : await all(api, "/projects");
       if (signal.aborted) return;
       const project = projects.find((p) => p.id === pid);
       const role = project?.role;
       const manage = role === "admin" || account.portal,
         edit = ["admin", "editor"].includes(role);
-      const nav = [
+      const nav = publicView ? [] : [
         ["", "folder-open", "Projects"],
         ...(account.portal ? [["admin", "settings", "Portal admin"]] : []),
       ];
@@ -174,7 +199,7 @@ export async function start(doc, request) {
             <div class="quay">${harbour(true)}</div>
             <footer>
               <span>${tag}</span>${toggle}
-              ${account.demo
+              ${account.demo || publicView
                 ? ""
                 : html`<button
                     aria-label="Sign out"
@@ -199,7 +224,7 @@ export async function start(doc, request) {
               >
                 ${icon("menu")}
               </button>
-              <a href="#">Workspace</a>${icon("chevron-right")}<b
+              <a href=${publicView ? "/" : "#"}>Workspace</a>${icon("chevron-right")}<b
                 >${project?.name || "Projects"}</b
               ><span class="spacer"></span
               ><small>${role || (account.portal ? "Portal admin" : "")}</small
@@ -309,7 +334,7 @@ export async function start(doc, request) {
                         p.role || "Unassigned",
                         p.admins.join(", "),
                         date(p.lastImportedAt),
-                        p.archived ? "Archived" : "Active",
+                        p.archived ? "Archived" : p.anonymousViewer ? "Public viewer" : "Active",
                         admin
                           ? html`<button
                               @click=${() =>
@@ -429,11 +454,12 @@ export async function start(doc, request) {
                       Remove
                     </button>`,
               ]),
-            )}`,
+            )}
+            ${project.archived ? "" : sharing(ctx)}`,
         );
         return;
       }
-      if (page === "audit") {
+      if (page === "audit" && role === "admin") {
         const entries = await all(ctx.api, "/audit");
         const filter = () => {
           const q =
@@ -475,4 +501,50 @@ export async function start(doc, request) {
 
   window.addEventListener("hashchange", refresh);
   await refresh();
+}
+
+/** @param {Context} ctx */
+function sharing(ctx) {
+  const { project } = ctx;
+  const enabled = project.anonymousViewer;
+  const url = location.origin + "/?view=public#" + project.id + "/overview";
+  async function change() {
+    if (!enabled && !confirm(
+      "Allow anyone to view all published dashboards and query published metrics in " +
+      project.name + " without signing in?",
+    )) return;
+    await ctx.api("/anonymous-viewer", "PUT", { enabled: !enabled }, project.revision);
+    await ctx.refresh();
+  }
+  /** @param {MouseEvent} event */
+  async function copy(event) {
+    const button = /** @type {HTMLButtonElement} */ (event.currentTarget);
+    try {
+      await navigator.clipboard.writeText(url);
+      button.textContent = "Copied";
+    } catch {
+      const input = button.parentElement?.querySelector("input");
+      input?.select();
+      button.textContent = "Copy manually";
+    }
+  }
+  return html`<h2>Anonymous viewing</h2>
+    <div class="panel sharing">
+      <div class="row">
+        <div>
+          <strong>${enabled ? "Public · Viewer only" : "Private · Sign-in required"}</strong>
+          <p>Anyone with the link ${enabled ? "can" : "will be able to"} view all published
+            dashboards and query published metrics without an account.</p>
+        </div>
+        <button @click=${() => ctx.run(change)}>
+          ${enabled ? "Disable anonymous viewing" : "Enable anonymous viewing"}
+        </button>
+      </div>
+      ${enabled ? html`<div class="row">
+        <label>Public viewer link<input readonly .value=${url} @focus=${(/** @type {FocusEvent} */ e) =>
+          /** @type {HTMLInputElement} */ (e.target).select()} /></label>
+        <button @click=${copy}>Copy link</button>
+        <a class="button" href=${url} target="_blank" rel="noopener noreferrer">Open viewer</a>
+      </div>` : ""}
+    </div>`;
 }

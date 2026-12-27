@@ -1,0 +1,142 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { isolated } from "../../build/isolated.mjs";
+
+test("anonymous viewing is opt-in, project-scoped, published only and revocable", async ({ page, browser }) => {
+  await isolated(async ({ origin, sql, token, restart }) => {
+    sql(readFileSync("src/Persistence/Demo/setup.sql", "utf8"));
+    const owner = { Authorization: "Bearer " + await token("owner") };
+    const [privateProject, store] = await (await fetch(origin + "/api/v1/projects", { headers: owner })).json();
+    const api = origin + "/api/v1/projects/" + store.id;
+    const directory = origin + "/public/v1/projects";
+    const shared = directory + "/" + store.id;
+    const dates = "?from=2028-02-29&to=2028-03-01";
+    const change = (headers, revision, enabled = true) => fetch(api + "/anonymous-viewer", {
+      method: "PUT",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        ...(revision ? { "If-Match": '"' + revision + '"' } : {}),
+      },
+      body: JSON.stringify({ enabled }),
+    });
+    const check = async (url, status, options) => {
+      const result = await fetch(url, options);
+      expect(result.status, url).toBe(status);
+      return result;
+    };
+    expect(store.anonymousViewer).toBe(false);
+    await check(shared, 404);
+    await check(shared + "/metrics/volume/values" + dates, 404);
+    expect((await change({}, store.revision)).status).toBe(401);
+    expect((await change(owner)).status).toBe(428);
+    expect((await change({ Authorization: "Bearer " + await token("reader") }, store.revision)).status).toBe(403);
+    const draft = await (await check(api + "/dashboards", 201, {
+      method: "POST",
+      headers: { ...owner, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Unpublished draft" }),
+    })).json();
+
+    const link = (name, p = page) => p.getByRole("link", { name, exact: true });
+    const button = (name, p = page) => p.getByRole("button", { name, exact: true });
+    await page.goto(origin);
+    await link("Sign in").click();
+    await link("owner").click();
+    await link("Online Store").click();
+    await link("Members").click();
+    await expect(link("Open viewer")).toHaveCount(0);
+    page.once("dialog", dialog => dialog.accept());
+    await button("Enable anonymous viewing").click();
+    const address = await page.getByLabel("Public viewer link").inputValue();
+    await expect(link("Open viewer")).toHaveAttribute("href", address);
+    expect((await change(owner, store.revision, false)).status).toBe(412);
+    const accounts = sql("select count(*) from users");
+    await restart();
+    const info = await check(shared, 200);
+    expect(info.headers.get("cache-control")).toBe("no-store");
+    expect(await info.json()).toEqual({ id: store.id, name: "Online Store", role: "viewer" });
+    await check(directory, 404);
+    await check(directory + "/" + privateProject.id, 404);
+    await check(directory + "/" + privateProject.id + "/dashboards", 404);
+    await check(api + "/dashboards", 401);
+    await check(origin + "/mcp/client", 401, { method: "POST" });
+    await check(shared + "/dashboards", 405, { method: "POST" });
+    const dashboards = await (await check(shared + "/dashboards", 200)).json();
+    expect(dashboards).toHaveLength(1);
+    const dashboard = "/dashboards/" + dashboards[0].id;
+    const widget = dashboards[0].design.pages[0].sections[0].widgets[0].id;
+    const data = shared + dashboard + "/widgets/" + widget + "/data" + dates;
+    expect((await (await check(data, 200)).json()).points[0].value).toBe(25);
+    for (const path of ["/users", "/members", "/audit", "/integrations", "/datasets",
+      "/dashboards?draft=true", "/dashboards/" + draft.id, dashboard + "/draft"]) {
+      await check(shared + path, 404);
+    }
+    const metrics = await (await check(shared + "/metrics", 200)).json();
+    expect(metrics.length).toBeGreaterThan(0);
+    for (const metric of metrics) {
+      expect(metric).not.toHaveProperty("owner");
+      expect(metric.schema).not.toHaveProperty("id");
+      expect(metric.schema.fields.every(field => metric.dimensions.includes(field.key))).toBe(true);
+    }
+
+    const visitor = await browser.newPage();
+    try {
+      await visitor.goto(address);
+      await link("Sales overview", visitor).click();
+      await expect(visitor.locator(".kpi").first()).toContainText("335");
+      await expect(visitor.locator(".plot svg")).toHaveCount(2);
+      await expect(visitor.getByRole("link", { name: /Members|Projects|Datasets|Integrations|Audit/ })).toHaveCount(0);
+      await expect(button("Edit dashboard", visitor)).toHaveCount(0);
+      await visitor.getByLabel("Store", { exact: true }).fill("north");
+      await visitor.getByLabel("From", { exact: true }).fill("2028-02-29");
+      await button("Apply filters", visitor).click();
+      await expect(visitor.locator(".kpi").first()).toContainText("20");
+      await link("Metrics", visitor).click();
+      await visitor.getByRole("row").filter({ has: visitor.getByRole("cell", { name: "volume", exact: true }) }).getByRole("button", { name: "Preview" }).click();
+      await visitor.getByLabel("From", { exact: true }).fill("2028-02-29");
+      await visitor.getByLabel("Until (exclusive)").fill("2028-03-01");
+      await button("Calculate", visitor).click();
+      await expect(visitor.locator("output")).toHaveText("25 orders");
+      expect(sql("select count(*) from users")).toBe(accounts);
+
+      // Browser sessions are in memory. Sign back in after the host restart.
+      await page.goto(origin + "/login");
+      await link("owner").click();
+      await link("Online Store").click();
+      await link("Members").click();
+      await button("Disable anonymous viewing").click();
+      await expect(button("Enable anonymous viewing")).toBeVisible();
+      for (const url of [shared, data, shared + "/metrics/volume/values" + dates])
+        await check(url, 404);
+      await visitor.reload();
+      await expect(visitor.getByRole("heading", { name: "Project unavailable" })).toBeVisible();
+      await expect(visitor.locator("output")).toHaveCount(0);
+      // A project administrator with no portal privileges can also manage their project.
+      const engineering = origin + "/api/v1/projects/" + privateProject.id;
+      const enabled = await (await check(engineering + "/anonymous-viewer", 200, {
+        method: "PUT",
+        headers: {
+          Authorization: "Bearer " + await token("editor"),
+          "Content-Type": "application/json",
+          "If-Match": '"' + privateProject.revision + '"',
+        },
+        body: JSON.stringify({ enabled: true }),
+      })).json();
+      await check(directory + "/" + privateProject.id, 200);
+      let revision = enabled.revision;
+      for (const action of ["archive", "restore"]) {
+        const updated = await (await check(engineering + "/" + action, 200, {
+          method: "POST",
+          headers: { ...owner, "If-Match": '"' + revision + '"' },
+        })).json();
+        revision = updated.revision;
+        expect(updated.anonymousViewer).toBe(false);
+        await check(directory + "/" + privateProject.id, 404);
+      }
+      const audit = await (await check(api + "/audit", 200, { headers: owner })).json();
+      expect(audit.map(e => e.action)).toEqual(expect.arrayContaining(["viewer.enable", "viewer.disable"]));
+    } finally {
+      await visitor.close();
+    }
+  });
+});

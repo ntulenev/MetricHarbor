@@ -104,6 +104,23 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
+    public Task<string> PublicNameAsync(ProjectId project, CancellationToken token)
+    => _work.RunAsync(async () => (await _access.EnterAsync(Actor.Visitor, project, false, false)).Project.Name, false, token);
+
+    /// <inheritdoc/>
+    public Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var scope = await _access.EnterAsync(actor, project, true, true);
+        scope.Demand("admin portal");
+        var updated = scope.Project.SetAnonymousViewer(enabled, expected);
+        await _registry.SaveAsync(updated);
+        await _registry.AuditAsync(project, scope.Actor, enabled ? "viewer.enable" : "viewer.disable",
+            project.ToString(), "ok", actor.Channel);
+        return updated;
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<Project> MembersAsync(Actor actor, ProjectId project, CancellationToken token)
     => _work.RunAsync(async () =>
     {

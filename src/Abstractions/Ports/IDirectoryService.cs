@@ -131,6 +131,43 @@ public interface IDirectoryService
     Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name, bool? archived, long expected, CancellationToken token);
 
     /// <summary>
+    /// Reads the name of an active project that permits anonymous viewing.
+    /// </summary>
+    /// <param name="project">
+    /// Project requested by the visitor.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Public display name.
+    /// </returns>
+    Task<string> PublicNameAsync(ProjectId project, CancellationToken token);
+
+    /// <summary>
+    /// Changes anonymous access to published dashboards and metrics.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project whose access is changing.
+    /// </param>
+    /// <param name="enabled">
+    /// Whether to allow visitors.
+    /// </param>
+    /// <param name="expected">
+    /// Last observed project revision.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Updated project.
+    /// </returns>
+    Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected, CancellationToken token);
+
+    /// <summary>
     /// Reads the project roster.
     /// </summary>
     /// <param name="actor">
