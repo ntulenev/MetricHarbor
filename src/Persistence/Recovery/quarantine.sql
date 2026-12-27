@@ -4,12 +4,25 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 9 as supported,
+       max(version)>=7 as has_address, max(version)=6 as has_sharing
+from schema_history \gset
+\if :supported
+\if :has_address
 with retired as (
     update projects set anonymous_viewer=false, public_address=null, revision=revision+1
     where anonymous_viewer returning project_id
 )
 insert into audit_entries(project_id,actor,action,resource,result,channel)
 select project_id,'recovery','viewer.disable',project_id::text,'ok','operations' from retired;
+\elif :has_sharing
+with retired as (
+    update projects set anonymous_viewer=false, revision=revision+1
+    where anonymous_viewer returning project_id
+)
+insert into audit_entries(project_id,actor,action,resource,result,channel)
+select project_id,'recovery','viewer.disable',project_id::text,'ok','operations' from retired;
+\endif
 
 with retired as (
     update integration_grants set revoked=true,revision=revision+1
@@ -17,6 +30,11 @@ with retired as (
 )
 insert into audit_entries(project_id,actor,action,resource,result,channel)
 select project_id,'recovery','grant.revoke',id::text,'ok','operations' from retired;
+\else
+rollback;
+\echo 'Refusing to quarantine an unsupported or incomplete ledger'
+select 1/0;
+\endif
 \else
 rollback;
 \echo 'Refusing to modify a database that does not match the restoration target'

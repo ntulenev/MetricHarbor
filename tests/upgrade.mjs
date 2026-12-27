@@ -9,15 +9,24 @@ const scripts = readdirSync(migrations)
   .filter((f) => f.endsWith(".sql"))
   .sort();
 const read = (f) => readFileSync(migrations + f, "utf8");
-const project = "da49949f-4763-4f4d-a8bb-f7111fbc5de0";
-for (const version of [5, 6]) {
+const project = "e8110000-0000-4000-8000-000000000001";
+const quarantine=readFileSync("src/Persistence/Recovery/quarantine.sql","utf8");
+const inventory = "select count(*) from observations;select count(*) from metric_versions;"+
+  "select count(*) from dashboards where published=draft;select count(*) from import_batches;";
+for (const version of [5, 6, 7, 8]) {
   await isolated(
-    async ({ origin, sql }) => {
+    async ({ origin, sql, token }) => {
       assert.equal(+sql("select count(*) from schema_history"), scripts.length);
       assert.equal(
-        sql("select coalesce(public_address::text,'private') from projects"),
-        version === 6 ? project : "private",
+        sql("select coalesce(public_address::text,'private') from projects where slug='engineering'"),
+        version >= 6 ? project : "private",
       );
+      assert.equal(sql(inventory),"84\n6\n2\n2");
+      const response = await fetch(origin+"/api/v1/projects/"+project+"/dashboards", {
+        headers:{authorization:"Bearer "+await token("reader")},
+      });
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).length,1);
       sql("delete from schema_history where version=3");
       assert.equal((await fetch(origin + "/health/ready")).status, 503);
     },
@@ -40,10 +49,35 @@ for (const version of [5, 6]) {
             )
             .join("\n"),
       );
-      sql(`insert into projects(project_id,slug,name,archived,revision)
-      values ('${project}','synthetic','Synthetic',false,1)`);
-      if (version === 6) sql("update projects set anonymous_viewer=true");
-      else {
+      // The demo uses explicit columns common to all these ledgers. Keep its guard specific to this fixture.
+      const versions = Array.from({length:version},(_,i)=>i+1).join(",");
+      const fixture=readFileSync("src/Persistence/Demo/setup.sql","utf8")
+        .replace("array[1,2,3,4,5,6,7,8,9]","array["+versions+"]");
+      sql(fixture);
+      sql("insert into integration_grants(project_id,id,subject,profile,expires,author) "+
+        "select p.project_id,gen_random_uuid(),'fixture','viewer',now()+interval '1 day',u.id "+
+        "from projects p cross join users u where p.slug='engineering' and u.portal;"+
+        "insert into grant_datasets select g.project_id,g.id,d.id from integration_grants g "+
+        "join datasets d on d.project_id=g.project_id;");
+      if (version>=6) sql("update projects set anonymous_viewer=true"+
+        (version>=7?", public_address=project_id":"")+" where slug='engineering'");
+      sql("create database restored template postgres");
+      const restored = input => sql("\\connect restored\n"+input);
+      const retire = "\\set restored_database restored\n"+quarantine;
+      restored(retire);
+      restored(retire);
+      assert.equal(restored(inventory),"84\n6\n2\n2");
+      assert.equal(restored("select count(*) from integration_grants where not revoked"),"0");
+      if(version>=6) assert.equal(restored("select count(*) from projects where anonymous_viewer"),"0");
+      assert.equal(restored("select count(*) from audit_entries where actor='recovery'"),version>=6?"2":"1");
+      assert.equal(restored("select max(version) from schema_history"),String(version));
+      await promisify(execFile)("dotnet",[dll,"migrate"],{
+        env:{...env, Database__Connection:env.Database__Connection.replace("Database=postgres","Database=restored")},
+        windowsHide:true,
+      });
+      assert.equal(restored(inventory),"84\n6\n2\n2");
+      assert.equal(restored("select count(*) from projects where public_address is not null"),"0");
+      if (version === 5) {
         sql("alter table projects add column public_address uuid");
         await assert.rejects(migrate());
         assert.equal(sql("select count(*) from schema_history"), "5");

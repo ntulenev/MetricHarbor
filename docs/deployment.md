@@ -38,6 +38,10 @@ helm test portal
 
 The internal smoke pod checks readiness over a cluster service name. It skips host-name validation for that internal address. Always verify public TLS separately. The key PVC is retained after uninstall. Reuse it with keys.existingClaim. Secrets, backups, PostgreSQL and issuer are supplied externally.
 
+## Check the external route
+
+From a trusted client with the installation's CA chain, set HARBOR_ORIGIN and HARBOR_ISSUER to the expected HTTPS URLs and run `node build/check-installation.mjs` from the exact release checkout. This read-only check verifies TLS trust, readiness, release tag, metadata for all three resources, the unauthenticated challenge, authorization redirect, PKCE and protected cookies. It does not sign in. Complete a separate interactive login and sign-out using the operator's test identity. Keep browser, backup and alert delivery evidence with the deployment record.
+
 ## Recover installation ownership
 
 Use this offline procedure only with independent authorization and a verified backup. Stop portal traffic, verify the issuer and identity of an existing active replacement and record the operator and incident reference in the change log. With the database owner, verify both UUIDs against the users table. Run `psql -X -d restored -v current_owner=OLD_UUID -v next_owner=NEW_UUID -f src/Persistence/Recovery/transfer-owner.sql` against the intended database, substituting the verified name and IDs. The transaction verifies the outgoing owner, refuses a blocked or identical replacement and logs the outgoing and incoming IDs in installation_audit. Update Identity__Owner to the replacement subject. Restart and verify the replacement has portal access, the original identity has lost it, and project memberships are unchanged. Keep the offline operator record with the audit event.
@@ -45,13 +49,19 @@ Use this offline procedure only with independent authorization and a verified ba
 
 ## Recovery and rollback
 
+Version 1.1 uses ledger 009. Supported predecessor ledgers 005 through 008 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
+
+**Predecessor rollback.** Preserve an untouched copy of the pre-upgrade backup. Restore a separate copy, quarantine it and validate it with the matching earlier image. Keep the network isolated. Leave its ledger unchanged and reconcile writes after cutoff separately. The matching issuer and key versions must be available before reopening.
+
+**Forward recovery.** Quarantine a different restored copy before running the new migrator. Verify it reaches 009 with unchanged inventory and no active sharing or grants. In both paths retain the operator's authorization record and compare the audit entries for each retired grant and link.
+
 The database operator owns encrypted daily snapshots, a separate off-volume copy, a 30-day retention window and backup-age monitoring. Planning targets are RPO 24 hours and RTO 60 minutes. Confirm stricter local needs and use continuous WAL archiving where required. Restrict backup and key recovery to the recovery team. Test quarterly and after migration changes. Back up the deployment values, issuer registrations, key volume and secret-manager versions with the same change window.
 
 1. Drain writes and record the cutoff, image digest, schema ledger, version and latest successful batch. Take a consistent custom-format pg_dump before each upgrade. Preserve the previous release image, chart, roles and credentials. Do not issue DDL from the portal.
 2. Restore with pg_restore --exit-on-error into a new isolated database. Keep ingress and integrations disconnected. Restore roles, configuration, keys and a trusted issuer separately. Check the audit sequence, users, memberships, grants, datasets, versions, dashboard pointers, observations and reference sums against the cutoff.
 3. Disable public viewing at installation level. After checking the target name, run [quarantine.sql](../src/Persistence/Recovery/quarantine.sql) against the isolated restoration with `psql -d restored -v restored_database=restored -f src/Persistence/Recovery/quarantine.sql`. This retires shared URLs and all active service grants with audit entries. Review recovered users and roles as well. Never point an unreviewed restored database at a live issuer.
 4. Migrate if appropriate, check readiness and the protected-resource metadata, verify old credentials and public URLs fail and compare published sums. Get operator approval before reopening access, reissuing grants or creating new links. Record elapsed time and actual lost writes. Retain the original database until reconciliation is complete.
-5. Roll back configuration or a same-schema image with Helm rollback. Versions expecting schema 005 or 006 reject 007. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
+5. Roll back configuration or a same-schema image with Helm rollback. A version expecting a predecessor ledger rejects 009. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
 
 ## Disposable checks
 
