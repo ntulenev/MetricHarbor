@@ -54,7 +54,22 @@ internal static class Composition
         services.AddOptions<IdentityOptions>().BindConfiguration(IDENTITY)
             .Validate(x => !string.IsNullOrWhiteSpace(x.Owner) && ValidOrigin(x.Issuer, dev || x.Demo) && ValidOrigin(x.Origin, dev || x.Demo),
                 "Set Identity issuer, owner and origin. HTTPS is required in production.").ValidateOnStart();
-        services.AddOpenApi();
+        services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+        {
+            var type = context.JsonTypeInfo.Type;
+            if (type.Namespace == typeof(ProjectId).Namespace)
+            {
+                if (type.Name.EndsWith("Id", StringComparison.Ordinal))
+                {
+                    schema.Type = Microsoft.OpenApi.JsonSchemaType.String;
+                    schema.Format = "uuid";
+                }
+                else if (type == typeof(MetricKey) || type == typeof(FieldKey) ||
+                    type == typeof(DatasetKey) || type == typeof(ProjectSlug))
+                    schema.Type = Microsoft.OpenApi.JsonSchemaType.String;
+            }
+            return Task.CompletedTask;
+        }));
         services.AddMemoryCache();
         services.AddSingleton<ITicketStore, Tickets>();
         services.AddAntiforgery(o => o.HeaderName = "X-CSRF");
@@ -139,7 +154,10 @@ internal static class Composition
                     context.User = result.Principal!;
                 }
                 if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{config.Origin}/.well-known/oauth-protected-resource/api\"";
                     throw new Rejection("unauthorized");
+                }
                 if (!bearer && !HttpMethods.IsGet(request.Method))
                     await app.Services.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context);
                 context.Response.Headers.CacheControl = "no-store";
@@ -161,9 +179,10 @@ internal static class Composition
         GrantRoutes.Map(api);
         if (!config.Demo)
             PublicRoutes.Map(app.MapGroup("/public/v1/projects/{projectId:guid}"));
-        foreach (var resource in new[] { "mcp/client", "mcp/admin" })
+        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })
         {
-            app.MapMcp("/" + resource);
+            if (resource != "api")
+                app.MapMcp("/" + resource);
             app.MapGet("/.well-known/oauth-protected-resource/" + resource, () => new { resource = config.Origin + "/" + resource, authorization_servers = new[] { config.Issuer } });
         }
         await app.RunAsync();

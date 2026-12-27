@@ -23,10 +23,10 @@ public sealed class GrantStore : IGrantStore
     public Task<IntegrationGrant[]> ListAsync(ProjectId project)
     => _db.QueryAsync("""
         select id,subject,profile,expires,revoked,revision,last_used,array(select dataset_id from grant_datasets gd
-          where gd.project_id=g.project_id and gd.grant_id=g.id order by dataset_id)
+          where gd.project_id=g.project_id and gd.grant_id=g.id order by dataset_id),author
         from integration_grants g where project_id=$1 order by subject,id
         """, r => new IntegrationGrant(new(r.GetGuid(0)), project, r.GetString(1), r.GetString(2),
-           [.. r.GetFieldValue<Guid[]>(7).Select(id => new DatasetId(id))], r.GetDateTime(3), r.GetBoolean(4), r.GetInt64(5), r.IsDBNull(6) ? null : r.GetDateTime(6)), project.Value);
+           [.. r.GetFieldValue<Guid[]>(7).Select(id => new DatasetId(id))], r.GetDateTime(3), r.GetBoolean(4), r.GetInt64(5), r.IsDBNull(6) ? null : r.GetDateTime(6), new(r.GetGuid(8))), project.Value);
 
     /// <inheritdoc/>
     public async Task SaveAsync(IntegrationGrant grant, UserId user)

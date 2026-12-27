@@ -1,0 +1,3579 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "MetricHarbor | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstring"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource/api": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource/mcp/client": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource/mcp/admin": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfbooleanAndAccountAndbooleanAndstring"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}": {
+      "patch": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/users": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/members": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/audit": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/archive": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/restore": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/administrators/{outgoing}/transfer/{replacement}": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "outgoing",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "replacement",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/anonymous-viewer": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewerAccessInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/members/{id}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dataset"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemaInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dataset"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemaChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/schema": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/schema-versions": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColumnInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/rows": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Observation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/rows/{rowId}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/imports/validate": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/imports": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Receipt"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/imports/{batchId}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/metrics": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Calculation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricDefinition"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/metrics/{key}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Calculation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/metrics/{key}/values": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "draft",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dashboard"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards/{id}/draft": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Design"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards/{id}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards/{id}/publish": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "audienceRevision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/data": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/integrations": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrationGrant"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationGrant"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/integrations/{id}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/integrations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfGuidAndstringAndstring"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}/dashboards": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dashboard"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}/dashboards/{id}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/data": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}/metrics": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/projects/{projectId}/metrics/{key}/values": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "required": [
+          "id",
+          "name",
+          "portal",
+          "blocked",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Local identifier.",
+            "$ref": "#/components/schemas/UserId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "portal": {
+            "type": "boolean",
+            "description": "Portal authority."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Block status."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version.",
+            "format": "int64"
+          }
+        },
+        "description": "Registered user and current portal privileges."
+      },
+      "AnonymousTypeOfbooleanAndAccountAndbooleanAndstring": {
+        "required": [
+          "sharingAllowed",
+          "account",
+          "demo",
+          "csrf"
+        ],
+        "type": "object",
+        "properties": {
+          "sharingAllowed": {
+            "type": "boolean"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "csrf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnonymousTypeOfGuidAndstringAndstring": {
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnonymousTypeOfstring": {
+        "required": [
+          "tag"
+        ],
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnonymousTypeOfstringAndString[]": {
+        "required": [
+          "resource",
+          "authorization_servers"
+        ],
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorization_servers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AuditEntry": {
+        "required": [
+          "at",
+          "actor",
+          "action",
+          "resource",
+          "result",
+          "channel"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "Event time.",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string",
+            "description": "Account or grant."
+          },
+          "action": {
+            "type": "string",
+            "description": "Operation."
+          },
+          "resource": {
+            "type": "string",
+            "description": "Resource."
+          },
+          "result": {
+            "type": "string",
+            "description": "Outcome."
+          },
+          "channel": {
+            "type": "string",
+            "description": "Origin."
+          }
+        },
+        "description": "Append-only record of a project action."
+      },
+      "BatchId": {
+        "type": "string",
+        "description": "Stable batch identity independent of its display label.",
+        "format": "uuid"
+      },
+      "BatchInput": {
+        "required": [
+          "batchId",
+          "schemaVersion",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "description": "Idempotency key.",
+            "format": "uuid"
+          },
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Schema version.",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "description": "Flat JSON rows."
+          },
+          "mode": {
+            "type": "string",
+            "description": "Write mode.",
+            "default": "upsert"
+          }
+        },
+        "description": "Wire representation shared by the API and the ingestion tools."
+      },
+      "Calculation": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "owner",
+          "datasetId",
+          "valueField",
+          "aggregation",
+          "unit",
+          "precision",
+          "dimensions"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "description": "Metric code.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Responsible user."
+          },
+          "datasetId": {
+            "description": "Source dataset.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "valueField": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Value column.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "aggregation": {
+            "type": "string",
+            "description": "Aggregation."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit."
+          },
+          "precision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Display scale.",
+            "format": "int32"
+          },
+          "dimensions": {
+            "type": "array",
+            "description": "Allowed breakdowns."
+          },
+          "freshnessHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Freshness window.",
+            "format": "int32"
+          }
+        },
+        "description": "Proposed catalog settings before binding to an authorized schema."
+      },
+      "ChangeInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display label."
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Membership role."
+          },
+          "blocked": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Suspension state."
+          }
+        },
+        "description": "Administrative form fields."
+      },
+      "ColumnInput": {
+        "required": [
+          "key",
+          "name",
+          "type",
+          "required",
+          "keyPart"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Column code."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Primitive type."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Mandatory flag."
+          },
+          "keyPart": {
+            "type": "boolean",
+            "description": "Part of row key."
+          },
+          "allowed": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Permitted values."
+          },
+          "prepared": {
+            "type": "boolean",
+            "description": "Precomputed flag.",
+            "default": false
+          }
+        },
+        "description": "Column settings from the schema wizard."
+      },
+      "Dashboard": {
+        "required": [
+          "projectId",
+          "id",
+          "revision",
+          "design",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "description": "Project owning all referenced resources.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "id": {
+            "description": "Dashboard identity.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Optimistic edit version.",
+            "format": "int64"
+          },
+          "design": {
+            "description": "Immutable page tree.",
+            "$ref": "#/components/schemas/Design"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Publication instant or null for a working copy.",
+            "format": "date-time"
+          },
+          "widgets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "description": "Flattened references used for validation and dependency tracking."
+          }
+        },
+        "description": "Independent dashboard revision with validated layout and pinned metric identities."
+      },
+      "DashboardId": {
+        "type": "string",
+        "description": "Stable dashboard identity independent of its display label.",
+        "format": "uuid"
+      },
+      "DashboardPage": {
+        "required": [
+          "id",
+          "name",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Tab identity.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Label."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "description": "Ordered sections."
+          }
+        },
+        "description": "Navigable dashboard tab."
+      },
+      "Dataset": {
+        "required": [
+          "projectId",
+          "id",
+          "key",
+          "name",
+          "timeZone",
+          "grain",
+          "fields",
+          "version",
+          "revision",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "description": "Project Id of this dataset.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "id": {
+            "description": "Id of this dataset.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "key": {
+            "description": "Key of this dataset.",
+            "$ref": "#/components/schemas/DatasetKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of this dataset."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Time Zone of this dataset."
+          },
+          "grain": {
+            "type": "string",
+            "description": "Grain of this dataset."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            },
+            "description": "Fields of this dataset."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version of this dataset.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Revision of this dataset.",
+            "format": "int64"
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Archived of this dataset."
+          }
+        },
+        "description": "Versioned contract for a series of time-stamped observations."
+      },
+      "DatasetId": {
+        "type": "string",
+        "description": "Stable dataset identity independent of its display label.",
+        "format": "uuid"
+      },
+      "DatasetKey": {
+        "type": "string",
+        "description": "Stable dataset code independent of its display label."
+      },
+      "Design": {
+        "required": [
+          "name",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Dashboard title."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardPage"
+            },
+            "description": "Ordered tabs."
+          },
+          "start": {
+            "type": "string",
+            "description": "Landing tab.",
+            "format": "uuid"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Default calendar start.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Exclusive calendar end.",
+            "format": "date"
+          }
+        },
+        "description": "Editable dashboard content without authorship or server versions."
+      },
+      "Field": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "type",
+          "required",
+          "keyPart",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Column identity.",
+            "$ref": "#/components/schemas/FieldId"
+          },
+          "key": {
+            "description": "Input code.",
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Primitive type."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Required flag."
+          },
+          "keyPart": {
+            "type": "boolean",
+            "description": "Part of uniqueness."
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permitted text values."
+          },
+          "prepared": {
+            "type": "boolean",
+            "description": "Whether values are already aggregated.",
+            "default": false
+          }
+        },
+        "description": "Stable schema column and constraints."
+      },
+      "FieldId": {
+        "type": "string",
+        "description": "Stable field identity independent of its display label.",
+        "format": "uuid"
+      },
+      "FieldKey": {
+        "type": "string",
+        "description": "Stable field code independent of its display label."
+      },
+      "FieldValue": {
+        "required": [
+          "kind",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Data type."
+          },
+          "text": {
+            "type": "string",
+            "description": "Normalized value."
+          }
+        },
+        "description": "A primitive value with a canonical string representation for equality."
+      },
+      "GrantInput": {
+        "required": [
+          "subject",
+          "profile",
+          "datasets",
+          "expires"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "External subject."
+          },
+          "profile": {
+            "type": "string",
+            "description": "Service role."
+          },
+          "datasets": {
+            "type": "array",
+            "description": "Permitted resources."
+          },
+          "expires": {
+            "type": "string",
+            "description": "UTC expiry.",
+            "format": "date-time"
+          }
+        },
+        "description": "Integration request without an issuer secret."
+      },
+      "IntegrationGrant": {
+        "required": [
+          "id",
+          "projectId",
+          "subject",
+          "profile",
+          "datasets",
+          "expires",
+          "revoked",
+          "revision",
+          "lastUsed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Grant identity.",
+            "$ref": "#/components/schemas/IntegrationId"
+          },
+          "projectId": {
+            "description": "Project.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Issuer subject."
+          },
+          "profile": {
+            "type": "string",
+            "description": "Restricted profile."
+          },
+          "datasets": {
+            "type": "array",
+            "description": "Permitted datasets."
+          },
+          "expires": {
+            "type": "string",
+            "description": "Expiry instant.",
+            "format": "date-time"
+          },
+          "revoked": {
+            "type": "boolean",
+            "description": "Revocation flag."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Revision.",
+            "format": "int64"
+          },
+          "lastUsed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last successful use.",
+            "format": "date-time"
+          },
+          "author": {
+            "type": "string",
+            "description": "Account that issued this grant.",
+            "format": "uuid"
+          }
+        },
+        "description": "Limits a service principal to one project and an explicit resource list."
+      },
+      "IntegrationId": {
+        "type": "string",
+        "description": "Stable integration identity independent of its display label.",
+        "format": "uuid"
+      },
+      "JsonElement": {},
+      "Layout": {
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "x": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Horizontal offset.",
+            "format": "int32"
+          },
+          "y": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Vertical offset.",
+            "format": "int32"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Column span.",
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Row span.",
+            "format": "int32"
+          }
+        },
+        "description": "Rectangle in a twelve-column section."
+      },
+      "MetricDefinition": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "owner",
+          "schema",
+          "valueField",
+          "aggregation",
+          "unit",
+          "precision",
+          "dimensions",
+          "version",
+          "freshnessHours"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Id for this metric version.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "key": {
+            "description": "Key for this metric version.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name for this metric version."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description for this metric version."
+          },
+          "owner": {
+            "type": "string",
+            "description": "Owner for this metric version."
+          },
+          "schema": {
+            "description": "Schema for this metric version.",
+            "$ref": "#/components/schemas/Dataset"
+          },
+          "valueField": {
+            "description": "Value Field for this metric version.",
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "aggregation": {
+            "type": "string",
+            "description": "Aggregation for this metric version."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit for this metric version."
+          },
+          "precision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Precision for this metric version.",
+            "format": "int32"
+          },
+          "dimensions": {
+            "type": "array",
+            "description": "Dimensions for this metric version."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version for this metric version.",
+            "format": "int32"
+          },
+          "freshnessHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Freshness Hours for this metric version.",
+            "format": "int32"
+          }
+        },
+        "description": "Binds a calculation to an immutable schema and permitted breakdowns."
+      },
+      "MetricId": {
+        "type": "string",
+        "description": "Stable metric identity independent of its display label.",
+        "format": "uuid"
+      },
+      "MetricKey": {
+        "type": "string",
+        "description": "Stable metric code independent of its display label."
+      },
+      "Observation": {
+        "required": [
+          "id",
+          "observedAt",
+          "rowKey",
+          "values",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable row ID.",
+            "$ref": "#/components/schemas/RowId"
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "UTC observation time.",
+            "format": "date-time"
+          },
+          "rowKey": {
+            "type": "string",
+            "description": "Canonical dimension tuple."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "description": "Supplied values."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Optimistic revision.",
+            "format": "int64"
+          }
+        },
+        "description": "Typed observation with immutable identity and payload."
+      },
+      "PageId": {
+        "type": "string",
+        "description": "Stable page identity independent of its display label.",
+        "format": "uuid"
+      },
+      "Point": {
+        "required": [
+          "date",
+          "group",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Local calendar label."
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional group."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Unrounded result.",
+            "format": "double"
+          }
+        },
+        "description": "One aggregate bucket."
+      },
+      "ProjectId": {
+        "type": "string",
+        "description": "Stable project identity independent of its display label.",
+        "format": "uuid"
+      },
+      "ProjectInfo": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "archived",
+          "revision",
+          "role",
+          "admins",
+          "lastImportedAt",
+          "anonymousViewer",
+          "publicAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Project identity.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "slug": {
+            "description": "Stable address.",
+            "$ref": "#/components/schemas/ProjectSlug"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Archive status."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Roster version.",
+            "format": "int64"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Local role."
+          },
+          "admins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Administrators."
+          },
+          "lastImportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Latest data arrival.",
+            "format": "date-time"
+          },
+          "anonymousViewer": {
+            "type": "boolean",
+            "description": "Whether the project permits anonymous viewing."
+          },
+          "publicAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Current address available to a project administrator.",
+                "$ref": "#/components/schemas/ProjectId"
+              }
+            ]
+          }
+        },
+        "description": "Project metadata visible to a member or portal operator."
+      },
+      "ProjectInput": {
+        "required": [
+          "slug",
+          "name",
+          "admin"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "description": "Address.",
+            "$ref": "#/components/schemas/ProjectSlug"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "admin": {
+            "description": "Initial owner.",
+            "$ref": "#/components/schemas/UserId"
+          }
+        },
+        "description": "Project registration request."
+      },
+      "ProjectSlug": {
+        "type": "string",
+        "description": "Stable project code independent of its display label."
+      },
+      "Receipt": {
+        "required": [
+          "batchId",
+          "status",
+          "inserted",
+          "updated",
+          "rejected",
+          "code",
+          "row",
+          "field",
+          "at",
+          "channel",
+          "actor",
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "description": "Client batch.",
+            "$ref": "#/components/schemas/BatchId"
+          },
+          "status": {
+            "type": "string",
+            "description": "Result state."
+          },
+          "inserted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "New rows.",
+            "format": "int32"
+          },
+          "updated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Replaced rows.",
+            "format": "int32"
+          },
+          "rejected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Refused rows.",
+            "format": "int32"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Failure code."
+          },
+          "row": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "First failing position.",
+            "format": "int32"
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Invalid column."
+          },
+          "at": {
+            "type": "string",
+            "description": "Arrival time.",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Origin."
+          },
+          "actor": {
+            "type": "string",
+            "description": "Audit identity."
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Earliest timestamp.",
+            "format": "date-time"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Latest timestamp.",
+            "format": "date-time"
+          }
+        },
+        "description": "Persisted outcome of one submission."
+      },
+      "RowId": {
+        "type": "string",
+        "description": "Stable row identity independent of its display label.",
+        "format": "uuid"
+      },
+      "SchemaChange": {
+        "required": [
+          "name",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display label."
+          },
+          "archived": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Archive status."
+          }
+        },
+        "description": "Label or archive change."
+      },
+      "SchemaInput": {
+        "required": [
+          "key",
+          "name",
+          "timeZone",
+          "grain",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Dataset code."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Calendar zone."
+          },
+          "grain": {
+            "type": "string",
+            "description": "Time step."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnInput"
+            },
+            "description": "Extra fields."
+          }
+        },
+        "description": "Schema wizard submission."
+      },
+      "Section": {
+        "required": [
+          "id",
+          "name",
+          "widgets"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Section identity.",
+            "$ref": "#/components/schemas/SectionId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Heading."
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "description": "Ordered widget placements."
+          }
+        },
+        "description": "Independent grid within a page."
+      },
+      "SectionId": {
+        "type": "string",
+        "description": "Stable section identity independent of its display label.",
+        "format": "uuid"
+      },
+      "Series": {
+        "required": [
+          "metricKey",
+          "version",
+          "unit",
+          "precision",
+          "from",
+          "to",
+          "timeZone",
+          "interval",
+          "filters",
+          "points",
+          "lastImportedAt",
+          "stale",
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "metricKey": {
+            "description": "Metric code.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Definition revision.",
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit."
+          },
+          "precision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Precision.",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "description": "Start.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "End.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Dataset zone."
+          },
+          "interval": {
+            "type": "string",
+            "description": "Bucket width."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Applied filters."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Aggregate values."
+          },
+          "lastImportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last arrival.",
+            "format": "date-time"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Stale indicator."
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Published view address."
+          }
+        },
+        "description": "Shared result for browser, REST and tools."
+      },
+      "UserId": {
+        "type": "string",
+        "description": "Stable user identity independent of its display label.",
+        "format": "uuid"
+      },
+      "ViewerAccessInput": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether anyone may read published views without a session."
+          }
+        },
+        "description": "Explicit administrator choice for public access to a project's published views."
+      },
+      "Widget": {
+        "required": [
+          "id",
+          "type",
+          "title",
+          "metricId",
+          "metricVersion",
+          "layout",
+          "interval"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Widget identity.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "type": {
+            "type": "string",
+            "description": "Chart kind."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title."
+          },
+          "metricId": {
+            "description": "Metric reference.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "metricVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pinned version.",
+            "format": "int32"
+          },
+          "layout": {
+            "description": "Grid position.",
+            "$ref": "#/components/schemas/Layout"
+          },
+          "interval": {
+            "type": "string",
+            "description": "Time bucket."
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "Grouping field."
+          },
+          "filterField": {
+            "type": "string",
+            "description": "Linked dashboard filter.",
+            "format": "uuid"
+          },
+          "localField": {
+            "type": "string",
+            "description": "Local constraint field.",
+            "format": "uuid"
+          },
+          "localValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Local constraint value."
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fixed start.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Exclusive end.",
+            "format": "date"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Series color."
+          }
+        },
+        "description": "Version-pinned presentation and optional filter bindings."
+      },
+      "WidgetId": {
+        "type": "string",
+        "description": "Stable widget identity independent of its display label.",
+        "format": "uuid"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "MetricHarbor"
+    }
+  ]
+}

@@ -43,6 +43,14 @@ Only a project administrator can create a grant through `POST /integrations`. Re
 
 Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
 
+To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
+
+## Stable clients
+
+Review [OpenAPI](openapi.json) and the [nine tool input schemas](mcp.json). CI compares both to live discovery. Regenerate deliberately with `UPDATE_CONTRACTS=1 node tests/data.mjs` after building. Readers receive the published reporting fields only. Editors see the ingestion schema in the REST catalog. A reader defaults to the newest visible published version, even if a newer draft exists. Pin a version to keep a calculation stable. Viewer dashboards with any inaccessible source are hidden as a whole. Store author and actor identifiers as opaque strings.
+
+Within v1 consumers must tolerate added response fields and new tools. Do not remove fields, change types, narrow accepted requests or reassign stable codes without a major version and migration instructions. Page using cursor and limit until a short page. Creation returns 201, Location and ETag. Send a single quoted revision in If-Match. Legacy positive bare revisions also work.
+
 ## Delivery
 
 Define a dataset with time grain instant and calendar UTC. Add a required text row key `store` and a required number `count`. Time is always a separate key component named `observedAt` in UTC. POST the following body first to `/datasets/{id}/imports/validate`, then to `/datasets/{id}/imports`.

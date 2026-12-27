@@ -35,7 +35,9 @@ internal static class Tools
                 {
                     "rows" => new { type = "array", items = new { type = "object" }, minItems = 1, maxItems = 1000 },
                     "filters" => new { type = "object", additionalProperties = new { type = "string" } },
-                    "schemaVersion" or "version" or "limit" or "cursor" => new { type = "integer" },
+                    "schemaVersion" or "version" => new { type = "integer", minimum = 1 },
+                    "cursor" => new { type = "integer", minimum = 0 },
+                    "limit" => new { type = "integer", minimum = 1, maximum = 200 },
                     "from" or "to" => new { type = "string", format = "date" },
                     "interval" => new { type = "string", @enum = new[] { "total", "day", "week", "month", "hour" } },
                     _ when key.EndsWith("Id", StringComparison.Ordinal) => new { type = "string", format = "uuid" },
@@ -114,7 +116,8 @@ internal static class Tools
             }
 
             var schema = tool.InputSchema;
-            if (arguments.Keys.Any(k => !schema.GetProperty("properties").TryGetProperty(k, out _)))
+            if (schema.GetProperty("required").EnumerateArray().Any(k => !arguments.ContainsKey(k.GetString()!)) ||
+                arguments.Keys.Any(k => !schema.GetProperty("properties").TryGetProperty(k, out _)))
                 throw new Rejection("invalid_request");
             var admin = context.Request.Path.StartsWithSegments("/mcp/admin");
             var actor = context.Caller() with
@@ -136,13 +139,13 @@ internal static class Tools
 
             var cursor = Number("cursor") ?? 0;
             var limit = Number("limit") ?? 50;
-            if (cursor < 0 || limit is < 1 or > 200)
+            if (Number("version") < 1 || Number("schemaVersion") < 1 || cursor < 0 || limit is < 1 or > 200)
                 throw new Rejection("invalid_request");
             object result = call.Name switch
             {
                 "list_dashboards" => new { items = (await boards.ListAsync(actor, p, false, token)).Skip(cursor).Take(limit) },
-                "list_metrics" => new { items = (await metrics.ListAsync(actor, p, token)).Skip(cursor).Take(limit) },
-                "describe_metric" => (await metrics.ListAsync(actor, p, token)).FirstOrDefault(m => m.Key.Value == Text("metricKey") && (Number("version") == null || m.Version == Number("version"))) ?? throw new Rejection("not_found"),
+                "list_metrics" => new { items = (await metrics.ListAsync(actor, p, token)).Items.Skip(cursor).Take(limit).Select(m => MetricRoutes.Published(m)) },
+                "describe_metric" => MetricRoutes.Published((await metrics.ListAsync(actor, p, token)).Items.FirstOrDefault(m => m.Key.Value == Text("metricKey") && (Number("version") == null || m.Version == Number("version"))) ?? throw new Rejection("not_found")),
                 "query_metric" => await metrics.QueryAsync(actor, p, new(Text("metricKey")), Number("version"), Query(), token),
                 "get_widget_data" => await boards.WidgetAsync(actor, p, new(Get("dashboardId").GetGuid()), new(Get("widgetId").GetGuid()), Query(), token),
                 "get_dataset_schema" => await data.GetAsync(actor, p, Dataset(), token),

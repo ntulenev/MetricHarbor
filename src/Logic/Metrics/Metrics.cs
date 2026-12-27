@@ -45,8 +45,12 @@ public sealed class Metrics : IMetrics
     }
 
     /// <inheritdoc/>
-    public Task<MetricDefinition[]> ListAsync(Actor actor, ProjectId project, CancellationToken token)
-    => _work.RunAsync(async () => (await VisibleAsync(actor, project)).Metrics, false, token);
+    public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var (scope, metrics) = await VisibleAsync(actor, project);
+        return (metrics, scope.Role != "viewer" && actor.Channel != "client");
+    }, false, token);
 
     /// <inheritdoc/>
     public Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected, CancellationToken token)

@@ -32,7 +32,10 @@ namespace MetricHarbor.Models;
 /// <param name="LastUsed">
 /// Last successful use.
 /// </param>
-public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, string Subject, string Profile, ImmutableArray<DatasetId> Datasets, DateTime Expires, bool Revoked, long Revision, DateTime? LastUsed)
+/// <param name="Author">
+/// Account that issued this grant.
+/// </param>
+public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, string Subject, string Profile, ImmutableArray<DatasetId> Datasets, DateTime Expires, bool Revoked, long Revision, DateTime? LastUsed, UserId? Author = null)
 {
     /// <summary>
     /// Checks the profile, scope and lifetime before issuance or access.

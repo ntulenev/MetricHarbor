@@ -23,7 +23,7 @@ internal static class BoardRoutes
         {
             var board = await b.SaveAsync(c.Caller(), new(projectId), null, new(Label.Require(input.Name), []), 0, t);
             return c.Reply(board, 1, c.Request.Path + "/" + board.Id + "/draft");
-        });
+        }).Produces<Dashboard>(StatusCodes.Status201Created);
         foreach (var draft in new[] { true, false })
             g.MapGet(draft ? "/{id:guid}/draft" : "/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IBoards b, CancellationToken t) =>
             {

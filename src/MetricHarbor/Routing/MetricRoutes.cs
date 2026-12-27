@@ -32,14 +32,19 @@ internal static class MetricRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/metrics");
-        g.MapGet("", async (Guid projectId, HttpContext c, IMetrics m, CancellationToken t) => c.Page(await m.ListAsync(c.Caller(), new(projectId), t)));
+        g.MapGet("", async (Guid projectId, HttpContext c, IMetrics m, CancellationToken t) =>
+        {
+            var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t);
+            return c.Page(items.Select(item => edit ? item : Published(item)));
+        });
         g.MapGet("/{key}", async (Guid projectId, string key, int? version, HttpContext c, IMetrics m, CancellationToken t) =>
         {
-            var metric = (await m.ListAsync(c.Caller(), new(projectId), t)).FirstOrDefault(x => x.Key.Value == key && (version == null || x.Version == version)) ?? throw new Rejection("not_found");
-            return c.Reply(metric, metric.Version);
+            var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t);
+            var metric = items.FirstOrDefault(x => x.Key.Value == key && (version == null || x.Version == version)) ?? throw new Rejection("not_found");
+            return c.Reply(edit ? metric : Published(metric), metric.Version);
         });
         g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
-            c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" + input.Key));
+            c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" + input.Key)).Produces<MetricDefinition>(StatusCodes.Status201Created);
         g.MapPatch("/{key}", async (Guid projectId, string key, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input with
             {
@@ -47,5 +52,39 @@ internal static class MetricRoutes
             }, c.Expected(), t), c.Expected() + 1));
         g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m, CancellationToken t) =>
             m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request.Query), t));
+    }
+    /// <summary>
+    /// Exposes only reporting dimensions and published metadata to readers.
+    /// </summary>
+    /// <param name="metric">
+    /// Visible definition.
+    /// </param>
+    /// <param name="visitor">
+    /// Whether to omit internal attribution.
+    /// </param>
+    /// <returns>
+    /// A transport view without ingestion settings.
+    /// </returns>
+    internal static object Published(MetricDefinition metric, bool visitor = false)
+    {
+        var view = new Dictionary<string, object?>
+        {
+            ["id"] = metric.Id, ["key"] = metric.Key, ["name"] = metric.Name,
+            ["version"] = metric.Version, ["aggregation"] = metric.Aggregation,
+            ["unit"] = metric.Unit, ["precision"] = metric.Precision,
+            ["dimensions"] = metric.Dimensions, ["freshnessHours"] = metric.FreshnessHours,
+            ["schema"] = new
+            {
+                metric.Schema.TimeZone,
+                fields = metric.Schema.Fields.Where(field => metric.Dimensions.Contains(field.Key))
+                    .Select(field => new { field.Id, field.Key, field.Name, field.Type })
+            }
+        };
+        if (!visitor)
+        {
+            view["owner"] = metric.Owner;
+            view["description"] = metric.Description;
+        }
+        return view;
     }
 }
