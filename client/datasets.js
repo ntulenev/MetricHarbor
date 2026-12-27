@@ -90,7 +90,7 @@ export async function datasets(ctx) {
             (f) =>
               f.key +
               " = " +
-              (f.type === "number" ? "12" : f.allowed[0] || "sample"),
+              (f.allowed[0] || (f.type === "number" ? "12" : f.type === "boolean" ? "true" : f.type === "date" ? "2028-02-29" : "sample")),
           ),
         ].join(" · ") +
           ". Append rejects a second row with the same " +
@@ -162,6 +162,8 @@ export async function datasets(ctx) {
   const schema = await api(path);
   /** @type {Item[]} */
   const fields = schema.fields;
+  const dependencies = admin ? (await all(api, '/metrics')).filter(m=>m.schema.id===schema.id) : [];
+  let imports = 0;
   let offset = 0,
     search = "",
     sort = "desc",
@@ -180,7 +182,8 @@ export async function datasets(ctx) {
           limit: String(limit),
         }),
     );
-    const history = await all(api, path + "/imports");
+    /** @type {Item[]} */
+    const history = await api(path + "/imports?cursor="+imports+"&limit="+limit);
     if (turn !== iteration) return;
     show(
       html`${heading(
@@ -317,7 +320,7 @@ export async function datasets(ctx) {
           [
             "Received",
             "Status",
-            "Source",
+            "Source", "Actor", "Observation range",
             "Inserted",
             "Updated",
             "Rejected",
@@ -327,7 +330,7 @@ export async function datasets(ctx) {
           history.map((r) => [
             date(r.at),
             r.status,
-            r.channel,
+            r.channel, r.actor, r.start ? date(r.start) + " – " + date(r.end) : "—",
             r.inserted,
             r.updated,
             r.rejected,
@@ -335,9 +338,13 @@ export async function datasets(ctx) {
             r.batchId,
           ]),
         )}
+        <button ?disabled=${!imports} @click=${()=>run(()=>{imports-=limit;return draw();})}>Newer imports</button>
+        <button ?disabled=${history.length < limit} @click=${()=>run(()=>{imports+=limit;return draw();})}>Older imports</button>
         ${admin
           ? html`<details>
               <summary>Schema settings</summary>
+              ${dependencies.length ? html`<p>Archived datasets cannot supply a metric. These definitions prevent archiving ·
+                ${dependencies.map(m=>m.name+" v"+m.version).join(", ")}</p>` : ""}
               <form
                 class="row panel"
                 @submit=${submit(ctx, async (d) => {

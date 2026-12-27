@@ -1,3 +1,4 @@
+import { invoke } from "../invoke.mjs";
 import { versionTag } from "../version.mjs";
 import { test, expect } from "@playwright/test";
 import { isolated } from "../../build/isolated.mjs";
@@ -31,7 +32,12 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
       await expect(button("Assign role")).toBeVisible();
       return new URL(page.url()).hash.split("/")[0].slice(1);
     }
-    await create("Engineering", "engineering");
+    await label("Project name").fill("Engineering");
+    await label("Address").fill("engineering");
+    await label("First administrator").selectOption({index:1});
+    await button("Create project").click();
+    await expect(page.getByRole("row",{name:"reader admin"})).toBeVisible();
+    const engineering = new URL(page.url()).hash.split("/")[0].slice(1);
     await page.getByText("Portal admin", { exact: true }).first().click();
     const pid = await create("Online Store", "store");
     await label("Account").selectOption({ index: 1 });
@@ -50,6 +56,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Type").last().selectOption("number");
     await button("Create dataset").click();
     await expect(button("Add row")).toBeVisible();
+    const storeDataset = new URL(page.url()).hash.split("/")[2];
     for (const [hour, n, store] of [
       ["08", "12", "north"],
       ["18", "8", "north"],
@@ -68,8 +75,20 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Metric name").fill("Order volume");
     await label("Stable code").fill("volume");
     await label("Unit").fill("orders");
+    await page.getByText("Test before saving").click();
+    await label("Preview from").fill("2028-02-29");
+    await label("Preview until (exclusive)").fill("2028-03-01");
+    await button("Test calculation").click();
+    await expect(page.locator("output")).toContainText("25 orders");
     await button("Save metric").click();
     await expect(button("Revise")).toBeVisible();
+    await button("New metric").click();
+    await label("Metric name").fill("Largest order count");
+    await label("Stable code").fill("volume_max");
+    await label("Calculation").selectOption("max");
+    await label("Unit").fill("orders");
+    await button("Save metric").click();
+    await expect(button("Revise")).toHaveCount(2);
     await page.getByText("Dashboards", { exact: true }).first().click();
     await label("Dashboard name").fill("Store activity");
     await button("Create dashboard").click();
@@ -87,6 +106,9 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Linked filter").selectOption({ label: "Store" });
     await button("Apply changes").click();
     await expect(page.locator(".kpi")).toContainText("25");
+    await button("Preview as viewer").click();
+    await expect(page.locator(".kpi")).toContainText("25");
+    await button("Back to designer").click();
     tab = "Regions";
     await button("+ Add page").click();
     await button("+ Add widget").click();
@@ -114,6 +136,23 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Store", viewer).fill("north");
     await button("Apply filters", viewer).click();
     await expect(viewer.locator(".kpi")).toContainText("20");
+    const storeBoard = new URL(page.url()).hash.split("/")[2];
+    const range = {from:"2028-02-29",to:"2028-03-01"};
+    const write = async count => invoke(origin,token,"owner","admin","upsert_rows",{
+      projectId:pid,datasetId:storeDataset,batchId:crypto.randomUUID(),schemaVersion:1,
+      rows:[{observedAt:"2028-02-29T18:00:00Z",store:"north",count}],
+    });
+    for (const [count,total] of [[10,27],[8,25]]) {
+      await write(count);
+      await viewer.reload();
+      await expect(viewer.locator(".kpi")).toContainText(String(total));
+      const {items} = await invoke(origin,token,"reader","client","list_dashboards",{projectId:pid});
+      const widgetId = items[0].design.pages[0].sections[0].widgets[0].id;
+      const snapshot = await invoke(origin,token,"reader","client","get_widget_data",{
+        projectId:pid,dashboardId:storeBoard,widgetId,...range,filters:{store:"north"}});
+      expect(snapshot.points[0].value).toBe(total-5);
+      expect(snapshot.unit).toBe("orders");
+    }
     await button("Edit dashboard").click();
     tab = "Private changes";
     await button("Rename page").click();
@@ -121,7 +160,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await expect(page.locator(".status")).toContainText("r4");
     await viewer.reload();
     await expect(button("Overview", viewer)).toBeVisible();
-    for (const width of [390, 768, 1440]) {
+    for (const width of [360, 390, 768, 1440, 1920]) {
       await viewer.setViewportSize({ width, height: 900 });
       await expect(viewer.locator(".kpi")).toContainText("25");
       expect(
@@ -133,10 +172,83 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await viewer.keyboard.press("Tab");
     await button("Toggle theme", viewer).click();
     await expect(viewer.locator("html")).toHaveAttribute("data-theme", "dark");
+    const field = name=>label(name,viewer);
+    const action = name=>button(name,viewer);
+    await viewer.goto(origin + "/#" + engineering + "/overview");
+    await viewer.reload();
+    await viewer.getByText("Datasets", { exact: true }).first().click();
+    await action("New dataset").click();
+    await field("Dataset name").fill("Releases");
+    await field("Code").fill("releases");
+    await field("Label").fill("Team");
+    await field("Field code").fill("team");
+    await field("Usage").selectOption("Row key");
+    await action("Add field").click();
+    await field("Label").last().fill("Count");
+    await field("Field code").last().fill("count");
+    await field("Type").last().selectOption("number");
+    await action("Create dataset").click();
+    await expect(action("Add row")).toBeVisible();
+    const datasetId = new URL(viewer.url()).hash.split("/")[2];
+    await field("Observed at (UTC)").fill("2028-02-29T08:00");
+    await field("Team").fill("east");
+    await field("Count").fill("3");
+    await action("Add row").click();
+    await expect(viewer.getByRole("cell",{name:"east"})).toBeVisible();
+    await invoke(origin,token,"reader","admin","upsert_rows",{
+      projectId:engineering,datasetId,batchId:crypto.randomUUID(),schemaVersion:1,
+      rows:[{observedAt:"2028-02-29T18:00:00Z",team:"west",count:4}],
+    });
+    await viewer.getByText("Metrics",{exact:true}).first().click();
+    for(const [key,aggregation] of [["volume","sum"],["volume_max","max"]]){
+      await action("New metric").click();
+      await field("Metric name").fill("Releases "+aggregation);
+      await field("Stable code").fill(key);
+      await field("Calculation").selectOption(aggregation);
+      await field("Unit").fill("releases");
+      await action("Save metric").click();
+      await expect(viewer.getByRole("cell",{name:key,exact:true})).toBeVisible();
+    }
+    await viewer.getByText("Dashboards",{exact:true}).first().click();
+    await field("Dashboard name").fill("Delivery");
+    await action("Create dashboard").click();
+    let name = "Delivery totals";
+    viewer.on("dialog", dialog=>dialog.accept(dialog.type()==="prompt"?name:undefined));
+    await action("+ Add page").click();
+    await action("Set start page").click();
+    await field("From").fill(range.from);
+    await field("Until (exclusive)").fill(range.to);
+    await action("Apply filters").click();
+    await action("Set default period").click();
+    await action("+ Add widget").press("Enter");
+    await expect(viewer.locator(".kpi")).toContainText("7");
+    name = "Weekly";
+    await action("+ Add page").click();
+    await action("+ Add widget").click();
+    await field("Widget type").selectOption("line");
+    await field("Interval").selectOption("week");
+    await action("Apply changes").click();
+    await expect(viewer.locator(".plot svg")).toBeVisible();
+    await field("Destination").selectOption({index:0});
+    await action("Copy widget").press("Enter");
+    await field("Widget type").selectOption("table");
+    await action("Apply changes").click();
+    await field("Destination").selectOption({index:1});
+    await action("Move widget").press("Enter");
+    await expect(viewer.locator(".widget-body table:visible")).toContainText("7");
+    await action("Publish").click();
+    await expect(viewer.locator(".kpi")).toContainText("7");
+    const releaseUrl = viewer.url();
+    const current = await invoke(origin,token,"reader","client","query_metric",{
+      projectId:engineering,metricKey:"volume",...range});
+    expect(current.points[0].value).toBe(7);
+    expect(current.unit).toBe("releases");
     await restart();
     await login(viewer, "reader");
     await viewer.goto(url);
     await expect(viewer.locator(".kpi")).toContainText("25");
+    await viewer.goto(releaseUrl);
+    await expect(viewer.locator(".kpi")).toContainText("7");
     await viewer.close();
     await editorContext.close();
   });

@@ -79,21 +79,25 @@ public sealed class Boards : IBoards
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token)
+    public Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);
-        s.Demand("admin editor viewer");
-        var board = (await _store.ListAsync(s.Project.Id, true)).SingleOrDefault(b => b.Id == dashboard)
+        s.Demand(preview == null ? "admin editor viewer" : "admin editor");
+        var board = (await _store.ListAsync(s.Project.Id, preview == null)).SingleOrDefault(b => b.Id == dashboard)
             ?? throw new Rejection("not_found");
-        var metrics = await _catalog.ListAsync(s.Project.Id, true);
+        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null);
+        if (preview != null)
+            board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics, _clock.Now);
+        else if (revision.HasValue)
+            Revision.Check(revision.Value, board.Revision);
         if (!s.CanView(board, metrics))
             throw new Rejection("not_found");
         var w = board.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
         var series = await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
-        return series with { Link = s.LinkTo(dashboard) };
+        return series with { Link = preview == null ? s.LinkTo(dashboard) : null };
     }, false, token);
 
     private readonly IWork _work;

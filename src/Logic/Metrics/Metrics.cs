@@ -70,6 +70,17 @@ public sealed class Metrics : IMetrics
     }, false, token);
 
     /// <inheritdoc/>
+    public Task<Series> PreviewAsync(Actor actor, ProjectId project, Calculation input, MetricQuery query, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var scope = await _access.EnterAsync(actor, project, false, false);
+        scope.Demand("admin editor");
+        var schema = await _store.GetAsync(project, input.DatasetId);
+        var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision, input.Dimensions, 1, input.FreshnessHours);
+        return await _catalog.QueryAsync(metric, query, _clock.Now);
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version, MetricQuery query, CancellationToken token)
     => _work.RunAsync(async () =>
     {

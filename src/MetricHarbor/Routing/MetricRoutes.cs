@@ -43,6 +43,8 @@ internal static class MetricRoutes
             var metric = items.FirstOrDefault(x => x.Key.Value == key && (version == null || x.Version == version)) ?? throw new Rejection("not_found");
             return c.Reply(edit ? metric : Published(metric), metric.Version);
         });
+        g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
+            m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request.Query), t));
         g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" + input.Key)).Produces<MetricDefinition>(StatusCodes.Status201Created);
         g.MapPatch("/{key}", async (Guid projectId, string key, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>

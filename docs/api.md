@@ -45,6 +45,10 @@ Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and 
 
 To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
 
+## Preview and publication
+
+Editors can POST a calculation to `/metrics/preview?from=2028-02-29&to=2028-03-01` or a proposed design to `/dashboards/{id}/widgets/{widgetId}/preview` with that range and the draft If-Match header. Neither operation persists a definition. Published widget requests may pass `publication={revision}` to detect a changed layout and reload the page. Search audit history on the server with `/audit?search=publish&cursor=0&limit=25`.
+
 ## Stable clients
 
 Review [OpenAPI](openapi.json) and the [nine tool input schemas](mcp.json). CI compares both to live discovery. Regenerate deliberately with `UPDATE_CONTRACTS=1 node tests/data.mjs` after building. Readers receive the published reporting fields only. Editors see the ingestion schema in the REST catalog. A reader defaults to the newest visible published version, even if a newer draft exists. Pin a version to keep a calculation stable. Viewer dashboards with any inaccessible source are hidden as a whole. Store author and actor identifiers as opaque strings.
