@@ -100,7 +100,16 @@ export async function isolated(run) {
           )
         ).json()
       ).access_token;
-    await run({ origin, issuer, token, restart });
+    const sql = (input) =>
+      execFileSync(
+        "docker",
+        [
+          "exec", "-i", "-e", "PGOPTIONS=-c metricharbor.demo_issuer=" + issuer,
+          container, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
+        ],
+        { input, encoding: "utf8", stdio: "pipe" },
+      ).trim();
+    await run({ origin, issuer, token, restart, sql });
   } finally {
     for (const child of children) if (child.exitCode === null) child.kill();
     if (container) docker("rm", "-fv", container);

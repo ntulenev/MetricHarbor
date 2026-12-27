@@ -10,7 +10,24 @@ Use Docker Compose v2.24.4 or newer with Linux containers. From the repository r
 docker compose up --build -d
 ```
 
-Open [the workspace](http://localhost:5080). Choose **owner** at the local sign-in page. Register the other sample accounts by signing in once per account or run `docker compose --profile sample run --rm seed` to populate both projects through REST. Refresh the page. A second seed skips existing project addresses.
+Open [the workspace](http://localhost:5080) and choose **owner** at sign-in to start empty. To try the populated workspace, choose one of the setup methods below.
+
+### Load the demo with SQL
+
+Run these commands from the repository root after Compose finishes the migrations. They work in PowerShell and POSIX shells.
+
+```sh
+docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
+docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
+```
+
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 005. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+
+Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
+
+### Load the demo through REST
+
+Alternatively, run `docker compose --profile sample run --rm seed` and refresh the page. This route uses the regular API and skips existing project addresses. Both methods set up the same sample roles. Sign in once as **operator** to register the unassigned account.
 
 | Local account | Engineering | Online Store |
 | --- | --- | --- |
@@ -18,6 +35,8 @@ Open [the workspace](http://localhost:5080). Choose **owner** at the local sign-
 | editor | Project administrator | Viewer |
 | reader | Viewer | Viewer |
 | operator | Unassigned | Unassigned |
+
+### Visitor-only demo
 
 For a separate visitor-only installation run
 

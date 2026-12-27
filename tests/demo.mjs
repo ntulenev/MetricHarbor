@@ -4,8 +4,31 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { randomUUID } from "node:crypto";
 import { seed } from "../build/seed.mjs";
-await isolated(async ({ origin, issuer, token, restart }) => {
-  await seed(origin, issuer);
+import { readFileSync } from "node:fs";
+
+const setup = readFileSync("src/Persistence/Demo/setup.sql", "utf8");
+const observations = `
+  select slug, observed_at, row_key, payload, fingerprint
+  from observations join projects using (project_id)
+  join import_batches using (project_id, dataset_id, batch_id)
+  order by slug, observed_at, row_key`;
+let reference;
+await isolated(async (host) => {
+  await seed(host.origin, host.issuer);
+  reference = host.sql(observations);
+  assert.equal(reference.split("\n").length, 84);
+  assert.throws(() => host.sql(setup), /fresh local workspace/);
+  await verify(host);
+});
+
+await isolated(async (host) => {
+  host.sql(setup);
+  assert.equal(host.sql(observations), reference);
+  assert.equal(host.sql("select count(*) from widget_metrics"), "28");
+  await verify(host, () => host.sql(setup));
+});
+
+async function verify({ origin, token, restart }, rerun) {
   const header = async (sub) => ({
     Authorization: "Bearer " + (await token(sub)),
   });
@@ -52,6 +75,7 @@ await isolated(async ({ origin, issuer, token, restart }) => {
   };
   try {
     assert.equal((await correction(list[0].id, 11)).structuredContent.updated, 1);
+    rerun?.();
     assert.equal(await volume(engineering), 20);
     assert.equal(await volume(store), 25);
     assert.equal((await correction(list[1].id, 11)).isError, true);
@@ -63,7 +87,7 @@ await isolated(async ({ origin, issuer, token, restart }) => {
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
   const projects = await response.json();
-  assert.equal((await (await fetch(origin + "/version")).json()).tag, "v0.1.0");
+  assert.equal((await (await fetch(origin + "/version")).json()).tag, "v0.1.1");
   assert.match(await (await fetch(origin + "/")).text(), /app.js/);
   assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
@@ -95,4 +119,4 @@ await isolated(async ({ origin, issuer, token, restart }) => {
     403,
   );
   console.log("Isolated read-only demonstration passed");
-});
+}
