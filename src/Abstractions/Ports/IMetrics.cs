@@ -8,6 +8,29 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IMetrics
 {
     /// <summary>
+    /// Evaluates an unsaved metric using the reporting engine.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified editor.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="input">
+    /// Candidate definition.
+    /// </param>
+    /// <param name="query">
+    /// Reporting period.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Result without a published link.
+    /// </returns>
+    Task<Series> PreviewAsync(Actor actor, ProjectId project, Calculation input, MetricQuery query, CancellationToken token);
+
+    /// <summary>
     /// Lists definitions under current access.
     /// </summary>
     /// <param name="actor">

@@ -47,11 +47,11 @@ export async function start(doc, request) {
   let csrf = "",
     controller = new AbortController();
   /** @type {Api} */
-  async function api(path, method = "GET", body, revision) {
+  async function api(path, method = "GET", body, revision, requestSignal) {
     const response = await request((publicView ? "/public/v1" : "/api/v1") + path, {
       credentials: publicView ? "omit" : "same-origin",
       method,
-      signal: controller.signal,
+      signal: requestSignal ? AbortSignal.any([controller.signal,requestSignal]) : controller.signal,
       body: body === undefined ? undefined : JSON.stringify(body),
       headers: {
         "content-type": "application/json",
@@ -476,33 +476,26 @@ export async function start(doc, request) {
         return;
       }
       if (page === "audit" && role === "admin") {
-        const entries = await all(ctx.api, "/audit");
-        const filter = () => {
-          const q =
-            /** @type {HTMLInputElement} */ (doc.getElementById("log"))
-              ?.value || "";
-          ctx.show(
-            html`${heading("Audit log")}<input
-                id="log"
-                aria-label="Search audit log"
-                placeholder="Search actions, IDs, dates or results"
-                @input=${filter}
-              />${table(
-                ["Time", "Actor", "Channel", "Action", "Object", "Result"],
-                entries
-                  .filter((e) => JSON.stringify(e).includes(q))
-                  .map((e) => [
-                    date(e.at),
-                    e.actor,
-                    e.channel,
-                    e.action,
-                    e.resource,
-                    e.result,
-                  ]),
-              )}`,
-          );
-        };
-        filter();
+        let cursor = 0, ticket = 0, query = "";
+      const size = 25;
+      async function log() {
+        const generation = ++ticket;
+        /** @type {Item[]} */
+        const entries = await ctx.api("/audit?" + new URLSearchParams({
+          cursor:String(cursor), limit:String(size), search:query,
+        }));
+        if (generation !== ticket) return;
+        ctx.show(html`${heading("Audit log")}
+          <form class="row" @submit=${submit(ctx, async d=>{query=d.q;cursor=0;await log();})}>
+            <input id="log" name="q" aria-label="Search audit log" placeholder="Search actions, IDs, dates or results">
+            <button>Search</button>
+          </form>
+          ${table(["Time", "Actor", "Channel", "Action", "Object", "Result"],
+            entries.map(e=>[date(e.at), e.actor, e.channel, e.action, e.resource, e.result]))}
+          <button ?disabled=${!cursor} @click=${()=>ctx.run(()=>{cursor-=size;return log();})}>Previous</button>
+          <button ?disabled=${entries.length<size} @click=${()=>ctx.run(()=>{cursor+=size;return log();})}>Next</button>`);
+      }
+      await log();
         return;
       }
       if (page === "datasets" && edit) return await datasets(ctx);

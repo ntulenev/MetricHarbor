@@ -36,7 +36,7 @@ export function icons() {
   });
 }
 /** @typedef {Record<string,any>} Item */
-/** @typedef {(path:string,method?:string,body?:unknown,revision?:number)=>Promise<any>} Api */
+/** @typedef {(path:string,method?:string,body?:unknown,revision?:number,signal?:AbortSignal)=>Promise<any>} Api */
 /** @typedef {{api:Api, project:Item, me:Item, page:string, id:string, sub:string, signal:AbortSignal, go:(path:string)=>void, refresh:()=>void, show:(body:any)=>void, run:(fn:()=>Promise<void>)=>void, error:(e:any)=>void}} Context */
 /** @param {string} name */
 export const icon = (name) => html`<i data-lucide=${name}></i>`;
@@ -102,7 +102,7 @@ export const submit = (ctx, fn) => (/** @type {SubmitEvent} */ e) => {
   ctx.run(() =>
     fn(
       /** @type {Record<string,string>} */ (
-        Object.fromEntries(new FormData(f))
+        Object.fromEntries(new FormData(f,e.submitter))
       ),
       f,
     ),

@@ -1,3 +1,4 @@
+import { format } from "./series.js";
 import { html, field, select, submit, table, heading, all } from "./ui.js";
 /** @import {Context,Item} from './ui.js' */
 /** @param {Context} ctx */
@@ -43,7 +44,15 @@ export async function metrics(ctx) {
                     d.aggregation === "countRows" ? null : d.valueField,
                   freshnessHours: d.freshness ? Number(d.freshness) : null,
                 };
-                const m = await api(
+                  if (d.intent === "preview") {
+                    const range = new URLSearchParams({from:d.from,to:d.to});
+                    const result = await api("/metrics/preview?" + range,"POST",data);
+                    f.querySelector("output")?.replaceChildren(
+                      (result.points.length ? format(result.points[0].value,result.precision) : "No observations")
+                      + " " + result.unit + " · " + result.timeZone);
+                    return;
+                  }
+                  const m = await api(
                   "/metrics" + (old ? "/" + old.key : ""),
                   old ? "PATCH" : "POST",
                   data,
@@ -130,7 +139,15 @@ export async function metrics(ctx) {
                     /></label>`,
                 )} <button class="primary">Save metric</button>
               </div>
-            </form>`
+                  <details><summary>Test before saving</summary>
+                    <div class="row">
+                      ${field("Preview from","from",new Date(Date.now()-29*86400000).toISOString().slice(0,10),"date")}
+                      ${field("Preview until (exclusive)","to",new Date(Date.now()+86400000).toISOString().slice(0,10),"date")}
+                      <button name="intent" value="preview">Test calculation</button>
+                      <output aria-live="polite"></output>
+                    </div>
+                  </details>
+                </form>`
           : html`<p>Create an active dataset first.</p>`
         : ""}
       ${table(
@@ -167,7 +184,7 @@ export async function metrics(ctx) {
                   "/values?" +
                   new URLSearchParams({ ...d, version: preview?.version }),
               );
-              if (preview) {
+              if (preview && preview.key === data.metricKey && preview.version === data.version) {
                 preview.result = data;
                 draw();
               }
@@ -187,7 +204,7 @@ export async function metrics(ctx) {
             )}<button>Calculate</button>
             <output
               >${preview.result
-                ? (preview.result.points[0]?.value ?? "No value") +
+                ? (preview.result.points.length ? format(preview.result.points[0].value,preview.result.precision) : "No observations") +
                   " " +
                   preview.unit
                 : ""}</output

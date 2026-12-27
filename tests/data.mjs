@@ -218,6 +218,10 @@ await isolated(async ({ origin, token, restart, sql }) => {
       },
     ],
   };
+  const preview = path + "/widgets/" + widget.id + "/preview?from=2028-02-29&to=2028-03-01";
+  assert.equal((await api(preview,design,200,"POST",1)).points[0].value,27);
+  await api(preview,design,412,"POST",2);
+  assert.equal((await api(path+"/draft")).revision,1);
   await api(path + "/publish", {}, 422, "POST", 1);
   await api(path + "/draft", design, 200, "PUT", 1);
   await api(path + "/publish", {}, 200, "POST", 2);
@@ -234,6 +238,7 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal((await api(path)).design.name, "Performance");
   const widgetPath =
     path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
+  await api(widgetPath + "&publication=1",undefined,412);
   assert.equal((await api(widgetPath)).points[0].value, 27);
   assert.equal(
     (await api(widgetPath + "&filter.store=north")).points[0].value,

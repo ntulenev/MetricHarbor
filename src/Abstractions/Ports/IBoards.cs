@@ -77,8 +77,14 @@ public interface IBoards
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="revision">
+    /// Optional publication or expected draft revision.
+    /// </param>
+    /// <param name="preview">
+    /// Proposed design for an authorized editor.
+    /// </param>
     /// <returns>
     /// Filtered series.
     /// </returns>
-    Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token);
+    Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null);
 }

@@ -130,11 +130,26 @@ export async function boards(ctx) {
     dirty = true;
     draw();
   }
+  let busy = false;
+  if (draft) window.addEventListener("beforeunload", e=>{
+    if (dirty || busy) e.preventDefault();
+  },{signal});
+  /** @param {()=>Promise<void>} operation */
+  async function write(operation) {
+    if (busy) return;
+    busy = true;
+    const content = document.getElementById("content");
+    if (content) content.inert = true;
+    try { await operation(); }
+    finally { busy = false; if (content) content.inert = false; }
+  }
   async function save() {
+    const sent = JSON.stringify(design);
     const result = await api(path + "/draft", "PUT", design, revision);
     revision = result.revision;
-    dirty = false;
+    dirty = sent !== JSON.stringify(design);
     draw();
+    if (dirty) throw Error('There are newer edits. Save again before publishing.');
   }
   async function publish() {
     if (dirty) await save();
@@ -447,8 +462,9 @@ export async function boards(ctx) {
                 : "Published · " + date(board.publishedAt)}</small
             >
             ${editing
-              ? html`<div class="row board-actions"><button @click=${download}>Save local copy</button
-                  ><button @click=${() => run(save)}>Save draft</button>
+              ? html`<div class="row board-actions"><button @click=${()=>{ if(!dirty || confirm("Discard unsaved edits and reload?")) ctx.refresh(); }}>Reload draft</button>
+          <button @click=${download}>Save local copy</button
+                  ><button @click=${() => run(() => write(save))}>Save draft</button>
                   <button
                     @click=${() => {
                       preview = true;
@@ -456,7 +472,7 @@ export async function boards(ctx) {
                     }}
                   >
                     Preview as viewer</button
-                  ><button class="primary" @click=${() => run(publish)}>
+                  ><button class="primary" @click=${() => run(() => write(publish))}>
                     Publish
                   </button></div>`
               : draft
@@ -675,8 +691,9 @@ export async function boards(ctx) {
         const body = /** @type {HTMLElement} */ (
           item.querySelector(".widget-body")
         );
+        const requestSignal = view.signal;
         queueMicrotask(() =>
-          fill(body, w, metric(w), ctx, period, draft, view.signal),
+          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal),
         );
       }
       if (!stacked) {

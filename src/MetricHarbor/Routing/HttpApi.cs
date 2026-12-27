@@ -207,7 +207,11 @@ internal static class HttpApi
             var p = await d.MembersAsync(c.Caller(), new(projectId), t);
             return c.Reply(c.Page(p.Members), p.Revision);
         });
-        g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.AuditAsync(c.Caller(), new(projectId), t)));
+        g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var (cursor,limit) = c.Window();
+            return await d.AuditAsync(c.Caller(), new(projectId), t, cursor,limit,c.Request.Query["search"].ToString());
+        });
         g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
             c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null, c.Expected(), t), c.Expected() + 1));
         foreach (var archived in new[] { true, false })

@@ -23,8 +23,8 @@ export function widgetColor(widget) {
     .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
 }
 
-/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {boolean} draft @param {AbortSignal} signal */
-export async function fill(target, w, m, ctx, period, draft, signal) {
+/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal */
+export async function fill(target, w, m, ctx, period, draft, revision, signal) {
   try {
     render(html`<p>Loading…</p>`, target);
     const filters = Object.entries(period).filter(
@@ -42,18 +42,10 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
       m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
     for (const [k, v] of filters)
       if (k === "filter." + key(w.filterField)) params.set(k, v);
-    if (draft && w.localField) {
-      const k = "filter." + key(w.localField);
-      if (params.has(k) && params.get(k) !== w.localValue) {
-        render(html`<p>No matching data</p>`, target);
-        return;
-      }
-      params.set(k, w.localValue);
-    }
-    const path = draft
-      ? "/metrics/" + m.key + "/values"
-      : "/dashboards/" + ctx.id + "/widgets/" + w.id + "/data";
-    const data = await ctx.api(path + "?" + params);
+    if (!draft) params.set("publication", String(revision));
+    const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
+    const data = await ctx.api(path + "?" + params, draft ? "POST" : "GET",
+      draft || undefined, draft ? revision : undefined, signal);
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
@@ -204,7 +196,7 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
     if (!signal.aborted)
       render(
         html`<p>
-          ${e instanceof Error ? e.message : "Unable to load this widget"}
+          ${e instanceof Error && e.message === "stale revision" ? html`Publication changed. <button @click=${ctx.refresh}>Reload dashboard</button>` : e instanceof Error ? e.message : "Unable to load this widget"}
         </p>`,
         target,
       );

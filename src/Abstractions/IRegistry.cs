@@ -125,8 +125,17 @@ public interface IRegistry
     /// <param name="project">
     /// Project being accessed.
     /// </param>
+    /// <param name="cursor">
+    /// Zero-based offset.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum result size.
+    /// </param>
+    /// <param name="search">
+    /// Literal text to find in the audit record.
+    /// </param>
     /// <returns>
     /// Audit records.
     /// </returns>
-    Task<AuditEntry[]> HistoryAsync(ProjectId project);
+    Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "");
 }

@@ -223,8 +223,17 @@ public interface IDirectoryService
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="cursor">
+    /// Zero-based offset.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum result size.
+    /// </param>
+    /// <param name="search">
+    /// Literal text to find in the audit record.
+    /// </param>
     /// <returns>
     /// Safe operation details.
     /// </returns>
-    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token);
+    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "");
 }

@@ -151,11 +151,11 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token)
+    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "")
     => _work.RunAsync(async () =>
     {
         (await _access.EnterAsync(actor, project, false, false)).Demand("admin");
-        return await _registry.HistoryAsync(project);
+        return await _registry.HistoryAsync(project,cursor,limit,search);
     }, false, token);
     private async Task ActiveAsync(UserId user)
     {
