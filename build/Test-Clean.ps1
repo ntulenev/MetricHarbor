@@ -85,6 +85,38 @@ try {
     foreach ($path in 'src/App/App.csproj', 'build/bin/tool', 'artifacts/publish/app.dll', '../external/bin/keep') {
         Assert-FixturePath $path $true
     }
+    # Exercise Git's actual hook dispatch in the fixture, including an idempotent install.
+    $install = Join-Path $checkout 'build/Install-MergeCleanup.ps1'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-MergeCleanup.ps1') -Destination $install
+    git -C $checkout config user.name "Example builder"
+    git -C $checkout config user.email "builder@example.invalid"
+    git -C $checkout add -- src/App.slnx src/App/App.csproj tests/Suite/Suite.csproj Tools.slnx build/*.ps1
+    git -C $checkout commit --quiet -m "Initial fixture"
+    if ($LASTEXITCODE) { throw 'Could not commit fixture.' }
+    $base = git -C $checkout branch --show-current
+    git -C $checkout switch --quiet -c feature/fixture
+    git -C $checkout commit --quiet --allow-empty -m "Fixture branch"
+    git -C $checkout switch --quiet $base
+    if ($LASTEXITCODE) { throw 'Could not switch fixture branch.' }
+    & $install | Out-Null
+    & $install | Out-Null
+    New-FixtureFile 'src/App/bin/TestRuns/gallery/temporary.png'
+    New-FixtureFile 'tests/Suite/obj/cache'
+    git -C $checkout merge --no-ff --quiet feature/fixture -m "Merge fixture"
+    if ($LASTEXITCODE) { throw 'Could not merge fixture.' }
+    Assert-FixturePath 'src/App/bin' $false
+    Assert-FixturePath 'tests/Suite/obj' $false
+    Assert-FixturePath 'artifacts/publish/app.dll' $true
+    New-FixtureFile '.git/hooks/post-merge' 'existing hook'
+    try {
+        & $install | Out-Null
+        throw 'Expected existing hook refusal.'
+    } catch {
+        if ($_.Exception.Message -notmatch 'needs to be preserved') { throw }
+    }
+    if ([IO.File]::ReadAllText((Join-Path $checkout '.git/hooks/post-merge')) -cne 'existing hook') {
+        throw 'The install modified another hook.'
+    }
     Write-Output 'Cleanup checks passed.'
 } finally {
     $folder = Get-Item -LiteralPath $sandbox -Force

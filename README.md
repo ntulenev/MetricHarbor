@@ -287,4 +287,6 @@ To refresh the gallery, follow the [build and browser setup](docs/implementation
 
 ## Local disk
 
+`./build/Install-MergeCleanup.ps1` enables the post-merge hook for this checkout. Stop local builds before merging. The hook removes project outputs including temporary test runs, galleries and synthetic capacity dumps under `bin/TestRuns`. Save evidence outside those directories first. For another checkout, a custom hook or a manually resolved merge, run `./build/Clean.ps1 -Apply` after merging. See [cleanup and verification](docs/implementation.md#after-each-merge).
+
 Run `./build/Clean.ps1` for a size preview or `./build/Clean.ps1 -Apply -WhatIf` to inspect removals. Stop builds, tests and local hosts before using `./build/Clean.ps1 -Apply`. Only direct bin and obj under solution projects are eligible. This includes local publish outputs there, so store archives elsewhere. The script refuses links, nested repositories and tracked outputs. It leaves node_modules, caches and Docker volumes alone. Run `dotnet restore src/MetricHarbor.slnx` afterwards. `./build/Test-Clean.ps1` exercises removal in a temporary Git repository.
