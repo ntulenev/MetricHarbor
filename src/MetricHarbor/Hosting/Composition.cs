@@ -148,7 +148,7 @@ internal static class Composition
         });
         app.MapOpenApi();
         var api = app.MapGroup("/api/v1");
-        HttpApi.Projects(api);
+        HttpApi.Projects(api, config.AllowPublicViewing && !config.Demo);
         static bool ValidOrigin(string origin, bool local)
         {
             return Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&

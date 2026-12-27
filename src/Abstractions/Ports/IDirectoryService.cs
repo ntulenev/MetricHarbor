@@ -145,6 +145,33 @@ public interface IDirectoryService
     Task<string> PublicNameAsync(ProjectId project, CancellationToken token);
 
     /// <summary>
+    /// Hands an existing administrator assignment to an active replacement.
+    /// </summary>
+    /// <param name="actor">
+    /// Portal operator.
+    /// </param>
+    /// <param name="project">
+    /// Project being transferred.
+    /// </param>
+    /// <param name="outgoing">
+    /// Departing administrator.
+    /// </param>
+    /// <param name="replacement">
+    /// Account accepting responsibility.
+    /// </param>
+    /// <param name="expected">
+    /// Last observed project revision.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// New revision of the project.
+    /// </returns>
+    Task<long> HandoverAsync(Actor actor, ProjectId project, UserId outgoing, UserId replacement,
+        long expected, CancellationToken token);
+
+    /// <summary>
     /// Changes anonymous access to published dashboards and metrics.
     /// </summary>
     /// <param name="actor">

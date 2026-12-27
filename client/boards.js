@@ -151,7 +151,9 @@ export async function boards(ctx) {
     const names = (list) => list.map((p) => p.name).join(", ") || "None";
     if (
       confirm(
-        "Publish to project members?\nAdded — " +
+        (project.anonymousViewer
+          ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
+          : "Publish to project members?") + "\nAdded — " +
           names(added) +
           "\nChanged — " +
           names(modified) +
@@ -159,7 +161,7 @@ export async function boards(ctx) {
           names(removed),
       )
     ) {
-      await api(path + "/publish", "POST", undefined, revision);
+      await api(path + "/publish?audienceRevision=" + project.revision, "POST", undefined, revision);
       go("overview/" + id);
     }
   }
@@ -434,7 +436,8 @@ export async function boards(ctx) {
     show(
       html`${heading(
           design.name,
-          html`<small class="status"
+          html`${draft && project.anonymousViewer ? html`<strong class="public-badge">Public on publication</strong>` : ""}
+            <small class="status"
               >${draft
                 ? preview
                   ? "Viewer preview"

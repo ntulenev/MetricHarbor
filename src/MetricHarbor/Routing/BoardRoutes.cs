@@ -32,8 +32,8 @@ internal static class BoardRoutes
             });
         g.MapPut("/{id:guid}/draft", async (Guid projectId, Guid id, Design input, HttpContext c, IBoards b, CancellationToken t) =>
             c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), input, c.Expected(), t), c.Expected() + 1));
-        g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, HttpContext c, IBoards b, CancellationToken t) =>
-            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t), c.Expected() + 1));
+        g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, long? audienceRevision, HttpContext c, IBoards b, CancellationToken t) =>
+            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t, audienceRevision), c.Expected() + 1));
         g.MapGet("/{id:guid}/widgets/{widgetId:guid}/data", (Guid projectId, Guid id, Guid widgetId, HttpContext c, IBoards b, CancellationToken t) =>
             b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId), MetricRoutes.Query(c.Request.Query), t));
     }

@@ -163,11 +163,15 @@ internal static class HttpApi
     /// <param name="api">
     /// Authenticated versioned API.
     /// </param>
-    internal static void Projects(RouteGroupBuilder api)
+    /// <param name="sharingAllowed">
+    /// Whether this installation supports public projects.
+    /// </param>
+    internal static void Projects(RouteGroupBuilder api, bool sharingAllowed)
     {
         api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf, CancellationToken t) =>
             new
             {
+                sharingAllowed,
                 account = await d.MeAsync(c.Caller(), t),
                 demo = c.Caller().Channel == "demo",
                 csrf = csrf.GetAndStoreTokens(c).RequestToken
@@ -200,12 +204,19 @@ internal static class HttpApi
         foreach (var archived in new[] { true, false })
             g.MapPost(archived ? "/archive" : "/restore", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
                 c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, null, archived, c.Expected(), t), c.Expected() + 1));
+        g.MapPost("/administrators/{outgoing:guid}/transfer/{replacement:guid}",
+            async (Guid projectId, Guid outgoing, Guid replacement, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            {
+                var revision = await d.HandoverAsync(c.Caller(), new(projectId), new(outgoing), new(replacement), c.Expected(), t);
+                return c.Reply(new { revision }, revision);
+            });
         g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var updated = await d.SetAnonymousViewerAsync(c.Caller(), new(projectId), input.Enabled, c.Expected(), t);
             return c.Reply(new
             {
                 updated.AnonymousViewer,
+                updated.PublicAddress,
                 updated.Revision
             }, updated.Revision);
         });

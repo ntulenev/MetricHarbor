@@ -46,19 +46,21 @@ public sealed class Boards : IBoards
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
-        var boards = await _store.ListAsync(project, !draft);
+        var boards = await _store.ListAsync(s.Project.Id, !draft);
         if (s.Allowed == null)
             return boards;
-        var metrics = await _catalog.ListAsync(project, true);
-        return boards.Where(b => b.Widgets.All(w => metrics.Any(m => m.Id == w.MetricId && m.Version == w.MetricVersion && s.Allowed.Value.Contains(m.Schema.Id)))).ToArray();
+        var metrics = await _catalog.ListAsync(s.Project.Id, true);
+        return boards.Where(b => s.CanView(b, metrics)).ToArray();
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token)
+    public Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token, long? audience = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
         s.Demand("admin editor");
+        if (input == null && (s.Project.AnonymousViewer || audience.HasValue))
+            Revision.Check(audience ?? throw new Rejection("missing_revision"), s.Project.Revision);
         Dashboard board;
         if (id == null)
         {
@@ -82,10 +84,16 @@ public sealed class Boards : IBoards
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand("admin editor viewer");
-        var w = (await _store.ListAsync(project, true)).SingleOrDefault(b => b.Id == dashboard)?.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
-        var m = (await _catalog.ListAsync(project, true)).Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
+        var board = (await _store.ListAsync(s.Project.Id, true)).SingleOrDefault(b => b.Id == dashboard)
+            ?? throw new Rejection("not_found");
+        var metrics = await _catalog.ListAsync(s.Project.Id, true);
+        if (!s.CanView(board, metrics))
+            throw new Rejection("not_found");
+        var w = board.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
+        var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
-        return await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
+        var series = await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
+        return series with { Link = s.LinkTo(dashboard) };
     }, false, token);
 
     private readonly IWork _work;

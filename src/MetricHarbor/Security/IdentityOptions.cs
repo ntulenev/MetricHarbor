@@ -37,4 +37,8 @@ internal sealed class IdentityOptions
     {
         get; init;
     }
+    /// <summary>
+    /// Installation policy allowing administrators to share published projects.
+    /// </summary>
+    public bool AllowPublicViewing { get; init; } = true;
 }

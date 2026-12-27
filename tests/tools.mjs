@@ -109,7 +109,27 @@ export async function checkTools({
       ).structuredContent.status,
       "accepted",
     );
+    const second = await api(p + "/datasets", {
+      key:"shipments", name:"Shipments", timeZone:"UTC", grain:"instant",
+      fields:[{key:"count",name:"Count",type:"number",required:true,keyPart:false}],
+    },201);
+    const count = await api(p + "/metrics", {key:"shipments",name:"Shipments",description:"",
+      owner:"owner",unit:"boxes",datasetId:second.id,aggregation:"sum",valueField:"count",precision:0,dimensions:[]},201);
+    const mixed = await api(p + "/dashboards",{name:"Mixed"},201);
+    const mixedPath = p + "/dashboards/" + mixed.id;
+    const widgets = [widget, {...widget,id:randomUUID(),metricId:count.id,filterField:null,layout:{...widget.layout,x:6}}];
+    await api(mixedPath + "/draft",{name:"Mixed",pages:[{name:"Overview",id:randomUUID(),
+      sections:[{id:randomUUID(),name:"Values",widgets}]}]},200,"PUT",1);
+    await api(mixedPath + "/publish",{},200,"POST",2);
+    assert.deepEqual((await call(reader,"list_dashboards",{})).structuredContent.items.map(b=>b.id),[board.id]);
+    assert.equal((await call(reader,"get_widget_data",{dashboardId:mixed.id,widgetId:widget.id,
+      from:q.from,to:q.to})).isError,true);
+    const headers = {authorization:"Bearer " + await token("analyst")};
+    const direct = origin + "/api/v1" + mixedPath;
+    assert.equal((await fetch(direct,{headers})).status,404);
+    assert.equal((await fetch(direct + "/widgets/" + widget.id + "/data?from=" + q.from + "&to=" + q.to,{headers})).status,404);
     const data = await read(q);
+    assert.ok(data.link.endsWith("/" + board.id));
     assert.equal(data.unit, "orders");
     assert.equal(data.version, 1);
     assert.equal(data.points[0].value, 20);

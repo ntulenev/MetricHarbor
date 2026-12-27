@@ -21,11 +21,15 @@ public sealed class DirectoryService : IDirectoryService
     /// <param name="access">
     /// Access dependency.
     /// </param>
-    public DirectoryService(IRegistry registry, IWork work, IAccess access)
+    /// <param name="bootstrap">
+    /// Installation sharing policy.
+    /// </param>
+    public DirectoryService(IRegistry registry, IWork work, IAccess access, IBootstrap bootstrap)
     {
         _registry = registry;
         _work = work;
         _access = access;
+        _bootstrap = bootstrap;
     }
 
     /// <inheritdoc/>
@@ -62,9 +66,7 @@ public sealed class DirectoryService : IDirectoryService
                 continue;
             if (blocked && state.Role(user) == "admin")
             {
-                if (state.Archived)
-                    throw new Rejection("archived");
-                await _registry.SaveAsync(state.Assign(user, null, state.Revision));
+                await _registry.SaveAsync(state.SuspendAdministrator(user));
             }
             await _registry.AuditAsync(p.Id, admin.Id.ToString(), blocked ? "block" : "unblock", user.ToString(), "ok", actor.Channel);
         }
@@ -92,8 +94,8 @@ public sealed class DirectoryService : IDirectoryService
     public Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name, bool? archived, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        var s = await _access.EnterAsync(actor, project, true, true);
-        s.Demand(user == null ? "portal" : "admin portal");
+        var s = await _access.EnterAsync(actor, project, true, user == null);
+        s.Demand(user == null ? "portal" : "admin");
         if (user != null && role != null)
             await ActiveAsync(user);
         var p = s.Project;
@@ -104,6 +106,23 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
+    public Task<long> HandoverAsync(Actor actor, ProjectId project, UserId outgoing, UserId replacement,
+        long expected, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var account = await PortalAsync(actor);
+        if (account.Id == replacement)
+            throw new Rejection("forbidden");
+        await ActiveAsync(replacement);
+        var state = await _registry.LoadAsync(project, true);
+        var next = state.Handover(outgoing, replacement, expected);
+        await _registry.SaveAsync(next);
+        await _registry.AuditAsync(project, account.Id.ToString(), "admin.transfer",
+            $"{outgoing} to {replacement}", "ok", actor.Channel);
+        return next.Revision;
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<string> PublicNameAsync(ProjectId project, CancellationToken token)
     => _work.RunAsync(async () => (await _access.EnterAsync(Actor.Visitor, project, false, false)).Project.Name, false, token);
 
@@ -111,8 +130,10 @@ public sealed class DirectoryService : IDirectoryService
     public Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        var scope = await _access.EnterAsync(actor, project, true, true);
-        scope.Demand("admin portal");
+        if (enabled && !_bootstrap.SharingAllowed)
+            throw new Rejection("forbidden");
+        var scope = await _access.EnterAsync(actor, project, true, !enabled);
+        scope.Demand(enabled ? "admin" : "admin portal");
         var updated = scope.Project.SetAnonymousViewer(enabled, expected);
         await _registry.SaveAsync(updated);
         await _registry.AuditAsync(project, scope.Actor, enabled ? "viewer.enable" : "viewer.disable",
@@ -148,6 +169,6 @@ public sealed class DirectoryService : IDirectoryService
     }
     private readonly IRegistry _registry;
     private readonly IWork _work;
+    private readonly IBootstrap _bootstrap;
     private readonly IAccess _access;
 }
-

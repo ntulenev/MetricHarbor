@@ -39,7 +39,7 @@ await isolated(async ({ origin, token }) => {
     200,
   );
   const responses = await Promise.all(
-    [a, b].map((u) => api("owner", path + u.id, "DELETE", null, 2)),
+    [a, b].map((u) => api(u === a ? "owner" : "operator", path + u.id, "DELETE", null, 2)),
   );
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 412]);
   assert.equal(
@@ -47,21 +47,18 @@ await isolated(async ({ origin, token }) => {
     1,
   );
   assert.equal((await api("reader", path.slice(0, -1))).status, 404);
-  assert.equal(
-    (
-      await api(
-        "owner",
-        "/projects/" + two.id + "/members/" + a.id,
-        "PUT",
-        { role: "viewer" },
-        1,
-      )
-    ).status,
-    200,
-  );
-  assert.equal(
-    (await (await api("owner", "/projects/" + two.id)).json()).role,
-    "viewer",
-  );
+  const store = "/projects/" + two.id;
+  const assignment = store + "/members/" + a.id;
+  assert.equal((await api("owner", assignment, "PUT", {role:"viewer"}, 1)).status,404);
+  assert.equal((await api("owner", store + "/anonymous-viewer","PUT",{enabled:true},1)).status,404);
+  const transfer = store + "/administrators/" + b.id + "/transfer/";
+  assert.equal((await api("owner", transfer + a.id, "POST", null, 1)).status,403);
+  assert.equal((await api("owner", transfer + c.id, "POST", null, 1)).status,200);
+  assert.equal((await api("operator", store + "/dashboards")).status,404);
+  assert.equal((await api("reader", assignment, "PUT", {role:"viewer"}, 2)).status,200);
+  assert.equal((await (await api("owner", store)).json()).role,"viewer");
+  assert.equal((await api("owner", assignment, "PUT", {role:"admin"}, 3)).status,403);
+  assert.equal((await api("owner", "/users/" + c.id, "PATCH", {blocked:true},1)).status,409);
+  assert.equal((await api("reader", store + "/dashboards")).status,200);
   console.log("Directory and concurrent membership checks passed");
 });

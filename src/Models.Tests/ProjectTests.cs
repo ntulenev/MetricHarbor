@@ -5,6 +5,22 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ProjectTests
 {
     [Fact]
+    public void TransferAndSuspensionPreserveOneActiveAdministrator()
+    {
+        var a = new UserId(Guid.NewGuid());
+        var b = new UserId(Guid.NewGuid());
+        var state = Project.Create(new ProjectSlug("sample"), "Sample", a);
+        Assert.Throws<Rejection>(() => state.Handover(a, a, 1));
+        var transferred = state.Handover(a, b, 1);
+        Assert.Null(transferred.Role(a));
+        Assert.Equal("admin", transferred.Role(b));
+        var archive = transferred.Assign(a, "admin", 2).Configure("Sample", true, 3);
+        var suspended = archive.SuspendAdministrator(b);
+        Assert.True(suspended.Archived);
+        Assert.Throws<Rejection>(() => suspended.SuspendAdministrator(a));
+    }
+
+    [Fact]
     public void SharingRequiresAnActiveProjectAndEndsOnArchive()
     {
         var project = Project.Create(new ProjectSlug("example"), "Example", new UserId(Guid.NewGuid()));
