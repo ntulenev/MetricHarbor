@@ -318,7 +318,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Account"
+                    "$ref": "#/components/schemas/AnonymousTypeOfUserIdAndstring"
                   }
                 }
               }
@@ -2314,6 +2314,24 @@
           }
         }
       },
+      "AnonymousTypeOfUserIdAndstring": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AuditEntry": {
         "required": [
           "at",
@@ -3175,6 +3193,13 @@
             ],
             "description": "Unrounded result.",
             "format": "double"
+          },
+          "exactValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Decimal text before conversion to a client floating point format."
           }
         },
         "description": "One aggregate bucket."
@@ -3646,6 +3671,39 @@
               "string"
             ],
             "description": "Published view address."
+          },
+          "emptyIntersection": {
+            "type": "boolean",
+            "description": "Indicates that the requested and local filters are mutually exclusive.",
+            "default": false
+          },
+          "pageFilters": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The page selection actually linked to this widget."
+          },
+          "localFilters": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Independent fixed restrictions from the widget definition."
+          },
+          "lastChangedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Most recent dataset mutation, including manual corrections.",
+            "format": "date-time"
           }
         },
         "description": "Shared result for browser, REST and tools."

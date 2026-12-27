@@ -16,3 +16,8 @@ test("leap day and zero stay distinct from gaps", () => {
   assert.equal(format(0, 2), "0.00");
   assert.equal(format(null, 2), "No value");
 });
+
+test("decimal display does not pass exact text through binary floating point", () => {
+  assert.equal(format("9999999999999991", 0), "9,999,999,999,999,991");
+  assert.equal(format("-9999999999999991.125", 2), "-9,999,999,999,999,991.13");
+});

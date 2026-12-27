@@ -1,3 +1,4 @@
+import { correctionChecks } from "./corrections.mjs";
 import { importChecks } from "./ingestion.mjs";
 import { checkTools } from "./tools.mjs";
 import assert from "node:assert/strict";
@@ -280,5 +281,6 @@ await isolated(async ({ origin, token, restart, sql }) => {
     rows,
   });
   await importChecks({ api, sql, origin, bearer, p, metric });
+  await correctionChecks({api, origin, project, token, sql});
   console.log("Replay, rollback, correction, CRUD and restart passed");
 });

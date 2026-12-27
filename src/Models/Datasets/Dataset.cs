@@ -161,7 +161,7 @@ public sealed class Dataset
     /// New dataset.
     /// </returns>
     public static Dataset Define(ProjectId project, DatasetKey key, string name, string zone, string grain, ImmutableArray<Field> fields) =>
-        new(project, new(Guid.NewGuid()), key, name, zone, grain, fields, 1, 1, false);
+        new(project, new(Guid.NewGuid()), key, name, zone, grain, [.. fields.Select(f => f.Normalize())], 1, 1, false);
     /// <summary>
     /// Extends an existing schema with one optional field.
     /// </summary>
@@ -179,7 +179,7 @@ public sealed class Dataset
         Models.Revision.Check(expected, Revision);
         if (Archived || field.Required || field.KeyPart)
             throw new Rejection("schema_conflict");
-        return new(ProjectId, Id, Key, Name, TimeZone, Grain, Fields.Add(field), Version + 1, Revision + 1, false);
+        return new(ProjectId, Id, Key, Name, TimeZone, Grain, Fields.Add(field.Normalize()), Version + 1, Revision + 1, false);
     }
     /// <summary>
     /// Changes the label or retires this dataset.

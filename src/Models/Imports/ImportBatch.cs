@@ -28,14 +28,65 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
     /// <returns>
     /// Stable content fingerprint.
     /// </returns>
-    public string Fingerprint()
+    public string Fingerprint() => Fingerprint(true);
+
+    /// <summary>
+    /// Accepts the original spelling of a delivery recorded before UTC normalization.
+    /// </summary>
+    /// <param name="stored">
+    /// Fingerprint on the original receipt.
+    /// </param>
+    /// <param name="current">
+    /// Normalized fingerprint of this request.
+    /// </param>
+    /// <returns>
+    /// Whether this submission reproduces the stored delivery.
+    /// </returns>
+    public bool Matches(string stored, string current) => stored == current || stored == Fingerprint(false);
+
+    /// <summary>
+    /// Computes the observed range only if all submitted times are valid.
+    /// </summary>
+    /// <returns>
+    /// The inclusive endpoints or an unknown range.
+    /// </returns>
+    public (DateTime? Start, DateTime? End) Coverage()
+    {
+        DateTime? start = null;
+        DateTime? end = null;
+        foreach (var row in Rows)
+        {
+            if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at))
+                return (null, null);
+            if (start == null || at < start)
+                start = at;
+            if (end == null || at > end)
+                end = at;
+        }
+        return (start, end);
+    }
+
+    private static bool TryInstant(FieldValue time, out DateTime at)
+    {
+        at = default;
+        return time.Kind == "text" && DateTime.TryParseExact(time.Text,
+            ["yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'"], CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out at);
+    }
+
+    private string Fingerprint(bool normalize)
     {
         var input = new StringBuilder().Append(SchemaVersion).Append(':').Append(Mode);
         foreach (var row in Rows)
         {
             input.Append('|');
             foreach (var pair in row.OrderBy(x => x.Key, StringComparer.Ordinal))
-                input.Append(new FieldValue("field", pair.Key).Encode()).Append(pair.Value.Encode());
+            {
+                var value = pair.Value;
+                if (normalize && pair.Key == "observedAt" && TryInstant(value, out var instant))
+                    value = new("text", instant.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'", CultureInfo.InvariantCulture));
+                input.Append(new FieldValue("field", pair.Key).Encode()).Append(value.Encode());
+            }
         }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input.ToString())));
     }
@@ -63,8 +114,7 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         foreach (var row in Rows)
         {
             var n = output.Count + 1;
-            if (!row.TryGetValue("observedAt", out var time) || time.Kind != "text" ||
-               !DateTime.TryParseExact(time.Text, ["yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)
+            if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at)
                || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at, zone).TimeOfDay != TimeSpan.Zero)
                 throw new Rejection("invalid_field_type", n, "observedAt");
             var values = row.Remove("observedAt");
@@ -86,7 +136,7 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
                     f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) || FieldValue.Number(number) != cell) ||
                     f.Type == "boolean" && cell.Text is not ("true" or "false"))
                     throw new Rejection("invalid_field_type", n, key);
-                if (f.Allowed.Length > 0 && !f.Allowed.Contains(cell.Text))
+                if (!f.Allows(cell.Text))
                     throw new Rejection("not_allowed", n, key);
                 if (f.KeyPart)
                     tuple.Append(cell.Encode());

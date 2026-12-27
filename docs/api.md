@@ -1,5 +1,15 @@
 # HTTP and MCP contracts
 
+## 1.1 reporting and access
+
+Use point `exactValue` for decimal arithmetic and presentation in REST and MCP. It is the invariant decimal representation of the aggregate or null for a missing measure. The numeric `value` remains available for existing clients and plotting. Binary floating point clients can lose precision when reading it.
+
+Series distinguish `pageFilters`, `localFilters` and `emptyIntersection`. Missing dimensions include omitted and explicit null values. Empty text is a separate group. The freshness flag uses dataset-wide delivery time, independent of the requested range. Manual changes advance `lastChangedAt` and preserve `lastImportedAt`. Earlier delivery timestamps retain their pre-upgrade meaning until a new delivery.
+
+Project user lists return member IDs and names. Append `?id=UUID` for an exact active invitee lookup. The global directory requires portal administration. Project audit search accepts optional UTC dates `from` and `to` with an exclusive upper bound.
+
+Publishing evaluates the default range of each widget before advancing the pointer. A calculation failure leaves the previous publication usable. A new draft or later data change can still have an individual widget error.
+
 Use TLS with a trusted OIDC issuer outside the disposable development stack. REST accepts an access token with audience `{origin}/api`. A browser uses a server-side ticket and submits the value of `GET /api/v1/me`'s csrf field in X-CSRF for changes. Interactive identities use the issuer and subject pair, with display name as a label only. Machine tokens must carry the signed claim `kind=service` and a dedicated subject. Never give a service a human identity.
 
 Browse [/openapi/v1.json](http://localhost:5080/openapi/v1.json) on the development host. Unless otherwise specified, resource paths below follow `/api/v1/projects/{projectId}`. Use UUIDs for identifiers. List endpoints accept a zero-based integer cursor and limit (default 50, maximum 200). Use the quoted ETag as If-Match for edits and publication. A stale write returns 412 and a missing precondition returns 428. Fetch the new state before trying again.
@@ -71,7 +81,7 @@ Define a dataset with time grain instant and calendar UTC. Add a required text r
 }
 ```
 
-A successful first submission returns accepted with inserted 2, updated 0 and rejected 0. Repeat with the same typed payload to retrieve the original receipt. Use a new batch ID for a correction. Append refuses existing observation keys. Validation does not reserve a batch ID. A delivery is bounded by 1,000 observations and a 2 MiB request. Expected invalid types report `invalid_field_type` with a one-based row and field. A failed delivery leaves all observations unchanged.
+A successful first submission returns accepted with inserted 2, updated 0 and rejected 0. Repeat with the same typed payload to retrieve the original receipt. Row order is significant. Equivalent UTC fractional spellings match for new deliveries. Replay older receipts with the original timestamp spelling. Validation checks the current schema and append conflicts even for an already submitted ID. Validation cannot overwrite its receipt. Use a new batch ID for a correction. Append refuses existing observation keys. Validation does not reserve a batch ID. A delivery is bounded by 1,000 observations and a 2 MiB request. Expected invalid types report `invalid_field_type` with a one-based row and field. A failed delivery leaves all observations unchanged.
 
 For manual POST or PATCH, use the flat row object as body and `?schemaVersion=1`. PATCH requires the original observation time and key values. Changing the key requires an explicit deletion and new observation. Add an optional field at `/datasets/{id}/schema-versions`. Use a new dataset for breaking schema changes.
 

@@ -54,14 +54,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
       points.map((p) => [
         p.date || "Total",
         w.groupBy ? groupLabel(p.group) : "All",
-        format(p.value, data.precision),
+        format(p.exactValue ?? p.value, data.precision),
       ]),
     );
     const chart = ["line", "bar"].includes(w.type);
     render(
       html`${!points.length
           ? html`<p>
-              ${Object.keys(data.filters).length
+              ${data.emptyIntersection ? "Page and widget filters conflict" : Object.keys(data.filters).length
                 ? "No matching data"
                 : "No observations in this period"}
             </p>`
@@ -79,12 +79,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
                 </details>`
             : w.type === "kpi"
               ? html`<div class="kpi">
-                  ${format(points[0].value, data.precision)}
+                  ${format(points[0].exactValue ?? points[0].value, data.precision)}
                   <span>${data.unit}</span>
                 </div>`
               : values()}
         <small
-          >${data.stale ? "Stale · " : ""}Updated ${date(data.lastImportedAt)} ·
+          >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
           v${data.version}</small
         >`,
       target,

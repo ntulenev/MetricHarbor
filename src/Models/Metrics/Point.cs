@@ -12,4 +12,10 @@ namespace MetricHarbor.Models;
 /// <param name="Value">
 /// Unrounded result.
 /// </param>
-public sealed record Point(string? Date, string? Group, decimal? Value);
+public sealed record Point(string? Date, string? Group, decimal? Value)
+{
+    /// <summary>
+    /// Decimal text before conversion to a client floating point format.
+    /// </summary>
+    public string? ExactValue => Value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

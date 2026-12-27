@@ -69,14 +69,14 @@ function calendar(from, to, interval) {
   }
   return labels;
 }
-/** @param {number|null} value @param {number} precision */
+/** @param {number|`${number}`|null} value @param {number} precision */
 export const format = (value, precision) =>
   value == null
     ? "No value"
-    : value.toLocaleString("en-US", {
+    : new Intl.NumberFormat("en-US", {
         minimumFractionDigits: precision,
         maximumFractionDigits: precision,
-      });
+      }).format(value);
 
 /**
  * Reserve a right margin for short labels only when all lines end in the
