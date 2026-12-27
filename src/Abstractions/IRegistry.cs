@@ -1,0 +1,121 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions;
+
+/// <summary>
+/// Stores the portal directory, membership and append-only action log.
+/// </summary>
+public interface IRegistry
+{
+    /// <summary>
+    /// Registers an identity or reads its current rights.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="bootstrap">
+    /// Bootstrap.
+    /// </param>
+    /// <returns>
+    /// Local directory entry.
+    /// </returns>
+    Task<Account> IdentifyAsync(Actor actor,bool bootstrap);
+
+    /// <summary>
+    /// Lists assignable identities.
+    /// </summary>
+    /// <returns>
+    /// Registered users.
+    /// </returns>
+    Task<Account[]> UsersAsync();
+
+    /// <summary>
+    /// Changes the status of an account with concurrency protection.
+    /// </summary>
+    /// <param name="user">
+    /// Account identity.
+    /// </param>
+    /// <param name="blocked">
+    /// Block flag.
+    /// </param>
+    /// <param name="expected">
+    /// Version expected by the caller.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task BlockAsync(UserId user,bool blocked,long expected);
+
+    /// <summary>
+    /// Projects visible to the account.
+    /// </summary>
+    /// <param name="account">
+    /// Authenticated account.
+    /// </param>
+    /// <returns>
+    /// Project summaries.
+    /// </returns>
+    Task<ProjectInfo[]> ListAsync(Account account);
+
+    /// <summary>
+    /// Reads the roster under a project lock.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="write">
+    /// Whether to lock for writing.
+    /// </param>
+    /// <returns>
+    /// Validated project.
+    /// </returns>
+    Task<Project> LoadAsync(ProjectId project,bool write);
+
+    /// <summary>
+    /// Persists project metadata and the accepted roster in one transaction.
+    /// </summary>
+    /// <param name="state">
+    /// Current project state.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task SaveAsync(Project state);
+
+    /// <summary>
+    /// Records safe metadata about an operation.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="action">
+    /// Operation name.
+    /// </param>
+    /// <param name="resource">
+    /// Resource reference.
+    /// </param>
+    /// <param name="result">
+    /// Outcome code.
+    /// </param>
+    /// <param name="channel">
+    /// Request channel.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task AuditAsync(ProjectId project,string actor,string action,string resource,string result,string channel);
+
+    /// <summary>
+    /// Returns the project log in reverse time order.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <returns>
+    /// Audit records.
+    /// </returns>
+    Task<AuditEntry[]> HistoryAsync(ProjectId project);
+}

@@ -1,4 +1,11 @@
 using System.Reflection;
+using MetricHarbor.Logic;
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Transport;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.Extensions.Options;
 
 using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
@@ -32,6 +39,57 @@ internal static class Composition
         services.AddOptions<DatabaseOptions>().BindConfiguration("Database")
             .Validate(x => !string.IsNullOrWhiteSpace(x.Connection), "Set Database__Connection.").ValidateOnStart();
         services.AddSingleton<IDatabase, Database>();
+        services.AddScoped<ISql,Session>();
+        services.AddScoped<IWork>(provider=>(IWork)provider.GetRequiredService<ISql>());
+        services.AddScoped<IRegistry,Registry>();
+        services.AddScoped<IAccess,Access>();
+        services.AddScoped<IDirectoryService,DirectoryService>();
+        services.AddSingleton<IBootstrap,Bootstrap>();
+        var dev=builder.Environment.IsDevelopment();
+        const string IDENTITY="Identity";
+        var config=builder.Configuration.GetSection(IDENTITY).Get<IdentityOptions>()??new IdentityOptions();
+        services.AddOptions<IdentityOptions>().BindConfiguration(IDENTITY)
+            .Validate(x=>!string.IsNullOrWhiteSpace(x.Owner) && ValidOrigin(x.Issuer,dev) && ValidOrigin(x.Origin,dev),
+                "Set Identity issuer, owner and origin. HTTPS is required in production.").ValidateOnStart();
+        services.AddOpenApi();
+        services.AddMemoryCache();
+        services.AddSingleton<ITicketStore,Tickets>();
+        services.AddAntiforgery(o=>o.HeaderName="X-CSRF");
+        services.ConfigureHttpJsonOptions(o=>Wire.Configure(o.SerializerOptions));
+        services.Configure<RouteHandlerOptions>(o=>o.ThrowOnBadRequest=true);
+        builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2_097_152);
+        services.AddOptions<CookieAuthenticationOptions>("session").Configure<ITicketStore>((o,store)=>o.SessionStore=store);
+        var auth=services.AddAuthentication("session")
+            .AddCookie("session",o=>{
+                o.Cookie.SecurePolicy=dev?CookieSecurePolicy.SameAsRequest:CookieSecurePolicy.Always;
+                o.Cookie.HttpOnly=true;
+                o.Events.OnRedirectToLogin=c=>{c.Response.StatusCode=401;return Task.CompletedTask;};
+            })
+            .AddOpenIdConnect("oidc",o=>{
+                o.Authority=config.Issuer;
+                o.ClientId=config.ClientId;
+                o.ClientSecret=config.Secret;
+                o.ResponseType="code";
+                o.ResponseMode="query";
+                o.UsePkce=true;
+                o.RequireHttpsMetadata=!dev;
+                o.MapInboundClaims=false;
+                o.SignInScheme="session";
+                o.TokenValidationParameters.ValidIssuer=config.Issuer;
+                if(dev){
+                    o.NonceCookie.SameSite=o.CorrelationCookie.SameSite=SameSiteMode.Lax;
+                    o.NonceCookie.SecurePolicy=o.CorrelationCookie.SecurePolicy=CookieSecurePolicy.SameAsRequest;
+                }
+            });
+        foreach(var resource in new[]{"api","mcp/client","mcp/admin"})
+            auth.AddJwtBearer(resource,o=>{
+                o.Authority=config.Issuer;
+                o.Audience=config.Origin+"/"+resource;
+                o.RequireHttpsMetadata=!dev;
+                o.MapInboundClaims=false;
+                o.TokenValidationParameters.ValidIssuer=config.Issuer;
+                o.TokenValidationParameters.ClockSkew=TimeSpan.Zero;
+            });
         await using var app = builder.Build();
         if (args.Contains("migrate"))
         {
@@ -44,6 +102,34 @@ internal static class Composition
         app.MapGet("/health/ready", async (CancellationToken token) =>
             await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
         app.MapGet("/version", () => new { tag = "v" + typeof(Composition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion });
+        app.Use(HttpApi.ErrorsAsync);
+        app.UseAuthentication();
+        app.MapGet("/login",()=>Results.Challenge(new AuthenticationProperties{RedirectUri="/"},["oidc"]));
+        app.Use(async (context,next)=>{
+            var request=context.Request;
+            var mcp=request.Path.StartsWithSegments("/mcp");
+            if(mcp || request.Path.StartsWithSegments("/api")){
+                var bearer=mcp || request.Headers.ContainsKey("Authorization");
+                if(bearer){
+                    var resource=mcp?(request.Path.StartsWithSegments("/mcp/admin")?"mcp/admin":"mcp/client"):"api";
+                    var result=await context.AuthenticateAsync(resource);
+                    if(!result.Succeeded){
+                        context.Response.Headers.WWWAuthenticate=$"Bearer resource_metadata=\"{config.Origin}/.well-known/oauth-protected-resource/{resource}\"";
+                        throw new Rejection("unauthorized");
+                    }
+                    context.User=result.Principal!;
+                }
+                if(context.User.Identity?.IsAuthenticated!=true)throw new Rejection("unauthorized");
+                if(!bearer&&!HttpMethods.IsGet(request.Method))await app.Services.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context);
+                context.Response.Headers.CacheControl="no-store";
+            }
+            await next();
+        });
+        app.MapOpenApi();
+        var api=app.MapGroup("/api/v1");
+        HttpApi.Projects(api);
+        static bool ValidOrigin(string origin,bool local)=>Uri.TryCreate(origin,UriKind.Absolute,out var uri) &&
+            (uri.Scheme==Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme==Uri.UriSchemeHttp);
         await app.RunAsync();
     }
 }

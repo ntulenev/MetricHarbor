@@ -5,7 +5,7 @@ namespace MetricHarbor;
 /// <summary>
 /// Provides the HTTP entry point and integration test marker.
 /// </summary>
-public static class Program
+public sealed partial class Program
 {
     /// <summary>
     /// Dispatches host commands.

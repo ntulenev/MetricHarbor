@@ -1,0 +1,32 @@
+import {html,render} from 'lit-html';
+export {html,render};
+import {createIcons,LayoutDashboard,ChartNoAxesCombined,Database,Users,History,Settings,SunMoon,LogOut,Plug,FolderOpen,Plus,ChevronRight,Menu} from 'lucide';
+export function icons(){createIcons({icons:{LayoutDashboard,ChartNoAxesCombined,Database,Users,History,Settings,SunMoon,LogOut,Plug,FolderOpen,Plus,ChevronRight,Menu}})}
+/** @typedef {Record<string,any>} Item */
+/** @typedef {(path:string,method?:string,body?:unknown,revision?:number)=>Promise<any>} Api */
+/** @typedef {{api:Api, project:Item, me:Item, page:string, id:string, sub:string, signal:AbortSignal, go:(path:string)=>void, refresh:()=>void, show:(body:any)=>void, run:(fn:()=>Promise<void>)=>void, error:(e:any)=>void}} Context */
+/** @param {string} name */
+export const icon=name=>html`<i data-lucide=${name}></i>`;
+/** @param {string} title @param {any} [actions] */
+export const heading=(title,actions)=>html`<div class="row heading"><h1>${title}</h1>${actions}</div>`;
+/** @param {string} label @param {string} name @param {string|number} [value] @param {string} [type] @param {boolean} [required] */
+export const field=(label,name,value='',type='text',required=true)=>html`<label>${label}<input name=${name} type=${type} .value=${String(value)} ?required=${required} step="any"></label>`;
+/** @param {string} label @param {string} name @param {Array<string|string[]>} choices @param {string} [current] */
+export const select=(label,name,choices,current)=>html`<label>${label}<select name=${name}>${choices.map(c=>{
+ const [key,title]=Array.isArray(c)?c:[c,c];return html`<option value=${key} ?selected=${key===current}>${title}</option>`
+})}</select></label>`;
+/** @param {string[]} heads @param {any[][]} rows */
+export const table=(heads,rows)=>html`<div class="overflow"><table><thead><tr>${heads.map(h=>html`<th>${h}</th>`)}</tr></thead><tbody>
+ ${rows.map(row=>html`<tr>${row.map(cell=>html`<td>${cell}</td>`)}</tr>`)}</tbody></table>
+ ${rows.length?'':html`<p class="empty">No records to show.</p>`}</div>`;
+/** @param {Context} ctx @param {(data:Record<string,string>,form:HTMLFormElement)=>Promise<void>} fn */
+export const submit=(ctx,fn)=>(/** @type {SubmitEvent} */e)=>{
+ e.preventDefault();const f=/** @type {HTMLFormElement} */(e.currentTarget);
+ ctx.run(()=>fn(/** @type {Record<string,string>} */(Object.fromEntries(new FormData(f))),f));
+};
+/** @param {string} iso */
+export const date=iso=>iso?new Date(iso).toLocaleString():'—';
+/** @param {Api} api @param {string} path @returns {Promise<Item[]>} */
+export async function all(api,path){
+ const items=[];for(;;){const page=await api(path+(path.includes('?')?'&':'?')+'limit=200&cursor='+items.length);items.push(...page);if(page.length<200)return items}
+}

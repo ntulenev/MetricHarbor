@@ -1,0 +1,119 @@
+using MetricHarbor.Abstractions;
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Logic;
+
+/// <summary>
+/// Manages the project directory and administrator assignments.
+/// </summary>
+public sealed class DirectoryService : IDirectoryService
+{
+    /// <summary>
+    /// Connects the directory service dependencies.
+    /// </summary>
+    /// <param name="registry">
+    /// Registry dependency.
+    /// </param>
+    /// <param name="work">
+    /// Work dependency.
+    /// </param>
+    /// <param name="access">
+    /// Access dependency.
+    /// </param>
+    public DirectoryService(IRegistry registry,IWork work,IAccess access)
+    {
+        _registry=registry;
+        _work=work;
+        _access=access;
+    }
+
+    /// <inheritdoc/>
+    public Task<Account> MeAsync(Actor actor,CancellationToken token)
+    =>_work.RunAsync(()=>_access.AccountAsync(actor),false,token);
+
+    /// <inheritdoc/>
+    public Task<ProjectInfo[]> ListAsync(Actor actor,CancellationToken token)
+    =>_work.RunAsync(async ()=>await _registry.ListAsync(await _access.AccountAsync(actor)),false,token);
+
+    /// <inheritdoc/>
+    public Task<Account[]> UsersAsync(Actor actor,ProjectId? project,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        if(project==null)await PortalAsync(actor);
+        else (await _access.EnterAsync(actor,project,false,true)).Demand("admin portal");
+        return await _registry.UsersAsync();
+    },false,token);
+
+    /// <inheritdoc/>
+    public Task<Account> BlockAsync(Actor actor,UserId user,bool blocked,long expected,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        var admin=await PortalAsync(actor);
+        var target=(await _registry.UsersAsync()).SingleOrDefault(a=>a.Id==user)??throw new Rejection("not_found");
+        if(target.Portal)throw new Rejection("forbidden");
+        foreach(var p in (await _registry.ListAsync(admin)).OrderBy(p=>p.Id.Value))
+        {
+            var state=await _registry.LoadAsync(p.Id,true);
+            if(state.Role(user)==null)continue;
+            if(blocked && state.Role(user)=="admin")
+            {
+                if(state.Archived)throw new Rejection("archived");
+                await _registry.SaveAsync(state.Assign(user,null,state.Revision));
+            }
+            await _registry.AuditAsync(p.Id,admin.Id.ToString(),blocked?"block":"unblock",user.ToString(),"ok",actor.Channel);
+        }
+        await _registry.BlockAsync(user,blocked,expected);
+        return target with{Blocked=blocked,Revision=expected+1};
+    },true,token);
+
+    /// <inheritdoc/>
+    public Task<Project> CreateAsync(Actor actor,ProjectSlug slug,string name,UserId admin,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        var account=await PortalAsync(actor);
+        await ActiveAsync(admin);
+        var state=Project.Create(slug,name,admin);
+        await _registry.SaveAsync(state);
+        await _registry.AuditAsync(state.Id,account.Id.ToString(),"create",admin.ToString(),"ok",actor.Channel);
+        return state;
+    },false,token);
+
+    /// <inheritdoc/>
+    public Task<Project> ChangeAsync(Actor actor,ProjectId project,UserId? user,string? role,string? name,bool? archived,long expected,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        var s=await _access.EnterAsync(actor,project,true,true);
+        s.Demand(user==null?"portal":"admin portal");
+        if(user!=null && role!=null)await ActiveAsync(user);
+        var p=s.Project;
+        var updated=user!=null?p.Assign(user,role,expected):p.Configure(name??p.Name,archived??p.Archived,expected);
+        await _registry.SaveAsync(updated);
+        await _registry.AuditAsync(project,s.Actor,user!=null?"role."+(role??"remove"):archived==null?"rename":archived.Value?"archive":"restore",user?.ToString()??project.ToString(),"ok",actor.Channel);
+        return updated;
+    },false,token);
+
+    /// <inheritdoc/>
+    public Task<Project> MembersAsync(Actor actor,ProjectId project,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        var scope=await _access.EnterAsync(actor,project,false,true);
+        scope.Demand("admin portal");
+        return scope.Project;
+    },false,token);
+
+    /// <inheritdoc/>
+    public Task<AuditEntry[]> AuditAsync(Actor actor,ProjectId project,CancellationToken token)
+    =>_work.RunAsync(async ()=>{
+        (await _access.EnterAsync(actor,project,false,false)).Demand("admin");
+        return await _registry.HistoryAsync(project);
+    },false,token);
+    private async Task ActiveAsync(UserId user)
+    {
+        if(!(await _registry.UsersAsync()).Any(a=>a.Id==user&&!a.Blocked))throw new Rejection("inactive_account");
+    }
+    private async Task<Account> PortalAsync(Actor actor)
+    {
+        var account=await _access.AccountAsync(actor);
+        return account.Portal?account:throw new Rejection("forbidden");
+    }
+    private readonly IRegistry _registry;
+    private readonly IWork _work;
+    private readonly IAccess _access;
+}
+
