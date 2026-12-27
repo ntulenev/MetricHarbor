@@ -1,5 +1,7 @@
 # MetricHarbor
 
+![MetricHarbor sign-in page overlooking a snowy harbour in daylight](docs/screenshots/sign-in.png)
+
 A self-hosted dashboard builder for project teams. Bring calculated observations through the editor, REST or an ingestion agent. Each project defines its own schema, metrics, access and published pages. There are no external collectors. All fixtures and examples are fictional.
 
 [Start locally](#start-locally) · [SQL demo setup](#load-the-demo-with-sql) · [Portal screenshots](#portal-screenshots)
