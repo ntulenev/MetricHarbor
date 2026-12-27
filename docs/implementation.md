@@ -46,6 +46,8 @@ For visual review, check the following cases.
 - Check that line patterns, markers and the values table convey the data without relying on colour alone. Verify the default series against the plot background in both themes. Recheck any custom widget colours against the [W3C guidance on non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 - Open the metric editor, dataset history and access controls at narrow widths. Every field and action should remain reachable. Check the visitor view after restarting in demo mode.
 
+The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real Tab order through project navigation, schema creation, receipt lookup and widget dependencies. It publishes the synthetic board, filters it while using public navigation, retires the link and checks the refusal.
+
 ## Acceptance coverage
 
 | Scenario | Automated evidence |

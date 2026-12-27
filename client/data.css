@@ -6,6 +6,15 @@
 .column label {
   flex: 1 1 105px;
 }
+.receipt {
+  margin: 0;
+  min-width: 0;
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+.receipt-status {
+  white-space: nowrap;
+}
 output {
   display: block;
 }

@@ -12,6 +12,13 @@ const reuse = process.argv.includes("--reuse");
 const report = reuse
   ? JSON.parse(readFileSync(output + "/report.json", "utf8"))
   : {};
+// Never combine an interrupted run with percentiles from an earlier host.
+if (reuse) {
+  const seed = new Set([
+    "environment", "createMs", "ingest", "relations", "replay", "backupMs",
+  ]);
+  for (const key of Object.keys(report)) if (!seed.has(key)) delete report[key];
+}
 const record = (key, result) => {
   report[key] = result;
   writeFileSync(output + "/report.json", JSON.stringify(report, null, 2));

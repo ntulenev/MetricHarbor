@@ -109,6 +109,7 @@ export async function isolated(run, prepare) {
       host.kill();
       await once(host, "exit");
       host = await launch(demo);
+      return host.pid;
     };
     const token = async (sub, resource = "api") =>
       (

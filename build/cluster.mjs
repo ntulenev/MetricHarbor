@@ -97,9 +97,16 @@ const sql = (input, db = "postgres", user = "postgres") =>
     input,
   );
 const forwards = [];
+async function stopForward(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise((resolve) => {
+    child.once("close", resolve);
+    child.kill();
+  });
+}
 const forward = async (target, map) => {
   const child = spawn(
-    "kubectl",
+    process.env.KUBECTL || "kubectl",
     ["--context", "kind-" + name, "port-forward", target, map],
     { env, windowsHide: true },
   );
@@ -325,7 +332,7 @@ try {
   const first = keys();
   assert.ok(first.includes(".xml"));
   const changed = Date.now();
-  tunnel.kill();
+  await stopForward(tunnel);
   helm(
     "upgrade",
     "portal",
@@ -341,7 +348,7 @@ try {
   await login();
   console.log("Upgrade and fresh sign-in (ms)", Date.now() - changed);
   const rollback = Date.now();
-  tunnel.kill();
+  await stopForward(tunnel);
   helm("rollback", "portal", "1", "--wait", "--timeout", "240s");
   await forward("service/portal", "15443:443");
   await login();
@@ -377,7 +384,7 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  for (const child of forwards) child.kill();
+  await Promise.all(forwards.map(stopForward));
   if (created)
     execute("kind", [
       "delete",

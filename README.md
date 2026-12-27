@@ -60,6 +60,12 @@ Open [the demo](http://localhost:5081) after seeding finishes. Only published sy
 
 These Compose files are loopback-only development fixtures. They use a passwordless local issuer and a private PostgreSQL network with trust authentication. Do not expose either service to a network, reuse these volumes with real data or run these fixtures as production infrastructure.
 
+## Inspect imports and replace a dataset
+
+Open a dataset and expand a receipt in **Import history** to see its batch ID, actor and observation period. Use **Find receipt** with the full ID to look beyond the current page. For a rejected import, correct the indicated row or field and submit the corrected payload under a new ID.
+
+In **Schema settings**, select **Check affected widgets** to see the draft and published pages using this source. For a replacement, create the new dataset, load matching observations and compare counts, periods and totals. Use **Metrics → Revise** to select the new source and test the result before saving. Update the metric version in each affected widget, preview and publish each dashboard. Verify the values as a viewer. Keep the original dataset while any historical metric definition refers to it. A version leaves the published catalog when no published widget uses it.
+
 ## Try it
 
 1. Open **Online Store → Sales overview**. Set From to 2028-02-29 and Until to 2028-03-01. The orders KPI shows 25. Enter `north` for Store and apply the filters. The linked KPI shows 20 and the unlinked bar chart keeps both stores.
@@ -167,7 +173,7 @@ For HTTP 401 check the issuer, audience and token expiry. For 403 check the prof
 
 ### Review and revoke access
 
-Return to **Integrations** and refresh to check **Last used**. Select **Revoke** and confirm to end access. Retire the corresponding credentials at your identity provider. To change scope or rotate a service, revoke its old grant and create a replacement.
+Return to **Integrations** and refresh to check **Last used**. Select **Revoke** and confirm to end access. Retire the corresponding credentials at your identity provider. For planned rotation, grant a separate replacement identity the minimum required scope, verify the new credentials with a read or validation call, switch the client, then revoke the old grant. Check the [rotation procedure](docs/api.md) before disabling the old identity.
 
 ![Reader and writer grants with expiry, last use and individual Revoke buttons](docs/screenshots/grants.png)
 

@@ -125,6 +125,8 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await button("Edit").first().click();
     await button("Save row").waitFor();
     await expect(field("Revenue")).toHaveValue("384");
+    await page.locator(".receipt summary").first().click();
+    await expect(page.locator(".receipt").first()).toContainText("Observation range");
     await capture("observations", 1500, 890);
 
     await link("Datasets").click();
