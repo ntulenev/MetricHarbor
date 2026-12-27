@@ -72,4 +72,4 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 
 ## Scope
 
-The supported profile uses one replica and persistent keys. Restarting requires sign-in. There are no built-in collection schedules, formula language, arbitrary SQL dashboards, CSV mapping, multi-replica ticket store or publication rollback UI. Treat the [measured profile](release.md) as a reference environment and validate larger volumes independently.
+The supported profile uses one replica and persistent keys. Restarting requires sign-in. There are no built-in collection schedules, formula language, arbitrary SQL dashboards, CSV mapping, multi-replica ticket store or publication rollback UI. Treat the [measured profile](corrections.md#capacity-and-limits) as a reference environment and validate larger volumes independently.

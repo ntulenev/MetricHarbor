@@ -1,0 +1,658 @@
+{
+  "environment": {
+    "tag": "v1.1.0",
+    "dimensions": {
+      "projects": 10,
+      "datasets": 15,
+      "days": 1096,
+      "rows": 20,
+      "widgets": 8
+    },
+    "postgres": "17.12",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+    "logical": 12,
+    "schema": "9",
+    "runtime": "10.0.404",
+    "postgresImage": "sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67",
+    "os": "Windows with PostgreSQL in Docker Desktop",
+    "browser": "161.0.8219.4",
+    "units": "milliseconds unless otherwise specified",
+    "postgresAndOsCaches": "available"
+  },
+  "ingest": {
+    "ms": 192154,
+    "rowsPerSecond": 17111,
+    "latency": {
+      "n": 3300,
+      "p50": 546,
+      "p95": 876,
+      "p99": 1045
+    },
+    "storageBytes": {
+      "db": 1573361331,
+      "wal": 1073741824,
+      "temp": 0
+    }
+  },
+  "replay": {
+    "ms": 23114,
+    "rowsPerSecond": 142251,
+    "latency": {
+      "n": 3300,
+      "p50": 65,
+      "p95": 106,
+      "p99": 163
+    },
+    "storageBytes": {
+      "db": 1573361331,
+      "wal": 1073741824,
+      "temp": 0
+    }
+  },
+  "backupMs": 14087,
+  "mixed": {
+    "clients": {
+      "browsers": 1,
+      "api": 9
+    },
+    "restoreMs": 37839,
+    "firstPageNoCacheMs": 400,
+    "firstPageAfterRestartMs": 389,
+    "loopback": {
+      "n": 20,
+      "p50": 1,
+      "p95": 1,
+      "p99": 3
+    },
+    "reconciliation": {
+      "counts": [
+        10,
+        150,
+        150,
+        150,
+        150,
+        20,
+        3300
+      ],
+      "observations": "3288000|34524000",
+      "audit": "4070"
+    },
+    "correctedLedger": "3288001|34524001",
+    "missedP95": [],
+    "conditions": {
+      "uncached-ninetyDays-idle": {
+        "pages": {
+          "n": 300,
+          "p50": 422,
+          "p95": 651,
+          "p99": 731
+        },
+        "paint": {
+          "n": 30,
+          "p50": 651,
+          "p95": 752,
+          "p99": 852
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 415,
+            "p95": 624,
+            "p99": 687
+          },
+          {
+            "n": 100,
+            "p50": 443,
+            "p95": 672,
+            "p99": 752
+          },
+          {
+            "n": 100,
+            "p50": 400,
+            "p95": 655,
+            "p99": 725
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 45347,
+        "uploads": null
+      },
+      "uncached-ninetyDays-imports": {
+        "pages": {
+          "n": 300,
+          "p50": 409,
+          "p95": 672,
+          "p99": 758
+        },
+        "paint": {
+          "n": 30,
+          "p50": 659,
+          "p95": 856,
+          "p99": 875
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 419,
+            "p95": 689,
+            "p99": 727
+          },
+          {
+            "n": 100,
+            "p50": 429,
+            "p95": 660,
+            "p99": 758
+          },
+          {
+            "n": 100,
+            "p50": 359,
+            "p95": 671,
+            "p99": 856
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 45347,
+        "uploads": {
+          "n": 20,
+          "p50": 128,
+          "p95": 418,
+          "p99": 463
+        }
+      },
+      "uncached-threeYears-idle": {
+        "pages": {
+          "n": 300,
+          "p50": 1507,
+          "p95": 2023,
+          "p99": 2118
+        },
+        "paint": {
+          "n": 30,
+          "p50": 1682,
+          "p95": 2118,
+          "p99": 2226
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 1571,
+            "p95": 2107,
+            "p99": 2142
+          },
+          {
+            "n": 100,
+            "p50": 1480,
+            "p95": 1749,
+            "p99": 1843
+          },
+          {
+            "n": 100,
+            "p50": 1483,
+            "p95": 1778,
+            "p99": 1785
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 20919.2,
+        "uploads": null
+      },
+      "uncached-threeYears-imports": {
+        "pages": {
+          "n": 300,
+          "p50": 1494,
+          "p95": 2374,
+          "p99": 2615
+        },
+        "paint": {
+          "n": 30,
+          "p50": 1642,
+          "p95": 3203,
+          "p99": 3279
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 1743,
+            "p95": 2477,
+            "p99": 3203
+          },
+          {
+            "n": 100,
+            "p50": 1695,
+            "p95": 2072,
+            "p99": 2171
+          },
+          {
+            "n": 100,
+            "p50": 1215,
+            "p95": 1384,
+            "p99": 1467
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 20918.94074074074,
+        "uploads": {
+          "n": 49,
+          "p50": 624,
+          "p95": 1698,
+          "p99": 2439
+        }
+      },
+      "warm-ninetyDays-idle": {
+        "pages": {
+          "n": 300,
+          "p50": 241,
+          "p95": 458,
+          "p99": 518
+        },
+        "paint": {
+          "n": 30,
+          "p50": 458,
+          "p95": 633,
+          "p99": 664
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 252,
+            "p95": 463,
+            "p99": 633
+          },
+          {
+            "n": 100,
+            "p50": 241,
+            "p95": 458,
+            "p99": 475
+          },
+          {
+            "n": 100,
+            "p50": 232,
+            "p95": 437,
+            "p99": 474
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 45346.6,
+        "uploads": null
+      },
+      "warm-ninetyDays-imports": {
+        "pages": {
+          "n": 300,
+          "p50": 212,
+          "p95": 422,
+          "p99": 452
+        },
+        "paint": {
+          "n": 30,
+          "p50": 422,
+          "p95": 472,
+          "p99": 587
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 216,
+            "p95": 449,
+            "p99": 472
+          },
+          {
+            "n": 100,
+            "p50": 209,
+            "p95": 420,
+            "p99": 431
+          },
+          {
+            "n": 100,
+            "p50": 197,
+            "p95": 404,
+            "p99": 430
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 45346.822222222225,
+        "uploads": {
+          "n": 13,
+          "p50": 84,
+          "p95": 276,
+          "p99": 276
+        }
+      },
+      "warm-threeYears-idle": {
+        "pages": {
+          "n": 300,
+          "p50": 235,
+          "p95": 509,
+          "p99": 578
+        },
+        "paint": {
+          "n": 30,
+          "p50": 464,
+          "p95": 623,
+          "p99": 848
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 235,
+            "p95": 576,
+            "p99": 623
+          },
+          {
+            "n": 100,
+            "p50": 242,
+            "p95": 453,
+            "p99": 557
+          },
+          {
+            "n": 100,
+            "p50": 216,
+            "p95": 441,
+            "p99": 500
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 20919,
+        "uploads": null
+      },
+      "warm-threeYears-imports": {
+        "pages": {
+          "n": 300,
+          "p50": 204,
+          "p95": 412,
+          "p99": 450
+        },
+        "paint": {
+          "n": 30,
+          "p50": 412,
+          "p95": 471,
+          "p99": 503
+        },
+        "runs": [
+          {
+            "n": 100,
+            "p50": 218,
+            "p95": 416,
+            "p99": 471
+          },
+          {
+            "n": 100,
+            "p50": 201,
+            "p95": 403,
+            "p99": 439
+          },
+          {
+            "n": 100,
+            "p50": 201,
+            "p95": 392,
+            "p99": 427
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": 20919.066666666666,
+        "uploads": {
+          "n": 13,
+          "p50": 67,
+          "p95": 187,
+          "p99": 187
+        }
+      }
+    }
+  },
+  "tenBrowserSmoke": {
+    "clients": {
+      "browsers": 10,
+      "api": 0
+    },
+    "restoreMs": 55999,
+    "firstPageNoCacheMs": 560,
+    "firstPageAfterRestartMs": 658,
+    "loopback": {
+      "n": 20,
+      "p50": 1,
+      "p95": 1,
+      "p99": 3
+    },
+    "reconciliation": {
+      "counts": [
+        10,
+        150,
+        150,
+        150,
+        150,
+        20,
+        3300
+      ],
+      "observations": "3288000|34524000",
+      "audit": "4070"
+    },
+    "correctedLedger": "3288001|34524001",
+    "missedP95": [
+      "uncached-ninetyDays-idle",
+      "uncached-ninetyDays-imports",
+      "warm-ninetyDays-idle",
+      "warm-ninetyDays-imports"
+    ],
+    "conditions": {
+      "uncached-ninetyDays-idle": {
+        "pages": {
+          "n": 10,
+          "p50": 1999,
+          "p95": 2093,
+          "p99": 2093
+        },
+        "paint": {
+          "n": 10,
+          "p50": 1999,
+          "p95": 2093,
+          "p99": 2093
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 1999,
+            "p95": 2093,
+            "p99": 2093
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": null
+      },
+      "uncached-ninetyDays-imports": {
+        "pages": {
+          "n": 10,
+          "p50": 2176,
+          "p95": 2187,
+          "p99": 2187
+        },
+        "paint": {
+          "n": 10,
+          "p50": 2176,
+          "p95": 2187,
+          "p99": 2187
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 2176,
+            "p95": 2187,
+            "p99": 2187
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": {
+          "n": 3,
+          "p50": 765,
+          "p95": 835,
+          "p99": 835
+        }
+      },
+      "uncached-threeYears-idle": {
+        "pages": {
+          "n": 10,
+          "p50": 3860,
+          "p95": 3954,
+          "p99": 3954
+        },
+        "paint": {
+          "n": 10,
+          "p50": 3860,
+          "p95": 3954,
+          "p99": 3954
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 3860,
+            "p95": 3954,
+            "p99": 3954
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": null
+      },
+      "uncached-threeYears-imports": {
+        "pages": {
+          "n": 10,
+          "p50": 3931,
+          "p95": 3950,
+          "p99": 3950
+        },
+        "paint": {
+          "n": 10,
+          "p50": 3931,
+          "p95": 3950,
+          "p99": 3950
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 3931,
+            "p95": 3950,
+            "p99": 3950
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": {
+          "n": 3,
+          "p50": 318,
+          "p95": 2687,
+          "p99": 2687
+        }
+      },
+      "warm-ninetyDays-idle": {
+        "pages": {
+          "n": 10,
+          "p50": 2326,
+          "p95": 2355,
+          "p99": 2355
+        },
+        "paint": {
+          "n": 10,
+          "p50": 2326,
+          "p95": 2355,
+          "p99": 2355
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 2326,
+            "p95": 2355,
+            "p99": 2355
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": null
+      },
+      "warm-ninetyDays-imports": {
+        "pages": {
+          "n": 10,
+          "p50": 1849,
+          "p95": 2064,
+          "p99": 2064
+        },
+        "paint": {
+          "n": 10,
+          "p50": 1849,
+          "p95": 2064,
+          "p99": 2064
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 1849,
+            "p95": 2064,
+            "p99": 2064
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": {
+          "n": 2,
+          "p50": 780,
+          "p95": 1104,
+          "p99": 1104
+        }
+      },
+      "warm-threeYears-idle": {
+        "pages": {
+          "n": 10,
+          "p50": 1911,
+          "p95": 2076,
+          "p99": 2076
+        },
+        "paint": {
+          "n": 10,
+          "p50": 1911,
+          "p95": 2076,
+          "p99": 2076
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 1911,
+            "p95": 2076,
+            "p99": 2076
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": null
+      },
+      "warm-threeYears-imports": {
+        "pages": {
+          "n": 10,
+          "p50": 2364,
+          "p95": 2392,
+          "p99": 2392
+        },
+        "paint": {
+          "n": 10,
+          "p50": 2364,
+          "p95": 2392,
+          "p99": 2392
+        },
+        "runs": [
+          {
+            "n": 10,
+            "p50": 2364,
+            "p95": 2392,
+            "p99": 2392
+          }
+        ],
+        "errors": 0,
+        "bodyBytes": null,
+        "uploads": {
+          "n": 3,
+          "p50": 321,
+          "p95": 642,
+          "p99": 642
+        }
+      }
+    }
+  }
+}
