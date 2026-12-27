@@ -1,4 +1,12 @@
-# MetricHarbor 1.1.0 release notes
+# MetricHarbor 1.1 release notes
+
+## 1.1.1 · Portable merge cleanup
+
+Use `v1.1.1` for the 1.1 release. The [v1.1.0 workflow](https://github.com/ntulenev/MetricHarbor/actions/runs/52183059550) failed in the new post-merge cleanup test on Linux. A wildcard expanded in the parent checkout before Git could stage the disposable fixture. The test now names the two copied scripts and checks staging explicitly. The merge test passed on Windows and in a Linux SDK container. The patch also updates the version, chart and gallery. Application behavior, API and schema 009 are unchanged.
+
+The v1.1.1 Windows publish used for the 25 screenshot checks had assembly SHA-256 `893499793AE47A7413432F4AE6D1B018D2080BEA2FFC5A7C4238C66450E71F3D`. The corresponding local container image ID was `sha256:b65872a9090678444635840d0ecd4828ac60074611508f9678f98b73a0dcf1f9`. The gallery run again confirmed a total of 25 over REST and MCP.
+
+The measurements below belong to v1.1.0. Use the [verification instructions](implementation.md) to reproduce them on your installation.
 
 ## Upgrading from 1.0
 

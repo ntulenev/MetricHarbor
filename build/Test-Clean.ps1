@@ -90,7 +90,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-MergeCleanup.ps1') -Destination $install
     git -C $checkout config user.name "Example builder"
     git -C $checkout config user.email "builder@example.invalid"
-    git -C $checkout add -- src/App.slnx src/App/App.csproj tests/Suite/Suite.csproj Tools.slnx build/*.ps1
+    # Keep path expansion inside the fixture on every platform.
+    git -C $checkout add -- src/App.slnx src/App/App.csproj tests/Suite/Suite.csproj Tools.slnx `
+        build/Clean.ps1 build/Install-MergeCleanup.ps1
+    if ($LASTEXITCODE) { throw 'Could not stage fixture.' }
     git -C $checkout commit --quiet -m "Initial fixture"
     if ($LASTEXITCODE) { throw 'Could not commit fixture.' }
     $base = git -C $checkout branch --show-current
