@@ -99,7 +99,7 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
       textStyle: { fontFamily: "system-ui", color: ink },
       grid: { left: 12, right: 14, top: 36, bottom: 8, containLabel: true },
       tooltip: { trigger: "axis", renderMode: "richText" },
-      legend: { textStyle: { color: ink }, type: "scroll" },
+      legend: { top: 0, right: 8, type: "scroll", textStyle: { color: ink } },
       xAxis: {
         type: "category",
         data: labels,
