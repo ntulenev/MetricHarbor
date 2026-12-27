@@ -104,7 +104,10 @@ public sealed class Boards : IBoards
         var series = await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
         return series with
         {
-            Link = preview == null ? s.LinkTo(dashboard) : null
+            Link = preview == null
+                ? s.LinkTo(dashboard) + "/" + board.Design.Pages.Single(page =>
+                    page.Sections.Any(section => section.Widgets.Any(item => item.Id == widget))).Id
+                : null
         };
     }, false, token);
 

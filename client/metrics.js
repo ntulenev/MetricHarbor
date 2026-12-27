@@ -13,6 +13,39 @@ export async function metrics(ctx) {
   let ds = sets.find((s) => s.id === old?.schema.id) || sets[0];
   /** @type {Item|undefined} */
   let preview;
+  let generation = 0;
+  /** @param {Event} event */
+  function invalidate(event) {
+    generation++;
+    const form = /** @type {HTMLFormElement} */ (event.currentTarget);
+    const output = form.querySelector("output");
+    if (output) output.hidden = true;
+    if (preview) preview.result = null;
+  }
+  /** @param {Event} event */
+  function chooseCalculation(event) {
+    const form = /** @type {HTMLFormElement} */ (event.currentTarget);
+    const value = /** @type {HTMLSelectElement} */ (form.elements.namedItem("valueField"));
+    const calc = /** @type {HTMLSelectElement} */ (form.elements.namedItem("aggregation"));
+    const field = ds?.fields.find((/** @type {Item} */ f) => f.key === value.value);
+    for (const option of calc.options) {
+      option.disabled = option.value !== "countRows" &&
+        (!field || field.prepared && option.value !== "prepared");
+    }
+    if (!calc.value || calc.selectedOptions[0].disabled)
+      calc.value = field?.prepared ? "prepared" : "countRows";
+  }
+  /** @param {string} url @param {Item} [data] */
+  async function calculate(url, data) {
+    const ticket = ++generation;
+    const current = () => !ctx.signal.aborted && ticket === generation;
+    try {
+      const result = await api(url, data ? "POST" : "GET", data, undefined, ctx.signal);
+      if (current()) return result;
+    } catch (error) {
+      if (current()) throw error;
+    }
+  }
   function draw() {
     /** @type {Item[]} */
     const fields = ds?.fields || [];
@@ -29,6 +62,7 @@ export async function metrics(ctx) {
         ? ds
           ? html`<form
               class="panel"
+                @input=${invalidate} @change=${chooseCalculation}
               @submit=${submit(ctx, async (d, f) => {
                 const data = {
                   name: d.name,
@@ -46,13 +80,16 @@ export async function metrics(ctx) {
                 };
                   if (d.intent === "preview") {
                     const range = new URLSearchParams({from:d.from,to:d.to});
-                    const result = await api("/metrics/preview?" + range,"POST",data);
+                    const result = await calculate("/metrics/preview?" + range, data);
+                    if (!result) return;
+                    f.querySelector("output")?.removeAttribute("hidden");
                     f.querySelector("output")?.replaceChildren(
                       (result.points.length ? format(result.points[0].exactValue ?? result.points[0].value,result.precision) : "No observations")
                       + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
                       + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places");
                     return;
                   }
+                  generation++;
                   const m = await api(
                   "/metrics" + (old ? "/" + old.key : ""),
                   old ? "PATCH" : "POST",
@@ -83,6 +120,7 @@ export async function metrics(ctx) {
                             /** @type {HTMLSelectElement} */ (e.target).value,
                           )
                         ];
+                        generation++;
                       draw();
                     }}
                   >
@@ -102,12 +140,14 @@ export async function metrics(ctx) {
                     .map((f) => [f.key, f.name + " (" + f.key + ")" + (f.prepared ? " · prepared" : "")]),
                   old?.valueField,
                 )}
-                ${select(
-                  "Calculation",
-                  "aggregation",
-                  ["sum", "countRows", "avg", "min", "max", "last", "prepared"],
-                  old?.aggregation,
-                )}
+                  <label>Calculation<select name="aggregation" aria-label="Calculation">
+                  ${["sum","countRows","avg","min","max","last","prepared"].map(kind=>{
+                    const value = fields.find(f=>f.key===old?.valueField) || fields.find(f=>f.type==="number");
+                    const disabled = kind!=="countRows" && (!value || value.prepared && kind!=="prepared");
+                    const initial = old?.aggregation || (value?.prepared ? "prepared" : value ? "sum" : "countRows");
+                    return html`<option value=${kind} ?selected=${initial===kind}
+                      ?disabled=${disabled}>${kind}</option>`;
+                  })}</select></label>
                 ${field("Unit", "unit", old?.unit)}${field(
                   "Decimal places",
                   "precision",
@@ -123,8 +163,8 @@ export async function metrics(ctx) {
                 )}
               </div>
               <p>
-                Precomputed values require a single value per group. Choose
-                prepared for percentiles.
+                  Prepared fields allow only a single value per group or a count of rows.
+                  To sum or average values, choose an ordinary numeric field.
               </p>
               <h2>Allowed dimensions</h2>
               <div class="row">
@@ -162,7 +202,8 @@ export async function metrics(ctx) {
           ...(ctx.me.publicView ? [] : [m.owner]),
           html`<button
               @click=${() => {
-                preview = m;
+                generation++;
+                preview = {...m};
                 draw();
               }}
             >
@@ -178,14 +219,17 @@ export async function metrics(ctx) {
       ${preview
         ? html`<form
             class="panel row"
+            @input=${invalidate}
             @submit=${submit(ctx, async (d) => {
-              const data = await api(
+              const data = await calculate(
                 "/metrics/" +
                   preview?.key +
                   "/values?" +
                   new URLSearchParams({ ...d, version: preview?.version }),
               );
-              if (preview && preview.key === data.metricKey && preview.version === data.version) {
+              if (data && preview && preview.key === data.metricKey && preview.version === data.version) {
+                preview.range = d;
+                document.querySelector("#content output")?.removeAttribute("hidden");
                 preview.result = data;
                 draw();
               }
@@ -194,13 +238,13 @@ export async function metrics(ctx) {
             <b>${preview.name} v${preview.version}</b>${field(
               "From",
               "from",
-              new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
+              preview.range?.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
               "date",
             )}
             ${field(
               "Until (exclusive)",
               "to",
-              new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+              preview.range?.to || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
               "date",
             )}<button>Calculate</button>
             <output

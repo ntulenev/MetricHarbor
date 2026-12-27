@@ -85,6 +85,12 @@ export async function boards(ctx) {
     ),
   );
   const metrics = draft || needsFields ? await all(api, "/metrics") : [];
+  if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
+    show(html`${heading("Page unavailable")}
+      <p role="alert">This page is no longer available in this dashboard.</p>
+      <button @click=${() => go(page + "/" + id)}>Open start page</button>`);
+    return;
+  }
   let tab = pages.find((p) => p.id === (ctx.sub || design.start)) || pages[0],
     section = tab?.sections[0];
   /** @type {Item|undefined} */
@@ -95,7 +101,8 @@ export async function boards(ctx) {
     revision = board.revision,
     view = new AbortController();
   /** @type {Item} */
-  let period = defaultPeriod();
+  let period = history.state?.reloadPeriod || defaultPeriod();
+  if (history.state?.reloadPeriod) history.replaceState(null, "", location.href);
   function defaultPeriod() {
     return { from: design.from || day(-29), to: design.to || day(1) };
   }
@@ -136,18 +143,25 @@ export async function boards(ctx) {
     draw();
   }
   let busy = false;
+  let pending = false;
   if (draft) document.addEventListener("click", event => {
-    if (!dirty || !(event.target instanceof Element)) return;
-    const link = event.target.closest("a");
-    if (link && !link.target && !event.ctrlKey && !event.metaKey &&
-        !confirm("Leave and discard unsaved dashboard edits?")) event.preventDefault();
-  }, {signal,capture:true});
+    if (!pending || !(event.target instanceof Element)) return;
+    if (!event.target.closest("#content button") || event.target.closest(".inspector form")) return;
+    if (confirm("Discard unapplied widget changes?")) pending = false;
+    else {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, {capture:true,signal});
+  if (draft) ctx.guard(() => !dirty && !pending && !busy ||
+    confirm("Leave and discard unsaved dashboard edits?"));
   if (draft) window.addEventListener("beforeunload", e=>{
-    if (dirty || busy) e.preventDefault();
+    if (dirty || pending || busy) e.preventDefault();
   },{signal});
   /** @param {()=>Promise<void>} operation */
   async function write(operation) {
     if (busy) return;
+    if (pending) throw Error("Apply the widget changes first.");
     busy = true;
     const content = document.getElementById("content");
     if (content) content.inert = true;
@@ -281,6 +295,10 @@ export async function boards(ctx) {
         )}
       </div>
       <form
+        @input=${() => {
+          pending = true;
+          document.querySelector(".status")?.classList.add("unapplied");
+        }}
         @submit=${submit(ctx, async (d) => {
           if (mode === "Data") {
             const next = metrics[Number(d.metric)];
@@ -321,9 +339,9 @@ export async function boards(ctx) {
             if (
               Object.values(layout).some((n) => !Number.isInteger(n)) ||
               layout.x < 0 ||
-              layout.y < 0 ||
+              layout.y < 0 || layout.y > 1000 ||
               layout.width < 1 ||
-              layout.height < 1 ||
+              layout.height < 1 || layout.height > 40 ||
               layout.x + layout.width > 12 ||
               section.widgets.some((/** @type {Item} */ other) => {
                 const a = other.layout;
@@ -336,7 +354,7 @@ export async function boards(ctx) {
                 );
               })
             )
-              throw Error("Choose a free position inside the 12-column grid.");
+              throw Error("Use a free position, 12 columns, row 0–1000 and height 1–40.");
             if (d.color !== shownColor) w.color = d.color;
             Object.assign(w, { title: d.title, layout });
           } else {
@@ -350,6 +368,7 @@ export async function boards(ctx) {
               to: d.to || null,
             });
           }
+          pending = false;
           changed();
         })}
       >
@@ -443,8 +462,34 @@ export async function boards(ctx) {
         Remove widget
       </button>`;
   }
+  /** @param {Item[]} list @param {Item} item @param {string} kind */
+  function orderButtons(list, item, kind) {
+    if (list.length < 2) return "";
+    const index = list.indexOf(item);
+    return html`<div class="row">${[-1,1].map(delta=>html`
+      <button ?disabled=${!list[index+delta]}
+        aria-label=${"Move "+kind+" "+item.name+(delta<0?" up":" down")}
+        @click=${()=>{
+          list.splice(index,1);
+          list.splice(index+delta,0,item);
+          changed();
+        }}>${delta<0?"↑":"↓"}</button>`)}</div>`;
+  }
+  function publicationChanged(){
+    if (signal.aborted || draft) return;
+    view.abort();
+    show(html`${heading(design.name)}
+      <div class="panel" role="alert">Publication changed. Refresh to see the new dashboard.
+        <button class="primary" @click=${()=>{
+          history.replaceState({ reloadPeriod:period }, "", location.href);
+          ctx.refresh();
+        }}>Reload dashboard</button>
+      </div>`);
+  }
   function draw() {
     if (signal.aborted) return;
+    if (pending) return;
+    document.querySelector(".status")?.classList.remove("unapplied", "moved");
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
@@ -476,7 +521,7 @@ export async function boards(ctx) {
                 : "Published · " + date(board.publishedAt)}</small
             >
             ${editing
-              ? html`<div class="row board-actions"><button @click=${()=>{ if(!dirty || confirm("Discard unsaved edits and reload?")) ctx.refresh(); }}>Reload draft</button>
+              ? html`<div class="row board-actions"><button @click=${()=>{ ctx.refresh(); }}>Reload draft</button>
           <button @click=${download}>Save local copy</button
                   ><button @click=${() => run(() => write(save))}>Save draft</button>
                   <button
@@ -499,7 +544,7 @@ export async function boards(ctx) {
                     Back to designer
                   </button>`
                 : edit
-                  ? html`<button @click=${() => go("design/" + id)}>
+            ? html`<button @click=${() => go("design/" + id + (tab ? "/" + tab.id : ""))}>
                       Edit dashboard
                     </button>`
                   : ""}`,
@@ -592,8 +637,9 @@ export async function boards(ctx) {
                         @click=${() => {
                           if (confirm("Remove page?")) {
                             pages.splice(pages.indexOf(tab), 1);
-                            design.start = null;
-                            tab = pages[0];
+                            if (design.start === tab.id) design.start = null;
+                            tab = pages.find(p => p.id === design.start) || pages[0];
+                            section = tab?.sections[0];
                             selected = undefined;
                             changed();
                           }
@@ -601,6 +647,7 @@ export async function boards(ctx) {
                       >
                         Remove page
                       </button>
+                      ${orderButtons(pages, tab, "page")}
                       <b>Sections</b>${sections.map(
                         (s) =>
                           html`<button
@@ -611,7 +658,16 @@ export async function boards(ctx) {
                             }}
                           >
                             ${s.name}
-                          </button>`,
+                          </button>
+                          ${orderButtons(sections, s, "section")}
+                          <button ?disabled=${s.widgets.length > 0}
+                            title="Move or remove widgets before removing a section"
+                            @click=${() => {
+                              if (!confirm("Remove empty section?")) return;
+                              sections.splice(sections.indexOf(s),1);
+                              section = sections[0];
+                              changed();
+                            }}>Remove section</button>`,
                       )}
                       <button
                         @click=${() => {
@@ -681,6 +737,7 @@ export async function boards(ctx) {
             (editing && w === selected ? "selected" : "")}
           >
             <div class="widget-title">
+
               ${w.title}
               ${w.from ? html`<small>${w.from} – ${w.to}</small>` : ""}
               ${editing
@@ -707,7 +764,7 @@ export async function boards(ctx) {
         );
         const requestSignal = view.signal;
         queueMicrotask(() =>
-          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal),
+          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged),
         );
       }
       if (!stacked) {
@@ -734,9 +791,7 @@ export async function boards(ctx) {
                 if (w) w.layout = { x: n.x, y: n.y, width: n.w, height: n.h };
               }
               dirty = true;
-              document
-                .querySelector(".status")
-                ?.replaceChildren("Unsaved changes");
+              document.querySelector(".status")?.classList.add("moved");
             });
         }
       }

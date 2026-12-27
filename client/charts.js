@@ -23,8 +23,8 @@ export function widgetColor(widget) {
     .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
 }
 
-/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal */
-export async function fill(target, w, m, ctx, period, draft, revision, signal) {
+/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged */
+export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged) {
   try {
     render(html`<p>Loading…</p>`, target);
     const filters = Object.entries(period).filter(
@@ -93,7 +93,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
       target.querySelector(".plot")
     );
     if (!node) return;
-    const { labels, series } = chartData(data, w);
+    const { labels, series: groups } = chartData(data, w);
+    const exact = new Map(points.map(p => [
+      JSON.stringify([w.groupBy ? groupLabel(p.group) : data.unit, p.date || ""]),
+      p.exactValue ?? p.value,
+    ]));
+    const groupLimit = 4;
+    let offset = 0;
+    let series = groups.slice(0,groupLimit);
     const dayLabel = new Intl.DateTimeFormat("en", {
       month: "short", day: data.interval === "month" ? undefined : "numeric", timeZone: "UTC",
     year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "2-digit" : undefined,
@@ -101,7 +108,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
     const graph = echarts.init(node, null, { renderer: "svg" });
     const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
     const hidden = new Set();
-    const direct = () => w.type === "line" && !hidden.size &&
+    const direct = () => groups.length <= groupLimit && w.type === "line" && !hidden.size &&
       canLabelLines(series, node.clientWidth, target.clientHeight);
     let inline = direct();
     const drawChart = () => {
@@ -110,9 +117,22 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
       const palette = [widgetColor(w), ...["--chart-coral", "--chart-violet", "--chart-gold"]
         .map((key) => theme.getPropertyValue(key).trim())];
       // The key has its own layout box. It cannot cover a tick or a data point.
-      keyRow.hidden = inline || series.length === 1;
+      keyRow.hidden = inline || groups.length === 1;
       if (!keyRow.hidden) {
-        render(html`${series.map((s, i) => html`
+        /** @param {number} delta */
+        function groupPage(delta) {
+          offset += delta;
+          hidden.clear();
+          series = groups.slice(offset,offset+groupLimit);
+          drawChart();
+        }
+        render(html`${groups.length > groupLimit ? html`
+          <button aria-label="Previous groups" ?disabled=${!offset}
+            @click=${()=>groupPage(-groupLimit)}>‹</button>
+          <span aria-live="polite">Groups ${offset+1}–${offset+series.length} of ${groups.length}</span>
+          <button aria-label="Next groups" ?disabled=${offset+groupLimit>=groups.length}
+            @click=${()=>groupPage(groupLimit)}>›</button>` : ""}
+          ${series.map((s, i) => html`
           <button type="button" aria-pressed=${!hidden.has(s.name)}
             @click=${() => {
               if (hidden.has(s.name)) hidden.delete(s.name);
@@ -121,7 +141,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
               drawChart();
             }}>
             <span class=${w.type === "bar" ? "bar-key" : "line-key"}
-              style=${"color:" + palette[i % palette.length]}></span>${s.name}
+              style=${"color:" + palette[i % palette.length] + (w.type === "line" ? ";border-top-style:"+["solid","dashed","dotted"][i%3] : "")}></span>${s.name}
           </button>`)}`, keyRow);
       }
       graph.setOption({
@@ -165,6 +185,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
         },
         series: series.map((s, i) => ({
           ...s,
+          tooltip: {
+            valueFormatter: (/** @type {unknown} */ value, /** @type {number} */ index) => {
+              const key = data.interval === "total" ? [labels[index], ""] : [s.name, labels[index]];
+              return format(exact.get(JSON.stringify(key)) ?? value, data.precision);
+            },
+          },
           barMaxWidth: 56,
           symbol: ["circle", "diamond", "rect", "triangle"][i % 4],
           symbolSize: 7,
@@ -177,7 +203,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
             fontWeight: 600, fontSize: 13, distance: 9, width: 88, overflow: "truncate",
           },
         })),
-      });
+      }, {notMerge:true});
     };
     drawChart();
     window.addEventListener("harbor-theme", drawChart, { signal });
@@ -199,6 +225,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
       { once: true },
     );
   } catch (e) {
+    if (!signal.aborted && !draft && e instanceof Error && e.message === "stale revision") {
+      publicationChanged();
+      return;
+    }
     if (!signal.aborted)
       render(
         html`<p>

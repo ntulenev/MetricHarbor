@@ -109,7 +109,16 @@ export async function start(doc, request) {
   doc.addEventListener("keydown", (event) => {
     if (event.key === "Escape") showMenu(false);
   });
+  let lastRoute = location.hash;
+  /** @type {() => boolean} */
+  let mayLeave = () => true;
   async function refresh() {
+    if (!mayLeave()) {
+      if (location.hash !== lastRoute) history.replaceState(null, "", lastRoute);
+      return;
+    }
+    mayLeave = () => true;
+    lastRoute = location.hash;
     controller.abort();
     controller = new AbortController();
     const { signal } = controller;
@@ -252,7 +261,8 @@ export async function start(doc, request) {
         signal,
         me: account,
         project: project || {},
-        refresh,
+      refresh,
+      guard: check => { if (!signal.aborted) mayLeave = check; },
         go: (path) => {
           location.hash = pid + "/" + path;
         },
