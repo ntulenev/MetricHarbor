@@ -35,8 +35,19 @@ await isolated(async({origin,token,restart})=>{
  await restart();
  const sum=async()=> (await api(d+'/rows')).reduce((n,r)=>n+Number(r.values.count.text),0);
  assert.equal(await sum(),25);
- // Before correction
+ const metric={key:'volume',name:'Volume',owner:'editor',description:'Synthetic orders',datasetId:dataset.id,valueField:'count',aggregation:'sum',unit:'orders',precision:0,dimensions:['store']};
+ await api(p+'/metrics',metric,201);
+ const query=p+'/metrics/volume/values?from=2028-02-29&to=2028-03-01';
+ assert.equal((await api(query)).points[0].value,25);
+ assert.equal((await api(query+'&interval=day&filter.store=north')).points[0].value,20);
+ assert.deepEqual((await api(query+'&groupBy=store')).points.map(p=>p.value),[20,5]);
+ await api(p+'/metrics',{...metric,key:'closing',aggregation:'last'},201);
+ assert.deepEqual((await api(query.replace('volume','closing')+'&groupBy=store')).points.map(p=>p.value),[8,5]);
+ await api(p+'/metrics',{...metric,key:'p75',aggregation:'prepared'},201);
+ await api(query.replace('volume','p75'),undefined,422);
+ assert.deepEqual((await api(query.replace('02-29','02-27').replace('03-01','02-28'))).points,[]);
  assert.equal((await send({...batch,batchId:randomUUID(),rows:[{...rows[1],count:10}]})).updated,1);
  assert.equal(await sum(),27);
+ assert.equal((await api(query)).points[0].value,27);
  console.log('Replay, rollback, correction, CRUD and restart passed');
 });

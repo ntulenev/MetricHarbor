@@ -93,6 +93,8 @@ internal static class Composition
         services.AddSingleton<IClock,Clock>();
         services.AddScoped<IDataStore,DataStore>();
         services.AddScoped<IDataService,DataService>();
+        services.AddScoped<ICatalog,Catalog>();
+        services.AddScoped<IMetrics,Metrics>();
         await using var app = builder.Build();
         if (args.Contains("migrate"))
         {
@@ -134,6 +136,7 @@ internal static class Composition
         static bool ValidOrigin(string origin,bool local)=>Uri.TryCreate(origin,UriKind.Absolute,out var uri) &&
             (uri.Scheme==Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme==Uri.UriSchemeHttp);
         DataRoutes.Map(api);
+        MetricRoutes.Map(api);
         await app.RunAsync();
     }
 }

@@ -5,3 +5,5 @@ Stage 0 covers the solution, schema runner, build contracts and cleanup. Run npm
 Stage 1. node tests/access.mjs starts a disposable cluster and a signed local OIDC issuer. Concurrent removals returned 200 and 412 with one remaining administrator. Both CLI and Visual Studio passed the negative build controls.
 
 Stage 2. node tests/data.mjs passed replay, rejection with row and field, append conflict, manual edit/delete and restart on PostgreSQL. The sum test continues in stage 3 with the shared query engine.
+
+Stage 3. tests/data.mjs checks leap-day grouping (20 and 5), last values (8 and 5), incompatible grain, missing data and corrected total 27. Publication is checked with the designer in stage 4.
