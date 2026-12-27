@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+export async function checkTools({origin,token,api,project,dataset,board,widget,rows}){
+ const p='/projects/'+project.id;
+ async function grant(subject,profile){
+  return api(p+'/integrations',{subject,profile,datasets:[dataset.id],expires:new Date(Date.now()+3600000).toISOString()},201)
+ }
+ const writer=await grant('loader','writer');await grant('analyst','viewer');
+ const clients=[];
+ async function connect(resource,sub){
+  const client=new Client({name:'synthetic-check',version:'0.1.0'});
+  const transport=new StreamableHTTPClientTransport(new URL('/mcp/'+resource,origin),{requestInit:{headers:{Authorization:'Bearer '+await token(sub,'mcp/'+resource)}}});
+  await client.connect(transport);clients.push(client);return client;
+ }
+ try{
+  const admin=await connect('admin','loader'),reader=await connect('client','analyst');
+  const adminTools=(await admin.listTools()).tools,clientTools=(await reader.listTools()).tools;
+  assert.equal(adminTools.length,4);assert.equal(clientTools.length,5);
+  assert.ok(clientTools.every(t=>t.inputSchema.required.includes('projectId')&&t.name!=='upsert_rows'));
+  assert.ok(adminTools.every(t=>t.inputSchema.required.includes('datasetId')));
+  const call=(client,name,args)=>client.callTool({name,arguments:{projectId:project.id,...args}});
+  const base={datasetId:dataset.id};
+  const batch={...base,rows,batchId:randomUUID(),schemaVersion:1};
+  const q={metricKey:'volume',from:'2028-02-29',to:'2028-03-01',filters:{store:'north'}};
+  const read=async q=>(await call(reader,'query_metric',q)).structuredContent;
+  assert.equal((await read({...q,filters:{}})).points[0].value,27);
+  assert.equal((await call(admin,'get_dataset_schema',base)).structuredContent.id,dataset.id);
+  assert.equal((await call(admin,'get_dataset_schema',{datasetId:randomUUID()})).isError,true);
+  assert.equal((await call(admin,'get_dataset_schema',{...base,projectId:randomUUID()})).isError,true);
+  assert.equal((await call(admin,'validate_batch',batch)).structuredContent.status,'valid');
+  assert.equal((await call(admin,'upsert_rows',batch)).structuredContent.updated,2);
+  assert.equal((await call(admin,'get_import_status',{...base,batchId:batch.batchId})).structuredContent.status,'accepted');
+  const data=await read(q);
+  assert.equal(data.unit,'orders');assert.equal(data.version,1);assert.equal(data.points[0].value,20);
+  assert.equal((await read({...q,filters:{}})).points[0].value,25);
+  assert.equal((await call(reader,'get_widget_data',{dashboardId:board.id,widgetId:widget.id,from:q.from,to:q.to,filters:q.filters})).structuredContent.points[0].value,20);
+  assert.equal((await call(reader,'upsert_rows',batch)).isError,true);
+  const wrong=await fetch(origin+'/mcp/admin',{method:'POST',headers:{Authorization:'Bearer '+await token('loader','mcp/client')}});
+  assert.equal(wrong.status,401);
+  await api(p+'/integrations/'+writer.id+'/revoke',{},200,'POST',1);
+  assert.equal((await call(admin,'upsert_rows',{...batch,batchId:randomUUID()})).isError,true);
+  assert.equal((await read(q)).points[0].value,20);
+  console.log('SDK discovery, schemas, reads, upsert, isolation, audience and revocation passed');
+ }finally{await Promise.all(clients.map(client=>client.close()))}
+}

@@ -1,3 +1,4 @@
+import {integrations} from './integrations.js';
 import {boards} from './boards.js';
 import {metrics} from './metrics.js';
 import {datasets} from './datasets.js';
@@ -86,6 +87,7 @@ export async function start(doc,request){
    }
    if(page==='datasets'&&edit)return await datasets(ctx);
    if(page==='metrics')return await metrics(ctx);
+   if(page==='integrations'&&role==='admin')return await integrations(ctx);
    await boards(ctx);
   }catch(e){error(e)}
  }

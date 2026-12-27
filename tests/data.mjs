@@ -1,3 +1,4 @@
+import {checkTools} from './tools.mjs';
 import assert from 'node:assert/strict';
 import {isolated} from '../build/isolated.mjs';
 import {randomUUID} from 'node:crypto';
@@ -66,5 +67,6 @@ await isolated(async({origin,token,restart})=>{
  assert.equal((await api(widgetPath)).points[0].value,27);
  assert.equal((await api(widgetPath+'&filter.store=north')).points[0].value,22);
  assert.equal((await api(query)).points[0].value,12);
+ await checkTools({origin,token,api,project,dataset,board:b,widget,rows});
  console.log('Replay, rollback, correction, CRUD and restart passed');
 });

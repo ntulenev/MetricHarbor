@@ -1,0 +1,18 @@
+import {html,field,select,submit,table,heading,all,date} from './ui.js';
+/** @import {Context} from './ui.js' */
+/** @param {Context} ctx */
+export async function integrations(ctx){
+ const {api,show,refresh,run}=ctx;
+ const sets=await all(api,'/datasets'),grants=await all(api,'/integrations');
+ show(html`${heading('Integrations')}<p>Create a separate service identity at your provider for each connection. Set its kind claim to service.</p>
+ <form class="panel" @submit=${submit(ctx,async(d,f)=>{
+  await api('/integrations','POST',{subject:d.subject,profile:d.profile,expires:new Date(d.expires).toISOString(),datasets:new FormData(f).getAll('dataset')});refresh()
+ })}>
+ <div class="row">${field('Subject','subject')}${select('Profile','profile',[['viewer','Viewer'],['writer','Data writer']])}
+ ${field('Expires (local time)','expires','','datetime-local')}</div>
+ <h2>Allowed datasets</h2><div class="row">${sets.filter(s=>!s.archived).map(s=>html`<label>${s.name}<input type="checkbox" name="dataset" value=${s.id}></label>`)}
+ <button class="primary">Grant access</button></div></form>
+ ${table(['Subject','Profile','Datasets','Expires','Last used','Status'],grants.map(g=>[
+ g.subject,g.profile,sets.filter(s=>g.datasets.includes(s.id)).map(s=>s.name).join(', '),date(g.expires),date(g.lastUsed),g.revoked?'Revoked':
+ html`<button @click=${()=>run(async()=>{if(confirm('Revoke access for '+g.subject+'?')){await api('/integrations/'+g.id+'/revoke','POST',undefined,g.revision);refresh()}})}>Revoke</button>`]))}`)
+}

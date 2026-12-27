@@ -1,0 +1,29 @@
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Transport;
+using MetricHarbor.Models;
+
+namespace MetricHarbor;
+
+/// <summary>
+/// Integration management for project administrators.
+/// </summary>
+internal static class GrantRoutes
+{
+    /// <summary>
+    /// Registers management operations.
+    /// </summary>
+    /// <param name="api">
+    /// Versioned project API.
+    /// </param>
+    internal static void Map(RouteGroupBuilder api)
+    {
+        var g=api.MapGroup("/projects/{projectId:guid}/integrations");
+        g.MapGet("",async(Guid projectId,HttpContext c,IIntegrations service,CancellationToken t)=>c.Page(await service.ListAsync(c.Caller(),new(projectId),t)));
+        g.MapPost("",async(Guid projectId,GrantInput input,HttpContext c,IIntegrations service,CancellationToken t)=>{
+            var grant=new IntegrationGrant(new(Guid.NewGuid()),new(projectId),Label.Require(input.Subject),input.Profile,[..input.Datasets],input.Expires,false,1,null);
+            return c.Reply(await service.SaveAsync(c.Caller(),grant.ProjectId,grant,grant.Id,0,t),1,c.Request.Path+"/"+grant.Id);
+        });
+        g.MapPost("/{id:guid}/revoke",async(Guid projectId,Guid id,HttpContext c,IIntegrations service,CancellationToken t)=>
+            c.Reply(await service.SaveAsync(c.Caller(),new(projectId),null,new(id),c.Expected(),t),c.Expected()+1));
+    }
+}
