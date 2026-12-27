@@ -30,11 +30,19 @@ try {
             npx playwright install chromium --only-shell
             npm run test:e2e
             dotnet publish src/MetricHarbor -c Release --no-restore
-            $env:HARBOR_DLL = (Resolve-Path src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll).Path
+            $stage = Join-Path $checkout ".git/published-$cycle"
+            $output = 'src/MetricHarbor/bin/Release/net10.0/publish'
+            Copy-Item -LiteralPath $output -Destination $stage -Recurse
+            $env:HARBOR_DLL = (Resolve-Path (Join-Path $stage 'MetricHarbor.dll')).Path
+            Get-FileHash -LiteralPath $env:HARBOR_DLL -Algorithm SHA256 | Select-Object -ExpandProperty Hash
             node tests/demo.mjs
             if (git status --porcelain) { throw 'Unexpected changes after verification' }
             $files = Get-ChildItem src -Recurse -File | Measure-Object Length -Sum
             Write-Output "Cycle $cycle passed with $($files.Count) files and $($files.Sum) bytes under src."
+            foreach ($directory in Get-ChildItem -LiteralPath src -Directory) {
+                $part = Get-ChildItem -LiteralPath $directory.FullName -Recurse -File | Measure-Object Length -Sum
+                Write-Output "Cycle $cycle $($directory.Name) $($part.Count) files $($part.Sum) bytes"
+            }
             ./build/Clean.ps1
             if ($cycle -lt $Cycles) { ./build/Clean.ps1 -Apply }
         }
