@@ -7,6 +7,17 @@ namespace MetricHarbor.Transport.Tests;
 
 public sealed class WireTests
 {
+    [Theory]
+    [InlineData("0.000000000001", true)]
+    [InlineData("1e-13", false)]
+    [InlineData("999999999999999", true)]
+    [InlineData("1000000000000000", false)]
+    [InlineData("1.234567890123456789012345678901", false)]
+    [InlineData("1.2000000000000000000000e-5", true)]
+    [InlineData("1e-888", false)]
+    public void DecimalBoundariesAreCheckedBeforeRounding(string token, bool allowed)
+        => Assert.Equal(allowed, FieldValue.TryNumber(token, out _));
+
     [Fact]
     public void IdentifiersStayScalarAndNumbersAreCanonical()
     {

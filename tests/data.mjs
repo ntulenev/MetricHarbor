@@ -1,8 +1,9 @@
+import { importChecks } from "./ingestion.mjs";
 import { checkTools } from "./tools.mjs";
 import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
 import { randomUUID } from "node:crypto";
-await isolated(async ({ origin, token, restart }) => {
+await isolated(async ({ origin, token, restart, sql }) => {
   const bearer = await token("owner");
   async function api(
     path,
@@ -154,6 +155,13 @@ await isolated(async ({ origin, token, restart }) => {
     { ...metric, key: "p75", aggregation: "prepared" },
     201,
   );
+  for (const [aggregation, expected] of [["avg",25/3],["countRows",3],["min",5],["max",12]]) {
+    const key = "test_" + aggregation.toLowerCase();
+    await api(p + "/metrics", {...metric,key,aggregation},201);
+    const original = query.replace("volume",key);
+    const actual = (await api(original)).points[0].value;
+    assert.ok(Math.abs(actual - expected) < 1e-12);
+  }
   await api(query.replace("volume", "p75"), undefined, 422);
   assert.deepEqual(
     (await api(query.replace("02-29", "02-27").replace("03-01", "02-28")))
@@ -227,5 +235,6 @@ await isolated(async ({ origin, token, restart }) => {
     widget,
     rows,
   });
+  await importChecks({api,sql,origin,bearer,p,metric});
   console.log("Replay, rollback, correction, CRUD and restart passed");
 });

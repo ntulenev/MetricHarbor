@@ -55,7 +55,7 @@ public sealed class Catalog : ICatalog
             "avg" => "avg(num)",
             "min" => "min(num)",
             "max" => "max(num)",
-            "last" => "(array_agg(num order by observed_at desc,row_key desc))[1]",
+            "last" => "(array_agg(num order by observed_at desc,row_key collate \"C\" desc))[1]",
             "prepared" => "max(num)",
             _ => throw new InvalidDataException()
         };
@@ -66,6 +66,7 @@ public sealed class Catalog : ICatalog
            where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1)
           from datasets where project_id=$1 and id=$2
           """, r => new { At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
+        const int pointLimit = 50000;
         var rows = await _db.QueryAsync($"""
           with input as (select observed_at,row_key,
            case when $6='total' then null else date_trunc($6,observed_at at time zone $5) end as bucket,
@@ -74,7 +75,7 @@ public sealed class Catalog : ICatalog
           from observations o where project_id=$1 and dataset_id=$2 and
            observed_at>=($3::date::timestamp at time zone $5) and observed_at<($4::date::timestamp at time zone $5)
            and not $10 and not exists(select from jsonb_each_text($9::jsonb) f where payload->f.key->>'Text' is distinct from f.value))
-          select bucket,category,{aggregate},count(num) from input group by bucket,category order by bucket,category
+          select bucket,category,{aggregate},count(num) from input group by bucket,category order by bucket,category limit {pointLimit + 1}
           """, r => new
         {
             Point = new Point(r.IsDBNull(0) ? null : r.GetDateTime(0).ToString(query.Interval == "hour" ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -82,6 +83,8 @@ public sealed class Catalog : ICatalog
             Count = r.GetInt64(3)
         },
           schema.ProjectId.Value, schema.Id.Value, query.From, query.To, schema.TimeZone, query.Interval, query.GroupBy?.Value ?? "", metric.ValueField?.Value ?? "", JsonSerializer.Serialize(query.Filters), query.Empty);
+        if (rows.Length > pointLimit)
+            throw new Rejection("too_many_points");
         if (metric.Aggregation == "prepared" && rows.Any(r => r.Count != 1))
             throw new Rejection("incompatible_grain");
         return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To, schema.TimeZone, query.Interval, query.Filters, [.. rows.Select(r => r.Point)], info.At, metric.FreshnessHours is int hours && (now - info.At)?.TotalHours > hours, info.Link);

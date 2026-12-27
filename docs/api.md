@@ -63,6 +63,14 @@ A successful first submission returns accepted with inserted 2, updated 0 and re
 
 For manual POST or PATCH, use the flat row object as body and `?schemaVersion=1`. PATCH requires the original observation time and key values. Changing the key requires an explicit deletion and new observation. Add an optional field at `/datasets/{id}/schema-versions`. Use a new dataset for breaking schema changes.
 
+## Numeric and time contract
+
+Use finite JSON numbers with at most 15 significant digits, 15 integer places and 12 decimal places. Exponents are normalized before these checks. Insignificant trailing zeroes are allowed. Values beyond these limits are rejected before rounding. Review older datasets before upgrading if you used wider values. Existing values remain readable but new writes must fit. Aggregation uses PostgreSQL numeric arithmetic. Presentation rounds to the metric's precision. Last uses the latest instant, then the greatest canonical row key under C collation.
+
+Supply UTC timestamps ending in Z with up to six fractional digits. Reporting days use the dataset time zone, weeks start on Monday and months on day one. A boundary bucket can start before the requested period. Only instants in the half-open period contribute. Repeated local hours combine. Missing hours and other gaps have no point and no connecting line. A null result appears as No value. A query returns at most 50,000 points, with at most 4,000 buckets and 50,000 expanded cells per chart. Narrow the date range or grouping when advised.
+
+The request limit is 2 MiB including the full JSON or MCP envelope. Send at most 1,000 observations in one batch. Only completed writes receive durable receipts. Invalid rows discovered during validation of a submitted batch produce a rejected receipt. Reuse an ID only for the identical typed payload. A correction or a changed schema needs a new ID.
+
 ## Published read
 
 Define `volume` as sum of count with unit orders and dimension store. Publish a dashboard using that metric. The path `/metrics/volume/values?from=2028-02-29&to=2028-03-01&interval=day&filter.store=north` returns 20 for the sample. The start is inclusive and the end exclusive, in the dataset's time zone. Use version to request an older published definition. The catalog offers sum, countRows, avg, min, max, last and prepared. A prepared value requires exactly one non-null value per group.

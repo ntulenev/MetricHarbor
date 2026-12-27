@@ -1,3 +1,4 @@
+import { measurement } from "./measurement.js";
 import {
   html,
   field,
@@ -193,13 +194,13 @@ export async function datasets(ctx) {
               @submit=${submit(ctx, async (d) => {
                 /** @type {Item} */
                 const body = {
-                  observedAt: new Date(d.observedAt + "Z").toISOString(),
+                  observedAt: edit?.observedAt ?? new Date(d.observedAt + "Z").toISOString(),
                 };
                 for (const f of fields)
                   if (d[f.key] !== "")
                     body[f.key] =
                       f.type === "number"
-                        ? Number(d[f.key])
+                        ? measurement(d[f.key])
                         : f.type === "boolean"
                           ? d[f.key] === "true"
                           : d[f.key];
@@ -216,10 +217,10 @@ export async function datasets(ctx) {
                 ctx.refresh();
               })}
             >
-              ${field(
+              ${edit ? html`<small>Observed at (UTC) · ${edit.observedAt}</small>` : field(
                 "Observed at (UTC)",
                 "observedAt",
-                edit?.observedAt.replace(/Z$/, "") || "",
+                "",
                 "datetime-local",
               )}
               ${fields.map((f) => {

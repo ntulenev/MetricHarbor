@@ -1,43 +1,55 @@
 /** @import {Item} from './ui.js' */
+/** @param {string|null} group */
+export function groupLabel(group) {
+  if (group == null) return "(Missing)";
+  if (group === "") return "(Empty)";
+  return /^(\(|")|^\s|\s$/.test(group) ? JSON.stringify(group) : group;
+}
+
 /** @param {Item} result @param {Item} widget */
 export function chartData(result, widget) {
   /** @type {Item[]} */
   const points = result.points;
-  const names = [...new Set(points.map((p) => p.group ?? result.unit))];
-  const buckets = [
-    ...new Set(points.map((p) => p.date ?? p.group ?? result.unit)),
-  ];
-  const timeline = points.some((p) => p.date);
-  const labels =
-    timeline && result.interval === "day"
-      ? days(result.from, result.to)
-      : buckets;
+  const grouped = widget.groupBy || points.some(p => p.group != null);
+  const timeline = points.some(p => p.date);
+  /** @type {Map<string,Map<string,number|null>>} */
+  const groups = new Map();
+  for (const point of points) {
+    const key = grouped ? groupLabel(point.group) : result.unit;
+    const entries = groups.get(key) ?? new Map();
+    entries.set(point.date ?? "", point.value);
+    groups.set(key, entries);
+  }
+  if (!timeline) return {
+    labels: [...groups.keys()],
+    series: [{name: result.unit, type: widget.type, data: [...groups.values()].map(g => g.get("") ?? null)}],
+  };
+  const labels = calendar(result.from, result.to, result.interval);
+  if (groups.size * labels.length > 50000)
+    throw new Error("Too many data points. Choose a shorter period or filter by group.");
   return {
     labels,
-    series: (timeline ? names : [result.unit]).map((name) => ({
-      name,
-      type: widget.type,
-      data: labels.map(
-        (x) =>
-          points.find((p) =>
-            timeline
-              ? p.date === x && (p.group ?? result.unit) === name
-              : (p.group ?? result.unit) === x,
-          )?.value ?? null,
-      ),
+    series: [...groups].map(([name, values]) => ({
+      name, type: widget.type, data: labels.map(label => values.get(label) ?? null),
     })),
   };
 }
-/** @param {string} from @param {string} to */
-function days(from, to) {
-  const days = [];
-  for (
-    let day = Date.parse(from);
-    day < Date.parse(to) && days.length < 4000;
-    day += 86400000
-  )
-    days.push(new Date(day).toISOString().slice(0, 10));
-  return days;
+
+/** @param {string} from @param {string} to @param {string} interval */
+function calendar(from, to, interval) {
+  const tick = new Date(from);
+  const stop = Date.parse(to);
+  if (interval === "week") tick.setUTCDate(tick.getUTCDate() - (tick.getUTCDay()+6)%7);
+  if (interval === "month") tick.setUTCDate(1);
+  const labels = [];
+  while (tick.getTime() < stop) {
+    if (labels.length >= 4000) throw new Error("Choose a shorter period or a coarser interval.");
+    labels.push(tick.toISOString().slice(0, interval === "hour" ? 16 : 10).replace("T", " "));
+    if (interval === "month") tick.setUTCMonth(tick.getUTCMonth()+1);
+    else if (interval === "hour") tick.setUTCHours(tick.getUTCHours()+1);
+    else tick.setUTCDate(tick.getUTCDate() + (interval === "week" ? 7 : 1));
+  }
+  return labels;
 }
 /** @param {number|null} value @param {number} precision */
 export const format = (value, precision) =>
