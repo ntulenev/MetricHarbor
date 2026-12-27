@@ -17,4 +17,9 @@ public interface IBootstrap
     /// Whether the identity is the bootstrap admin.
     /// </returns>
     bool Matches(Actor actor);
+
+    /// <summary>
+    /// Whether the installation permits anonymous project viewing.
+    /// </summary>
+    bool SharingAllowed { get; }
 }

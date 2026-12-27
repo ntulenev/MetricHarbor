@@ -75,7 +75,7 @@ export async function start(doc, request) {
       me = { name: "Visitor", publicView: true, portal: false };
     } else {
       const session = await api("/me");
-      me = { ...session.account, demo: session.demo };
+      me = { ...session.account, demo: session.demo, sharingAllowed: session.sharingAllowed };
       csrf = session.csrf;
     }
   } catch (e) {
@@ -407,7 +407,7 @@ export async function start(doc, request) {
           members = await all(ctx.api, "/members");
         ctx.show(
           html`${heading("Members")}
-            <form
+            ${role === "admin" && !project.archived ? html`<form
               class="panel row"
               @submit=${submit(ctx, async (d) => {
                 await ctx.api(
@@ -430,13 +430,13 @@ export async function start(doc, request) {
               >
                 Assign role
               </button>
-            </form>
+            </form>` : ""}
             ${table(
               ["User", "Role", ""],
               members.map((m) => [
                 users.find((u) => u.id === m.userId)?.name,
                 m.role,
-                m.role === "admin" &&
+                role !== "admin" || project.archived ? "" : m.role === "admin" &&
                 members.filter((m) => m.role === "admin").length === 1
                   ? "Last administrator"
                   : html`<button
@@ -455,7 +455,23 @@ export async function start(doc, request) {
                     </button>`,
               ]),
             )}
-            ${project.archived ? "" : sharing(ctx)}`,
+            ${project.archived || (!project.anonymousViewer && (role !== "admin" || !account.sharingAllowed))
+                ? "" : sharing(ctx)}
+            ${account.portal && !project.archived ? html`<details class="panel">
+              <summary>Transfer administration</summary>
+              <p>Replace an administrator with another active account. The outgoing account loses membership.</p>
+              <form class="row" @submit=${submit(ctx, async d => {
+                if (d.outgoing === d.replacement) throw Error("Choose a different replacement.");
+                if (!confirm("Transfer administration of " + project.name + "?")) return;
+                await ctx.api("/administrators/" + d.outgoing + "/transfer/" + d.replacement, "POST", undefined, project.revision);
+                refresh();
+              })}>
+                ${select("Outgoing administrator","outgoing",members.filter(m => m.role === "admin")
+                    .map(m => [m.userId, users.find(u => u.id === m.userId)?.name + " · " + m.userId.slice(0,8)]))}
+                ${select("Replacement","replacement",users.filter(u => !u.blocked && u.id !== account.id)
+                    .map(u => [u.id, u.name + " · " + u.id.slice(0,8)]))}
+                <button>Transfer</button>
+              </form></details>` : ""}`,
         );
         return;
       }
@@ -507,7 +523,7 @@ export async function start(doc, request) {
 function sharing(ctx) {
   const { project } = ctx;
   const enabled = project.anonymousViewer;
-  const url = location.origin + "/?view=public#" + project.id + "/overview";
+  const url = location.origin + "/?view=public#" + project.publicAddress + "/overview";
   async function change() {
     if (!enabled && !confirm(
       "Allow anyone to view all published dashboards and query published metrics in " +
@@ -540,7 +556,7 @@ function sharing(ctx) {
           ${enabled ? "Disable anonymous viewing" : "Enable anonymous viewing"}
         </button>
       </div>
-      ${enabled ? html`<div class="row">
+      ${enabled && project.publicAddress && ctx.me.sharingAllowed ? html`<div class="row">
         <label>Public viewer link<input readonly .value=${url} @focus=${(/** @type {FocusEvent} */ e) =>
           /** @type {HTMLInputElement} */ (e.target).select()} /></label>
         <button @click=${copy}>Copy link</button>

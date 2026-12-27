@@ -8,7 +8,7 @@ Browse [/openapi/v1.json](http://localhost:5080/openapi/v1.json) on the developm
 
 Start with the [illustrated access guide](../README.md#users-and-roles). A signed-in person registers through `GET /api/v1/me`. A portal administrator can list accounts with `GET /api/v1/users` and block or unblock a non-portal account with `PATCH /api/v1/users/{id}`, using the account revision and a body such as `{"blocked":true}`.
 
-Use a project or portal administrator identity for the following operations. Read the current project with `GET /api/v1/projects/{projectId}` before a change. Use its ETag as `If-Match` on each write and refresh it before another change.
+Use a Project Admin identity for member edits and enabling sharing. A Portal Admin may review the roster, disable sharing or hand over administration with `POST /administrators/{outgoing}/transfer/{replacement}` and an empty JSON object. The replacement must be active and cannot be the caller. Read the current project with `GET /api/v1/projects/{projectId}` before a change. Use its ETag as `If-Match` on each write and refresh it before another change.
 
 | Method and project path | Behavior |
 | --- | --- |
@@ -19,10 +19,12 @@ Use a project or portal administrator identity for the following operations. Rea
 
 ### Public links
 
-The normal installation serves `/?view=public#{projectId}/overview` for explicitly shared projects. Its data requests use the following GET paths under **`/public/v1/projects/{projectId}`**. The project root returns only the ID, display name and viewer role. The other paths supply published content.
+The normal installation serves `/?view=public#{publicAddress}/overview` for explicitly shared projects. Its data requests use the following GET paths under **`/public/v1/projects/{publicAddress}`**. The project root returns only the ID, display name and viewer role. The other paths supply published content.
 
 - `/dashboards`, `/dashboards/{id}` and `/dashboards/{id}/widgets/{widgetId}/data`
 - `/metrics` and `/metrics/{key}/values`
+
+Read `publicAddress` after enabling. Disabling retires that address permanently. `Identity__AllowPublicViewing=false` disables public reads across the installation. To publish on a shared project include `?audienceRevision={projectRevision}` alongside the dashboard If-Match header. Confirm the audience again after a conflict.
 
 Every read checks the project's current sharing state. Private and archived projects return 404. The public interface provides no project directory, raw observation routes, writes, drafts, membership or integration access. Authenticated REST and MCP continue to require their own credentials. Archiving resets public access and revokes service grants. Restoring a project leaves both off.
 

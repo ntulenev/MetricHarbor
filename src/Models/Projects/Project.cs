@@ -31,8 +31,11 @@ public sealed class Project
     /// <param name="anonymousViewer">
     /// Whether visitors can read published content without signing in.
     /// </param>
+    /// <param name="publicAddress">
+    /// Current visitor address, if the project is shared.
+    /// </param>
     public Project(ProjectId id, ProjectSlug slug, string name, bool archived, long revision,
-        ImmutableArray<Member> members, bool anonymousViewer = false)
+        ImmutableArray<Member> members, bool anonymousViewer = false, ProjectId? publicAddress = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(slug);
@@ -48,7 +51,14 @@ public sealed class Project
         Revision = revision;
         Members = members;
         AnonymousViewer = !archived && anonymousViewer;
+        PublicAddress = AnonymousViewer ? publicAddress ?? id : null;
     }
+
+    /// <summary>
+    /// Visitor address for this sharing period.
+    /// </summary>
+    public ProjectId? PublicAddress { get; }
+
     /// <summary>
     /// Stable project identity.
     /// </summary>
@@ -151,7 +161,7 @@ public sealed class Project
             throw new Rejection("archived");
         var roster = Members.Where(m => m.UserId != user).ToImmutableArray();
         var members = role == null ? roster : roster.Add(new Member(user, role));
-        return new(Id, Slug, Name, false, Revision + 1, members, AnonymousViewer);
+        return new(Id, Slug, Name, false, Revision + 1, members, AnonymousViewer, PublicAddress);
     }
 
     /// <summary>
@@ -171,7 +181,52 @@ public sealed class Project
         Models.Revision.Check(expected, Revision);
         if (Archived)
             throw new Rejection("archived");
-        return new(Id, Slug, Name, false, Revision + 1, Members, enabled);
+        return new(Id, Slug, Name, false, Revision + 1, Members, enabled,
+            enabled ? PublicAddress ?? new ProjectId(Guid.NewGuid()) : null);
+    }
+
+    /// <summary>
+    /// Replaces an administrator atomically without changing any other assignment.
+    /// </summary>
+    /// <param name="outgoing">
+    /// Administrator leaving the project.
+    /// </param>
+    /// <param name="replacement">
+    /// Active administrator taking over.
+    /// </param>
+    /// <param name="expected">
+    /// Revision the portal operator reviewed.
+    /// </param>
+    /// <returns>
+    /// Updated roster.
+    /// </returns>
+    public Project Handover(UserId outgoing, UserId replacement, long expected)
+    {
+        Models.Revision.Check(expected, Revision);
+        if (Archived)
+            throw new Rejection("archived");
+        if (Role(outgoing) != "admin" || outgoing == replacement)
+            throw new Rejection("invalid_members");
+        var retained = Members.Where(m => m.UserId != outgoing && m.UserId != replacement);
+        return new(Id, Slug, Name, false, Revision + 1,
+            [.. retained, new Member(replacement, "admin")], AnonymousViewer, PublicAddress);
+    }
+
+    /// <summary>
+    /// Removes a suspended administrator even in an archive while protecting the last one.
+    /// </summary>
+    /// <param name="user">
+    /// Account under global suspension.
+    /// </param>
+    /// <returns>
+    /// Project with the administrator removed.
+    /// </returns>
+    public Project SuspendAdministrator(UserId user)
+    {
+        if (Role(user) != "admin")
+            throw new Rejection("invalid_members");
+        return new(Id, Slug, Name, Archived, Revision + 1, [.. Members.Where(m => m.UserId != user)],
+            AnonymousViewer, PublicAddress);
     }
 
     /// <summary>
@@ -194,6 +249,6 @@ public sealed class Project
         Models.Revision.Check(expected, Revision);
         if (Archived && archived)
             throw new Rejection("archived");
-        return new(Id, Slug, name, archived, Revision + 1, Members, AnonymousViewer);
+        return new(Id, Slug, name, archived, Revision + 1, Members, AnonymousViewer, PublicAddress);
     }
 }

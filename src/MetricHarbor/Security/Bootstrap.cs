@@ -22,5 +22,8 @@ internal sealed class Bootstrap : IBootstrap
     }
     /// <inheritdoc/>
     public bool Matches(Actor actor) => actor.Issuer == _options.Issuer && actor.Subject == _options.Owner && !actor.Service;
+    /// <inheritdoc/>
+    public bool SharingAllowed => _options.AllowPublicViewing && !_options.Demo;
+
     private readonly IdentityOptions _options;
 }

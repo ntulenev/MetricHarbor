@@ -72,6 +72,17 @@ public interface IRegistry
     Task<Project> LoadAsync(ProjectId project, bool write);
 
     /// <summary>
+    /// Resolves and locks the current visitor address for this read.
+    /// </summary>
+    /// <param name="address">
+    /// Public project address.
+    /// </param>
+    /// <returns>
+    /// Currently shared project.
+    /// </returns>
+    Task<Project> LoadSharedAsync(ProjectId address);
+
+    /// <summary>
     /// Persists project metadata and the accepted roster in one transaction.
     /// </summary>
     /// <param name="state">

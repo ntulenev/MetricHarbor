@@ -48,10 +48,13 @@ public interface IBoards
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="audience">
+    /// Project revision acknowledged at publication.
+    /// </param>
     /// <returns>
     /// New snapshot.
     /// </returns>
-    Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token);
+    Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token, long? audience = null);
 
     /// <summary>
     /// Reads the published widget and its pinned metric.

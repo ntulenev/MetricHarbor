@@ -359,6 +359,12 @@ label:has(input[name="description"]) {
 h1, h2, header b, a {
   overflow-wrap: anywhere;
 }
+.public-badge {
+  color: var(--ink);
+  background: var(--tint);
+  border-left: 4px solid var(--chart-coral);
+  padding: 5px 10px;
+}
 .sharing .row {
   align-items: center;
 }

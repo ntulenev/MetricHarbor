@@ -30,8 +30,12 @@ public sealed class Metrics : IMetrics
     /// <param name="clock">
     /// Clock dependency.
     /// </param>
-    public Metrics(IWork work, IAccess access, ICatalog catalog, IRegistry registry, IDataStore store, IClock clock)
+    /// <param name="boards">
+    /// Publication store for scope-aware navigation links.
+    /// </param>
+    public Metrics(IWork work, IAccess access, ICatalog catalog, IRegistry registry, IDataStore store, IClock clock, IBoardStore boards)
     {
+        _boards = boards;
         _work = work;
         _access = access;
         _catalog = catalog;
@@ -42,7 +46,7 @@ public sealed class Metrics : IMetrics
 
     /// <inheritdoc/>
     public Task<MetricDefinition[]> ListAsync(Actor actor, ProjectId project, CancellationToken token)
-    => _work.RunAsync(() => VisibleAsync(actor, project), false, token);
+    => _work.RunAsync(async () => (await VisibleAsync(actor, project)).Metrics, false, token);
 
     /// <inheritdoc/>
     public Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected, CancellationToken token)
@@ -65,16 +69,24 @@ public sealed class Metrics : IMetrics
     public Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version, MetricQuery query, CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        var metric = (await VisibleAsync(actor, project)).FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ?? throw new Rejection("not_found");
-        return await _catalog.QueryAsync(metric, query, _clock.Now);
+        var (scope, metrics) = await VisibleAsync(actor, project);
+        var metric = metrics.FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ?? throw new Rejection("not_found");
+        var series = await _catalog.QueryAsync(metric, query, _clock.Now);
+        if (scope.Allowed == null && actor != Actor.Visitor)
+            return series;
+        var board = (await _boards.ListAsync(scope.Project.Id, true)).FirstOrDefault(b =>
+            scope.CanView(b, metrics) && b.Widgets.Any(w => w.MetricId == metric.Id && w.MetricVersion == metric.Version));
+        return series with { Link = board == null ? null : scope.LinkTo(board.Id) };
     }, false, token);
-    private async Task<MetricDefinition[]> VisibleAsync(Actor actor, ProjectId project)
+    private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor, ProjectId project)
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand("admin editor viewer");
         var published = scope.Role == "viewer" || actor.Channel == "client";
-        return (await _catalog.ListAsync(project, published)).Where(m => scope.Allowed == null || scope.Allowed.Value.Contains(m.Schema.Id)).ToArray();
+        var catalog = await _catalog.ListAsync(scope.Project.Id, published);
+        return (scope, catalog.Where(m => scope.Allowed == null || scope.Allowed.Value.Contains(m.Schema.Id)).ToArray());
     }
+    private readonly IBoardStore _boards;
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly ICatalog _catalog;

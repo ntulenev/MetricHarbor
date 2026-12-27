@@ -36,4 +36,33 @@ public sealed record Scope(Project Project, string Role, string Actor, string Ch
         if (!roles.Split(' ').Contains(Role))
             throw new Rejection("forbidden");
     }
+    /// <summary>
+    /// Tests every widget against the current dataset grant.
+    /// </summary>
+    /// <param name="board">
+    /// Candidate published dashboard.
+    /// </param>
+    /// <param name="catalog">
+    /// Published metric versions.
+    /// </param>
+    /// <returns>
+    /// True when this scope covers the whole dashboard.
+    /// </returns>
+    public bool CanView(Dashboard board, IReadOnlyList<MetricDefinition> catalog) =>
+        board.ProjectId == Project.Id && (Allowed == null || board.Widgets.All(widget =>
+            catalog.Any(metric => metric.Id == widget.MetricId && metric.Version == widget.MetricVersion &&
+                Allowed.Value.Contains(metric.Schema.Id))));
+
+    /// <summary>
+    /// Builds a link in the same audience as this read.
+    /// </summary>
+    /// <param name="board">
+    /// Visible dashboard identifier.
+    /// </param>
+    /// <returns>
+    /// Address in the visitor or authenticated workspace.
+    /// </returns>
+    public string LinkTo(DashboardId board) => Channel == "public"
+        ? $"/?view=public#{Project.PublicAddress}/overview/{board}"
+        : $"/#{Project.Id}/overview/{board}";
 }

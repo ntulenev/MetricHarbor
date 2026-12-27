@@ -27,7 +27,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 006. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 007. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -70,13 +70,13 @@ These Compose files are loopback-only development fixtures. They use a passwordl
 2. As the portal administrator, open **Portal admin**. To create a project, enter a name and a unique address such as `weekly-orders`, choose an active **First administrator** and select **Create project**. You can also archive or restore projects here.
 3. Use **Block** to suspend an account across the workspace. **Unblock** restores sign-in access. Blocking removes project administrator assignments, so reassign them explicitly if needed. Assign a second administrator before blocking, removing or demoting the last one.
 
-The first portal administrator is identified by the configured `Identity__Issuer` and `Identity__Owner` (the provider's stable user subject). The portal administrator manages accounts, projects, membership and public access. Reading project data, managing integrations and reviewing the audit log require the corresponding project role.
+The first portal administrator is identified by the configured `Identity__Issuer` and `Identity__Owner` (the provider's stable user subject). The portal administrator manages accounts, project lifecycle and administrator handover. In Members, use **Transfer administration** to replace an administrator with another active user. Portal operators can disable public access in an emergency. Reading project data, managing integrations and reviewing the audit log require the corresponding project role.
 
 ![Portal admin with project creation, archive controls and the list of registered accounts](docs/screenshots/portal-admin.png)
 
 ### Assign a project role
 
-Open **Online Store → Members** as a project or portal administrator. Select **operator** under **Account**, choose **editor** under **Role** and select **Assign role**. Verify the new row. Repeat with another role to replace it, or use **Remove** to end membership in this project. The same account can have different roles in different projects.
+Open **Online Store → Members** as a project administrator. Select **operator** under **Account**, choose **editor** under **Role** and select **Assign role**. Verify the new row. Repeat with another role to replace it, or use **Remove** to end membership in this project. The same account can have different roles in different projects.
 
 | Project role | What the person can do |
 | --- | --- |
@@ -88,7 +88,7 @@ Open **Online Store → Members** as a project or portal administrator. Select *
 
 ## Anonymous viewing
 
-Every project starts private. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project or portal administrator.
+Every project starts private. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project administrator.
 
 1. Review the published content. Select **Enable anonymous viewing** and confirm.
 2. Choose **Open viewer** to check the visitor experience, then **Copy link** to share it. The link opens that project's dashboard list. You can also copy the address of a dashboard opened in the public view.
@@ -96,7 +96,7 @@ Every project starts private. To share the UI of **one active project** without 
 
 ![Enabled anonymous viewing with the public link, copy, preview and disable controls](docs/screenshots/sharing.png)
 
-**Treat all published content in the project as public.** Anyone who can reach the portal and knows or discovers the link can see current and future published dashboards and query published metrics, including filters and groupings. Visitors cannot list other projects, read raw observations or drafts, view the roster, change data or use MCP through this link. The URL is stable, so enabling access again reactivates old links. Disabling access cannot recall data already loaded or saved.
+**Treat all published content in the project as public.** Anyone who can reach the portal and knows or discovers the link can see current and future published dashboards and query published metrics, including filters and groupings. Visitors cannot list other projects, read raw observations or drafts, view the roster, change data or use MCP through this link. Enabling access again generates a new URL. Disabling access invalidates previous links. Disabling access cannot recall data already loaded or saved.
 
 ![Anonymous visitor viewing Sales overview with only Dashboards and Metrics in navigation](docs/screenshots/public-viewer.png)
 

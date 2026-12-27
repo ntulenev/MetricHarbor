@@ -40,9 +40,9 @@ public sealed class Access : IAccess
     {
         if (actor == Actor.Visitor)
         {
-            if (write || management)
+            if (write || management || !_bootstrap.SharingAllowed)
                 throw new Rejection("not_found");
-            var shared = await _registry.LoadAsync(project, false);
+            var shared = await _registry.LoadSharedAsync(project);
             if (!shared.AnonymousViewer || shared.Archived)
                 throw new Rejection("not_found");
             return new(shared, "viewer", actor.Name, actor.Channel);
