@@ -63,8 +63,25 @@ export async function checkTools({
     assert.ok(
       adminTools.every((t) => t.inputSchema.required.includes("datasetId")),
     );
-    const call = (client, name, args) =>
-      client.callTool({ name, arguments: { projectId: project.id, ...args } });
+    const fields = {
+      list_dashboards:["items"], list_metrics:["items"],
+      describe_metric:["id","key","unit","schema","version"],
+      get_dataset_schema:["id","fields","version"],
+      validate_batch:["status","batchId"], upsert_rows:["status","batchId","updated"],
+      get_import_status:["status","batchId"], query_metric:["points","filters","version","unit","interval"],
+      get_widget_data:["points","filters","version","unit","interval"],
+    };
+    const call = async (client, name, args) => {
+      const result = await client.callTool({ name, arguments: { projectId: project.id, ...args } });
+      const value = result.structuredContent;
+      if (!result.isError) {
+        for(const key of fields[name]) assert.ok(Object.hasOwn(value,key),name+" lacks "+key);
+        if (value.points) for(const point of value.points)
+          assert.ok(point.value == null || typeof point.exactValue==="string");
+        if (value.id) assert.equal(typeof value.id,"string");
+      } else if(value) assert.equal(typeof value.code,"string");
+      return result;
+    };
     const base = { datasetId: dataset.id };
     const batch = { ...base, rows, batchId: randomUUID(), schemaVersion: 1 };
     const q = {

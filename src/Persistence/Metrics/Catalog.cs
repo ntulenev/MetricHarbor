@@ -73,7 +73,10 @@ public sealed class Catalog : ICatalog
           """, r => new
         {
             Changed = r.IsDBNull(3) ? (DateTime?)null : r.GetDateTime(3),
-            Generation = r.GetString(2), At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
+            Generation = r.GetString(2),
+            At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0),
+            Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}"
+        }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
         var cacheable = query.Filters.Count == 0 && query.GroupBy == null && !query.Empty;
         var key = FormattableString.Invariant($"{schema.ProjectId}/{schema.Id}/{metric.Id}/{metric.Version}/{query.From.DayNumber}/{query.To.DayNumber}/{query.Interval}/{info.Generation}/{info.At?.Ticks}");
         Series Result(System.Collections.Immutable.ImmutableArray<Point> points)
