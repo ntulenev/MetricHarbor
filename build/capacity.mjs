@@ -6,7 +6,7 @@ import { cpus } from "node:os";
 import assert from "node:assert/strict";
 import { isolated } from "./isolated.mjs";
 
-const output = "src/Host.Tests/bin/TestRuns/capacity";
+const output = "src/Host.Tests/bin/TestRuns/capacity-1.1";
 mkdirSync(output, { recursive: true });
 const reuse = process.argv.includes("--reuse");
 const report = reuse

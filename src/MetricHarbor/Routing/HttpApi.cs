@@ -166,7 +166,7 @@ internal static class HttpApi
                 _ => 422
             };
             if (status == 500)
-                logger.LogError("Request {TraceId} failed with {ErrorType}", c.TraceIdentifier,
+                logger.LogError("Request {TraceId} failed with {ErrorType}", trace,
                     ex.GetType().Name);
             await Results.Problem(statusCode: status, title: code.Replace('_', ' '),
                 extensions: new Dictionary<string, object?>
@@ -180,6 +180,9 @@ internal static class HttpApi
         {
             var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             var status = c.RequestAborted.IsCancellationRequested ? 499 : c.Response.StatusCode;
+            var commands = Operations.CommandCount();
+            Operations.Commands.Record(commands, new KeyValuePair<string, object?>("route", route));
+            System.Diagnostics.Activity.Current?.SetTag("harbor.commands", commands);
             Operations.Request.Record(elapsed, new("route", route), new("status", status));
             logger.LogInformation("Request {Trace} {Method} {Route} {Status} {Milliseconds}ms",
                 trace, c.Request.Method, route, status, elapsed);
