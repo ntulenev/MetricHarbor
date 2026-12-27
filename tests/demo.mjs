@@ -1,3 +1,4 @@
+import { versionTag } from "./version.mjs";
 import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -87,7 +88,7 @@ async function verify({ origin, token, restart }, rerun) {
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
   const projects = await response.json();
-  assert.equal((await (await fetch(origin + "/version")).json()).tag, "v0.2.0");
+  assert.equal((await (await fetch(origin + "/version")).json()).tag, versionTag);
   assert.match(await (await fetch(origin + "/")).text(), /app.js/);
   assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
