@@ -1,6 +1,6 @@
 # MVP verification
 
-The prototype uses schema version 005. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The prototype uses schema version 006. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 
@@ -33,6 +33,8 @@ Test-Standards clones the committed HEAD, checks clean CLI and available Visual 
 ## Portal checks
 
 The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
+
+The public viewer test opens an isolated visitor session, checks dashboard filters and metric previews, and verifies that the public route rejects private projects, drafts, raw data, administration and writes. It also checks stale settings, revocation after a restart and private restoration after archiving.
 
 After building and installing Chromium, run `node build/screenshots.mjs --inspect` to regenerate the README gallery and check widths from 360 to 1680 pixels. Additional phone and tablet captures go to `src/Host.Tests/bin/TestRuns/gallery`. The capture script uses an isolated database, a temporary local identity provider and synthetic data.
 

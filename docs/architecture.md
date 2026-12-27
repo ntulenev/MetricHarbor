@@ -16,11 +16,13 @@ One .NET 10 host serves local browser assets, REST and two stateless Streamable 
 
 Each request opens a pooled connection inside the use case. Operations acquire a shared transaction advisory lock, then a project row lock. Global account changes acquire the exclusive advisory lock and visit projects in ID order. This favors predictable behavior during simultaneous role changes over maximum write throughput. Project writes take an exclusive row lock. Reads take a shared one. Within a project a long import can delay a reader. Benchmark that tradeoff before increasing the batch limit.
 
-Membership changes construct a new roster before touching storage. Blocking an administrator removes that assignment only when a replacement remains. Archiving revokes grants permanently. Restoration requires explicit new grants. Domain refusals carry a stable code and optional input position. The application stores rejected delivery receipts without partially applying the submitted observations. An exception during a database operation rolls back the transaction.
+Membership changes construct a new roster before touching storage. Blocking an administrator removes that assignment only when a replacement remains. Archiving revokes grants permanently and disables anonymous viewing. Restoration requires explicit new grants and a new decision about public access. Domain refusals carry a stable code and optional input position. The application stores rejected delivery receipts without partially applying the submitted observations. An exception during a database operation rolls back the transaction.
 
 ## Data
 
 Project IDs participate in composite keys throughout the schema. Observation time is a relational UTC instant. A dimension tuple uses type and length framing in schema order. Additional fields are stored as typed JSONB values. The SQL aggregation adapter selects from a closed list of functions. It binds field names as values and computes calendar boundaries in the dataset zone. Number formatting takes place only in the browser.
+
+Anonymous viewing is a project setting guarded by the same revision and row lock as membership. Each public read enters the current project as a visitor with the viewer role. The public route group exposes a project name, published dashboards and published metric results and dimensions. It has no project directory, account registration or write actions. A cookie never elevates a visitor. The separate demo host uses its fixed sample reader and does not map these routes.
 
 Immutable dashboard revisions reference exact metric versions. The current draft and publication pointers move together on publish. Subsequent edits move only the draft pointer. Widget dependencies are materialized in the same transaction. The published calculation remains fixed while its observations remain live. A service viewer with restricted datasets sees only whole dashboards whose widgets all fall within the grant.
 

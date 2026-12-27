@@ -159,6 +159,8 @@ internal static class Composition
         MetricRoutes.Map(api);
         BoardRoutes.Map(api);
         GrantRoutes.Map(api);
+        if (!config.Demo)
+            PublicRoutes.Map(app.MapGroup("/public/v1/projects/{projectId:guid}"));
         foreach (var resource in new[] { "mcp/client", "mcp/admin" })
         {
             app.MapMcp("/" + resource);

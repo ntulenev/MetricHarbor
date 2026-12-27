@@ -134,14 +134,14 @@ export async function metrics(ctx) {
           : html`<p>Create an active dataset first.</p>`
         : ""}
       ${table(
-        ["Metric", "Code", "Version", "Calculation", "Unit", "Owner", ""],
+        ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
         metrics.map((m) => [
           m.name,
           m.key,
           m.version,
           m.aggregation,
           m.unit,
-          m.owner,
+          ...(ctx.me.publicView ? [] : [m.owner]),
           html`<button
               @click=${() => {
                 preview = m;

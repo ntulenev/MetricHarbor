@@ -27,4 +27,7 @@ namespace MetricHarbor.Models;
 /// <param name="LastImportedAt">
 /// Latest data arrival.
 /// </param>
-public sealed record ProjectInfo(ProjectId Id, ProjectSlug Slug, string Name, bool Archived, long Revision, string? Role, System.Collections.Immutable.ImmutableArray<string> Admins, DateTime? LastImportedAt);
+/// <param name="AnonymousViewer">
+/// Whether the project permits anonymous viewing.
+/// </param>
+public sealed record ProjectInfo(ProjectId Id, ProjectSlug Slug, string Name, bool Archived, long Revision, string? Role, System.Collections.Immutable.ImmutableArray<string> Admins, DateTime? LastImportedAt, bool AnonymousViewer);

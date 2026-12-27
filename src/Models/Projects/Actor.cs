@@ -18,4 +18,10 @@ namespace MetricHarbor.Models;
 /// <param name="Channel">
 /// Origin of the request.
 /// </param>
-public sealed record Actor(string Issuer, string Subject, string Name, bool Service = false, string Channel = "rest");
+public sealed record Actor(string Issuer, string Subject, string Name, bool Service = false, string Channel = "rest")
+{
+    /// <summary>
+    /// Unauthenticated visitor used only by the public read routes.
+    /// </summary>
+    public static Actor Visitor { get; } = new(string.Empty, string.Empty, "Visitor", Channel: "public");
+}

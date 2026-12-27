@@ -359,6 +359,24 @@ label:has(input[name="description"]) {
 h1, h2, header b, a {
   overflow-wrap: anywhere;
 }
+.sharing .row {
+  align-items: center;
+}
+.sharing .row + .row {
+  align-items: flex-end;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.sharing .row > div,
+.sharing .row label {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.sharing p {
+  margin-top: 4px;
+  color: var(--muted);
+}
 .harbour {
   display: block;
   width: 100%;
