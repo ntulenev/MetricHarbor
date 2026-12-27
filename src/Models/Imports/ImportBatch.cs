@@ -20,7 +20,8 @@ namespace MetricHarbor.Models;
 /// <param name="Rows">
 /// Rows in input order.
 /// </param>
-public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode, ImmutableArray<ImmutableDictionary<string, FieldValue>> Rows)
+public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode,
+    ImmutableArray<ImmutableDictionary<string, FieldValue>> Rows)
 {
     /// <summary>
     /// Computes an order-independent column encoding while preserving input row numbers.
@@ -84,7 +85,8 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
             {
                 var value = pair.Value;
                 if (normalize && pair.Key == "observedAt" && TryInstant(value, out var instant))
-                    value = new("text", instant.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'", CultureInfo.InvariantCulture));
+                    value = new("text", instant.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'",
+                        CultureInfo.InvariantCulture));
                 input.Append(new FieldValue("field", pair.Key).Encode()).Append(value.Encode());
             }
         }
@@ -115,7 +117,8 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         {
             var n = output.Count + 1;
             if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at)
-               || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at, zone).TimeOfDay != TimeSpan.Zero)
+               || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
+                   zone).TimeOfDay != TimeSpan.Zero)
                 throw new Rejection("invalid_field_type", n, "observedAt");
             var values = row.Remove("observedAt");
             foreach (var key in values.Keys)
@@ -132,8 +135,10 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
                     continue;
                 }
                 if (cell.Kind != (f.Type == "date" ? "text" : f.Type) || cell.Text.Contains('\0') ||
-                    f.Type == "date" && !DateOnly.TryParseExact(cell.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
-                    f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) || FieldValue.Number(number) != cell) ||
+                    f.Type == "date" && !DateOnly.TryParseExact(cell.Text, "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+                    f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) ||
+                        FieldValue.Number(number) != cell) ||
                     f.Type == "boolean" && cell.Text is not ("true" or "false"))
                     throw new Rejection("invalid_field_type", n, key);
                 if (!f.Allows(cell.Text))

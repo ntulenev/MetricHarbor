@@ -13,24 +13,25 @@ public sealed class Boards : IBoards
     /// Connects the boards dependencies.
     /// </summary>
     /// <param name="work">
-    /// Work dependency.
+    /// Runs this use case and its audit event in one transaction.
     /// </param>
     /// <param name="access">
-    /// Access dependency.
+    /// Resolves the caller's current project permissions.
     /// </param>
     /// <param name="store">
-    /// Board Store dependency.
+    /// Persists draft and publication snapshots.
     /// </param>
     /// <param name="catalog">
-    /// Catalog dependency.
+    /// Resolves versioned metrics and evaluates their measurements.
     /// </param>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="clock">
-    /// Clock dependency.
+    /// Supplies UTC times for validity and freshness decisions.
     /// </param>
-    public Boards(IWork work, IAccess access, IBoardStore store, ICatalog catalog, IRegistry registry, IClock clock)
+    public Boards(IWork work, IAccess access, IBoardStore store, ICatalog catalog, IRegistry registry,
+        IClock clock)
     {
         _work = work;
         _access = access;
@@ -55,7 +56,8 @@ public sealed class Boards : IBoards
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token, long? audience = null)
+    public Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input,
+        long expected, CancellationToken token, long? audience = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
@@ -71,7 +73,8 @@ public sealed class Boards : IBoards
         }
         else
         {
-            var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ?? throw new Rejection("not_found");
+            var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ??
+                throw new Rejection("not_found");
             var catalog = await _catalog.ListAsync(project, false);
             var now = _clock.Now;
             board = old.Advance(expected, input, catalog, now);
@@ -79,21 +82,26 @@ public sealed class Boards : IBoards
                 await VerifyPublicationAsync(board, catalog, now);
         }
         await _store.SaveAsync(board);
-        await _registry.AuditAsync(project, s.Actor, input == null ? "dashboard.publish" : "dashboard.save", board.Id.ToString(), "ok", s.Channel);
+        await _registry.AuditAsync(project, s.Actor, input == null ? "dashboard.publish" : "dashboard.save",
+            board.Id.ToString(), "ok", s.Channel);
         return board;
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null)
+    public Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget,
+        MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(preview == null ? "admin editor viewer" : "admin editor");
-        var board = (await _store.ListAsync(s.Project.Id, preview == null, dashboard)).SingleOrDefault(b => b.Id == dashboard)
+        var board = (await _store.ListAsync(s.Project.Id, preview == null, dashboard)).SingleOrDefault(b =>
+            b.Id == dashboard)
             ?? throw new Rejection("not_found");
-        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null, preview == null ? dashboard : null);
+        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null, preview == null ? dashboard :
+            null);
         if (preview != null)
-            board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics, _clock.Now);
+            board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics,
+                _clock.Now);
         else if (revision.HasValue)
             Revision.Check(revision.Value, board.Revision);
         if (!s.CanView(board, metrics))

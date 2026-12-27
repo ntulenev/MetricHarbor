@@ -13,13 +13,13 @@ public sealed class DirectoryService : IDirectoryService
     /// Connects the directory service dependencies.
     /// </summary>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="work">
-    /// Work dependency.
+    /// Runs this use case and its audit event in one transaction.
     /// </param>
     /// <param name="access">
-    /// Access dependency.
+    /// Resolves the caller's current project permissions.
     /// </param>
     /// <param name="bootstrap">
     /// Installation sharing policy.
@@ -59,11 +59,13 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Account> BlockAsync(Actor actor, UserId user, bool blocked, long expected, CancellationToken token)
+    public Task<Account> BlockAsync(Actor actor, UserId user, bool blocked, long expected,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var admin = await PortalAsync(actor);
-        var target = (await _registry.UsersAsync()).SingleOrDefault(a => a.Id == user) ?? throw new Rejection("not_found");
+        var target = (await _registry.UsersAsync()).SingleOrDefault(a => a.Id == user) ??
+            throw new Rejection("not_found");
         if (target.Portal)
             throw new Rejection("forbidden");
         foreach (var p in (await _registry.ListAsync(admin)).OrderBy(p => p.Id.Value))
@@ -75,7 +77,8 @@ public sealed class DirectoryService : IDirectoryService
             {
                 await _registry.SaveAsync(state.SuspendAdministrator(user));
             }
-            await _registry.AuditAsync(p.Id, admin.Id.ToString(), blocked ? "block" : "unblock", user.ToString(), "ok", actor.Channel);
+            await _registry.AuditAsync(p.Id, admin.Id.ToString(), blocked ? "block" : "unblock",
+                user.ToString(), "ok", actor.Channel);
         }
         await _registry.BlockAsync(user, blocked, expected, admin.Id, actor.Channel);
         return target with
@@ -86,19 +89,22 @@ public sealed class DirectoryService : IDirectoryService
     }, true, token);
 
     /// <inheritdoc/>
-    public Task<Project> CreateAsync(Actor actor, ProjectSlug slug, string name, UserId admin, CancellationToken token)
+    public Task<Project> CreateAsync(Actor actor, ProjectSlug slug, string name, UserId admin,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var account = await PortalAsync(actor);
         await ActiveAsync(admin);
         var state = Project.Create(slug, name, admin);
         await _registry.SaveAsync(state);
-        await _registry.AuditAsync(state.Id, account.Id.ToString(), "create", admin.ToString(), "ok", actor.Channel);
+        await _registry.AuditAsync(state.Id, account.Id.ToString(), "create", admin.ToString(), "ok",
+            actor.Channel);
         return state;
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name, bool? archived, long expected, CancellationToken token)
+    public Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name,
+        bool? archived, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, user == null);
@@ -106,9 +112,12 @@ public sealed class DirectoryService : IDirectoryService
         if (user != null && role != null)
             await ActiveAsync(user);
         var p = s.Project;
-        var updated = user != null ? p.Assign(user, role, expected) : p.Configure(name ?? p.Name, archived ?? p.Archived, expected);
+        var updated = user != null ? p.Assign(user, role, expected) : p.Configure(name ?? p.Name, archived ??
+            p.Archived, expected);
         await _registry.SaveAsync(updated);
-        await _registry.AuditAsync(project, s.Actor, user != null ? "role." + (role ?? "remove") : archived == null ? "rename" : archived.Value ? "archive" : "restore", user?.ToString() ?? project.ToString(), "ok", actor.Channel);
+        await _registry.AuditAsync(project, s.Actor, user != null ? "role." + (role ?? "remove") :
+            archived == null ? "rename" : archived.Value ? "archive" : "restore", user?.ToString() ??
+            project.ToString(), "ok", actor.Channel);
         return updated;
     }, false, token);
 
@@ -131,10 +140,12 @@ public sealed class DirectoryService : IDirectoryService
 
     /// <inheritdoc/>
     public Task<string> PublicNameAsync(ProjectId project, CancellationToken token)
-    => _work.RunAsync(async () => (await _access.EnterAsync(Actor.Visitor, project, false, false)).Project.Name, false, token);
+    => _work.RunAsync(async () => (await _access.EnterAsync(Actor.Visitor, project, false,
+        false)).Project.Name, false, token);
 
     /// <inheritdoc/>
-    public Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected, CancellationToken token)
+    public Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         if (enabled && !_bootstrap.SharingAllowed)
@@ -158,7 +169,8 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "",
+    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor =
+        0, int limit = 50, string search = "",
         DateOnly? from = null, DateOnly? to = null)
     => _work.RunAsync(async () =>
     {

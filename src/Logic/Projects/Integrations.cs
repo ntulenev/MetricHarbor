@@ -13,24 +13,25 @@ public sealed class Integrations : IIntegrations
     /// Connects the integrations dependencies.
     /// </summary>
     /// <param name="work">
-    /// Work dependency.
+    /// Runs this use case and its audit event in one transaction.
     /// </param>
     /// <param name="access">
-    /// Access dependency.
+    /// Resolves the caller's current project permissions.
     /// </param>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="grants">
-    /// Grant Store dependency.
+    /// Persists service grants and their revocation state.
     /// </param>
     /// <param name="store">
-    /// Data Store dependency.
+    /// Reads source definitions and persists observations.
     /// </param>
     /// <param name="clock">
-    /// Clock dependency.
+    /// Supplies UTC times for validity and freshness decisions.
     /// </param>
-    public Integrations(IWork work, IAccess access, IRegistry registry, IGrantStore grants, IDataStore store, IClock clock)
+    public Integrations(IWork work, IAccess access, IRegistry registry, IGrantStore grants, IDataStore store,
+        IClock clock)
     {
         _work = work;
         _access = access;
@@ -49,12 +50,14 @@ public sealed class Integrations : IIntegrations
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<IntegrationGrant> SaveAsync(Actor actor, ProjectId project, IntegrationGrant? input, IntegrationId id, long expected, CancellationToken token)
+    public Task<IntegrationGrant> SaveAsync(Actor actor, ProjectId project, IntegrationGrant? input,
+        IntegrationId id, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
         s.Demand("admin");
-        var grant = input ?? ((await _grants.ListAsync(project)).SingleOrDefault(g => g.Id == id) ?? throw new Rejection("not_found")).Revoke(expected);
+        var grant = input ?? ((await _grants.ListAsync(project)).SingleOrDefault(g => g.Id == id) ??
+            throw new Rejection("not_found")).Revoke(expected);
         if (input != null)
         {
             if (input.ProjectId != project || input.Id != id || input.Revision != 1)
@@ -69,7 +72,8 @@ public sealed class Integrations : IIntegrations
                     throw new Rejection("archived");
         }
         await _grants.SaveAsync(grant, new(Guid.Parse(s.Actor)));
-        await _registry.AuditAsync(project, s.Actor, input == null ? "grant.revoke" : "grant.issue", grant.Id.ToString(), "ok", s.Channel);
+        await _registry.AuditAsync(project, s.Actor, input == null ? "grant.revoke" : "grant.issue",
+            grant.Id.ToString(), "ok", s.Channel);
         return grant;
     }, false, token);
 

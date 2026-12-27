@@ -35,7 +35,8 @@ public sealed class Session : ISql, IWork
         try
         {
             begin = Stopwatch.GetTimestamp();
-            await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" : "select pg_advisory_xact_lock_shared(790433)");
+            await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" :
+                "select pg_advisory_xact_lock_shared(790433)");
             Operations.Locks.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
             var result = await action();
             token.ThrowIfCancellationRequested();
@@ -74,7 +75,8 @@ public sealed class Session : ISql, IWork
 
     private NpgsqlCommand Command(string sql, object?[] values)
     {
-        var cmd = new NpgsqlCommand(sql, _connection ?? throw new InvalidOperationException("No transaction."));
+        var cmd = new NpgsqlCommand(sql, _connection ??
+            throw new InvalidOperationException("No transaction."));
         foreach (var value in values)
             cmd.Parameters.Add(new NpgsqlParameter { Value = value ?? DBNull.Value });
         return cmd;

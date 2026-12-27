@@ -13,6 +13,28 @@ namespace MetricHarbor.Persistence;
 public sealed class Database : IDatabase, IAsyncDisposable
 {
     /// <summary>
+    /// Checks connection syntax before creating the shared data source.
+    /// </summary>
+    /// <param name="options">
+    /// Typed configuration supplied by the host.
+    /// </param>
+    /// <returns>
+    /// Whether a PostgreSQL host was supplied in a parsable connection string.
+    /// </returns>
+    public static bool IsConfigured(DatabaseOptions options)
+    {
+        try
+        {
+            return !string.IsNullOrWhiteSpace(options.Connection) &&
+                !string.IsNullOrWhiteSpace(new NpgsqlConnectionStringBuilder(options.Connection).Host);
+        }
+        catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Configures the pool without opening a connection.
     /// </summary>
     /// <param name="options">
@@ -41,8 +63,11 @@ public sealed class Database : IDatabase, IAsyncDisposable
             await using var command = new NpgsqlCommand(sql, connection, transaction);
             await command.ExecuteNonQueryAsync(token);
         }
-        await RunAsync("select pg_advisory_xact_lock(790432);create table if not exists schema_history(version int primary key)");
-        await using var check = new NpgsqlCommand("select case when coalesce(min(version),1)=1 and count(*)=coalesce(max(version),0)             then count(*)::int else -1 end from schema_history", connection, transaction);
+        await RunAsync("select pg_advisory_xact_lock(790432);create table if not exists " +
+            "schema_history(version int primary key)");
+        await using var check = new NpgsqlCommand("select case when coalesce(min(version),1)=1 and " +
+            "count(*)=coalesce(max(version),0)             then count(*)::int else -1 " +
+            "end from schema_history", connection, transaction);
         var current = (int)(await check.ExecuteScalarAsync(token))!;
         if (current < 0)
             throw new InvalidOperationException("Migration history is incomplete.");
@@ -61,7 +86,8 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// <inheritdoc/>
     public async Task<bool> ReadyAsync(CancellationToken token)
     {
-        await using var cmd = Source.CreateCommand("select max(version) from schema_history having min(version)=1 and count(*)=max(version)");
+        await using var cmd = Source.CreateCommand(
+            "select max(version) from schema_history having min(version)=1 and " + "count(*)=max(version)");
         try
         {
             return await cmd.ExecuteScalarAsync(token) is int v && v == _scripts.Length;
@@ -70,7 +96,8 @@ public sealed class Database : IDatabase, IAsyncDisposable
     }
 
     /// <inheritdoc/>
-    public async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken token) => await Source.OpenConnectionAsync(token);
+    public async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken token) =>
+        await Source.OpenConnectionAsync(token);
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync() => Source.DisposeAsync();

@@ -46,8 +46,13 @@ try {
             Invoke-ControlBuild Models "/// <summary>`n/// Declaration.`n/// </summary>`n/// <param name=`"Phantom`">`n/// Missing.`n/// </param>`ninternal class Extra {}" 'actual parameter' $vs
             Invoke-ControlBuild Models "/// <summary>`n/// Disposable control.`n/// </summary>`ninternal class Valid : System.IDisposable {`n    /// <inheritdoc/>`n    public void Dispose() {}`n}" '' $vs
             Invoke-ControlBuild MetricHarbor 'internal class Late { public Late(ILogger log) { var copy=log; ArgumentNullException.ThrowIfNull(log); } }' 'Require a logger' $vs
+    Invoke-ControlBuild MetricHarbor 'namespace Other; internal class Composition(IConfiguration c) {}' 'Resolve configuration' $vs
+    Invoke-ControlBuild MetricHarbor 'internal class InlineLog { void Run() { Action<ILogger> log = x => x.LogInformation("Hi"); } }' 'Require a logger' $vs
+    Invoke-ControlBuild MetricHarbor 'internal class LocalLog { void Run() { void Log(ILogger x) { x.LogInformation("Hi"); } } }' 'Require a logger' $vs
+    Invoke-ControlBuild Models 'class Limit { const int maximumCount = 5; }' 'upper snake case' $vs
             Invoke-ControlBuild MetricHarbor 'internal class Fallback { object Get() => Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance; }' 'configured logger' $vs
-            # Finish with a successful compiler invocation so CI sees the restored test project.
+            Invoke-ControlBuild Models ('class TooLong {} //' + ('x' * 110)) 'max_line_length' $vs
+    # Finish with a successful compiler invocation so CI sees the restored test project.
             Invoke-ControlBuild Models.Tests $type '' $vs
             Write-Output "Analyzer controls passed (Visual Studio = $vs)"
         }

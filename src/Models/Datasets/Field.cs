@@ -29,7 +29,8 @@ namespace MetricHarbor.Models;
 /// <param name="Prepared">
 /// Whether values are already aggregated.
 /// </param>
-public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, bool Required, bool KeyPart, ImmutableArray<string> Allowed, bool Prepared = false)
+public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, bool Required, bool KeyPart,
+    ImmutableArray<string> Allowed, bool Prepared = false)
 {
     /// <summary>
     /// Normalizes typed choices before publishing a schema and rejects ambiguous duplicates.
@@ -41,7 +42,8 @@ public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, b
     {
         if (Allowed.IsDefault || Allowed.Any(string.IsNullOrWhiteSpace))
             throw new Rejection("invalid_field");
-        var choices = Allowed.Select(v => Canonical(v) ?? throw new Rejection("invalid_field")).ToImmutableArray();
+        var choices = Allowed.Select(v => Canonical(v) ??
+            throw new Rejection("invalid_field")).ToImmutableArray();
         if (choices.Distinct(StringComparer.Ordinal).Count() != choices.Length)
             throw new Rejection("invalid_field");
         return this with
@@ -65,7 +67,8 @@ public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, b
     {
         "text" when !choice.Contains('\0') => choice,
         "number" when FieldValue.TryNumber(choice, out var number) => FieldValue.Number(number).Text,
-        "date" when DateOnly.TryParseExact(choice, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+        "date" when DateOnly.TryParseExact(choice, "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.None, out _) => choice,
         "boolean" when bool.TryParse(choice, out var flag) => flag ? "true" : "false",
         _ => null

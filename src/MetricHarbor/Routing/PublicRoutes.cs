@@ -30,21 +30,28 @@ internal static class PublicRoutes
                 name = await directory.PublicNameAsync(new(projectId), token),
                 role = "viewer"
             });
-        group.MapGet("/dashboards", async (Guid projectId, HttpContext c, IBoards boards, CancellationToken token) =>
+        group.MapGet("/dashboards", async (Guid projectId, HttpContext c, IBoards boards,
+            CancellationToken token) =>
             c.Page(await boards.ListAsync(Actor.Visitor, new(projectId), false, token)));
-        group.MapGet("/dashboards/{id:guid}", async (Guid projectId, Guid id, IBoards boards, CancellationToken token) =>
+        group.MapGet("/dashboards/{id:guid}", async (Guid projectId, Guid id, IBoards boards,
+            CancellationToken token) =>
             (await boards.ListAsync(Actor.Visitor, new(projectId), false, token, new(id)))
                 .SingleOrDefault() ?? throw new Rejection("not_found"));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/data",
-            (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards boards, CancellationToken token) =>
-                boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId), MetricRoutes.Query(c.Request.Query), token, publication));
-        group.MapGet("/metrics", async (Guid projectId, HttpContext c, IMetrics metrics, CancellationToken token) =>
+            (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards boards,
+                CancellationToken token) =>
+                boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
+                    MetricRoutes.Query(c.Request.Query), token, publication));
+        group.MapGet("/metrics", async (Guid projectId, HttpContext c, IMetrics metrics,
+            CancellationToken token) =>
         {
             var published = await metrics.ListAsync(Actor.Visitor, new(projectId), token);
             return c.Page(published.Items.Select(metric => MetricRoutes.Published(metric, true)));
         });
         group.MapGet("/metrics/{key}/values",
-            (Guid projectId, string key, int? version, HttpContext c, IMetrics metrics, CancellationToken token) =>
-                metrics.QueryAsync(Actor.Visitor, new(projectId), new(key), version, MetricRoutes.Query(c.Request.Query), token));
+            (Guid projectId, string key, int? version, HttpContext c, IMetrics metrics,
+                CancellationToken token) =>
+                metrics.QueryAsync(Actor.Visitor, new(projectId), new(key), version,
+                    MetricRoutes.Query(c.Request.Query), token));
     }
 }

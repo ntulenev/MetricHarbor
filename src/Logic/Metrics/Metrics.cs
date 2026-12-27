@@ -13,27 +13,28 @@ public sealed class Metrics : IMetrics
     /// Connects the metrics dependencies.
     /// </summary>
     /// <param name="work">
-    /// Work dependency.
+    /// Runs this use case and its audit event in one transaction.
     /// </param>
     /// <param name="access">
-    /// Access dependency.
+    /// Resolves the caller's current project permissions.
     /// </param>
     /// <param name="catalog">
-    /// Catalog dependency.
+    /// Resolves versioned metrics and evaluates their measurements.
     /// </param>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="store">
-    /// Data Store dependency.
+    /// Reads source definitions and persists observations.
     /// </param>
     /// <param name="clock">
-    /// Clock dependency.
+    /// Supplies UTC times for validity and freshness decisions.
     /// </param>
     /// <param name="boards">
     /// Publication store for scope-aware navigation links.
     /// </param>
-    public Metrics(IWork work, IAccess access, ICatalog catalog, IRegistry registry, IDataStore store, IClock clock, IBoardStore boards)
+    public Metrics(IWork work, IAccess access, ICatalog catalog, IRegistry registry, IDataStore store,
+        IClock clock, IBoardStore boards)
     {
         _boards = boards;
         _work = work;
@@ -45,7 +46,8 @@ public sealed class Metrics : IMetrics
     }
 
     /// <inheritdoc/>
-    public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project, CancellationToken token)
+    public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var (scope, metrics) = await VisibleAsync(actor, project);
@@ -53,7 +55,8 @@ public sealed class Metrics : IMetrics
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected, CancellationToken token)
+    public Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
@@ -63,34 +66,42 @@ public sealed class Metrics : IMetrics
         if (expected == 0 && old != null)
             throw new Rejection("duplicate_key");
         Revision.Check(expected, old?.Version ?? 0);
-        var metric = new MetricDefinition(old?.Id ?? new(Guid.NewGuid()), input.Key, input.Name, input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours);
+        var metric = new MetricDefinition(old?.Id ?? new(Guid.NewGuid()), input.Key, input.Name,
+            input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit,
+            input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours);
         await _catalog.SaveAsync(metric);
         await _registry.AuditAsync(project, s.Actor, "metric.save", metric.Id.ToString(), "ok", s.Channel);
         return metric;
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Series> PreviewAsync(Actor actor, ProjectId project, Calculation input, MetricQuery query, CancellationToken token)
+    public Task<Series> PreviewAsync(Actor actor, ProjectId project, Calculation input, MetricQuery query,
+        CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand("admin editor");
         var schema = await _store.GetAsync(project, input.DatasetId);
-        var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision, input.Dimensions, 1, input.FreshnessHours);
+        var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description,
+            input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
+            input.Dimensions, 1, input.FreshnessHours);
         return await _catalog.QueryAsync(metric, query, _clock.Now);
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version, MetricQuery query, CancellationToken token)
+    public Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version,
+        MetricQuery query, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var (scope, metrics) = await VisibleAsync(actor, project);
-        var metric = metrics.FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ?? throw new Rejection("not_found");
+        var metric = metrics.FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ??
+            throw new Rejection("not_found");
         var series = await _catalog.QueryAsync(metric, query, _clock.Now);
         if (scope.Allowed == null && actor != Actor.Visitor)
             return series;
         var board = (await _boards.ListAsync(scope.Project.Id, true)).FirstOrDefault(b =>
-            scope.CanView(b, metrics) && b.Widgets.Any(w => w.MetricId == metric.Id && w.MetricVersion == metric.Version));
+            scope.CanView(b, metrics) && b.Widgets.Any(w => w.MetricId == metric.Id &&
+                w.MetricVersion == metric.Version));
         return series with
         {
             Link = board == null ? null : scope.LinkTo(board.Id)
@@ -102,7 +113,8 @@ public sealed class Metrics : IMetrics
         scope.Demand("admin editor viewer");
         var published = scope.Role == "viewer" || actor.Channel == "client";
         var catalog = await _catalog.ListAsync(scope.Project.Id, published);
-        return (scope, catalog.Where(m => scope.Allowed == null || scope.Allowed.Value.Contains(m.Schema.Id)).ToArray());
+        return (scope, catalog.Where(m => scope.Allowed == null ||
+            scope.Allowed.Value.Contains(m.Schema.Id)).ToArray());
     }
     private readonly IBoardStore _boards;
     private readonly IWork _work;

@@ -22,7 +22,11 @@ public sealed record Layout(int X, int Y, int Width, int Height)
     /// </summary>
     public void Validate()
     {
-        if (X < 0 || Y is < 0 or > 1000 || Width is < 1 or > 12 || Height is < 1 or > 40 || X > 12 - Width)
+        const int GRID_COLUMNS = 12;
+        const int MAX_ROW = 1000;
+        const int MAX_HEIGHT = 40;
+        if (X < 0 || Y is < 0 or > MAX_ROW || Width is < 1 or > GRID_COLUMNS ||
+            Height is < 1 or > MAX_HEIGHT || X > GRID_COLUMNS - Width)
             throw new Rejection("outside_grid");
     }
     /// <summary>
@@ -34,5 +38,6 @@ public sealed record Layout(int X, int Y, int Width, int Height)
     /// <returns>
     /// Whether the cells intersect.
     /// </returns>
-    public bool Overlaps(Layout other) => X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
+    public bool Overlaps(Layout other) => X < other.X + other.Width && other.X < X + Width && Y < other.Y +
+        other.Height && other.Y < Y + Height;
 }

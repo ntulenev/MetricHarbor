@@ -1,6 +1,6 @@
 # Release verification
 
-The release uses schema version 008. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release uses schema version 009. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 

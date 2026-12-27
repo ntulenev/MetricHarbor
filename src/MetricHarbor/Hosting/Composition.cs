@@ -39,9 +39,10 @@ internal static class Composition
         });
         builder.Host.UseDefaultServiceProvider(o => { o.ValidateScopes = true; o.ValidateOnBuild = true; });
         var services = builder.Services;
-        const string databaseSection = "Database";
-        services.AddOptions<DatabaseOptions>().BindConfiguration(databaseSection)
-            .Validate(x => !string.IsNullOrWhiteSpace(x.Connection), "Set Database__Connection.").ValidateOnStart();
+        const string DATABASE_SECTION = "Database";
+        services.AddOptions<DatabaseOptions>().BindConfiguration(DATABASE_SECTION)
+            .Validate(Database.IsConfigured, "Set a valid Database__Connection with a host.").ValidateOnStart(
+                );
         services.AddSingleton<IDatabase, Database>();
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());
@@ -51,7 +52,8 @@ internal static class Composition
         services.AddSingleton<IBootstrap, Bootstrap>();
         var dev = builder.Environment.IsDevelopment();
         const string IDENTITY = "Identity";
-        var config = builder.Configuration.GetSection(IDENTITY).Get<IdentityOptions>() ?? new IdentityOptions();
+        var config = builder.Configuration.GetSection(IDENTITY).Get<IdentityOptions>() ??
+            new IdentityOptions();
         services.AddOptions<IdentityOptions>().BindConfiguration(IDENTITY)
             .Validate(x => !string.IsNullOrWhiteSpace(x.Owner) && !string.IsNullOrWhiteSpace(x.ClientId) &&
                 ValidOrigin(x.Issuer, dev || x.Demo) && ValidOrigin(x.Origin, dev || x.Demo) &&
@@ -100,12 +102,15 @@ internal static class Composition
         services.AddScoped<IIntegrations, Integrations>();
         services.AddHttpContextAccessor();
         services.AddMcpServer().WithHttpTransport(o => o.SessionMode = HttpServerSessionMode.Stateless)
-            .WithListToolsHandler((r, ct) => ValueTask.FromResult(Tools.List(r.Services!.GetRequiredService<IHttpContextAccessor>().HttpContext!)))
+            .WithListToolsHandler((r, ct) => ValueTask.FromResult(Tools.List(
+                r.Services!.GetRequiredService<IHttpContextAccessor>().HttpContext!)))
             .WithCallToolHandler(async (r, ct) =>
             {
                 var scope = r.Services!;
-                return await Tools.CallAsync(scope.GetRequiredService<IHttpContextAccessor>().HttpContext!, r.Params!,
-                    scope.GetRequiredService<IDataService>(), scope.GetRequiredService<IMetrics>(), scope.GetRequiredService<IBoards>(), ct);
+                return await Tools.CallAsync(scope.GetRequiredService<IHttpContextAccessor>().HttpContext!,
+                    r.Params!,
+                    scope.GetRequiredService<IDataService>(), scope.GetRequiredService<IMetrics>(),
+                        scope.GetRequiredService<IBoards>(), ct);
             });
         await using var app = builder.Build();
         if (args.Contains("migrate"))
@@ -117,8 +122,14 @@ internal static class Composition
         app.UseStaticFiles();
         app.MapGet("/health/live", () => Results.Ok());
         app.MapGet("/health/ready", async (CancellationToken token) =>
-            await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
-        app.MapGet("/version", () => new { tag = "v" + typeof(Composition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion });
+            await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() :
+                Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+        app.MapGet("/version", () => new
+        {
+            tag = "v" +
+            typeof(Composition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>(
+            )!.InformationalVersion
+        });
         var logger = app.Services.GetRequiredService<ILogger<Program>>();
         ArgumentNullException.ThrowIfNull(logger);
         app.Use((HttpContext context, RequestDelegate next) => HttpApi.ErrorsAsync(context, next, logger));
@@ -127,47 +138,58 @@ internal static class Composition
             app.Use(async (context, next) =>
             {
                 var path = context.Request.Path;
-                if (path.StartsWithSegments("/mcp") || path.StartsWithSegments("/login") || path.StartsWithSegments("/signin-oidc") ||
-                    !HttpMethods.IsGet(context.Request.Method) || context.Request.Headers.ContainsKey("Authorization"))
+                if (path.StartsWithSegments("/mcp") || path.StartsWithSegments("/login") ||
+                    path.StartsWithSegments("/signin-oidc") ||
+                    !HttpMethods.IsGet(context.Request.Method) ||
+                        context.Request.Headers.ContainsKey("Authorization"))
                     throw new Rejection("forbidden");
                 if (path.StartsWithSegments("/api"))
                 {
                     if (!System.Text.RegularExpressions.Regex.IsMatch(path.Value ?? "",
-                       @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metrics(/[a-z0-9_]+(/values)?)?|dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data)?)?))?)?)$") ||
+                       @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metrics(/[a-z0-9_]+(/values)?)?|" +
+                        @"dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data)?)?))?)?)$") ||
                        context.Request.Query.ContainsKey("draft"))
                         throw new Rejection("forbidden");
-                    context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
-                        [new("iss", config.Issuer), new("sub", "reader"), new("name", "Demo visitor")], "demo"));
+                    context.User = new System.Security.Claims.ClaimsPrincipal(
+                        new System.Security.Claims.ClaimsIdentity(
+                        [new("iss", config.Issuer), new("sub", "reader"), new("name", "Demo visitor")],
+                            "demo"));
                 }
                 await next();
             });
         }
         else
             app.UseAuthentication();
-        app.MapGet("/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, ["oidc"]));
+        app.MapGet("/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" },
+            ["oidc"]));
         app.Use(async (context, next) =>
         {
             var request = context.Request;
             var mcp = request.Path.StartsWithSegments("/mcp");
             if (mcp || request.Path.StartsWithSegments("/api"))
             {
-                if (mcp && request.ContentLength > MAX_BODY_BYTES)
+                if (request.ContentLength > MAX_BODY_BYTES)
                     throw new Rejection("too_large");
                 var bearer = mcp || request.Headers.ContainsKey("Authorization");
                 if (bearer)
                 {
-                    var resource = mcp ? (request.Path.StartsWithSegments("/mcp/admin") ? "mcp/admin" : "mcp/client") : "api";
+                    var resource = mcp ? (request.Path.StartsWithSegments("/mcp/admin") ? "mcp/admin" :
+                        "mcp/client") : "api";
                     var result = await context.AuthenticateAsync(resource);
                     if (!result.Succeeded)
                     {
-                        context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{config.Origin}/.well-known/oauth-protected-resource/{resource}\"";
+                        context.Response.Headers.WWWAuthenticate =
+                            $"Bearer resource_metadata=\"{config.Origin}" +
+                            $"/.well-known/oauth-protected-resource/{resource}\"";
                         throw new Rejection("unauthorized");
                     }
                     context.User = result.Principal!;
                 }
                 if (context.User.Identity?.IsAuthenticated != true)
                 {
-                    context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{config.Origin}/.well-known/oauth-protected-resource/api\"";
+                    context.Response.Headers.WWWAuthenticate =
+                        $"Bearer resource_metadata=\"{config.Origin}" +
+                            $"/.well-known/oauth-protected-resource/api\"";
                     throw new Rejection("unauthorized");
                 }
                 if (!bearer && !HttpMethods.IsGet(request.Method))
@@ -182,8 +204,10 @@ internal static class Composition
         static bool ValidOrigin(string origin, bool local)
         {
             return Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
-            string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) &&
-                (uri.Scheme == Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp);
+            string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) &&
+                string.IsNullOrEmpty(uri.Fragment) &&
+                (uri.Scheme == Uri.UriSchemeHttps || local && uri.IsLoopback &&
+                    uri.Scheme == Uri.UriSchemeHttp);
         }
 
         DataRoutes.Map(api);
@@ -196,14 +220,20 @@ internal static class Composition
         {
             if (resource != "api")
                 app.MapMcp("/" + resource);
-            app.MapGet("/.well-known/oauth-protected-resource/" + resource, () => new { resource = config.Origin + "/" + resource, authorization_servers = new[] { config.Issuer } });
+            app.MapGet("/.well-known/oauth-protected-resource/" + resource, () => new
+            {
+                resource =
+                config.Origin + "/" + resource,
+                authorization_servers = new[] { config.Issuer }
+            });
         }
         await app.RunAsync();
     }
 
     private static void ConfigureAuthentication(IServiceCollection services, IdentityOptions config, bool dev)
     {
-        services.AddOptions<CookieAuthenticationOptions>("session").Configure<ITicketStore>((o, store) => o.SessionStore = store);
+        services.AddOptions<CookieAuthenticationOptions>("session").Configure<ITicketStore>((o, store) =>
+            o.SessionStore = store);
         var auth = services.AddAuthentication("session")
             .AddCookie("session", o =>
             {
@@ -234,7 +264,8 @@ internal static class Composition
                 if (dev)
                 {
                     o.NonceCookie.SameSite = o.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                    o.NonceCookie.SecurePolicy = o.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                    o.NonceCookie.SecurePolicy = o.CorrelationCookie.SecurePolicy =
+                        CookieSecurePolicy.SameAsRequest;
                 }
             });
         foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })

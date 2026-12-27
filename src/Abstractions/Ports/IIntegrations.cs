@@ -48,5 +48,6 @@ public interface IIntegrations
     /// <returns>
     /// Saved binding.
     /// </returns>
-    Task<IntegrationGrant> SaveAsync(Actor actor, ProjectId project, IntegrationGrant? input, IntegrationId id, long expected, CancellationToken token);
+    Task<IntegrationGrant> SaveAsync(Actor actor, ProjectId project, IntegrationGrant? input,
+        IntegrationId id, long expected, CancellationToken token);
 }

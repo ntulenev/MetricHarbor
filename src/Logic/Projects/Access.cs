@@ -12,10 +12,10 @@ public sealed class Access : IAccess
     /// Connects the access dependencies.
     /// </summary>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="bootstrap">
-    /// Bootstrap dependency.
+    /// Matches the configured first administrator and installation policy.
     /// </param>
     /// <param name="grants">
     /// Current service bindings.
@@ -33,7 +33,8 @@ public sealed class Access : IAccess
 
     /// <inheritdoc/>
     public Task<Account> AccountAsync(Actor actor)
-    => actor == Actor.Visitor ? throw new Rejection("forbidden") : _registry.IdentifyAsync(actor, _bootstrap.Matches(actor));
+    => actor == Actor.Visitor ? throw new Rejection("forbidden") : _registry.IdentifyAsync(actor,
+        _bootstrap.Matches(actor));
 
     /// <inheritdoc/>
     public async Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management)
@@ -52,7 +53,8 @@ public sealed class Access : IAccess
             var current = await _registry.LoadAsync(project, write);
             if (current.Archived)
                 throw new Rejection("forbidden");
-            var grant = (await _grants.ListAsync(project)).SingleOrDefault(g => g.Subject == actor.Subject && !g.Revoked) ?? throw new Rejection("not_found");
+            var grant = (await _grants.ListAsync(project)).SingleOrDefault(g => g.Subject == actor.Subject &&
+                !g.Revoked) ?? throw new Rejection("not_found");
             grant.Validate(_clock.Now);
             await _grants.TouchAsync(grant);
             return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);

@@ -66,6 +66,13 @@ export async function correctionChecks({api, origin, project, token, sql}) {
   const sdk = await invoke(origin,token,"owner","client","query_metric",
     {projectId:project.id,metricKey:"checks",filters:{region:"large"},...date});
   assert.equal(sdk.points[0].exactValue,expected);
+  assert.throws(()=>sql("update dashboards set draft=99999 where id='"+board.id+"'"));
+  const alterRevision = n => sql("update dashboard_revisions set definition=jsonb_set(definition,"+
+    "'{Revision}',to_jsonb("+n+")) where dashboard_id='"+board.id+"' and revision=3");
+  alterRevision(7);
+  assert.equal((await api(path,undefined,500)).code,"server_error");
+  alterRevision(3);
+  assert.equal((await api(path)).revision,3);
   const race = batch(row("race",11));
   const attempts = await Promise.allSettled([send(race),send({...race,rows:[row("race",12)]})]);
   assert.equal(attempts.filter(x=>x.status==="fulfilled").length,1);

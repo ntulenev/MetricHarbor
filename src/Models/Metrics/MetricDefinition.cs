@@ -49,15 +49,20 @@ public sealed class MetricDefinition
     /// <param name="freshnessHours">
     /// Maximum age in hours.
     /// </param>
-    public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner, Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision, ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours)
+    public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner,
+        Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
+        ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours)
     {
-        if (id == null || key == null || schema == null || schema.Archived || version < 1 || precision is < 0 or > 12 || freshnessHours <= 0)
+        if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
+            precision is < 0 or > 12 || freshnessHours <= 0)
             throw new Rejection("invalid_metric");
         var field = schema.Fields.FirstOrDefault(f => f.Key == valueField);
         if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or "prepared") ||
-           aggregation != "countRows" && (field?.Type != "number" || field.Prepared && aggregation != "prepared"))
+           aggregation != "countRows" && (field?.Type != "number" || field.Prepared &&
+               aggregation != "prepared"))
             throw new Rejection("incompatible_aggregation");
-        if (dimensions.IsDefault || dimensions.Distinct().Count() != dimensions.Length || dimensions.Any(k => !schema.Fields.Any(f => f.Key == k)))
+        if (dimensions.IsDefault || dimensions.Distinct().Count() != dimensions.Length || dimensions.Any(k =>
+            !schema.Fields.Any(f => f.Key == k)))
             throw new Rejection("invalid_dimension");
         Id = id;
         Key = key;
@@ -174,7 +179,8 @@ public sealed class MetricDefinition
     {
         if (query.To <= query.From || query.Interval is not ("total" or "day" or "week" or "month" or "hour"))
             throw new Rejection("invalid_period");
-        if (query.GroupBy != null && !Dimensions.Contains(query.GroupBy) || query.Filters.Keys.Any(k => !Dimensions.Contains(new(k))))
+        if (query.GroupBy != null && !Dimensions.Contains(query.GroupBy) || query.Filters.Keys.Any(k =>
+            !Dimensions.Contains(new(k))))
             throw new Rejection("invalid_dimension");
     }
 }

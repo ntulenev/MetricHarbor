@@ -21,7 +21,8 @@ internal sealed class Bootstrap : IBootstrap
         _options = options.Value;
     }
     /// <inheritdoc/>
-    public bool Matches(Actor actor) => actor.Issuer == _options.Issuer && actor.Subject == _options.Owner && !actor.Service;
+    public bool Matches(Actor actor) => actor.Issuer == _options.Issuer && actor.Subject == _options.Owner &&
+        !actor.Service;
     /// <inheritdoc/>
     public bool SharingAllowed => _options.AllowPublicViewing && !_options.Demo;
 

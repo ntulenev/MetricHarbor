@@ -14,7 +14,7 @@ public sealed class DataStore : IDataStore
     /// Connects the data store dependencies.
     /// </summary>
     /// <param name="db">
-    /// Sql dependency.
+    /// Executes parameterized statements on the current transaction.
     /// </param>
     public DataStore(ISql db)
     {
@@ -23,43 +23,68 @@ public sealed class DataStore : IDataStore
 
     /// <inheritdoc/>
     public Task<Dataset[]> ListAsync(ProjectId project)
-    => _db.QueryAsync("select definition from datasets where project_id=$1 order by code", r => Decode<Dataset>(r.GetString(0)), project.Value);
+    => _db.QueryAsync("select definition from datasets where project_id=$1 order by code", r =>
+        Decode<Dataset>(r.GetString(0)), project.Value);
 
     /// <inheritdoc/>
     public async Task<Dataset> GetAsync(ProjectId project, DatasetId dataset)
-    => (await _db.QueryAsync("select definition from datasets where project_id=$1 and id=$2", r => Decode<Dataset>(r.GetString(0)), project.Value, dataset.Value)).SingleOrDefault() ?? throw new Rejection("not_found");
+    => (await _db.QueryAsync("select definition from datasets where project_id=$1 and id=$2", r =>
+        Decode<Dataset>(r.GetString(0)), project.Value, dataset.Value)).SingleOrDefault() ??
+        throw new Rejection("not_found");
 
     /// <inheritdoc/>
     public async Task SaveAsync(Dataset schema, bool newVersion)
     {
         var p = schema.ProjectId.Value;
         var d = schema.Id.Value;
-        if (schema.Archived && (await _db.QueryAsync("select 1 from metric_versions where project_id=$1 and dataset_id=$2 limit 1", r => r.GetInt32(0), p, d)).Length != 0)
-            throw new Rejection("dependency");
+        if (schema.Archived)
+        {
+            var versions = await _db.QueryAsync("""
+                select 1 from metric_versions where project_id=$1 and dataset_id=$2 limit 1
+                """, r => r.GetInt32(0), p, d);
+            schema.CheckRetirement(versions.Length != 0);
+        }
         var json = JsonSerializer.Serialize(schema);
         if (schema.Revision == 1)
-            await _db.ExecuteAsync("insert into datasets(project_id,id,code,definition,revision) values($1,$2,$3,$4::jsonb,1)", p, d, schema.Key.Value, json);
-        else if (await _db.ExecuteAsync("update datasets set definition=$3::jsonb,revision=revision+1 where project_id=$1 and id=$2 and revision=$4", p, d, json, schema.Revision - 1) != 1)
+            await _db.ExecuteAsync("insert into datasets(project_id,id,code,definition,revision) " +
+                "values($1,$2,$3,$4::jsonb,1)", p, d, schema.Key.Value, json);
+        else if (await _db.ExecuteAsync(
+            "update datasets set definition=$3::jsonb,revision=revision+1 where " +
+            "project_id=$1 and id=$2 and revision=$4", p, d, json, schema.Revision - 1) != 1)
             throw new Rejection("stale_revision");
         if (!newVersion)
             return;
-        await _db.ExecuteAsync("insert into dataset_schemas values($1,$2,$3,$4::jsonb)", p, d, schema.Version, json);
+        await _db.ExecuteAsync("insert into dataset_schemas values($1,$2,$3,$4::jsonb)", p, d, schema.Version,
+            json);
         foreach (var f in schema.Fields)
-            await _db.ExecuteAsync("insert into schema_fields values($1,$2,$3,$4,$5)", p, d, schema.Version, f.Id.Value, f.Key.Value);
+            await _db.ExecuteAsync("insert into schema_fields values($1,$2,$3,$4,$5)", p, d, schema.Version,
+                f.Id.Value, f.Key.Value);
     }
 
     /// <inheritdoc/>
-    public Task<Observation[]> RowsAsync(ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit)
+    public Task<Observation[]> RowsAsync(ProjectId project, DatasetId dataset, RowId? id, string search,
+        bool descending, int cursor, int limit)
     => _db.QueryAsync("""
-        select id,observed_at,row_key,payload,revision from observations where project_id=$1 and dataset_id=$2 and
+        select id,observed_at,row_key,payload,revision from observations where project_id=$1 and
+        dataset_id=$2 and
         ($3::uuid is null or id=$3) and ($4='' or position(lower($4) in lower(payload::text))>0)
         order by
-        """ + (descending ? " observed_at desc" : " observed_at") + ",row_key limit $5 offset $6", r => new Observation(new(r.GetGuid(0)), r.GetDateTime(1), r.GetString(2), Decode<System.Collections.Immutable.ImmutableDictionary<string, FieldValue>>(r.GetString(3)), r.GetInt64(4)), project.Value, dataset.Value, id?.Value, search, limit, cursor);
+        """ + (descending ? " observed_at desc" : " observed_at") + ",row_key limit $5 offset $6", r =>
+            new Observation(new(r.GetGuid(0)), r.GetDateTime(1), r.GetString(2),
+            Decode<System.Collections.Immutable.ImmutableDictionary<string, FieldValue>>(r.GetString(3)),
+            r.GetInt64(4)), project.Value, dataset.Value, id?.Value, search, limit, cursor);
 
     /// <inheritdoc/>
-    public async Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly = false)
+    public async Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append,
+        bool validateOnly = false)
     {
-        var payload = JsonSerializer.Serialize(rows.Select(r => new { id = r.Id.Value, at = r.ObservedAt, key = r.RowKey, data = r.Values }));
+        var payload = JsonSerializer.Serialize(rows.Select(r => new
+        {
+            id = r.Id.Value,
+            at = r.ObservedAt,
+            key = r.RowKey,
+            data = r.Values
+        }));
         var p = schema.ProjectId.Value;
         var d = schema.Id.Value;
         if (append)
@@ -75,11 +100,13 @@ public sealed class DataStore : IDataStore
         if (validateOnly)
             return 0;
         var result = await _db.QueryAsync("""
-            insert into observations(project_id,dataset_id,schema_version,observed_at,row_key,id,payload,revision,batch_id)
+            insert into observations(project_id,dataset_id,schema_version,observed_at,row_key,id,payload,
+            revision,batch_id)
             select $1,$2,$3,x.at,x.key,x.id,x.data,1,$4 from
               jsonb_to_recordset($5::jsonb) x(id uuid, at timestamptz,key text,data jsonb)
             on conflict(project_id,dataset_id,observed_at,row_key) do update set
-              payload=excluded.payload,revision=observations.revision+1,batch_id=excluded.batch_id,schema_version=excluded.schema_version
+              payload=excluded.payload,revision=observations.revision+1,batch_id=excluded.batch_id,
+              schema_version=excluded.schema_version
             returning revision
             """, r => r.GetInt64(0), p, d, schema.Version, batch?.Value, payload);
         await TouchAsync(p, d, batch != null);
@@ -91,8 +118,13 @@ public sealed class DataStore : IDataStore
     {
         var p = schema.ProjectId.Value;
         var d = schema.Id.Value;
-        var count = row == null ? await _db.ExecuteAsync("delete from observations where project_id=$1 and dataset_id=$2 and id=$3 and revision=$4", p, d, id.Value, expected) :
-          await _db.ExecuteAsync("update observations set revision=revision+1,payload=$5::jsonb,schema_version=$6,batch_id=null where project_id=$1 and dataset_id=$2 and id=$3 and revision=$4", p, d, id.Value, expected, JsonSerializer.Serialize(row.Values), schema.Version);
+        var count = row == null ? await _db.ExecuteAsync(
+            "delete from observations where project_id=$1 and dataset_id=$2 and id=$3 " + "and revision=$4",
+            p, d, id.Value, expected) :
+          await _db.ExecuteAsync("update observations set " +
+              "revision=revision+1,payload=$5::jsonb,schema_version=$6,batch_id=null " +
+              "where project_id=$1 and dataset_id=$2 and id=$3 and revision=$4", p, d, id.Value, expected,
+              JsonSerializer.Serialize(row.Values), schema.Version);
         if (count != 1)
             throw new Rejection("stale_revision");
         await TouchAsync(p, d, false);
@@ -100,15 +132,21 @@ public sealed class DataStore : IDataStore
 
     /// <inheritdoc/>
     public async Task<Delivery?> LookupAsync(ProjectId project, DatasetId dataset, BatchId batch)
-    => (await _db.QueryAsync("select fingerprint,receipt from import_batches where project_id=$1 and dataset_id=$2 and batch_id=$3", r => new Delivery(r.GetString(0), Decode<Receipt>(r.GetString(1))), project.Value, dataset.Value, batch.Value)).SingleOrDefault();
+    => (await _db.QueryAsync("select fingerprint,receipt from import_batches where project_id=$1 and " +
+        "dataset_id=$2 and batch_id=$3", r => new Delivery(r.GetString(0), Decode<Receipt>(r.GetString(1))),
+        project.Value, dataset.Value, batch.Value)).SingleOrDefault();
 
     /// <inheritdoc/>
     public Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value)
-    => _db.ExecuteAsync("insert into import_batches(project_id,dataset_id,batch_id,fingerprint,receipt) values($1,$2,$3,$4,$5::jsonb)", project.Value, dataset.Value, value.Receipt.BatchId.Value, value.Fingerprint, JsonSerializer.Serialize(value.Receipt));
+    => _db.ExecuteAsync("insert into import_batches(project_id,dataset_id,batch_id,fingerprint," +
+        "receipt) values($1,$2,$3,$4,$5::jsonb)", project.Value, dataset.Value, value.Receipt.BatchId.Value,
+        value.Fingerprint, JsonSerializer.Serialize(value.Receipt));
 
     /// <inheritdoc/>
     public Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit)
-    => _db.QueryAsync("select receipt from import_batches where project_id=$1 and dataset_id=$2 order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value, dataset.Value, limit, cursor);
+    => _db.QueryAsync("select receipt from import_batches where project_id=$1 and dataset_id=$2 " +
+        "order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value,
+        dataset.Value, limit, cursor);
     private async Task TouchAsync(Guid project, Guid dataset, bool delivery)
     {
         await _db.ExecuteAsync("""
@@ -125,7 +163,11 @@ public sealed class DataStore : IDataStore
         {
             return JsonSerializer.Deserialize<T>(text) ?? throw new InvalidDataException();
         }
-        catch (Exception e) when (e is Rejection or JsonException) { throw new InvalidDataException("Invalid stored record.", e); }
+        catch (Exception e) when (e is Rejection or
+            JsonException)
+        {
+            throw new InvalidDataException("Invalid stored record.", e);
+        }
     }
     private readonly ISql _db;
 }

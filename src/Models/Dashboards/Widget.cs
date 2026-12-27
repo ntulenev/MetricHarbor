@@ -45,7 +45,10 @@ namespace MetricHarbor.Models;
 /// <param name="Color">
 /// Series color.
 /// </param>
-public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion, Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null, FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null, string? Color = null)
+public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
+    Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
+    FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
+    string? Color = null)
 {
     /// <summary>
     /// Intersects linked and local filters without weakening either restriction.
@@ -65,7 +68,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("unknown_metric");
         string Key(FieldId id)
         {
-            return metric.Schema.Fields.SingleOrDefault(f => f.Id == id && metric.Dimensions.Contains(f.Key))?.Key.Value ?? throw new Rejection("invalid_dimension");
+            return metric.Schema.Fields.SingleOrDefault(f => f.Id == id &&
+                metric.Dimensions.Contains(f.Key))?.Key.Value ?? throw new Rejection("invalid_dimension");
         }
 
         var filters = query.Filters.Clear();

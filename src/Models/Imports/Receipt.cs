@@ -42,4 +42,6 @@ namespace MetricHarbor.Models;
 /// <param name="End">
 /// Latest timestamp.
 /// </param>
-public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int Updated, int Rejected, string? Code, int? Row, string? Field, DateTime At, string Channel, string Actor, DateTime? Start, DateTime? End);
+public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int Updated, int Rejected,
+    string? Code, int? Row, string? Field, DateTime At, string Channel, string Actor, DateTime? Start,
+    DateTime? End);

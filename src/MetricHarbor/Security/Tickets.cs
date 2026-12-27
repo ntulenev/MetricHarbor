@@ -35,7 +35,8 @@ internal sealed class Tickets : ITicketStore
         return Task.CompletedTask;
     }
     /// <inheritdoc/>
-    public Task<AuthenticationTicket?> RetrieveAsync(string key) => Task.FromResult(_cache.Get<AuthenticationTicket>(key));
+    public Task<AuthenticationTicket?> RetrieveAsync(string key) =>
+        Task.FromResult(_cache.Get<AuthenticationTicket>(key));
     /// <inheritdoc/>
     public Task RemoveAsync(string key)
     {

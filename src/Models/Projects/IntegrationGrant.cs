@@ -35,8 +35,22 @@ namespace MetricHarbor.Models;
 /// <param name="Author">
 /// Account that issued this grant.
 /// </param>
-public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, string Subject, string Profile, ImmutableArray<DatasetId> Datasets, DateTime Expires, bool Revoked, long Revision, DateTime? LastUsed, UserId? Author = null)
+public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, string Subject, string Profile,
+    ImmutableArray<DatasetId> Datasets, DateTime Expires, bool Revoked, long Revision, DateTime? LastUsed,
+    UserId? Author = null)
 {
+    /// <summary>
+    /// Checks the stored identity and scope independently of current expiration or revocation.
+    /// </summary>
+    /// <returns>
+    /// Whether this grant could have been issued with the given attributes.
+    /// </returns>
+    public bool IsWellFormed() =>
+        Id != null && ProjectId != null && Revision > 0 && !string.IsNullOrWhiteSpace(Subject) &&
+        Expires.Kind == DateTimeKind.Utc && Profile is "viewer" or "writer" &&
+        !Datasets.IsDefaultOrEmpty && Datasets.All(d => d != null) &&
+        Datasets.Distinct().Count() == Datasets.Length;
+
     /// <summary>
     /// Checks the profile, scope and lifetime before issuance or access.
     /// </summary>
@@ -45,8 +59,7 @@ public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, str
     /// </param>
     public void Validate(DateTime now)
     {
-        if (Revoked || Expires <= now || Expires.Kind != DateTimeKind.Utc || Profile is not ("viewer" or "writer") ||
-            Datasets.IsDefaultOrEmpty || Datasets.Any(d => d == null) || Datasets.Distinct().Count() != Datasets.Length || string.IsNullOrWhiteSpace(Subject))
+        if (Revoked || Expires <= now || !IsWellFormed())
             throw new Rejection("forbidden");
     }
 
