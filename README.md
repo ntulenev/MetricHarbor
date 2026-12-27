@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-[Release notes and capacity results](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+[1.1 release notes](docs/corrections.md) · [1.0 capacity results](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
 The release targets PostgreSQL 17 and a single web replica. The running version appears on the sign-in page, in the navigation and at `/version`. Run the migration job before serving traffic. New projects are private. The Helm chart disables anonymous viewing installation-wide unless explicitly enabled.
 

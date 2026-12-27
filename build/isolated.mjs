@@ -1,3 +1,4 @@
+import { dirname, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
@@ -42,9 +43,10 @@ export async function isolated(run, prepare) {
       Database__Connection:
         "Host=127.0.0.1;Port=" + port + ";Username=postgres;Database=postgres",
     };
-    const start = (cmd, args) => {
+    const start = (cmd, args, cwd) => {
       const child = spawn(cmd, args, {
         env,
+        cwd,
         stdio: "inherit",
         windowsHide: true,
       });
@@ -69,9 +71,9 @@ export async function isolated(run, prepare) {
       } catch {}
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    const dll =
-      process.env.HARBOR_DLL ??
-      "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";
+    const dll = resolve(process.env.HARBOR_DLL ??
+      "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll");
+    const cwd = process.env.HARBOR_DLL ? dirname(dll) : undefined;
     const sql = (input) =>
       execFileSync(
         "docker",
@@ -91,11 +93,11 @@ export async function isolated(run, prepare) {
         { input, encoding: "utf8", stdio: "pipe" },
       ).trim();
     if (prepare) await prepare({ sql, container, dll, env });
-    execFileSync("dotnet", [dll, "migrate"], { env, stdio: "inherit" });
+    execFileSync("dotnet", [dll, "migrate"], { env, cwd, stdio: "inherit" });
     async function launch(demo = false) {
       env.Identity__Demo = String(demo);
       env.ASPNETCORE_ENVIRONMENT = demo ? "Production" : "Development";
-      const child = start("dotnet", [dll]);
+      const child = start("dotnet", [dll], cwd);
       for (let n = 0; n < 120 && child.exitCode === null; n++) {
         try {
           if ((await fetch(origin + "/health/ready")).ok) return child;
