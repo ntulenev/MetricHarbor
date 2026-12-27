@@ -1,6 +1,6 @@
 # Host configuration
 
-The Compose stacks are synthetic prototypes. Production deployment, capacity measurements, backup recovery and Helm are stage 7 work.
+Use the Compose stacks only for synthetic local work. For a single-replica installation use the [Helm chart](../deploy/helm/metricharbor/values.yaml) and [operating guide](operations.md).
 
 The published application image accepts these environment settings.
 
@@ -19,3 +19,33 @@ Configure the provider for code flow with PKCE and callback `/signin-oidc`. Keep
 Run `dotnet MetricHarbor.dll migrate` as the schema owner before starting the application, using the same database name. The container command is `migrate`. Use a separate unprivileged application login. The development grants are in build/local.sql. Give application audit access only for INSERT and SELECT. Preserve data protection keys outside the writable container layer. Tickets are in-process and require sign-in again after a restart. Serve the host on HTTPS with its actual external scheme and authority.
 
 Check /health/live for process health and /health/ready for PostgreSQL and schema compatibility. No automated retention or destructive migrations run on application startup. Keep backups off the database volume. Before a production release, test restoration with all integrations disconnected and compare roles, definition versions, published layouts and aggregate values.
+
+## Helm deployment
+
+1. Use a dedicated PostgreSQL 17 database and schema with encrypted transport. Give the migration login schema ownership. Create a separate unprivileged login named `portal`. As the migration owner, grant portal SELECT, INSERT, UPDATE and DELETE on future tables in this dedicated schema and USAGE and SELECT on future sequences as shown in [the grants fixture](../build/local.sql). Migration 002 narrows the audit and infrastructure permissions. Confirm portal has no schema creation, database ownership, DDL, role management or audit UPDATE, DELETE and TRUNCATE permissions. Do not give the running application the migration password.
+2. Create secrets in the target namespace through the operator's secret manager. The migration secret needs `connection`. The runtime secret needs `connection`, `owner` and `clientSecret`. The TLS secret needs PEM `tls.crt` and `tls.key`. A private CA bundle can be referenced by caSecret with `ca.crt`. Maintain an encrypted key volume, independent encrypted backups of that volume and strict ACLs on the secrets. Do not pass keys via Helm values or commit credentials.
+3. Build the portal image from the tagged Dockerfile. Pin image.repository and image.digest to the verified artifact in the installation values file. Set identity.origin, identity.issuer, identity.clientId, the secret references, resources, key claim and storage class. Public viewing defaults off in the chart. Set identity.allowPublicViewing only after reviewing the disclosure policy. To use ingress choose a controller capable of HTTPS to the backend and preserve Host. The portal itself serves TLS, so it does not depend on untrusted forwarded headers.
+4. Render before installing. The pre-install and pre-upgrade migration Job uses different credentials from the Deployment. Its failure stops promotion. Keep the one-replica Recreate policy because tickets are in process. Readiness checks PostgreSQL and the contiguous schema ledger. Run the internal health smoke and sign in through the external origin, verify the certificate, callback, advertised resources and version before directing traffic to the new instance.
+
+```sh
+helm lint deploy/helm/metricharbor
+helm template portal deploy/helm/metricharbor -f installation.yaml
+helm upgrade --install portal deploy/helm/metricharbor -f installation.yaml --wait --timeout 6m
+helm test portal
+```
+
+The internal smoke pod checks readiness over a cluster service name. It skips host-name validation for that internal address. Always verify public TLS separately. The key PVC is retained after uninstall. Reuse it with keys.existingClaim. Secrets, backups, PostgreSQL and issuer are supplied externally.
+
+## Recovery and rollback
+
+The database operator owns encrypted daily snapshots, a separate off-volume copy, a 30-day retention window and backup-age monitoring. Planning targets are RPO 24 hours and RTO 60 minutes. Confirm stricter local needs and use continuous WAL archiving where required. Restrict backup and key recovery to the recovery team. Test quarterly and after migration changes. Back up the deployment values, issuer registrations, key volume and secret-manager versions with the same change window.
+
+1. Drain writes and record the cutoff, image digest, schema ledger, version and latest successful batch. Take a consistent custom-format pg_dump before each upgrade. Preserve the previous release image, chart, roles and credentials. Do not issue DDL from the portal.
+2. Restore with pg_restore --exit-on-error into a new isolated database. Keep ingress and integrations disconnected. Restore roles, configuration, keys and a trusted issuer separately. Check the audit sequence, users, memberships, grants, datasets, versions, dashboard pointers, observations and reference sums against the cutoff.
+3. Disable public viewing at installation level. After checking the target name, run [quarantine.sql](../src/Persistence/Recovery/quarantine.sql) against the isolated restoration with `psql -d restored -v restored_database=restored -f src/Persistence/Recovery/quarantine.sql`. This retires shared URLs and all active service grants with audit entries. Review recovered users and roles as well. Never point an unreviewed restored database at a live issuer.
+4. Migrate if appropriate, check readiness and the protected-resource metadata, verify old credentials and public URLs fail and compare published sums. Get operator approval before reopening access, reissuing grants or creating new links. Record elapsed time and actual lost writes. Retain the original database until reconciliation is complete.
+5. Roll back configuration or a same-schema image with Helm rollback. Versions expecting schema 005 or 006 reject 007. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
+
+## Disposable checks
+
+Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built host. The second test compares the full synthetic inventory, including an active link and grant, before quarantine. For Kubernetes use Docker, kind, kubectl, Helm 3, OpenSSL and Playwright Chromium. Set OPENSSL to the executable if needed. Pull postgres:17-alpine, busybox:1.37.0 and kindest/node:v1.34.0 first. Build the portal and fixture tags matching the solution version, then run `node build/cluster.mjs`. The script creates a temporary kubeconfig and cluster, exercises Production mode with a disposable HTTPS issuer, checks permissions and durable keys, and performs an upgrade and same-schema rollback. The fixture identity image stays separate from the deployment. This test uses port forwarding on loopback ports 15443 and 15444. External ingress and the installation's chosen provider require separate verification.

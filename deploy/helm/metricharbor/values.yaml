@@ -1,0 +1,27 @@
+image:
+  repository: metricharbor
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+identity:
+  origin: https://portal.example.invalid
+  issuer: https://identity.example.invalid
+  clientId: harbor
+  allowPublicViewing: false
+runtimeSecret: metricharbor-runtime
+migrationSecret: metricharbor-migrator
+tlsSecret: metricharbor-tls
+# Optional PEM bundle for internal issuers, stored under ca.crt.
+caSecret: ""
+keys:
+  existingClaim: ""
+  size: 1Gi
+  storageClass: ""
+resources:
+  requests: { cpu: 250m, memory: 256Mi }
+  limits: { cpu: "2", memory: 1Gi }
+ingress:
+  enabled: false
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: HTTPS
