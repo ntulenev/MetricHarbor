@@ -6,7 +6,7 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
-import { chartData, format } from "./series.js";
+import { chartData, format, canLabelLines } from "./series.js";
 import { html, render, table, date } from "./ui.js";
 echarts.use([
   BarChart,
@@ -17,6 +17,12 @@ echarts.use([
   SVGRenderer,
 ]);
 /** @import {Item,Context} from './ui.js' */
+/** @param {Item} widget */
+export function widgetColor(widget) {
+  return widget.color || getComputedStyle(document.documentElement)
+    .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
+}
+
 /** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {boolean} draft @param {AbortSignal} signal */
 export async function fill(target, w, m, ctx, period, draft, signal) {
   try {
@@ -68,7 +74,8 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
                 : "No observations in this period"}
             </p>`
           : chart
-            ? html`<div class="plot"></div>
+            ? html`<div class="chart-key" hidden></div>
+                <div class="plot" role="img" aria-label=${w.title + " (" + data.unit + ")"}></div>
                 <details>
                   <summary>View values</summary>
                   ${values}
@@ -90,37 +97,99 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
     );
     if (!node) return;
     const { labels, series } = chartData(data, w);
-    const graph = echarts.init(node, null, { renderer: "svg" });
-    const theme = getComputedStyle(node),
-      ink = theme.getPropertyValue("--muted");
-    graph.setOption({
-      animationDuration: 320,
-      color: [w.color || "#11988b", "#5376d4", "#d89636", "#9f6fc3"],
-      textStyle: { fontFamily: "system-ui", color: ink },
-      grid: { left: 12, right: 14, top: 36, bottom: 8, containLabel: true },
-      tooltip: { trigger: "axis", renderMode: "richText" },
-      legend: { top: 0, right: 8, type: "scroll", textStyle: { color: ink } },
-      xAxis: {
-        type: "category",
-        data: labels,
-        axisLabel: { color: ink, hideOverlap: true },
-      },
-      yAxis: {
-        type: "value",
-        name: data.unit,
-        axisLabel: { color: ink },
-        splitLine: { lineStyle: { color: theme.getPropertyValue("--line") } },
-      },
-      series: series.map((s) => ({
-        ...s,
-        barMaxWidth: 56,
-        symbolSize: 6,
-        itemStyle: { borderRadius: [4, 4, 0, 0] },
-        lineStyle: { width: 3 },
-        areaStyle: w.type === "line" ? { opacity: 0.08 } : undefined,
-      })),
+    const dayLabel = new Intl.DateTimeFormat("en", {
+      month: "short", day: "numeric", timeZone: "UTC",
     });
-    const observer = new ResizeObserver(() => graph.resize());
+    const graph = echarts.init(node, null, { renderer: "svg" });
+    const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
+    const hidden = new Set();
+    const direct = () => w.type === "line" && !hidden.size &&
+      canLabelLines(series, node.clientWidth, target.clientHeight);
+    let inline = direct();
+    const drawChart = () => {
+      const theme = getComputedStyle(node),
+        ink = theme.getPropertyValue("--muted");
+      const palette = [widgetColor(w), ...["--chart-coral", "--chart-violet", "--chart-gold"]
+        .map((key) => theme.getPropertyValue(key).trim())];
+      // The key has its own layout box. It cannot cover a tick or a data point.
+      keyRow.hidden = inline || series.length === 1;
+      if (!keyRow.hidden) {
+        render(html`${series.map((s, i) => html`
+          <button type="button" aria-pressed=${!hidden.has(s.name)}
+            @click=${() => {
+              if (hidden.has(s.name)) hidden.delete(s.name);
+              else if (hidden.size < series.length - 1) hidden.add(s.name);
+              else hidden.clear();
+              drawChart();
+            }}>
+            <span class=${w.type === "bar" ? "bar-key" : "line-key"}
+              style=${"color:" + palette[i % palette.length]}></span>${s.name}
+          </button>`)}`, keyRow);
+      }
+      graph.setOption({
+        animation: false,
+        color: palette,
+        textStyle: { fontFamily: "system-ui", color: ink },
+        grid: { left: 12, right: inline ? 100 : 27, top: 32, bottom: 6, containLabel: true },
+        tooltip: {
+          trigger: "axis", renderMode: "richText", confine: true,
+          backgroundColor: theme.getPropertyValue("--panel"),
+          borderColor: theme.getPropertyValue("--line"),
+          textStyle: { color: theme.getPropertyValue("--ink") },
+        },
+        legend: {
+          show: false,
+          selected: Object.fromEntries(series.map((s) => [s.name, !hidden.has(s.name)])),
+        },
+        xAxis: {
+          type: "category",
+          data: labels,
+          boundaryGap: w.type === "bar" || labels.length === 1,
+          axisLine: { lineStyle: { color: theme.getPropertyValue("--axis") } },
+          axisLabel: {
+            color: ink,
+            margin: 15,
+            overflow: "truncate",
+            width: w.type === "bar" ? 84 : 52,
+            hideOverlap: true,
+            formatter: (/** @type {string} */ label) =>
+              data.interval === "day" && /^\d{4}-\d{2}-\d{2}$/.test(label)
+                ? dayLabel.format(new Date(label))
+                : label,
+          },
+        },
+        yAxis: {
+          type: "value",
+          name: data.unit,
+          nameTextStyle: { color: ink, align: "left", width: Math.max(100, node.clientWidth - 80), overflow: "truncate" },
+          axisLabel: { color: ink },
+          splitLine: { lineStyle: { color: theme.getPropertyValue("--line") } },
+        },
+        series: series.map((s, i) => ({
+          ...s,
+          barMaxWidth: 56,
+          symbol: ["circle", "diamond", "rect", "triangle"][i % 4],
+          symbolSize: 7,
+          itemStyle: { color: palette[i % palette.length], borderRadius: [3, 3, 0, 0] },
+          lineStyle: { width: 2.5, type: ["solid", "dashed", "dotted"][i % 3] },
+          endLabel: {
+            show: inline,
+            formatter: () => String(s.name),
+            color: theme.getPropertyValue("--ink"),
+            fontWeight: 600, fontSize: 13, distance: 9, width: 88, overflow: "truncate",
+          },
+        })),
+      });
+    };
+    drawChart();
+    window.addEventListener("harbor-theme", drawChart, { signal });
+    const observer = new ResizeObserver(() => {
+      graph.resize();
+      if (direct() !== inline) {
+        inline = direct();
+        drawChart();
+      }
+    });
     observer.observe(node);
     signal.addEventListener(
       "abort",

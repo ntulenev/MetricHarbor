@@ -1,3 +1,4 @@
+import { harbour } from "./harbour.js";
 import { integrations } from "./integrations.js";
 import { boards } from "./boards.js";
 import { metrics } from "./metrics.js";
@@ -21,22 +22,26 @@ import {
 export async function start(doc, request) {
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
   const tag = (await (await request("/version")).json()).tag;
+  doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
+  const toggle = html`<button
+    class="theme-switch"
+    type="button"
+    title="Switch between day and night"
+    aria-label="Toggle theme"
+    @click=${() => {
+      doc.documentElement.dataset.theme = localStorage.theme =
+        doc.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      window.dispatchEvent(new Event("harbor-theme"));
+    }}
+  >${icon("sun-moon")}</button>`;
   const brand = html`<div class="brand">
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="9" fill="#08786f" />
-      <path
-        stroke="white"
-        stroke-width="2.7"
-        stroke-linecap="round"
-        d="M8 17V12M15 15V7M22 18V10M6 22Q11 19 16 22T26 22"
-      /></svg
-    >MetricHarbor
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="var(--logo)"/>
+      <path d="M12 24l3-10h6l3 11-7-2zM12 14h12v2H12z" fill="#ecf7ff"/>
+      <path d="M14 13V9l4-3 4 3v4z" fill="#ffb57d"/>
+      <path d="M7 27q5-4 11-1t11-1M8 11l3 .5m14 0 3-.5" stroke="#ecf7ff" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>
+    MetricHarbor
   </div>`;
   let csrf = "",
     controller = new AbortController();
@@ -70,11 +75,14 @@ export async function start(doc, request) {
   } catch (e) {
     render(
       html`<section class="signin">
-        ${brand}
-        <h1>Project dashboards</h1>
-        <p>Sign in to open your workspace.</p>
-        <a class="button" href="/login">Sign in ${icon("chevron-right")}</a
-        ><small>${tag}</small>
+        ${harbour()}
+        <div class="masthead">${brand}<span class="spacer"></span>${toggle}</div>
+        <div class="welcome">
+          <h1>Project dashboards</h1>
+          <p>Sign in to open your workspace.</p>
+          <a class="button" href="/login">Sign in ${icon("chevron-right")}</a>
+          <small>${tag}</small>
+        </div>
       </section>`,
       root,
     );
@@ -83,6 +91,14 @@ export async function start(doc, request) {
   }
   /** @type {Item} */
   const account = me;
+  /** @param {boolean} open */
+  function showMenu(open) {
+    root.classList.toggle("open", open);
+    root.querySelector(".menu")?.setAttribute("aria-expanded", String(open));
+  }
+  doc.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") showMenu(false);
+  });
   async function refresh() {
     controller.abort();
     controller = new AbortController();
@@ -133,20 +149,19 @@ export async function start(doc, request) {
             ]
           : []),
       ];
+      const section = page === "design" ? "overview" : page;
       /** @param {string[][]} list @param {string} prefix */
       const links = (list, prefix) =>
         list.map(
           ([path, symbol, label]) =>
             html`<a
               href="${prefix + path}"
-              class=${(prefix === "#" ? pid === path : page === path)
-                ? "active"
-                : ""}
+              aria-current=${(prefix === "#" ? pid : section) === path ? "page" : "false"}
               >${icon(symbol)}${label}</a
             >`,
         );
       render(
-        html`<aside>
+        html`<aside id="navigation">
             ${brand}
             <nav>
               ${links(nav, "#")}${project
@@ -156,20 +171,9 @@ export async function start(doc, request) {
                     )}`
                 : ""}
             </nav>
+            <div class="quay">${harbour(true)}</div>
             <footer>
-              <span>${tag}</span
-              ><button
-                aria-label="Toggle theme"
-                @click=${() => {
-                  doc.documentElement.dataset.theme = localStorage.theme =
-                    doc.documentElement.dataset.theme === "dark"
-                      ? "light"
-                      : "dark";
-                  refresh();
-                }}
-              >
-                ${icon("sun-moon")}
-              </button>
+              <span>${tag}</span>${toggle}
               ${account.demo
                 ? ""
                 : html`<button
@@ -183,12 +187,15 @@ export async function start(doc, request) {
                   </button>`}
             </footer>
           </aside>
+          <div class="scrim" @click=${() => showMenu(false)}></div>
           <article>
             <header>
               <button
                 class="menu"
                 aria-label="Menu"
-                @click=${() => root.classList.toggle("open")}
+                aria-controls="navigation"
+                aria-expanded="false"
+                @click=${() => showMenu(!root.classList.contains("open"))}
               >
                 ${icon("menu")}
               </button>
@@ -203,7 +210,7 @@ export async function start(doc, request) {
           </article>`,
         root,
       );
-      root.classList.remove("open");
+      showMenu(false);
       const content = /** @type {HTMLElement} */ (
         doc.getElementById("content")
       );
@@ -435,6 +442,7 @@ export async function start(doc, request) {
           ctx.show(
             html`${heading("Audit log")}<input
                 id="log"
+                aria-label="Search audit log"
                 placeholder="Search actions, IDs, dates or results"
                 @input=${filter}
               />${table(
@@ -464,7 +472,7 @@ export async function start(doc, request) {
       error(e);
     }
   }
-  doc.documentElement.dataset.theme = localStorage.theme || "light";
+
   window.addEventListener("hashchange", refresh);
   await refresh();
 }

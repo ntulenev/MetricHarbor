@@ -1,0 +1,104 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { isolated } from "../../build/isolated.mjs";
+
+test("harbour themes, responsive charts and dashboard filters", async ({ page }) => {
+  await isolated(async ({ origin, sql }) => {
+    sql(readFileSync("src/Persistence/Demo/setup.sql", "utf8"));
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const link = (name) => page.getByRole("link", { name, exact: true });
+    const charts = page.locator(".plot svg");
+    const line = page.locator(".widget-body").filter({ has: page.locator(".plot") }).first();
+    const revenue = page.locator(".kpi").last();
+
+    async function checkLayout(width) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(charts).toHaveCount(2);
+      await expect.poll(() => page.evaluate(() => {
+        const issues = [];
+        if (document.documentElement.scrollWidth > innerWidth) issues.push("page overflow");
+        if (document.querySelectorAll(".plot svg").length !== 2) issues.push("redrawing");
+        for (const body of document.querySelectorAll(".widget-body")) {
+          if (body.scrollWidth > body.clientWidth + 2 || body.scrollHeight > body.clientHeight + 2)
+            issues.push("widget overflow");
+        }
+        for (const plot of document.querySelectorAll(".plot")) {
+          const key = plot.previousElementSibling;
+          const area = plot.getBoundingClientRect();
+          if (!key.hidden && key.getBoundingClientRect().bottom > area.top)
+            issues.push("overlapping key");
+          const labels = Array.from(plot.querySelectorAll("svg text"));
+          if (!labels.length) issues.push("missing axis labels");
+          for (const [i, label] of labels.entries()) {
+            const rect = label.getBoundingClientRect();
+            if (rect.left < area.left - 1 || rect.top < area.top - 1 ||
+                rect.right > area.right + 1 || rect.bottom > area.bottom + 1)
+              issues.push("clipped " + label.textContent);
+            for (const other of labels.slice(i + 1)) {
+              const next = other.getBoundingClientRect();
+              if (Math.min(rect.right, next.right) - Math.max(rect.left, next.left) > 1 &&
+                  Math.min(rect.bottom, next.bottom) - Math.max(rect.top, next.top) > 1)
+                issues.push("overlap " + label.textContent + " / " + other.textContent);
+            }
+          }
+        }
+        return issues;
+      }), { message: "Chart geometry at width " + width }).toEqual([]);
+      await expect(page.locator(".chart-key").last()).toBeHidden();
+    }
+
+    await page.goto(origin);
+    await button("Toggle theme").click();
+    await link("Sign in").click();
+    await link("owner").click();
+    await link("Online Store").click();
+    await link("Sales overview").click();
+    await expect(revenue).toContainText("12,365");
+    for (const theme of ["dark", "light"]) {
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await checkLayout(1440);
+      await expect(line.locator("svg text").filter({ hasText: /^north$/ })).toBeVisible();
+      await expect(line.locator(".chart-key")).toBeHidden();
+      await checkLayout(390);
+      await expect(button("north")).toBeVisible();
+      await button("north").click();
+      await expect(button("north")).toHaveAttribute("aria-pressed", "false");
+      await button("north").click();
+      await checkLayout(768);
+      await checkLayout(1024);
+      await button("Toggle theme").click();
+    }
+
+    await page.getByLabel("Store", { exact: true }).fill("north");
+    await page.getByLabel("From", { exact: true }).fill("2028-02-29");
+    await button("Apply filters").click();
+    await expect(page.locator(".kpi").first()).toContainText("20");
+    await button("Toggle theme").click();
+    await button("Regions").click();
+    await expect(page.getByLabel("Store", { exact: true })).toHaveValue("north");
+    await expect(page.getByRole("cell", { name: "Hills" })).toHaveCount(0);
+    await button("Reset filters").click();
+    await expect(page.getByRole("cell", { name: "Hills", exact: true }).last()).toBeVisible();
+
+    await button("Edit dashboard").click();
+    await button("Overview").click();
+    await button("Edit").first().click();
+    await button("Display").click();
+    await page.getByLabel("Widget title", { exact: true }).fill("Orders received");
+    await button("Apply changes").click();
+    await button("Toggle theme").click();
+    await expect(page.locator(".status")).toContainText("Unsaved changes");
+    await expect(page.locator(".widget-title").first()).toContainText("Orders received");
+    await checkLayout(1024);
+    await checkLayout(1280);
+    await checkLayout(1680);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button("Menu").click();
+    await expect(link("Members")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(link("Members")).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});

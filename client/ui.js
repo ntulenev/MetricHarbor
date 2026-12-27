@@ -81,14 +81,14 @@ export const table = (heads, rows) =>
     <table>
       <thead>
         <tr>
-          ${heads.map((h) => html`<th>${h}</th>`)}
+          ${heads.map((h) => html`<th scope="col">${h}</th>`)}
         </tr>
       </thead>
       <tbody>
         ${rows.map(
           (row) =>
             html`<tr>
-              ${row.map((cell) => html`<td>${cell}</td>`)}
+              ${row.map((cell, i) => html`<td data-label=${heads[i]}>${cell}</td>`)}
             </tr>`,
         )}
       </tbody>
