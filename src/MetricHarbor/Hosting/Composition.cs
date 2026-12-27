@@ -57,7 +57,13 @@ internal static class Composition
                 ValidOrigin(x.Issuer, dev || x.Demo) && ValidOrigin(x.Origin, dev || x.Demo) &&
                 new Uri(x.Origin).GetLeftPart(UriPartial.Authority) == x.Origin,
                 "Set Identity issuer, owner and origin. HTTPS is required in production.").ValidateOnStart();
-        services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+        services.AddOpenApi(options => options
+            .AddDocumentTransformer((document, _, _) =>
+            {
+                ApiContract.Describe(document);
+                return Task.CompletedTask;
+            })
+            .AddSchemaTransformer((schema, context, _) =>
         {
             var type = context.JsonTypeInfo.Type;
             if (type.Namespace == typeof(ProjectId).Namespace)

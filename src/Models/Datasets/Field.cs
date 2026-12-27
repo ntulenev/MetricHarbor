@@ -44,7 +44,10 @@ public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, b
         var choices = Allowed.Select(v => Canonical(v) ?? throw new Rejection("invalid_field")).ToImmutableArray();
         if (choices.Distinct(StringComparer.Ordinal).Count() != choices.Length)
             throw new Rejection("invalid_field");
-        return this with { Allowed = choices };
+        return this with
+        {
+            Allowed = choices
+        };
     }
 
     /// <summary>
