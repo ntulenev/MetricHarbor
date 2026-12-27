@@ -1,0 +1,15 @@
+<Solution>
+  <Project Path="Models/Models.csproj" />
+  <Project Path="Abstractions/Abstractions.csproj" />
+  <Project Path="Persistence/Persistence.csproj" />
+  <Project Path="Logic/Logic.csproj" />
+  <Project Path="Transport/Transport.csproj" />
+  <Project Path="MetricHarbor/MetricHarbor.csproj" />
+  <Project Path="Analyzers/Analyzers.csproj" />
+  <Project Path="Models.Tests/Models.Tests.csproj" />
+  <Project Path="Logic.Tests/Logic.Tests.csproj" />
+  <Project Path="Persistence.Tests/Persistence.Tests.csproj" />
+  <Project Path="Transport.Tests/Transport.Tests.csproj" />
+  <Project Path="Host.Tests/Host.Tests.csproj" />
+  <Project Path="Architecture.Tests/Architecture.Tests.csproj" />
+</Solution>
