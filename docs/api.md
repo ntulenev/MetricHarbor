@@ -2,7 +2,44 @@
 
 Use TLS with a trusted OIDC issuer outside the disposable development stack. REST accepts an access token with audience `{origin}/api`. A browser uses a server-side ticket and submits the value of `GET /api/v1/me`'s csrf field in X-CSRF for changes. Interactive identities use the issuer and subject pair, with display name as a label only. Machine tokens must carry the signed claim `kind=service` and a dedicated subject. Never give a service a human identity.
 
-Browse [/openapi/v1.json](http://localhost:5080/openapi/v1.json) on the development host. All resource paths below follow `/api/v1/projects/{projectId}`. Use UUIDs for identifiers. List endpoints accept a zero-based integer cursor and limit (default 50, maximum 200). Use the quoted ETag as If-Match for edits and publication. A stale write returns 412 and a missing precondition returns 428. Fetch the new state before trying again.
+Browse [/openapi/v1.json](http://localhost:5080/openapi/v1.json) on the development host. Unless otherwise specified, resource paths below follow `/api/v1/projects/{projectId}`. Use UUIDs for identifiers. List endpoints accept a zero-based integer cursor and limit (default 50, maximum 200). Use the quoted ETag as If-Match for edits and publication. A stale write returns 412 and a missing precondition returns 428. Fetch the new state before trying again.
+
+## Project access
+
+Start with the [illustrated access guide](../README.md#users-and-roles). A signed-in person registers through `GET /api/v1/me`. A portal administrator can list accounts with `GET /api/v1/users` and block or unblock a non-portal account with `PATCH /api/v1/users/{id}`, using the account revision and a body such as `{"blocked":true}`.
+
+Use a project or portal administrator identity for the following operations. Read the current project with `GET /api/v1/projects/{projectId}` before a change. Use its ETag as `If-Match` on each write and refresh it before another change.
+
+| Method and project path | Behavior |
+| --- | --- |
+| `GET /users` and `GET /members` | Find an account ID and review existing assignments. |
+| `PUT /members/{userId}` | Assign or replace a role with `{"role":"viewer"}`, `editor` or `admin`. |
+| `DELETE /members/{userId}` | Remove membership while retaining at least one administrator. |
+| `PUT /anonymous-viewer` | Set `{"enabled":true}` or `{"enabled":false}`. The response contains `anonymousViewer` and the new `revision`. |
+
+### Public links
+
+The normal installation serves `/?view=public#{projectId}/overview` for explicitly shared projects. Its data requests use the following GET paths under **`/public/v1/projects/{projectId}`**. The project root returns only the ID, display name and viewer role. The other paths supply published content.
+
+- `/dashboards`, `/dashboards/{id}` and `/dashboards/{id}/widgets/{widgetId}/data`
+- `/metrics` and `/metrics/{key}/values`
+
+Every read checks the project's current sharing state. Private and archived projects return 404. The public interface provides no project directory, raw observation routes, writes, drafts, membership or integration access. Authenticated REST and MCP continue to require their own credentials. Archiving resets public access and revokes service grants. Restoring a project leaves both off.
+
+### Service grants
+
+Only a project administrator can create a grant through `POST /integrations`. Replace the placeholder with a real dataset ID and use a future UTC expiry.
+
+```json
+{
+  "subject": "sample-reader",
+  "profile": "viewer",
+  "datasets": ["<datasetId>"],
+  "expires": "2030-01-01T12:00:00Z"
+}
+```
+
+Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
 
 ## Delivery
 
