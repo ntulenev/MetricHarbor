@@ -11,7 +11,7 @@ namespace MetricHarbor.Models;
 /// <param name="Text">
 /// Normalized value.
 /// </param>
-public sealed record FieldValue(string Kind,string Text)
+public sealed record FieldValue(string Kind, string Text)
 {
     /// <summary>
     /// Encodes a number without insignificant trailing decimal places.
@@ -22,7 +22,7 @@ public sealed record FieldValue(string Kind,string Text)
     /// <returns>
     /// Canonical numeric field.
     /// </returns>
-    public static FieldValue Number(decimal value)=>new("number",value.ToString("G29",CultureInfo.InvariantCulture));
+    public static FieldValue Number(decimal value) => new("number", value.ToString("G29", CultureInfo.InvariantCulture));
 
     /// <summary>
     /// Encodes type and length so embedded separators cannot alias adjacent key components.
@@ -30,5 +30,5 @@ public sealed record FieldValue(string Kind,string Text)
     /// <returns>
     /// Unambiguous key component.
     /// </returns>
-    public string Encode()=>FormattableString.Invariant($"{Kind.Length}:{Kind}{Text.Length}:{Text}");
+    public string Encode() => FormattableString.Invariant($"{Kind.Length}:{Kind}{Text.Length}:{Text}");
 }

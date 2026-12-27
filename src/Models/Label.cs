@@ -14,6 +14,6 @@ public static class Label
     /// <returns>
     /// Validated label.
     /// </returns>
-    public static string Require(string? text)=>!string.IsNullOrWhiteSpace(text) && text.Length<=160 && !text.Contains('\0')
-        ?text.Trim():throw new Rejection("invalid_label");
+    public static string Require(string? text) => !string.IsNullOrWhiteSpace(text) && text.Length <= 160 && !text.Contains('\0')
+        ? text.Trim() : throw new Rejection("invalid_label");
 }

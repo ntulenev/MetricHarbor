@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Transport;
@@ -16,23 +17,23 @@ public static class Wire
     /// </param>
     public static void Configure(JsonSerializerOptions options)
     {
-        options.RespectNullableAnnotations=true;
-        options.AllowDuplicateProperties=false;
-        options.Converters.Add(new ScalarConverter<ProjectId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<UserId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<DatasetId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<FieldId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<MetricId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<DashboardId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<PageId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<WidgetId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<SectionId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<IntegrationId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<BatchId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<RowId>(s=>new(Guid.Parse(s))));
-        options.Converters.Add(new ScalarConverter<ProjectSlug>(s=>new(s)));
-        options.Converters.Add(new ScalarConverter<MetricKey>(s=>new(s)));
-        options.Converters.Add(new ScalarConverter<DatasetKey>(s=>new(s)));
-        options.Converters.Add(new ScalarConverter<FieldKey>(s=>new(s)));
+        options.RespectNullableAnnotations = true;
+        options.AllowDuplicateProperties = false;
+        options.Converters.Add(new ScalarConverter<ProjectId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<UserId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<DatasetId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<FieldId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<MetricId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<DashboardId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<PageId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<WidgetId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<SectionId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<IntegrationId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<BatchId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<RowId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<ProjectSlug>(s => new(s)));
+        options.Converters.Add(new ScalarConverter<MetricKey>(s => new(s)));
+        options.Converters.Add(new ScalarConverter<DatasetKey>(s => new(s)));
+        options.Converters.Add(new ScalarConverter<FieldKey>(s => new(s)));
     }
 }

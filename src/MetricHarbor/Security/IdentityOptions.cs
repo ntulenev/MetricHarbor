@@ -10,25 +10,31 @@ internal sealed class IdentityOptions
     /// <summary>
     /// Canonical OIDC issuer.
     /// </summary>
-    public string Issuer {get;init;}="";
+    public string Issuer { get; init; } = "";
     /// <summary>
     /// Subject eligible for the initial administrator assignment.
     /// </summary>
-    public string Owner {get;init;}="";
+    public string Owner { get; init; } = "";
     /// <summary>
     /// Public portal origin.
     /// </summary>
-    public string Origin {get;init;}="";
+    public string Origin { get; init; } = "";
     /// <summary>
     /// OIDC browser application identifier.
     /// </summary>
-    public string ClientId {get;init;}="harbor";
+    public string ClientId { get; init; } = "harbor";
     /// <summary>
     /// Optional secret for a confidential client.
     /// </summary>
-    public string? Secret {get;init;}
+    public string? Secret
+    {
+        get; init;
+    }
     /// <summary>
     /// Enables an isolated, published-only deployment.
     /// </summary>
-    public bool Demo {get;init;}
+    public bool Demo
+    {
+        get; init;
+    }
 }

@@ -44,9 +44,9 @@ public sealed class Database : IDatabase, IAsyncDisposable
         await RunAsync("select pg_advisory_xact_lock(790432);create table if not exists schema_history(version int primary key)");
         await using var check = new NpgsqlCommand("select coalesce(max(version),0) from schema_history", connection, transaction);
         var current = (int)(await check.ExecuteScalarAsync(token))!;
-        if (current > Scripts.Length)
+        if (current > _scripts.Length)
             throw new InvalidOperationException("Database is newer than the application.");
-        foreach (var name in Scripts.Skip(current))
+        foreach (var name in _scripts.Skip(current))
         {
             await using var stream = typeof(Database).Assembly.GetManifestResourceStream(name)!;
             using var reader = new StreamReader(stream);
@@ -62,17 +62,17 @@ public sealed class Database : IDatabase, IAsyncDisposable
         await using var cmd = Source.CreateCommand("select max(version) from schema_history");
         try
         {
-            return await cmd.ExecuteScalarAsync(token) is int v && v == Scripts.Length;
+            return await cmd.ExecuteScalarAsync(token) is int v && v == _scripts.Length;
         }
         catch (NpgsqlException) { return false; }
     }
 
     /// <inheritdoc/>
-    public async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken token)=>await Source.OpenConnectionAsync(token);
+    public async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken token) => await Source.OpenConnectionAsync(token);
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync() => Source.DisposeAsync();
 
-    private static readonly string[] Scripts = typeof(Database).Assembly.GetManifestResourceNames()
+    private static readonly string[] _scripts = typeof(Database).Assembly.GetManifestResourceNames()
         .Where(n => n.EndsWith(".sql", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
 }

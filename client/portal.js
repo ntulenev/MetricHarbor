@@ -1,96 +1,470 @@
-import {integrations} from './integrations.js';
-import {boards} from './boards.js';
-import {metrics} from './metrics.js';
-import {datasets} from './datasets.js';
-import './data.css';
-import {html,render,icons,icon,heading,field,select,submit,table,all,date} from './ui.js';
+import { integrations } from "./integrations.js";
+import { boards } from "./boards.js";
+import { metrics } from "./metrics.js";
+import { datasets } from "./datasets.js";
+import "./data.css";
+import {
+  html,
+  render,
+  icons,
+  icon,
+  heading,
+  field,
+  select,
+  submit,
+  table,
+  all,
+  date,
+} from "./ui.js";
 /** @import {Context,Api,Item} from './ui.js' */
 /** @param {Document} doc @param {typeof fetch} request */
-export async function start(doc,request){
- const root=/** @type {HTMLElement} */(doc.getElementById('root'));
- const tag=(await (await request('/version')).json()).tag;
- const brand=html`<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#08786f"/><path stroke="white" stroke-width="2.7" stroke-linecap="round" d="M8 17V12M15 15V7M22 18V10M6 22Q11 19 16 22T26 22"/></svg>MetricHarbor</div>`;
- let csrf='',controller=new AbortController();
- /** @type {Api} */
- async function api(path,method='GET',body,revision){
-   const response=await request('/api/v1'+path,{method,signal:controller.signal,body:body===undefined?undefined:JSON.stringify(body),
-    headers:{'content-type':'application/json','X-CSRF':csrf,...(revision?{'If-Match':'"'+revision+'"'}:{})}});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw Object.assign(new Error(data.code?.replaceAll('_',' ')||data.title||'Request failed'),{status:response.status,detail:data.errors?.[0]});
-   return data;
- }
- let me;
- try{const session=await api('/me');me=session.account;csrf=session.csrf}
- catch(e){render(html`<section class="signin">${brand}<h1>Project dashboards</h1><p>Sign in to open your workspace.</p><a class="button" href="/login">Sign in ${icon('chevron-right')}</a><small>${tag}</small></section>`,root);icons();return}
- /** @type {Item} */
- const account=me;
- async function refresh(){
-  controller.abort();controller=new AbortController();
-  const {signal}=controller;
-  const [pid='',page='overview',id='',sub='']=location.hash.slice(1).split('/');
-  /** @param {any} e */
-  function error(e){if(signal.aborted)return;
-    const alert=doc.getElementById('alert')||root;
-    render(html`<div class="error">${e.status===412?'Someone else saved a change. Reload to review it.':e.message}
-    ${e.detail?.row?' · Row '+e.detail.row+' · '+e.detail.field:''} <button @click=${refresh}>Reload</button></div>`,alert)}
-  try{
-   const projects=await all(api,'/projects');
-   if(signal.aborted)return;
-   const project=projects.find(p=>p.id===pid);
-   const role=project?.role;
-   const manage=role==='admin'||account.portal,edit=['admin','editor'].includes(role);
-   const nav=[['','folder-open','Projects'],...(account.portal?[['admin','settings','Portal admin']]:[])];
-   const projectNav=[...(role?[['overview','layout-dashboard','Dashboards'],['metrics','chart-no-axes-combined','Metrics']]:[]),
-     ...(edit?[['datasets','database','Datasets']]:[]),...(manage?[['members','users','Members']]:[]),
-     ...(role==='admin'?[['integrations','plug','Integrations'],['audit','history','Audit log']]:[])];
-   /** @param {string[][]} list @param {string} prefix */
-   const links=(list,prefix)=>list.map(([path,symbol,label])=>html`<a href="${prefix+path}" class=${(prefix==='#'?pid===path:page===path)?'active':''}>${icon(symbol)}${label}</a>`);
-   render(html`<aside>${brand}<nav>${links(nav,'#')}${project?html`<small>${project.name}</small>${links(projectNav,'#'+pid+'/')}`:''}</nav>
-    <footer><span>${tag}</span><button aria-label="Toggle theme" @click=${()=>{doc.documentElement.dataset.theme=localStorage.theme=doc.documentElement.dataset.theme==='dark'?'light':'dark';refresh()}}>${icon('sun-moon')}</button>
-    ${account.demo?'':html`<button aria-label="Sign out" @click=${async()=>{await api('/logout','POST');location.href='/'}}>${icon('log-out')}</button>`}</footer></aside>
-    <article><header><button class="menu" aria-label="Menu" @click=${()=>root.classList.toggle('open')}>${icon('menu')}</button>
-    <a href="#">Workspace</a>${icon('chevron-right')}<b>${project?.name||'Projects'}</b><span class="spacer"></span><small>${role|| (account.portal?'Portal admin':'')}</small><strong>${account.name}</strong></header>
-    <div id="alert" role="alert"></div><section id="content"></section></article>`,root);
-   root.classList.remove('open');
-   const content=/** @type {HTMLElement} */(doc.getElementById('content'));
-   render(html`<p>Loading…</p>`,content);
-   /** @type {Context} */
-   const ctx={page,id,sub,signal,me:account,project:project||{},refresh,go:path=>{location.hash=pid+'/'+path},
-    api:(path,...args)=>api((project?'/projects/'+pid:'')+path,...args),error,
-    show:body=>{if(!signal.aborted){render(body,content);icons()}},run:fn=>{render('',/** @type {HTMLElement} */(doc.getElementById('alert')));fn().catch(error)}};
-   if(!project){
-    const admin=pid==='admin'&&account.portal;
-    const users=admin?await all(api,'/users'):[];
-    const search=()=>{const q=/** @type {HTMLInputElement} */(doc.getElementById('search'))?.value.toLowerCase()||'';
-      ctx.show(html`${heading(admin?'Portal administration':'Projects',account.portal&&!admin?html`<a class="button" href="#admin">${icon('plus')} New project</a>`:'')}
-      ${admin?html`<form class="panel row" @submit=${submit(ctx,async d=>{const p=await api('/projects','POST',d);location.hash=p.id+'/members'})}>
-        ${field('Project name','name')}${field('Address','slug')}${select('First administrator','admin',users.filter(u=>!u.blocked).map(u=>[u.id,u.name+' · '+u.id.slice(0,8)]),account.id)}
-        <button class="primary">Create project</button></form>`:''}
-      <input id="search" placeholder="Search projects" aria-label="Search projects" @input=${search}>
-      ${projects.length?table(['Project','Your role','Administrators','Last upload','Status',''],projects.filter(p=>p.name.toLowerCase().includes(q)).map(p=>[
-      html`<a href="${ '#'+p.id+'/'+(p.role?'overview':'members')}">${p.name}</a>`,p.role||'Unassigned',p.admins.join(', '),date(p.lastImportedAt),p.archived?'Archived':'Active',
-      admin?html`<button @click=${()=>ctx.run(async()=>{if(confirm((p.archived?'Restore ':'Archive ')+p.name+'?')){await api('/projects/'+p.id+(p.archived?'/restore':'/archive'),'POST',undefined,p.revision);refresh()}})}>${p.archived?'Restore':'Archive'}</button>`:'' ])):html`<p class="empty">No projects yet. ${account.portal?'Create your first project.':'Ask a project administrator for access.'}</p>`}
-      ${admin?html`<h2>Accounts</h2>${table(['User','Account ID',''],users.map(u=>[u.name,u.id,u.portal?'Portal administrator':html`<button @click=${()=>ctx.run(async()=>{if(confirm('Change account access?')){await api('/users/'+u.id,'PATCH',{blocked:!u.blocked},u.revision);refresh()}})}>${u.blocked?'Unblock':'Block'}</button>`]))}`:''}`)};
-    search();return;
-   }
-   if(page==='members'&&manage){
-    const users=await all(ctx.api,'/users'),members=await all(ctx.api,'/members');
-    ctx.show(html`${heading('Members')}<form class="panel row" @submit=${submit(ctx,async d=>{await ctx.api('/members/'+d.user,'PUT',{role:d.role},project.revision);refresh()})}>
-    ${select('Account','user',users.filter(u=>!u.blocked).map(u=>[u.id,u.name+' · '+u.id.slice(0,8)]))}${select('Role','role',['viewer','editor','admin'])}<button class="primary">Assign role</button></form>
-    ${table(['User','Role',''],members.map(m=>[users.find(u=>u.id===m.userId)?.name,m.role,m.role==='admin'&&members.filter(m=>m.role==='admin').length===1?'Last administrator':html`<button @click=${()=>ctx.run(async()=>{await ctx.api('/members/'+m.userId,'DELETE',undefined,project.revision);refresh()})}>Remove</button>`]))}`);return;
-   }
-   if(page==='audit'){
-    const entries=await all(ctx.api,'/audit');
-    const filter=()=>{const q=/** @type {HTMLInputElement} */(doc.getElementById('log'))?.value||'';
-     ctx.show(html`${heading('Audit log')}<input id="log" placeholder="Search actions, IDs, dates or results" @input=${filter}>${table(['Time','Actor','Channel','Action','Object','Result'],entries.filter(e=>JSON.stringify(e).includes(q)).map(e=>[date(e.at),e.actor,e.channel,e.action,e.resource,e.result]))}`)};
-    filter();return;
-   }
-   if(page==='datasets'&&edit)return await datasets(ctx);
-   if(page==='metrics')return await metrics(ctx);
-   if(page==='integrations'&&role==='admin')return await integrations(ctx);
-   await boards(ctx);
-  }catch(e){error(e)}
- }
- doc.documentElement.dataset.theme=localStorage.theme||'light';
- window.addEventListener('hashchange',refresh);await refresh();
+export async function start(doc, request) {
+  const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
+  const tag = (await (await request("/version")).json()).tag;
+  const brand = html`<div class="brand">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect width="32" height="32" rx="9" fill="#08786f" />
+      <path
+        stroke="white"
+        stroke-width="2.7"
+        stroke-linecap="round"
+        d="M8 17V12M15 15V7M22 18V10M6 22Q11 19 16 22T26 22"
+      /></svg
+    >MetricHarbor
+  </div>`;
+  let csrf = "",
+    controller = new AbortController();
+  /** @type {Api} */
+  async function api(path, method = "GET", body, revision) {
+    const response = await request("/api/v1" + path, {
+      method,
+      signal: controller.signal,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: {
+        "content-type": "application/json",
+        "X-CSRF": csrf,
+        ...(revision ? { "If-Match": '"' + revision + '"' } : {}),
+      },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw Object.assign(
+        new Error(
+          data.code?.replaceAll("_", " ") || data.title || "Request failed",
+        ),
+        { status: response.status, detail: data.errors?.[0] },
+      );
+    return data;
+  }
+  let me;
+  try {
+    const session = await api("/me");
+    me = { ...session.account, demo: session.demo };
+    csrf = session.csrf;
+  } catch (e) {
+    render(
+      html`<section class="signin">
+        ${brand}
+        <h1>Project dashboards</h1>
+        <p>Sign in to open your workspace.</p>
+        <a class="button" href="/login">Sign in ${icon("chevron-right")}</a
+        ><small>${tag}</small>
+      </section>`,
+      root,
+    );
+    icons();
+    return;
+  }
+  /** @type {Item} */
+  const account = me;
+  async function refresh() {
+    controller.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const [pid = "", page = "overview", id = "", sub = ""] = location.hash
+      .slice(1)
+      .split("/");
+    /** @param {any} e */
+    function error(e) {
+      if (signal.aborted) return;
+      const alert = doc.getElementById("alert") || root;
+      render(
+        html`<div class="error">
+          ${e.status === 412
+            ? "Someone else saved a change. Reload to review it."
+            : e.message}
+          ${e.detail?.row
+            ? " · Row " + e.detail.row + " · " + e.detail.field
+            : ""} <button @click=${refresh}>Reload</button>
+        </div>`,
+        alert,
+      );
+    }
+    try {
+      const projects = await all(api, "/projects");
+      if (signal.aborted) return;
+      const project = projects.find((p) => p.id === pid);
+      const role = project?.role;
+      const manage = role === "admin" || account.portal,
+        edit = ["admin", "editor"].includes(role);
+      const nav = [
+        ["", "folder-open", "Projects"],
+        ...(account.portal ? [["admin", "settings", "Portal admin"]] : []),
+      ];
+      const projectNav = [
+        ...(role
+          ? [
+              ["overview", "layout-dashboard", "Dashboards"],
+              ["metrics", "chart-no-axes-combined", "Metrics"],
+            ]
+          : []),
+        ...(edit ? [["datasets", "database", "Datasets"]] : []),
+        ...(manage ? [["members", "users", "Members"]] : []),
+        ...(role === "admin"
+          ? [
+              ["integrations", "plug", "Integrations"],
+              ["audit", "history", "Audit log"],
+            ]
+          : []),
+      ];
+      /** @param {string[][]} list @param {string} prefix */
+      const links = (list, prefix) =>
+        list.map(
+          ([path, symbol, label]) =>
+            html`<a
+              href="${prefix + path}"
+              class=${(prefix === "#" ? pid === path : page === path)
+                ? "active"
+                : ""}
+              >${icon(symbol)}${label}</a
+            >`,
+        );
+      render(
+        html`<aside>
+            ${brand}
+            <nav>
+              ${links(nav, "#")}${project
+                ? html`<small>${project.name}</small>${links(
+                      projectNav,
+                      "#" + pid + "/",
+                    )}`
+                : ""}
+            </nav>
+            <footer>
+              <span>${tag}</span
+              ><button
+                aria-label="Toggle theme"
+                @click=${() => {
+                  doc.documentElement.dataset.theme = localStorage.theme =
+                    doc.documentElement.dataset.theme === "dark"
+                      ? "light"
+                      : "dark";
+                  refresh();
+                }}
+              >
+                ${icon("sun-moon")}
+              </button>
+              ${account.demo
+                ? ""
+                : html`<button
+                    aria-label="Sign out"
+                    @click=${async () => {
+                      await api("/logout", "POST");
+                      location.href = "/";
+                    }}
+                  >
+                    ${icon("log-out")}
+                  </button>`}
+            </footer>
+          </aside>
+          <article>
+            <header>
+              <button
+                class="menu"
+                aria-label="Menu"
+                @click=${() => root.classList.toggle("open")}
+              >
+                ${icon("menu")}
+              </button>
+              <a href="#">Workspace</a>${icon("chevron-right")}<b
+                >${project?.name || "Projects"}</b
+              ><span class="spacer"></span
+              ><small>${role || (account.portal ? "Portal admin" : "")}</small
+              ><strong>${account.name}</strong>
+            </header>
+            <div id="alert" role="alert"></div>
+            <section id="content"></section>
+          </article>`,
+        root,
+      );
+      root.classList.remove("open");
+      const content = /** @type {HTMLElement} */ (
+        doc.getElementById("content")
+      );
+      render(html`<p>Loading…</p>`, content);
+      /** @type {Context} */
+      const ctx = {
+        page,
+        id,
+        sub,
+        signal,
+        me: account,
+        project: project || {},
+        refresh,
+        go: (path) => {
+          location.hash = pid + "/" + path;
+        },
+        api: (path, ...args) =>
+          api((project ? "/projects/" + pid : "") + path, ...args),
+        error,
+        show: (body) => {
+          if (!signal.aborted) {
+            render(body, content);
+            icons();
+          }
+        },
+        run: (fn) => {
+          render("", /** @type {HTMLElement} */ (doc.getElementById("alert")));
+          fn().catch(error);
+        },
+      };
+      if (!project) {
+        const admin = pid === "admin" && account.portal;
+        const users = admin ? await all(api, "/users") : [];
+        const search = () => {
+          const q =
+            /** @type {HTMLInputElement} */ (
+              doc.getElementById("search")
+            )?.value.toLowerCase() || "";
+          ctx.show(
+            html`${heading(
+                admin ? "Portal administration" : "Projects",
+                account.portal && !admin
+                  ? html`<a class="button" href="#admin"
+                      >${icon("plus")} New project</a
+                    >`
+                  : "",
+              )}
+              ${admin
+                ? html`<form
+                    class="panel row"
+                    @submit=${submit(ctx, async (d) => {
+                      const p = await api("/projects", "POST", d);
+                      location.hash = p.id + "/members";
+                    })}
+                  >
+                    ${field("Project name", "name")}${field(
+                      "Address",
+                      "slug",
+                    )}${select(
+                      "First administrator",
+                      "admin",
+                      users
+                        .filter((u) => !u.blocked)
+                        .map((u) => [u.id, u.name + " · " + u.id.slice(0, 8)]),
+                      account.id,
+                    )}
+                    <button class="primary">Create project</button>
+                  </form>`
+                : ""}
+              <input
+                id="search"
+                placeholder="Search projects"
+                aria-label="Search projects"
+                @input=${search}
+              />
+              ${projects.length
+                ? table(
+                    [
+                      "Project",
+                      "Your role",
+                      "Administrators",
+                      "Last upload",
+                      "Status",
+                      "",
+                    ],
+                    projects
+                      .filter((p) => p.name.toLowerCase().includes(q))
+                      .map((p) => [
+                        html`<a
+                          href="${"#" +
+                          p.id +
+                          "/" +
+                          (p.role ? "overview" : "members")}"
+                          >${p.name}</a
+                        >`,
+                        p.role || "Unassigned",
+                        p.admins.join(", "),
+                        date(p.lastImportedAt),
+                        p.archived ? "Archived" : "Active",
+                        admin
+                          ? html`<button
+                              @click=${() =>
+                                ctx.run(async () => {
+                                  if (
+                                    confirm(
+                                      (p.archived ? "Restore " : "Archive ") +
+                                        p.name +
+                                        "?",
+                                    )
+                                  ) {
+                                    await api(
+                                      "/projects/" +
+                                        p.id +
+                                        (p.archived ? "/restore" : "/archive"),
+                                      "POST",
+                                      undefined,
+                                      p.revision,
+                                    );
+                                    refresh();
+                                  }
+                                })}
+                            >
+                              ${p.archived ? "Restore" : "Archive"}
+                            </button>`
+                          : "",
+                      ]),
+                  )
+                : html`<p class="empty">
+                    No projects yet.
+                    ${account.portal
+                      ? "Create your first project."
+                      : "Ask a project administrator for access."}
+                  </p>`}
+              ${admin
+                ? html`<h2>Accounts</h2>
+                    ${table(
+                      ["User", "Account ID", ""],
+                      users.map((u) => [
+                        u.name,
+                        u.id,
+                        u.portal
+                          ? "Portal administrator"
+                          : html`<button
+                              @click=${() =>
+                                ctx.run(async () => {
+                                  if (confirm("Change account access?")) {
+                                    await api(
+                                      "/users/" + u.id,
+                                      "PATCH",
+                                      { blocked: !u.blocked },
+                                      u.revision,
+                                    );
+                                    refresh();
+                                  }
+                                })}
+                            >
+                              ${u.blocked ? "Unblock" : "Block"}
+                            </button>`,
+                      ]),
+                    )}`
+                : ""}`,
+          );
+        };
+        search();
+        return;
+      }
+      if (page === "members" && manage) {
+        const users = await all(ctx.api, "/users"),
+          members = await all(ctx.api, "/members");
+        ctx.show(
+          html`${heading("Members")}
+            <form
+              class="panel row"
+              @submit=${submit(ctx, async (d) => {
+                await ctx.api(
+                  "/members/" + d.user,
+                  "PUT",
+                  { role: d.role },
+                  project.revision,
+                );
+                refresh();
+              })}
+            >
+              ${select(
+                "Account",
+                "user",
+                users
+                  .filter((u) => !u.blocked)
+                  .map((u) => [u.id, u.name + " · " + u.id.slice(0, 8)]),
+              )}${select("Role", "role", ["viewer", "editor", "admin"])}<button
+                class="primary"
+              >
+                Assign role
+              </button>
+            </form>
+            ${table(
+              ["User", "Role", ""],
+              members.map((m) => [
+                users.find((u) => u.id === m.userId)?.name,
+                m.role,
+                m.role === "admin" &&
+                members.filter((m) => m.role === "admin").length === 1
+                  ? "Last administrator"
+                  : html`<button
+                      @click=${() =>
+                        ctx.run(async () => {
+                          await ctx.api(
+                            "/members/" + m.userId,
+                            "DELETE",
+                            undefined,
+                            project.revision,
+                          );
+                          refresh();
+                        })}
+                    >
+                      Remove
+                    </button>`,
+              ]),
+            )}`,
+        );
+        return;
+      }
+      if (page === "audit") {
+        const entries = await all(ctx.api, "/audit");
+        const filter = () => {
+          const q =
+            /** @type {HTMLInputElement} */ (doc.getElementById("log"))
+              ?.value || "";
+          ctx.show(
+            html`${heading("Audit log")}<input
+                id="log"
+                placeholder="Search actions, IDs, dates or results"
+                @input=${filter}
+              />${table(
+                ["Time", "Actor", "Channel", "Action", "Object", "Result"],
+                entries
+                  .filter((e) => JSON.stringify(e).includes(q))
+                  .map((e) => [
+                    date(e.at),
+                    e.actor,
+                    e.channel,
+                    e.action,
+                    e.resource,
+                    e.result,
+                  ]),
+              )}`,
+          );
+        };
+        filter();
+        return;
+      }
+      if (page === "datasets" && edit) return await datasets(ctx);
+      if (page === "metrics") return await metrics(ctx);
+      if (page === "integrations" && role === "admin")
+        return await integrations(ctx);
+      await boards(ctx);
+    } catch (e) {
+      error(e);
+    }
+  }
+  doc.documentElement.dataset.theme = localStorage.theme || "light";
+  window.addEventListener("hashchange", refresh);
+  await refresh();
 }

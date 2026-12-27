@@ -11,4 +11,4 @@ namespace MetricHarbor.Transport;
 /// <param name="Archived">
 /// Archive status.
 /// </param>
-public sealed record SchemaChange(string? Name,bool? Archived);
+public sealed record SchemaChange(string? Name, bool? Archived);

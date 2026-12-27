@@ -1,45 +1,107 @@
-import {execFileSync,spawn} from 'node:child_process';
-import {createServer} from 'node:net';
-import {once} from 'node:events';
-import {randomUUID} from 'node:crypto';
-const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8'}).trim();
-async function freePort(){
- const server=createServer().listen(0,'127.0.0.1');await once(server,'listening');
- const port=server.address().port;server.close();return port;
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+const docker = (...args) =>
+  execFileSync("docker", args, { encoding: "utf8" }).trim();
+async function freePort() {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const port = server.address().port;
+  server.close();
+  return port;
 }
-export async function isolated(run){
- const id='mh-'+randomUUID();
- const origin='http://127.0.0.1:'+await freePort(),issuer='http://127.0.0.1:'+await freePort();
- const children=[];
- let container;
- try{
-  container=docker('run','--rm','--name',id,'-d','-e','POSTGRES_HOST_AUTH_METHOD=trust','-p','127.0.0.1::5432','postgres:17-alpine');
-  const port=docker('port',container,'5432/tcp').split(':').at(-1);
-  const env={...process.env,ASPNETCORE_URLS:origin,ASPNETCORE_ENVIRONMENT:'Development',Identity__Owner:'owner',
-   Logging__LogLevel__Default:'Warning',Identity__Origin:origin,Identity__Issuer:issuer,Database__Connection:'Host=127.0.0.1;Port='+port+';Username=postgres;Database=postgres'};
-  const start=(cmd,args)=>{const child=spawn(cmd,args,{env,stdio:'inherit',windowsHide:true});children.push(child);return child};
-  start(process.execPath,['build/identity.mjs']);
-  for(let n=0;n<100;n++){
-   try{if(docker('exec',container,'pg_isready','-h','127.0.0.1','-U','postgres').includes('accepting connections'))break}catch{}
-   await new Promise(resolve=>setTimeout(resolve,200));
+export async function isolated(run) {
+  const id = "mh-" + randomUUID();
+  const origin = "http://127.0.0.1:" + (await freePort()),
+    issuer = "http://127.0.0.1:" + (await freePort());
+  const children = [];
+  let container;
+  try {
+    container = docker(
+      "run",
+      "--rm",
+      "--name",
+      id,
+      "-d",
+      "-e",
+      "POSTGRES_HOST_AUTH_METHOD=trust",
+      "-p",
+      "127.0.0.1::5432",
+      "postgres:17-alpine",
+    );
+    const port = docker("port", container, "5432/tcp").split(":").at(-1);
+    const env = {
+      ...process.env,
+      ASPNETCORE_URLS: origin,
+      ASPNETCORE_ENVIRONMENT: "Development",
+      Identity__Owner: "owner",
+      Logging__LogLevel__Default: "Error",
+      Identity__Origin: origin,
+      Identity__Issuer: issuer,
+      Database__Connection:
+        "Host=127.0.0.1;Port=" + port + ";Username=postgres;Database=postgres",
+    };
+    const start = (cmd, args) => {
+      const child = spawn(cmd, args, {
+        env,
+        stdio: "inherit",
+        windowsHide: true,
+      });
+      children.push(child);
+      return child;
+    };
+    start(process.execPath, ["build/identity.mjs"]);
+    for (let n = 0; n < 100; n++) {
+      try {
+        if (
+          docker(
+            "exec",
+            container,
+            "pg_isready",
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "postgres",
+          ).includes("accepting connections")
+        )
+          break;
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const dll =
+      process.env.HARBOR_DLL ??
+      "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";
+    execFileSync("dotnet", [dll, "migrate"], { env, stdio: "inherit" });
+    async function launch(demo = false) {
+      env.Identity__Demo = String(demo);
+      const child = start("dotnet", [dll]);
+      for (let n = 0; n < 120 && child.exitCode === null; n++) {
+        try {
+          if ((await fetch(origin + "/health/ready")).ok) return child;
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      throw Error("Host did not become ready");
+    }
+    let host = await launch();
+    const restart = async (demo) => {
+      host.kill();
+      await once(host, "exit");
+      host = await launch(demo);
+    };
+    const token = async (sub, resource = "api") =>
+      (
+        await (
+          await fetch(
+            issuer + "/fixture?" + new URLSearchParams({ sub, resource }),
+            { method: "POST" },
+          )
+        ).json()
+      ).access_token;
+    await run({ origin, issuer, token, restart });
+  } finally {
+    for (const child of children) if (child.exitCode === null) child.kill();
+    if (container) docker("rm", "-fv", container);
   }
-  const dll=process.env.HARBOR_DLL??'src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll';
-  execFileSync('dotnet',[dll,'migrate'],{env,stdio:'inherit'});
-  async function launch(demo=false){
-   env.Identity__Demo=String(demo);
-   const child=start('dotnet',[dll]);
-   for(let n=0;n<120&&child.exitCode===null;n++){
-    try{if((await fetch(origin+'/health/ready')).ok)return child}catch{}
-    await new Promise(resolve=>setTimeout(resolve,150));
-   }
-   throw Error('Host did not become ready');
-  }
-  let host=await launch();
-  const restart=async demo=>{host.kill();await once(host,'exit');host=await launch(demo)};
-  const token=async (sub,resource='api')=>(await (await fetch(issuer+'/fixture?'+new URLSearchParams({sub,resource}),{method:'POST'})).json()).access_token;
-  await run({origin,issuer,token,restart});
- }finally{
-  for(const child of children)if(child.exitCode===null)child.kill();
-  if(container)docker('rm','-fv',container);
- }
 }

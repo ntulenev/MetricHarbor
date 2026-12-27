@@ -21,4 +21,4 @@ namespace MetricHarbor.Models;
 /// <param name="Channel">
 /// Origin.
 /// </param>
-public sealed record AuditEntry(DateTime At,string Actor,string Action,string Resource,string Result,string Channel);
+public sealed record AuditEntry(DateTime At, string Actor, string Action, string Resource, string Result, string Channel);

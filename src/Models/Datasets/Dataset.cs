@@ -40,60 +40,102 @@ public sealed class Dataset
     /// <param name="archived">
     /// Archive flag.
     /// </param>
-    public Dataset(ProjectId projectId,DatasetId id,DatasetKey key,string name,string timeZone,string grain,ImmutableArray<Field> fields,int version,long revision,bool archived)
+    public Dataset(ProjectId projectId, DatasetId id, DatasetKey key, string name, string timeZone, string grain, ImmutableArray<Field> fields, int version, long revision, bool archived)
     {
-        if(projectId==null||id==null||key==null||version<1||revision<version||grain is not ("day" or "instant")||
-           !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone,out _)||timeZone!="UTC"&&!timeZone.Contains('/'))throw new Rejection("invalid_schema");
-        if(fields.IsDefaultOrEmpty||fields.Length>64||fields.Select(f=>f.Key).Distinct().Count()!=fields.Length||
-            fields.Select(f=>f.Id).Distinct().Count()!=fields.Length)throw new Rejection("invalid_fields");
-        foreach(var f in fields){
+        if (projectId == null || id == null || key == null || version < 1 || revision < version || grain is not ("day" or "instant") ||
+           !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _) || timeZone != "UTC" && !timeZone.Contains('/'))
+            throw new Rejection("invalid_schema");
+        if (fields.IsDefaultOrEmpty || fields.Length > 64 || fields.Select(f => f.Key).Distinct().Count() != fields.Length ||
+            fields.Select(f => f.Id).Distinct().Count() != fields.Length)
+            throw new Rejection("invalid_fields");
+        foreach (var f in fields)
+        {
             Label.Require(f.Name);
-            if(f.Id==null||f.Key==null||f.KeyPart&&!f.Required||f.Type is not ("text" or "number" or "boolean" or "date")||
-               f.Prepared&&f.Type!="number"||f.Allowed.IsDefault||f.Allowed.Any(string.IsNullOrWhiteSpace))
+            if (f.Id == null || f.Key == null || f.KeyPart && !f.Required || f.Type is not ("text" or "number" or "boolean" or "date") ||
+               f.Prepared && f.Type != "number" || f.Allowed.IsDefault || f.Allowed.Any(string.IsNullOrWhiteSpace))
                 throw new Rejection("invalid_field");
         }
-        ProjectId=projectId;Id=id;Key=key;Name=Label.Require(name);TimeZone=timeZone;Grain=grain;Fields=fields;Version=version;Revision=revision;Archived=archived;
+        ProjectId = projectId;
+        Id = id;
+        Key = key;
+        Name = Label.Require(name);
+        TimeZone = timeZone;
+        Grain = grain;
+        Fields = fields;
+        Version = version;
+        Revision = revision;
+        Archived = archived;
     }
     /// <summary>
     /// Project Id of this dataset.
     /// </summary>
-    public ProjectId ProjectId{get;}
+    public ProjectId ProjectId
+    {
+        get;
+    }
     /// <summary>
     /// Id of this dataset.
     /// </summary>
-    public DatasetId Id{get;}
+    public DatasetId Id
+    {
+        get;
+    }
     /// <summary>
     /// Key of this dataset.
     /// </summary>
-    public DatasetKey Key{get;}
+    public DatasetKey Key
+    {
+        get;
+    }
     /// <summary>
     /// Name of this dataset.
     /// </summary>
-    public string Name{get;}
+    public string Name
+    {
+        get;
+    }
     /// <summary>
     /// Time Zone of this dataset.
     /// </summary>
-    public string TimeZone{get;}
+    public string TimeZone
+    {
+        get;
+    }
     /// <summary>
     /// Grain of this dataset.
     /// </summary>
-    public string Grain{get;}
+    public string Grain
+    {
+        get;
+    }
     /// <summary>
     /// Fields of this dataset.
     /// </summary>
-    public ImmutableArray<Field> Fields{get;}
+    public ImmutableArray<Field> Fields
+    {
+        get;
+    }
     /// <summary>
     /// Version of this dataset.
     /// </summary>
-    public int Version{get;}
+    public int Version
+    {
+        get;
+    }
     /// <summary>
     /// Revision of this dataset.
     /// </summary>
-    public long Revision{get;}
+    public long Revision
+    {
+        get;
+    }
     /// <summary>
     /// Archived of this dataset.
     /// </summary>
-    public bool Archived{get;}
+    public bool Archived
+    {
+        get;
+    }
     /// <summary>
     /// Creates the initial schema with observation time as the mandatory key component.
     /// </summary>
@@ -118,8 +160,8 @@ public sealed class Dataset
     /// <returns>
     /// New dataset.
     /// </returns>
-    public static Dataset Define(ProjectId project,DatasetKey key,string name,string zone,string grain,ImmutableArray<Field> fields)=>
-        new(project,new(Guid.NewGuid()),key,name,zone,grain,fields,1,1,false);
+    public static Dataset Define(ProjectId project, DatasetKey key, string name, string zone, string grain, ImmutableArray<Field> fields) =>
+        new(project, new(Guid.NewGuid()), key, name, zone, grain, fields, 1, 1, false);
     /// <summary>
     /// Extends an existing schema with one optional field.
     /// </summary>
@@ -132,11 +174,12 @@ public sealed class Dataset
     /// <returns>
     /// Next schema.
     /// </returns>
-    public Dataset Extend(Field field,long expected)
+    public Dataset Extend(Field field, long expected)
     {
-        Models.Revision.Check(expected,Revision);
-        if(Archived||field.Required||field.KeyPart)throw new Rejection("schema_conflict");
-        return new(ProjectId,Id,Key,Name,TimeZone,Grain,Fields.Add(field),Version+1,Revision+1,false);
+        Models.Revision.Check(expected, Revision);
+        if (Archived || field.Required || field.KeyPart)
+            throw new Rejection("schema_conflict");
+        return new(ProjectId, Id, Key, Name, TimeZone, Grain, Fields.Add(field), Version + 1, Revision + 1, false);
     }
     /// <summary>
     /// Changes the label or retires this dataset.
@@ -153,9 +196,9 @@ public sealed class Dataset
     /// <returns>
     /// New metadata.
     /// </returns>
-    public Dataset Configure(string name,bool archived,long expected)
+    public Dataset Configure(string name, bool archived, long expected)
     {
-        Models.Revision.Check(expected,Revision);
-        return new(ProjectId,Id,Key,name,TimeZone,Grain,Fields,Version,Revision+1,archived);
+        Models.Revision.Check(expected, Revision);
+        return new(ProjectId, Id, Key, name, TimeZone, Grain, Fields, Version, Revision + 1, archived);
     }
 }

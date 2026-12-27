@@ -14,4 +14,4 @@ namespace MetricHarbor.Transport;
 /// <param name="Blocked">
 /// Suspension state.
 /// </param>
-public sealed record ChangeInput(string? Name=null,string? Role=null,bool? Blocked=null);
+public sealed record ChangeInput(string? Name = null, string? Role = null, bool? Blocked = null);

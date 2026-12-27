@@ -15,7 +15,7 @@ namespace MetricHarbor.Analyzers;
 public sealed class StandardsAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [_rule];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -37,7 +37,7 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
         var limit = int.TryParse(length, out var width) ? width : 110;
         void Fail(SyntaxNode node, string message)
         {
-            context.ReportDiagnostic(Diagnostic.Create(Rule, node.GetLocation(), message));
+            context.ReportDiagnostic(Diagnostic.Create(_rule, node.GetLocation(), message));
         }
 
         var types = root.DescendantNodes().Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax).ToArray();
@@ -123,9 +123,9 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
 
     private static void CheckLogger(ParameterSyntax node, IParameterSymbol arg, SemanticModel model, Action<SyntaxNode, string> fail)
     {
-        const string message = "Require a logger and call ArgumentNullException.ThrowIfNull before use";
+        const string REQUIRED_LOGGER = "Require a logger and call ArgumentNullException.ThrowIfNull before use";
         if (arg.IsOptional || arg.NullableAnnotation == NullableAnnotation.Annotated)
-            fail(node, message);
+            fail(node, REQUIRED_LOGGER);
         if (node.Parent?.Parent is ConstructorDeclarationSyntax { Initializer: { } initializer } &&
             initializer.IsKind(SyntaxKind.ThisConstructorInitializer) &&
             initializer.ArgumentList.Arguments.Any(a => a.Expression.ToString() == arg.Name))
@@ -133,7 +133,7 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
         if (node.Parent?.Parent is not BaseMethodDeclarationSyntax method || method.Body == null)
         {
             if (node.Parent?.Parent is TypeDeclarationSyntax || node.Parent?.Parent is BaseMethodDeclarationSyntax { ExpressionBody: not null })
-                fail(node, message);
+                fail(node, REQUIRED_LOGGER);
             return;
         }
         foreach (var statement in method.Body.Statements)
@@ -144,7 +144,7 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
             if (call.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString() == arg.Name)
                 return;
         }
-        fail(node, message);
+        fail(node, REQUIRED_LOGGER);
     }
 
     private static void CheckDocs(MemberDeclarationSyntax member, int limit, Action<SyntaxNode, string> fail)
@@ -182,5 +182,5 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
             fail(member, "Describe the return value");
     }
 
-    private static readonly DiagnosticDescriptor Rule = new("MH0001", "Source contract", "{0}", "Architecture", DiagnosticSeverity.Error, true);
+    private static readonly DiagnosticDescriptor _rule = new("MH0001", "Source contract", "{0}", "Architecture", DiagnosticSeverity.Error, true);
 }

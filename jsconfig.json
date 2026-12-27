@@ -1,1 +1,14 @@
-{"compilerOptions":{"checkJs":true,"strict":true,"noImplicitAny":true,"allowJs":true,"target":"ES2023","module":"ESNext","moduleResolution":"Bundler","noEmit":true,"skipLibCheck":true},"include":["client"]}
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "allowJs": true,
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["client"]
+}

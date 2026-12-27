@@ -22,5 +22,5 @@ public interface IWork
     /// <returns>
     /// Committed result.
     /// </returns>
-    Task<T> RunAsync<T>(Func<Task<T>> action,bool global,CancellationToken token);
+    Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token);
 }

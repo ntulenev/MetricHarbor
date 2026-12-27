@@ -22,7 +22,7 @@ public interface IIntegrations
     /// <returns>
     /// Integration bindings.
     /// </returns>
-    Task<IntegrationGrant[]> ListAsync(Actor actor,ProjectId project,CancellationToken token);
+    Task<IntegrationGrant[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Issues a scoped grant or revokes the existing binding.
@@ -48,5 +48,5 @@ public interface IIntegrations
     /// <returns>
     /// Saved binding.
     /// </returns>
-    Task<IntegrationGrant> SaveAsync(Actor actor,ProjectId project,IntegrationGrant? input,IntegrationId id,long expected,CancellationToken token);
+    Task<IntegrationGrant> SaveAsync(Actor actor, ProjectId project, IntegrationGrant? input, IntegrationId id, long expected, CancellationToken token);
 }

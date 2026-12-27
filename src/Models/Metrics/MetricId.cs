@@ -13,13 +13,17 @@ public sealed record MetricId
     /// </param>
     public MetricId(Guid value)
     {
-        if(value==Guid.Empty) throw new Rejection("invalid_id");
-        Value=value;
+        if (value == Guid.Empty)
+            throw new Rejection("invalid_id");
+        Value = value;
     }
     /// <summary>
     /// Canonical value for persistence and transport.
     /// </summary>
-    public Guid Value {get;}
+    public Guid Value
+    {
+        get;
+    }
     /// <inheritdoc/>
-    public override string ToString()=>Value.ToString("D");
+    public override string ToString() => Value.ToString("D");
 }

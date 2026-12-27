@@ -1,6 +1,7 @@
 using MetricHarbor.Abstractions;
-using Microsoft.Extensions.Options;
 using MetricHarbor.Models;
+
+using Microsoft.Extensions.Options;
 
 namespace MetricHarbor;
 
@@ -15,8 +16,11 @@ internal sealed class Bootstrap : IBootstrap
     /// <param name="options">
     /// Validated identity options.
     /// </param>
-    public Bootstrap(IOptions<IdentityOptions> options){_options=options.Value;}
+    public Bootstrap(IOptions<IdentityOptions> options)
+    {
+        _options = options.Value;
+    }
     /// <inheritdoc/>
-    public bool Matches(Actor actor)=>actor.Issuer==_options.Issuer && actor.Subject==_options.Owner&&!actor.Service;
+    public bool Matches(Actor actor) => actor.Issuer == _options.Issuer && actor.Subject == _options.Owner && !actor.Service;
     private readonly IdentityOptions _options;
 }

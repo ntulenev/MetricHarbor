@@ -9,4 +9,4 @@ namespace MetricHarbor.Models;
 /// <param name="Receipt">
 /// Original response.
 /// </param>
-public sealed record Delivery(string Fingerprint,Receipt Receipt);
+public sealed record Delivery(string Fingerprint, Receipt Receipt);

@@ -36,5 +36,5 @@ public interface IAccess
     /// <returns>
     /// Effective project authority.
     /// </returns>
-    Task<Scope> EnterAsync(Actor actor,ProjectId project,bool write,bool management);
+    Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management);
 }

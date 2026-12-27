@@ -14,4 +14,4 @@ namespace MetricHarbor.Transport;
 /// <param name="Admin">
 /// Initial owner.
 /// </param>
-public sealed record ProjectInput(ProjectSlug Slug,string Name,UserId Admin);
+public sealed record ProjectInput(ProjectSlug Slug, string Name, UserId Admin);

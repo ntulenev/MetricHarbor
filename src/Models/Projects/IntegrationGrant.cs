@@ -32,7 +32,7 @@ namespace MetricHarbor.Models;
 /// <param name="LastUsed">
 /// Last successful use.
 /// </param>
-public sealed record IntegrationGrant(IntegrationId Id,ProjectId ProjectId,string Subject,string Profile,ImmutableArray<DatasetId> Datasets,DateTime Expires,bool Revoked,long Revision,DateTime? LastUsed)
+public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, string Subject, string Profile, ImmutableArray<DatasetId> Datasets, DateTime Expires, bool Revoked, long Revision, DateTime? LastUsed)
 {
     /// <summary>
     /// Checks the profile, scope and lifetime before issuance or access.
@@ -42,8 +42,8 @@ public sealed record IntegrationGrant(IntegrationId Id,ProjectId ProjectId,strin
     /// </param>
     public void Validate(DateTime now)
     {
-        if(Revoked||Expires<=now||Expires.Kind!=DateTimeKind.Utc||Profile is not ("viewer" or "writer")||
-            Datasets.IsDefaultOrEmpty||Datasets.Any(d=>d==null)||Datasets.Distinct().Count()!=Datasets.Length||string.IsNullOrWhiteSpace(Subject))
+        if (Revoked || Expires <= now || Expires.Kind != DateTimeKind.Utc || Profile is not ("viewer" or "writer") ||
+            Datasets.IsDefaultOrEmpty || Datasets.Any(d => d == null) || Datasets.Distinct().Count() != Datasets.Length || string.IsNullOrWhiteSpace(Subject))
             throw new Rejection("forbidden");
     }
 
@@ -58,8 +58,13 @@ public sealed record IntegrationGrant(IntegrationId Id,ProjectId ProjectId,strin
     /// </returns>
     public IntegrationGrant Revoke(long expected)
     {
-        Models.Revision.Check(expected,Revision);
-        if(Revoked)throw new Rejection("forbidden");
-        return this with{Revoked=true,Revision=Revision+1};
+        Models.Revision.Check(expected, Revision);
+        if (Revoked)
+            throw new Rejection("forbidden");
+        return this with
+        {
+            Revoked = true,
+            Revision = Revision + 1
+        };
     }
 }

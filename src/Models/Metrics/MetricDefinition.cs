@@ -49,69 +49,121 @@ public sealed class MetricDefinition
     /// <param name="freshnessHours">
     /// Maximum age in hours.
     /// </param>
-    public MetricDefinition(MetricId id,MetricKey key,string name,string description,string owner,Dataset schema,FieldKey? valueField,string aggregation,string unit,int precision,ImmutableArray<FieldKey> dimensions,int version,int? freshnessHours)
+    public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner, Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision, ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours)
     {
-        if(id==null||key==null||schema==null||schema.Archived||version<1||precision is <0 or >12||freshnessHours<=0)throw new Rejection("invalid_metric");
-        var field=schema.Fields.FirstOrDefault(f=>f.Key==valueField);
-        if(aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or "prepared") ||
-           aggregation!="countRows"&&(field?.Type!="number"||field.Prepared&&aggregation!="prepared"))throw new Rejection("incompatible_aggregation");
-        if(dimensions.IsDefault||dimensions.Distinct().Count()!=dimensions.Length||dimensions.Any(k=>!schema.Fields.Any(f=>f.Key==k)))throw new Rejection("invalid_dimension");
-        Id=id;Key=key;Name=Label.Require(name);Description=description;Owner=Label.Require(owner);Schema=schema;
-        ValueField=aggregation=="countRows"?null:valueField;Aggregation=aggregation;Unit=Label.Require(unit);Precision=precision;
-        Dimensions=dimensions;Version=version;FreshnessHours=freshnessHours;
+        if (id == null || key == null || schema == null || schema.Archived || version < 1 || precision is < 0 or > 12 || freshnessHours <= 0)
+            throw new Rejection("invalid_metric");
+        var field = schema.Fields.FirstOrDefault(f => f.Key == valueField);
+        if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or "prepared") ||
+           aggregation != "countRows" && (field?.Type != "number" || field.Prepared && aggregation != "prepared"))
+            throw new Rejection("incompatible_aggregation");
+        if (dimensions.IsDefault || dimensions.Distinct().Count() != dimensions.Length || dimensions.Any(k => !schema.Fields.Any(f => f.Key == k)))
+            throw new Rejection("invalid_dimension");
+        Id = id;
+        Key = key;
+        Name = Label.Require(name);
+        Description = description;
+        Owner = Label.Require(owner);
+        Schema = schema;
+        ValueField = aggregation == "countRows" ? null : valueField;
+        Aggregation = aggregation;
+        Unit = Label.Require(unit);
+        Precision = precision;
+        Dimensions = dimensions;
+        Version = version;
+        FreshnessHours = freshnessHours;
     }
     /// <summary>
     /// Id for this metric version.
     /// </summary>
-    public MetricId Id{get;}
+    public MetricId Id
+    {
+        get;
+    }
     /// <summary>
     /// Key for this metric version.
     /// </summary>
-    public MetricKey Key{get;}
+    public MetricKey Key
+    {
+        get;
+    }
     /// <summary>
     /// Name for this metric version.
     /// </summary>
-    public string Name{get;}
+    public string Name
+    {
+        get;
+    }
     /// <summary>
     /// Description for this metric version.
     /// </summary>
-    public string Description{get;}
+    public string Description
+    {
+        get;
+    }
     /// <summary>
     /// Owner for this metric version.
     /// </summary>
-    public string Owner{get;}
+    public string Owner
+    {
+        get;
+    }
     /// <summary>
     /// Schema for this metric version.
     /// </summary>
-    public Dataset Schema{get;}
+    public Dataset Schema
+    {
+        get;
+    }
     /// <summary>
     /// Value Field for this metric version.
     /// </summary>
-    public FieldKey? ValueField{get;}
+    public FieldKey? ValueField
+    {
+        get;
+    }
     /// <summary>
     /// Aggregation for this metric version.
     /// </summary>
-    public string Aggregation{get;}
+    public string Aggregation
+    {
+        get;
+    }
     /// <summary>
     /// Unit for this metric version.
     /// </summary>
-    public string Unit{get;}
+    public string Unit
+    {
+        get;
+    }
     /// <summary>
     /// Precision for this metric version.
     /// </summary>
-    public int Precision{get;}
+    public int Precision
+    {
+        get;
+    }
     /// <summary>
     /// Dimensions for this metric version.
     /// </summary>
-    public ImmutableArray<FieldKey> Dimensions{get;}
+    public ImmutableArray<FieldKey> Dimensions
+    {
+        get;
+    }
     /// <summary>
     /// Version for this metric version.
     /// </summary>
-    public int Version{get;}
+    public int Version
+    {
+        get;
+    }
     /// <summary>
     /// Freshness Hours for this metric version.
     /// </summary>
-    public int? FreshnessHours{get;}
+    public int? FreshnessHours
+    {
+        get;
+    }
     /// <summary>
     /// Checks filters and grouping against the metric definition.
     /// </summary>
@@ -120,7 +172,9 @@ public sealed class MetricDefinition
     /// </param>
     public void Check(MetricQuery query)
     {
-        if(query.To<=query.From||query.Interval is not ("total" or "day" or "week" or "month" or "hour"))throw new Rejection("invalid_period");
-        if(query.GroupBy!=null&&!Dimensions.Contains(query.GroupBy)||query.Filters.Keys.Any(k=>!Dimensions.Contains(new(k))))throw new Rejection("invalid_dimension");
+        if (query.To <= query.From || query.Interval is not ("total" or "day" or "week" or "month" or "hour"))
+            throw new Rejection("invalid_period");
+        if (query.GroupBy != null && !Dimensions.Contains(query.GroupBy) || query.Filters.Keys.Any(k => !Dimensions.Contains(new(k))))
+            throw new Rejection("invalid_dimension");
     }
 }

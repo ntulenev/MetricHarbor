@@ -20,4 +20,4 @@ namespace MetricHarbor.Transport;
 /// <param name="Fields">
 /// Extra fields.
 /// </param>
-public sealed record SchemaInput(string Key,string Name,string TimeZone,string Grain,ColumnInput[] Fields);
+public sealed record SchemaInput(string Key, string Name, string TimeZone, string Grain, ColumnInput[] Fields);

@@ -19,7 +19,7 @@ public interface IDirectoryService
     /// <returns>
     /// Current account.
     /// </returns>
-    Task<Account> MeAsync(Actor actor,CancellationToken token);
+    Task<Account> MeAsync(Actor actor, CancellationToken token);
 
     /// <summary>
     /// Lists accessible projects.
@@ -33,7 +33,7 @@ public interface IDirectoryService
     /// <returns>
     /// Visible summaries.
     /// </returns>
-    Task<ProjectInfo[]> ListAsync(Actor actor,CancellationToken token);
+    Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token);
 
     /// <summary>
     /// Looks up registered users for role assignment.
@@ -50,7 +50,7 @@ public interface IDirectoryService
     /// <returns>
     /// Directory entries.
     /// </returns>
-    Task<Account[]> UsersAsync(Actor actor,ProjectId? project,CancellationToken token);
+    Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token);
 
     /// <summary>
     /// Blocks an account after checking every affected project.
@@ -73,7 +73,7 @@ public interface IDirectoryService
     /// <returns>
     /// Updated account.
     /// </returns>
-    Task<Account> BlockAsync(Actor actor,UserId user,bool blocked,long expected,CancellationToken token);
+    Task<Account> BlockAsync(Actor actor, UserId user, bool blocked, long expected, CancellationToken token);
 
     /// <summary>
     /// Creates a project with an active owner.
@@ -96,7 +96,7 @@ public interface IDirectoryService
     /// <returns>
     /// Created project.
     /// </returns>
-    Task<Project> CreateAsync(Actor actor,ProjectSlug slug,string name,UserId admin,CancellationToken token);
+    Task<Project> CreateAsync(Actor actor, ProjectSlug slug, string name, UserId admin, CancellationToken token);
 
     /// <summary>
     /// Changes membership or project settings.
@@ -128,7 +128,7 @@ public interface IDirectoryService
     /// <returns>
     /// New state.
     /// </returns>
-    Task<Project> ChangeAsync(Actor actor,ProjectId project,UserId? user,string? role,string? name,bool? archived,long expected,CancellationToken token);
+    Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name, bool? archived, long expected, CancellationToken token);
 
     /// <summary>
     /// Reads the project roster.
@@ -145,7 +145,7 @@ public interface IDirectoryService
     /// <returns>
     /// Current assignments.
     /// </returns>
-    Task<Project> MembersAsync(Actor actor,ProjectId project,CancellationToken token);
+    Task<Project> MembersAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Reads the project audit trail.
@@ -162,5 +162,5 @@ public interface IDirectoryService
     /// <returns>
     /// Safe operation details.
     /// </returns>
-    Task<AuditEntry[]> AuditAsync(Actor actor,ProjectId project,CancellationToken token);
+    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token);
 }

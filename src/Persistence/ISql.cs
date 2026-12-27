@@ -1,5 +1,6 @@
-using Npgsql;
 using MetricHarbor.Models;
+
+using Npgsql;
 
 namespace MetricHarbor.Persistence;
 
@@ -20,7 +21,7 @@ public interface ISql
     /// <returns>
     /// Affected rows.
     /// </returns>
-    Task<int> ExecuteAsync(string sql,params object?[] values);
+    Task<int> ExecuteAsync(string sql, params object?[] values);
     /// <summary>
     /// Materializes a typed projection.
     /// </summary>
@@ -36,5 +37,5 @@ public interface ISql
     /// <returns>
     /// Matching records.
     /// </returns>
-    Task<T[]> QueryAsync<T>(string sql,Func<NpgsqlDataReader,T> read,params object?[] values);
+    Task<T[]> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> read, params object?[] values);
 }

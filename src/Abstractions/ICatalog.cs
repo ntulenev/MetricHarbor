@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Abstractions;
@@ -21,7 +22,7 @@ public interface ICatalog
     /// <returns>
     /// Versioned catalog.
     /// </returns>
-    Task<MetricDefinition[]> ListAsync(ProjectId project,bool published);
+    Task<MetricDefinition[]> ListAsync(ProjectId project, bool published);
 
     /// <summary>
     /// Appends a definition after checking the current version.
@@ -49,5 +50,5 @@ public interface ICatalog
     /// <returns>
     /// Unrounded result.
     /// </returns>
-    Task<Series> QueryAsync(MetricDefinition metric,MetricQuery query,DateTime now);
+    Task<Series> QueryAsync(MetricDefinition metric, MetricQuery query, DateTime now);
 }

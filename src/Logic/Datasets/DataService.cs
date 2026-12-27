@@ -27,127 +27,151 @@ public sealed class DataService : IDataService
     /// <param name="clock">
     /// Clock dependency.
     /// </param>
-    public DataService(IWork work,IAccess access,IDataStore store,IRegistry registry,IClock clock)
+    public DataService(IWork work, IAccess access, IDataStore store, IRegistry registry, IClock clock)
     {
-        _work=work;
-        _access=access;
-        _store=store;
-        _registry=registry;
-        _clock=clock;
+        _work = work;
+        _access = access;
+        _store = store;
+        _registry = registry;
+        _clock = clock;
     }
 
     /// <inheritdoc/>
-    public Task<Dataset[]> ListAsync(Actor actor,ProjectId project,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        (await _access.EnterAsync(actor,project,false,false)).Demand("admin editor");
-        return await _store.ListAsync(project);
-    },false,token);
-
-    /// <inheritdoc/>
-    public Task<Dataset> GetAsync(Actor actor,ProjectId project,DatasetId dataset,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        (await _access.EnterAsync(actor,project,false,false)).Demand("admin editor writer",dataset);
-        return await _store.GetAsync(project,dataset);
-    },false,token);
-
-    /// <inheritdoc/>
-    public Task<Dataset> DefineAsync(Actor actor,Dataset schema,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        var s=await _access.EnterAsync(actor,schema.ProjectId,true,false);
-        s.Demand("admin");
-        await _store.SaveAsync(schema,true);
-        await LogAsync(s,schema.Id,"dataset.create");
-        return schema;
-    },false,token);
-
-    /// <inheritdoc/>
-    public Task<Dataset> ChangeAsync(Actor actor,ProjectId project,DatasetId dataset,Field? field,string? name,bool? archived,long expected,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        var s=await _access.EnterAsync(actor,project,true,false);
-        s.Demand("admin");
-        var old=await _store.GetAsync(project,dataset);
-        var schema=field==null?old.Configure(name??old.Name,archived??old.Archived,expected):old.Extend(field,expected);
-        await _store.SaveAsync(schema,field!=null);
-        await LogAsync(s,dataset,"dataset.change");
-        return schema;
-    },false,token);
-
-    /// <inheritdoc/>
-    public Task<Observation[]> RowsAsync(Actor actor,ProjectId project,DatasetId dataset,RowId? id,string search,bool descending,int cursor,int limit,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        (await _access.EnterAsync(actor,project,false,false)).Demand("admin editor",dataset);
-        await _store.GetAsync(project,dataset);
-        return await _store.RowsAsync(project,dataset,id,search,descending,cursor,limit);
-    },false,token);
-
-    /// <inheritdoc/>
-    public Task<Observation?> EditAsync(Actor actor,ProjectId project,DatasetId dataset,RowId? id,ImportBatch? input,long expected,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        var s=await _access.EnterAsync(actor,project,true,false);
-        s.Demand("admin editor",dataset);
-        var schema=await _store.GetAsync(project,dataset);
-        if(schema.Archived)throw new Rejection("archived");
-        var row=input?.Validate(schema).Single();
-        if(id==null&&row!=null)await _store.WriteAsync(schema,[row],null,true);
-        else if(id!=null){
-            var old=(await _store.RowsAsync(project,dataset,id,"",false,0,1)).SingleOrDefault()??throw new Rejection("not_found");
-            Revision.Check(expected,old.Revision);
-            if(row!=null&&(row.ObservedAt!=old.ObservedAt||row.RowKey!=old.RowKey))throw new Rejection("immutable_key");
-            if(row!=null)row=row with{Id=id,Revision=expected+1};
-            await _store.EditAsync(schema,id,row,expected);
-        }
-        await LogAsync(s,dataset,row==null?"row.delete":id==null?"row.add":"row.edit");
-        return row;
-    },false,token);
-
-    /// <inheritdoc/>
-    public async Task<Receipt> ImportAsync(Actor actor,ProjectId project,DatasetId dataset,ImportBatch batch,bool validateOnly,CancellationToken token)
+    public Task<Dataset[]> ListAsync(Actor actor, ProjectId project, CancellationToken token)
+    => _work.RunAsync(async () =>
     {
-        var fingerprint=batch.Fingerprint();
-        var result=await _work.RunAsync(async()=>{
-            var s=await _access.EnterAsync(actor,project,true,false);
-            s.Demand("admin editor writer",dataset);
-            var schema=await _store.GetAsync(project,dataset);
-            var earlier=await _store.LookupAsync(project,dataset,batch.BatchId);
-            if(earlier!=null){
-                EnsureOwner(s,earlier.Receipt);
-                return fingerprint==earlier.Fingerprint?earlier.Receipt:throw new Rejection("batch_conflict");
+        (await _access.EnterAsync(actor, project, false, false)).Demand("admin editor");
+        return await _store.ListAsync(project);
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<Dataset> GetAsync(Actor actor, ProjectId project, DatasetId dataset, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        (await _access.EnterAsync(actor, project, false, false)).Demand("admin editor writer", dataset);
+        return await _store.GetAsync(project, dataset);
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<Dataset> DefineAsync(Actor actor, Dataset schema, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var s = await _access.EnterAsync(actor, schema.ProjectId, true, false);
+        s.Demand("admin");
+        await _store.SaveAsync(schema, true);
+        await LogAsync(s, schema.Id, "dataset.create");
+        return schema;
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<Dataset> ChangeAsync(Actor actor, ProjectId project, DatasetId dataset, Field? field, string? name, bool? archived, long expected, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var s = await _access.EnterAsync(actor, project, true, false);
+        s.Demand("admin");
+        var old = await _store.GetAsync(project, dataset);
+        var schema = field == null ? old.Configure(name ?? old.Name, archived ?? old.Archived, expected) : old.Extend(field, expected);
+        await _store.SaveAsync(schema, field != null);
+        await LogAsync(s, dataset, "dataset.change");
+        return schema;
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<Observation[]> RowsAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        (await _access.EnterAsync(actor, project, false, false)).Demand("admin editor", dataset);
+        await _store.GetAsync(project, dataset);
+        return await _store.RowsAsync(project, dataset, id, search, descending, cursor, limit);
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<Observation?> EditAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, ImportBatch? input, long expected, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        var s = await _access.EnterAsync(actor, project, true, false);
+        s.Demand("admin editor", dataset);
+        var schema = await _store.GetAsync(project, dataset);
+        if (schema.Archived)
+            throw new Rejection("archived");
+        var row = input?.Validate(schema).Single();
+        if (id == null && row != null)
+            await _store.WriteAsync(schema, [row], null, true);
+        else if (id != null)
+        {
+            var old = (await _store.RowsAsync(project, dataset, id, "", false, 0, 1)).SingleOrDefault() ?? throw new Rejection("not_found");
+            Revision.Check(expected, old.Revision);
+            if (row != null && (row.ObservedAt != old.ObservedAt || row.RowKey != old.RowKey))
+                throw new Rejection("immutable_key");
+            if (row != null)
+                row = row with
+                {
+                    Id = id,
+                    Revision = expected + 1
+                };
+            await _store.EditAsync(schema, id, row, expected);
+        }
+        await LogAsync(s, dataset, row == null ? "row.delete" : id == null ? "row.add" : "row.edit");
+        return row;
+    }, false, token);
+
+    /// <inheritdoc/>
+    public async Task<Receipt> ImportAsync(Actor actor, ProjectId project, DatasetId dataset, ImportBatch batch, bool validateOnly, CancellationToken token)
+    {
+        var fingerprint = batch.Fingerprint();
+        var result = await _work.RunAsync(async () =>
+        {
+            var s = await _access.EnterAsync(actor, project, true, false);
+            s.Demand("admin editor writer", dataset);
+            var schema = await _store.GetAsync(project, dataset);
+            var earlier = await _store.LookupAsync(project, dataset, batch.BatchId);
+            if (earlier != null)
+            {
+                EnsureOwner(s, earlier.Receipt);
+                return fingerprint == earlier.Fingerprint ? earlier.Receipt : throw new Rejection("batch_conflict");
             }
             Receipt receipt;
-            try{
-                var rows=batch.Validate(schema);
-                var inserted=validateOnly?0:await _store.WriteAsync(schema,[..rows],batch.BatchId,batch.Mode=="append");
-                receipt=new(batch.BatchId,validateOnly?"valid":"accepted",inserted,validateOnly?0:rows.Length-inserted,0,null,null,null,_clock.Now,s.Channel,s.Actor,rows.Min(r=>r.ObservedAt),rows.Max(r=>r.ObservedAt));
+            try
+            {
+                var rows = batch.Validate(schema);
+                var inserted = await _store.WriteAsync(schema, [.. rows], batch.BatchId, batch.Mode == "append", validateOnly);
+                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted, validateOnly ? 0 : rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor, rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt));
             }
-            catch(Rejection e){
-                receipt=new(batch.BatchId,"rejected",0,0,batch.Rows.Length,e.Message,e.Row,e.Field,_clock.Now,s.Channel,s.Actor,null,null);
+            catch (Rejection e)
+            {
+                receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Message, e.Row, e.Field, _clock.Now, s.Channel, s.Actor, null, null);
             }
-            if(!validateOnly){
-                await _store.RecordAsync(project,dataset,new(fingerprint,receipt));
-                await LogAsync(s,dataset,"import",receipt.Code??"accepted");
+            if (!validateOnly)
+            {
+                await _store.RecordAsync(project, dataset, new(fingerprint, receipt));
+                await LogAsync(s, dataset, "import", receipt.Code ?? "accepted");
             }
             return receipt;
-        },false,token);
-        if(result.Code!=null)throw new Rejection(result.Code,result.Row,result.Field);
+        }, false, token);
+        if (result.Code != null)
+            throw new Rejection(result.Code, result.Row, result.Field);
         return result;
     }
 
     /// <inheritdoc/>
-    public Task<Receipt[]> HistoryAsync(Actor actor,ProjectId project,DatasetId dataset,BatchId? batch,int cursor,int limit,CancellationToken token)
-    =>_work.RunAsync(async()=>{
-        var s=await _access.EnterAsync(actor,project,false,false);
-        s.Demand(batch==null?"admin editor":"admin editor writer",dataset);
-        if(batch==null)return await _store.HistoryAsync(project,dataset,cursor,limit);
-        var record=await _store.LookupAsync(project,dataset,batch)??throw new Rejection("not_found");
-        EnsureOwner(s,record.Receipt);
-        return new[]{record.Receipt};
-    },false,token);
-    private static void EnsureOwner(Scope scope,Receipt result)
+    public Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch, int cursor, int limit, CancellationToken token)
+    => _work.RunAsync(async () =>
     {
-        if(scope.Role=="writer"&&scope.Actor!=result.Actor)throw new Rejection("not_found");
+        var s = await _access.EnterAsync(actor, project, false, false);
+        s.Demand(batch == null ? "admin editor" : "admin editor writer", dataset);
+        if (batch == null)
+            return await _store.HistoryAsync(project, dataset, cursor, limit);
+        var record = await _store.LookupAsync(project, dataset, batch) ?? throw new Rejection("not_found");
+        EnsureOwner(s, record.Receipt);
+        return new[] { record.Receipt };
+    }, false, token);
+    private static void EnsureOwner(Scope scope, Receipt result)
+    {
+        if (scope.Role == "writer" && scope.Actor != result.Actor)
+            throw new Rejection("not_found");
     }
-    private Task LogAsync(Scope s,DatasetId id,string action,string result="ok")=>
-        _registry.AuditAsync(s.Project.Id,s.Actor,action,id.ToString(),result,s.Channel);
+    private Task LogAsync(Scope s, DatasetId id, string action, string result = "ok") =>
+        _registry.AuditAsync(s.Project.Id, s.Actor, action, id.ToString(), result, s.Channel);
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IDataStore _store;

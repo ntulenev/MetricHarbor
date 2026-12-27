@@ -18,7 +18,7 @@ namespace MetricHarbor.Models;
 /// <param name="Allowed">
 /// Optional dataset restriction.
 /// </param>
-public sealed record Scope(Project Project,string Role,string Actor,string Channel, System.Collections.Immutable.ImmutableArray<DatasetId>? Allowed=null)
+public sealed record Scope(Project Project, string Role, string Actor, string Channel, System.Collections.Immutable.ImmutableArray<DatasetId>? Allowed = null)
 {
     /// <summary>
     /// Checks operation and resource permissions.
@@ -29,9 +29,11 @@ public sealed record Scope(Project Project,string Role,string Actor,string Chann
     /// <param name="dataset">
     /// Requested resource.
     /// </param>
-    public void Demand(string roles,DatasetId? dataset=null)
+    public void Demand(string roles, DatasetId? dataset = null)
     {
-        if(dataset!=null && Allowed is {} list && !list.Contains(dataset))throw new Rejection("not_found");
-        if(!roles.Split(' ').Contains(Role))throw new Rejection("forbidden");
+        if (dataset != null && Allowed is { } list && !list.Contains(dataset))
+            throw new Rejection("not_found");
+        if (!roles.Split(' ').Contains(Role))
+            throw new Rejection("forbidden");
     }
 }

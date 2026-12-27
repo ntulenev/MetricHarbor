@@ -19,7 +19,7 @@ public interface IRegistry
     /// <returns>
     /// Local directory entry.
     /// </returns>
-    Task<Account> IdentifyAsync(Actor actor,bool bootstrap);
+    Task<Account> IdentifyAsync(Actor actor, bool bootstrap);
 
     /// <summary>
     /// Lists assignable identities.
@@ -44,7 +44,7 @@ public interface IRegistry
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task BlockAsync(UserId user,bool blocked,long expected);
+    Task BlockAsync(UserId user, bool blocked, long expected);
 
     /// <summary>
     /// Projects visible to the account.
@@ -69,7 +69,7 @@ public interface IRegistry
     /// <returns>
     /// Validated project.
     /// </returns>
-    Task<Project> LoadAsync(ProjectId project,bool write);
+    Task<Project> LoadAsync(ProjectId project, bool write);
 
     /// <summary>
     /// Persists project metadata and the accepted roster in one transaction.
@@ -106,7 +106,7 @@ public interface IRegistry
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task AuditAsync(ProjectId project,string actor,string action,string resource,string result,string channel);
+    Task AuditAsync(ProjectId project, string actor, string action, string resource, string result, string channel);
 
     /// <summary>
     /// Returns the project log in reverse time order.

@@ -1,72 +1,231 @@
-import {checkTools} from './tools.mjs';
-import assert from 'node:assert/strict';
-import {isolated} from '../build/isolated.mjs';
-import {randomUUID} from 'node:crypto';
-await isolated(async({origin,token,restart})=>{
- const bearer=await token('owner');
- async function api(path,body,status=200,method=body?'POST':'GET',rev){
-  const res=await fetch(origin+'/api/v1'+path,{method,headers:{authorization:'Bearer '+bearer,'content-type':'application/json',...(rev?{'if-match':String(rev)}:{})},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>({}));assert.equal(res.status,status,path+' '+JSON.stringify(data));return data;
- }
- const admin=(await api('/me')).account.id;
- const project=await api('/projects',{admin,slug:'store',name:'Online Store'},201);
- const p='/projects/'+project.id;
- const dataset=await api(p+'/datasets',{name:'Orders',key:'orders',timeZone:'UTC',grain:'instant',fields:[
-  {name:'Store',key:'store',type:'text',required:true,keyPart:true},{name:'Count',key:'count',type:'number',required:true,keyPart:false}]},201);
- const d=p+'/datasets/'+dataset.id;
- const rows=[{observedAt:'2028-02-29T08:00:00Z',store:'north',count:12},{observedAt:'2028-02-29T18:00:00Z',store:'north',count:8}];
- const batch={batchId:randomUUID(),schemaVersion:1,mode:'upsert',rows};
- const send=(b,status=200)=>api(d+'/imports',b,status);
- await api(d+'/imports/validate',batch);
- assert.equal((await api(d+'/rows')).length,0);
- const receipt=await send(batch);
- assert.equal(receipt.inserted,2);
- assert.deepEqual(await send(batch),receipt);
- await send({...batch,mode:'append'},409);
- await send({...batch,mode:'append',batchId:randomUUID()},409);
- const bad=await send({...batch,batchId:randomUUID(),rows:[{...rows[0],count:0},{...rows[1],count:'bad'}]},422);
- assert.deepEqual(bad.errors,[{row:2,field:'count'}]);
- const third={observedAt:'2028-02-29T19:00:00Z',store:'south',count:5};
- const row=await api(d+'/rows?schemaVersion=1',third,201);
- await api(d+'/rows/'+row.id+'?schemaVersion=1',{...third,store:'north'},422,'PATCH',1);
- await api(d+'/rows/'+row.id+'?schemaVersion=1',third,200,'PATCH',1);
- await api(d+'/rows/'+row.id,undefined,412,'DELETE',1);
- await api(d+'/rows/'+row.id,undefined,200,'DELETE',2);
- await send({...batch,batchId:randomUUID(),rows:[third]});
- await restart();
- const sum=async()=> (await api(d+'/rows')).reduce((n,r)=>n+Number(r.values.count.text),0);
- assert.equal(await sum(),25);
- const metric={key:'volume',name:'Volume',owner:'editor',description:'Synthetic orders',datasetId:dataset.id,valueField:'count',aggregation:'sum',unit:'orders',precision:0,dimensions:['store']};
- await api(p+'/metrics',metric,201);
- const query=p+'/metrics/volume/values?from=2028-02-29&to=2028-03-01';
- assert.equal((await api(query)).points[0].value,25);
- assert.equal((await api(query+'&interval=day&filter.store=north')).points[0].value,20);
- assert.deepEqual((await api(query+'&groupBy=store')).points.map(p=>p.value),[20,5]);
- await api(p+'/metrics',{...metric,key:'closing',aggregation:'last'},201);
- assert.deepEqual((await api(query.replace('volume','closing')+'&groupBy=store')).points.map(p=>p.value),[8,5]);
- await api(p+'/metrics',{...metric,key:'p75',aggregation:'prepared'},201);
- await api(query.replace('volume','p75'),undefined,422);
- assert.deepEqual((await api(query.replace('02-29','02-27').replace('03-01','02-28'))).points,[]);
- assert.equal((await send({...batch,batchId:randomUUID(),rows:[{...rows[1],count:10}]})).updated,1);
- assert.equal(await sum(),27);
- assert.equal((await api(query)).points[0].value,27);
- const m=await api(p+'/metrics/volume');
- const b=await api(p+'/dashboards',{name:'Performance'},201);
- const path=p+'/dashboards/'+b.id;
- const widget={id:randomUUID(),title:'Orders',type:'kpi',metricId:m.id,metricVersion:1,layout:{x:0,y:0,width:6,height:3},interval:'total',filterField:m.schema.fields[0].id};
- const design={name:'Performance',pages:[{name:'Overview',id:randomUUID(),sections:[{id:randomUUID(),name:'Totals',widgets:[widget]}]}]};
- await api(path+'/publish',{},422,'POST',1);
- await api(path+'/draft',design,200,'PUT',1);
- await api(path+'/publish',{},200,'POST',2);
- await api(path+'/draft',design,412,'PUT',2);
- await api(p+'/metrics/volume',{...metric,aggregation:'max'},200,'PATCH',1);
- await api(path+'/draft',{...design,name:'Pending'},200,'PUT',3);
- await restart();
- assert.equal((await api(path)).design.name,'Performance');
- const widgetPath=path+'/widgets/'+widget.id+'/data?from=2028-02-29&to=2028-03-01';
- assert.equal((await api(widgetPath)).points[0].value,27);
- assert.equal((await api(widgetPath+'&filter.store=north')).points[0].value,22);
- assert.equal((await api(query)).points[0].value,12);
- await checkTools({origin,token,api,project,dataset,board:b,widget,rows});
- console.log('Replay, rollback, correction, CRUD and restart passed');
+import { checkTools } from "./tools.mjs";
+import assert from "node:assert/strict";
+import { isolated } from "../build/isolated.mjs";
+import { randomUUID } from "node:crypto";
+await isolated(async ({ origin, token, restart }) => {
+  const bearer = await token("owner");
+  async function api(
+    path,
+    body,
+    status = 200,
+    method = body ? "POST" : "GET",
+    rev,
+  ) {
+    const res = await fetch(origin + "/api/v1" + path, {
+      method,
+      headers: {
+        authorization: "Bearer " + bearer,
+        "content-type": "application/json",
+        ...(rev ? { "if-match": String(rev) } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    assert.equal(res.status, status, path + " " + JSON.stringify(data));
+    return data;
+  }
+  const admin = (await api("/me")).account.id;
+  const project = await api(
+    "/projects",
+    { admin, slug: "store", name: "Online Store" },
+    201,
+  );
+  const p = "/projects/" + project.id;
+  const dataset = await api(
+    p + "/datasets",
+    {
+      name: "Orders",
+      key: "orders",
+      timeZone: "UTC",
+      grain: "instant",
+      fields: [
+        {
+          name: "Store",
+          key: "store",
+          type: "text",
+          required: true,
+          keyPart: true,
+        },
+        {
+          name: "Count",
+          key: "count",
+          type: "number",
+          required: true,
+          keyPart: false,
+        },
+      ],
+    },
+    201,
+  );
+  const d = p + "/datasets/" + dataset.id;
+  const rows = [
+    { observedAt: "2028-02-29T08:00:00Z", store: "north", count: 12 },
+    { observedAt: "2028-02-29T18:00:00Z", store: "north", count: 8 },
+  ];
+  const batch = {
+    batchId: randomUUID(),
+    schemaVersion: 1,
+    mode: "upsert",
+    rows,
+  };
+  const send = (b, status = 200) => api(d + "/imports", b, status);
+  await api(d + "/imports/validate", batch);
+  assert.equal((await api(d + "/rows")).length, 0);
+  const receipt = await send(batch);
+  assert.equal(receipt.inserted, 2);
+  await api(d + "/imports/validate", {
+    ...batch, mode: "append", batchId: randomUUID(),
+  }, 409);
+  assert.deepEqual(await send(batch), receipt);
+  await send({ ...batch, mode: "append" }, 409);
+  await send({ ...batch, mode: "append", batchId: randomUUID() }, 409);
+  const bad = await send(
+    {
+      ...batch,
+      batchId: randomUUID(),
+      rows: [
+        { ...rows[0], count: 0 },
+        { ...rows[1], count: "bad" },
+      ],
+    },
+    422,
+  );
+  assert.deepEqual(bad.errors, [{ row: 2, field: "count" }]);
+  const third = {
+    observedAt: "2028-02-29T19:00:00Z",
+    store: "south",
+    count: 5,
+  };
+  const row = await api(d + "/rows?schemaVersion=1", third, 201);
+  await api(
+    d + "/rows/" + row.id + "?schemaVersion=1",
+    { ...third, store: "north" },
+    422,
+    "PATCH",
+    1,
+  );
+  await api(d + "/rows/" + row.id + "?schemaVersion=1", third, 200, "PATCH", 1);
+  await api(d + "/rows/" + row.id, undefined, 412, "DELETE", 1);
+  await api(d + "/rows/" + row.id, undefined, 200, "DELETE", 2);
+  await send({ ...batch, batchId: randomUUID(), rows: [third] });
+  await restart();
+  const sum = async () =>
+    (await api(d + "/rows")).reduce(
+      (n, r) => n + Number(r.values.count.text),
+      0,
+    );
+  assert.equal(await sum(), 25);
+  const metric = {
+    key: "volume",
+    name: "Volume",
+    owner: "editor",
+    description: "Synthetic orders",
+    datasetId: dataset.id,
+    valueField: "count",
+    aggregation: "sum",
+    unit: "orders",
+    precision: 0,
+    dimensions: ["store"],
+  };
+  await api(p + "/metrics", metric, 201);
+  const query = p + "/metrics/volume/values?from=2028-02-29&to=2028-03-01";
+  assert.equal((await api(query)).points[0].value, 25);
+  assert.equal(
+    (await api(query + "&interval=day&filter.store=north")).points[0].value,
+    20,
+  );
+  assert.deepEqual(
+    (await api(query + "&groupBy=store")).points.map((p) => p.value),
+    [20, 5],
+  );
+  await api(
+    p + "/metrics",
+    { ...metric, key: "closing", aggregation: "last" },
+    201,
+  );
+  assert.deepEqual(
+    (
+      await api(query.replace("volume", "closing") + "&groupBy=store")
+    ).points.map((p) => p.value),
+    [8, 5],
+  );
+  await api(
+    p + "/metrics",
+    { ...metric, key: "p75", aggregation: "prepared" },
+    201,
+  );
+  await api(query.replace("volume", "p75"), undefined, 422);
+  assert.deepEqual(
+    (await api(query.replace("02-29", "02-27").replace("03-01", "02-28")))
+      .points,
+    [],
+  );
+  assert.equal(
+    (
+      await send({
+        ...batch,
+        batchId: randomUUID(),
+        rows: [{ ...rows[1], count: 10 }],
+      })
+    ).updated,
+    1,
+  );
+  assert.equal(await sum(), 27);
+  assert.equal((await api(query)).points[0].value, 27);
+  const m = await api(p + "/metrics/volume");
+  const b = await api(p + "/dashboards", { name: "Performance" }, 201);
+  const path = p + "/dashboards/" + b.id;
+  const widget = {
+    id: randomUUID(),
+    title: "Orders",
+    type: "kpi",
+    metricId: m.id,
+    metricVersion: 1,
+    layout: { x: 0, y: 0, width: 6, height: 3 },
+    interval: "total",
+    filterField: m.schema.fields[0].id,
+  };
+  const design = {
+    name: "Performance",
+    pages: [
+      {
+        name: "Overview",
+        id: randomUUID(),
+        sections: [{ id: randomUUID(), name: "Totals", widgets: [widget] }],
+      },
+    ],
+  };
+  await api(path + "/publish", {}, 422, "POST", 1);
+  await api(path + "/draft", design, 200, "PUT", 1);
+  await api(path + "/publish", {}, 200, "POST", 2);
+  await api(path + "/draft", design, 412, "PUT", 2);
+  await api(
+    p + "/metrics/volume",
+    { ...metric, aggregation: "max" },
+    200,
+    "PATCH",
+    1,
+  );
+  await api(path + "/draft", { ...design, name: "Pending" }, 200, "PUT", 3);
+  await restart();
+  assert.equal((await api(path)).design.name, "Performance");
+  const widgetPath =
+    path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
+  assert.equal((await api(widgetPath)).points[0].value, 27);
+  assert.equal(
+    (await api(widgetPath + "&filter.store=north")).points[0].value,
+    22,
+  );
+  assert.equal((await api(query)).points[0].value, 12);
+  await checkTools({
+    origin,
+    token,
+    api,
+    project,
+    dataset,
+    board: b,
+    widget,
+    rows,
+  });
+  console.log("Replay, rollback, correction, CRUD and restart passed");
 });

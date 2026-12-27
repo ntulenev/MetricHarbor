@@ -44,4 +44,4 @@ namespace MetricHarbor.Models;
 /// <param name="Link">
 /// Published view address.
 /// </param>
-public sealed record Series(MetricKey MetricKey,int Version,string Unit,int Precision,DateOnly From,DateOnly To,string TimeZone,string Interval,ImmutableDictionary<string,string> Filters,ImmutableArray<Point> Points,DateTime? LastImportedAt,bool Stale,string? Link);
+public sealed record Series(MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To, string TimeZone, string Interval, ImmutableDictionary<string, string> Filters, ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link);

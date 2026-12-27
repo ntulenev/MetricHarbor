@@ -10,5 +10,8 @@ public interface IClock
     /// <summary>
     /// Current UTC instant.
     /// </summary>
-    DateTime Now {get;}
+    DateTime Now
+    {
+        get;
+    }
 }
