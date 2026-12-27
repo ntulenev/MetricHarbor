@@ -1,0 +1,79 @@
+namespace MetricHarbor.Models;
+
+/// <summary>
+/// Version-pinned presentation and optional filter bindings.
+/// </summary>
+/// <param name="Id">
+/// Widget identity.
+/// </param>
+/// <param name="Type">
+/// Chart kind.
+/// </param>
+/// <param name="Title">
+/// Title.
+/// </param>
+/// <param name="MetricId">
+/// Metric reference.
+/// </param>
+/// <param name="MetricVersion">
+/// Pinned version.
+/// </param>
+/// <param name="Layout">
+/// Grid position.
+/// </param>
+/// <param name="Interval">
+/// Time bucket.
+/// </param>
+/// <param name="GroupBy">
+/// Grouping field.
+/// </param>
+/// <param name="FilterField">
+/// Linked dashboard filter.
+/// </param>
+/// <param name="LocalField">
+/// Local constraint field.
+/// </param>
+/// <param name="LocalValue">
+/// Local constraint value.
+/// </param>
+/// <param name="From">
+/// Fixed start.
+/// </param>
+/// <param name="To">
+/// Exclusive end.
+/// </param>
+/// <param name="Color">
+/// Series color.
+/// </param>
+public sealed record Widget(WidgetId Id,string Type,string Title,MetricId MetricId,int MetricVersion,Layout Layout,string Interval,FieldKey? GroupBy=null,FieldId? FilterField=null,FieldId? LocalField=null,string? LocalValue=null,DateOnly? From=null,DateOnly? To=null,string? Color=null)
+{
+    /// <summary>
+    /// Intersects linked and local filters without weakening either restriction.
+    /// </summary>
+    /// <param name="metric">
+    /// Pinned definition.
+    /// </param>
+    /// <param name="query">
+    /// Dashboard filters.
+    /// </param>
+    /// <returns>
+    /// Effective query.
+    /// </returns>
+    public MetricQuery Bind(MetricDefinition metric,MetricQuery query)
+    {
+        if(metric.Id!=MetricId||metric.Version!=MetricVersion)throw new Rejection("unknown_metric");
+        string Key(FieldId id)=>metric.Schema.Fields.SingleOrDefault(f=>f.Id==id&&metric.Dimensions.Contains(f.Key))?.Key.Value??throw new Rejection("invalid_dimension");
+        var filters=query.Filters.Clear();
+        var empty=false;
+        if(FilterField!=null&&query.Filters.TryGetValue(Key(FilterField),out var selected))filters=filters.Add(Key(FilterField),selected);
+        if(LocalField!=null){
+            var key=Key(LocalField);
+            if(LocalValue==null)throw new Rejection("invalid_dimension");
+            empty=filters.TryGetValue(key,out var existing)&&existing!=LocalValue;
+            filters=filters.SetItem(key,LocalValue);
+        }
+        var result=new MetricQuery(From??query.From,To??query.To,Interval,GroupBy,filters,empty);
+        metric.Check(result);
+        return result;
+    }
+}

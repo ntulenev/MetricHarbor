@@ -1,0 +1,105 @@
+using System.Collections.Immutable;
+
+namespace MetricHarbor.Models;
+
+/// <summary>
+/// Independent dashboard revision with validated layout and pinned metric identities.
+/// </summary>
+public sealed class Dashboard
+{
+    /// <summary>
+    /// Reconstitutes a dashboard without mutable references.
+    /// </summary>
+    /// <param name="projectId">
+    /// Project.
+    /// </param>
+    /// <param name="id">
+    /// Identity.
+    /// </param>
+    /// <param name="revision">
+    /// Version.
+    /// </param>
+    /// <param name="design">
+    /// Saved design.
+    /// </param>
+    /// <param name="publishedAt">
+    /// Publication instant when published.
+    /// </param>
+    public Dashboard(ProjectId projectId,DashboardId id,long revision,Design design,DateTime? publishedAt)
+    {
+        if(projectId==null||id==null||revision<1||design.Pages.IsDefault||design.Pages.Length>50||
+           design.Start!=null&&!design.Pages.Any(p=>p.Id==design.Start)||design.From.HasValue!=design.To.HasValue||design.To<=design.From)
+            throw new Rejection("invalid_dashboard");
+        Label.Require(design.Name);
+        var ids=new HashSet<Guid>();
+        foreach(var page in design.Pages){
+            Label.Require(page.Name);
+            if(page.Id==null||!ids.Add(page.Id.Value)||page.Sections.IsDefault)throw new Rejection("invalid_page");
+            foreach(var section in page.Sections){
+                Label.Require(section.Name);
+                if(section.Id==null||!ids.Add(section.Id.Value)||section.Widgets.IsDefault||section.Widgets.Length>100)throw new Rejection("invalid_section");
+                foreach(var w in section.Widgets){
+                    Label.Require(w.Title);
+                    if(w.Id==null||w.Layout==null||!ids.Add(w.Id.Value)||w.Type is not ("kpi" or "line" or "bar" or "table")||
+                       w.From.HasValue!=w.To.HasValue||w.To<=w.From)throw new Rejection("invalid_widget");
+                    w.Layout.Validate();
+                    if(section.Widgets.Any(other=>other.Id!=w.Id&&w.Layout.Overlaps(other.Layout)))throw new Rejection("overlap");
+                }
+            }
+        }
+        ProjectId=projectId;Id=id;Revision=revision;Design=design;PublishedAt=publishedAt;
+        if(publishedAt!=null&&!Widgets.Any())throw new Rejection("empty_dashboard");
+    }
+    /// <summary>
+    /// Project owning all referenced resources.
+    /// </summary>
+    public ProjectId ProjectId{get;}
+    /// <summary>
+    /// Dashboard identity.
+    /// </summary>
+    public DashboardId Id{get;}
+    /// <summary>
+    /// Optimistic edit version.
+    /// </summary>
+    public long Revision{get;}
+    /// <summary>
+    /// Immutable page tree.
+    /// </summary>
+    public Design Design{get;}
+    /// <summary>
+    /// Publication instant or null for a working copy.
+    /// </summary>
+    public DateTime? PublishedAt{get;}
+    /// <summary>
+    /// Flattened references used for validation and dependency tracking.
+    /// </summary>
+    public IEnumerable<Widget> Widgets=>Design.Pages.SelectMany(p=>p.Sections).SelectMany(s=>s.Widgets);
+    /// <summary>
+    /// Validates draft changes or freezes a separate publication.
+    /// </summary>
+    /// <param name="expected">
+    /// Original version.
+    /// </param>
+    /// <param name="draft">
+    /// Proposed draft, absent to publish.
+    /// </param>
+    /// <param name="catalog">
+    /// Catalog snapshot.
+    /// </param>
+    /// <param name="now">
+    /// Current instant.
+    /// </param>
+    /// <returns>
+    /// Independent next revision.
+    /// </returns>
+    public Dashboard Advance(long expected,Design? draft,IReadOnlyList<MetricDefinition> catalog,DateTime now)
+    {
+        Models.Revision.Check(expected,Revision);
+        var next=new Dashboard(ProjectId,Id,Revision+1,draft??Design,draft==null?now:null);
+        foreach(var w in next.Widgets){
+            var metric=catalog.SingleOrDefault(m=>m.Schema.ProjectId==ProjectId&&m.Id==w.MetricId&&m.Version==w.MetricVersion)??throw new Rejection("unknown_metric");
+            w.Bind(metric,new(DateOnly.MinValue,DateOnly.MaxValue,"total",null,ImmutableDictionary<string,string>.Empty));
+        }
+        return next;
+    }
+}

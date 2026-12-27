@@ -75,6 +75,12 @@ internal static class Composition
                 o.RequireHttpsMetadata=!dev;
                 o.MapInboundClaims=false;
                 o.SignInScheme="session";
+                o.Events.OnTokenValidated=ctx=>{
+                    var identity=(System.Security.Claims.ClaimsIdentity)ctx.Principal!.Identity!;
+                    if(!identity.HasClaim(c=>c.Type=="iss"))identity.AddClaim(new("iss",ctx.SecurityToken.Issuer));
+                    return Task.CompletedTask;
+                };
+                o.ClaimActions.Clear();
                 o.TokenValidationParameters.ValidIssuer=config.Issuer;
                 if(dev){
                     o.NonceCookie.SameSite=o.CorrelationCookie.SameSite=SameSiteMode.Lax;
@@ -95,6 +101,8 @@ internal static class Composition
         services.AddScoped<IDataService,DataService>();
         services.AddScoped<ICatalog,Catalog>();
         services.AddScoped<IMetrics,Metrics>();
+        services.AddScoped<IBoardStore,BoardStore>();
+        services.AddScoped<IBoards,Boards>();
         await using var app = builder.Build();
         if (args.Contains("migrate"))
         {
@@ -137,6 +145,7 @@ internal static class Composition
             (uri.Scheme==Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme==Uri.UriSchemeHttp);
         DataRoutes.Map(api);
         MetricRoutes.Map(api);
+        BoardRoutes.Map(api);
         await app.RunAsync();
     }
 }

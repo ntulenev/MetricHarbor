@@ -1,0 +1,81 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions.Ports;
+
+/// <summary>
+/// Authorizes the designer and published dashboard views.
+/// </summary>
+public interface IBoards
+{
+    /// <summary>
+    /// Separates working copies from reader views.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="draft">
+    /// Draft.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Authorized dashboards.
+    /// </returns>
+    Task<Dashboard[]> ListAsync(Actor actor,ProjectId project,bool draft,CancellationToken token);
+
+    /// <summary>
+    /// Creates or saves a draft, or publishes the current revision.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="id">
+    /// Resource identity.
+    /// </param>
+    /// <param name="input">
+    /// Validated command.
+    /// </param>
+    /// <param name="expected">
+    /// Version expected by the caller.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// New snapshot.
+    /// </returns>
+    Task<Dashboard> SaveAsync(Actor actor,ProjectId project,DashboardId? id,Design? input,long expected,CancellationToken token);
+
+    /// <summary>
+    /// Reads the published widget and its pinned metric.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dashboard">
+    /// Dashboard identity.
+    /// </param>
+    /// <param name="widget">
+    /// Widget identity.
+    /// </param>
+    /// <param name="query">
+    /// Validated query parameters.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Filtered series.
+    /// </returns>
+    Task<Series> WidgetAsync(Actor actor,ProjectId project,DashboardId dashboard,WidgetId widget,MetricQuery query,CancellationToken token);
+}

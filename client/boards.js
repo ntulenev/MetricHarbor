@@ -1,0 +1,198 @@
+import 'gridstack/dist/gridstack.min.css';
+import './board.css';
+import {GridStack} from 'gridstack';
+import {html,field,select,submit,heading,all,render,date} from './ui.js';
+import {fill} from './charts.js';
+/** @import {Context,Item} from './ui.js' */
+const uid=()=>crypto.randomUUID();
+/** @param {number} offset */
+const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+/** @param {Context} ctx */
+export async function boards(ctx){
+ const {api,project,id,page,show,run,go,signal}=ctx;
+ const edit=['admin','editor'].includes(project.role)&&!project.archived;
+ const draft=edit&&page==='design';
+ const published=await all(api,'/dashboards');
+ if(!id){
+  const list=edit?await all(api,'/dashboards?draft=true'):published;
+  show(html`${heading('Dashboards')}
+   ${edit?html`<form class="row" @submit=${submit(ctx,async d=>{const b=await api('/dashboards','POST',d);go('design/'+b.id)})}>
+   ${field('Dashboard name','name')}<button class="primary">Create dashboard</button></form>`:''}
+   ${list.length?html`<div class="panel">${list.map(b=>{
+    const live=published.find(p=>p.id===b.id);
+    return html`<div class="row board-link"><a href=${'#'+project.id+'/'+(live?'overview':'design')+'/'+b.id}>${b.design.name}</a>
+    <small>${live?'Published '+date(live.publishedAt):'Draft'} ${live&&live.revision!==b.revision?'· Unpublished changes':''}</small>
+    ${edit?html`<button @click=${()=>go('design/'+b.id)}>Edit</button>`:''}</div>`})}</div>`:html`<p class="empty">No dashboards yet.</p>`}`);return;
+ }
+ const path='/dashboards/'+id,live=published.find(b=>b.id===id);
+ const board=await api(path+(draft?'/draft':''));
+ const metrics=await all(api,'/metrics');
+ /** @type {Item} */
+ const design=structuredClone(board.design);
+ /** @type {Item[]} */
+ const pages=design.pages;
+ let tab=pages.find(p=>p.id===(ctx.sub||design.start))||pages[0],section=tab?.sections[0];
+ /** @type {Item|undefined} */
+ let selected,mode='Data',preview=false,dirty=false,revision=board.revision,view=new AbortController();
+ /** @type {Item} */
+ let period={from:design.from||day(-29),to:design.to||day(1)};
+ const media=matchMedia('(max-width:760px)');
+ signal.addEventListener('abort',()=>view.abort());
+ media.addEventListener('change',()=>draw(),{signal});
+ /** @param {Item} w */
+ const metric=w=>metrics.find(m=>m.id===w.metricId&&m.version===w.metricVersion)??{schema:{fields:[]},dimensions:[]};
+ /** @param {Item} list */
+ const bottom=list=>Math.max(0,...list.widgets.map((/** @type {Item} */w)=>w.layout.y+w.layout.height));
+ /** @param {Item} p */
+ function switchPage(p){
+  if(!draft){go('overview/'+id+'/'+p.id);return}
+  tab=p;section=p.sections[0];selected=undefined;draw()
+ }
+ function changed(){dirty=true;draw()}
+ async function save(){
+  const result=await api(path+'/draft','PUT',design,revision);
+  revision=result.revision;dirty=false;draw()
+ }
+ async function publish(){
+  if(dirty)await save();
+  /** @type {Item[]} */
+  const before=live?.design.pages||[];
+  const added=pages.filter(p=>!before.some(b=>b.id===p.id));
+  const removed=before.filter(p=>!pages.some(b=>b.id===p.id));
+  const modified=pages.filter(p=>before.some(b=>b.id===p.id&&JSON.stringify(p)!==JSON.stringify(b)));
+  /** @param {Item[]} list */
+  const names=list=>list.map(p=>p.name).join(', ')||'None';
+  if(confirm('Publish to project members?\nAdded — '+names(added)+'\nChanged — '+names(modified)+'\nRemoved — '+names(removed))){
+   await api(path+'/publish','POST',undefined,revision);go('overview/'+id)
+  }
+ }
+ function download(){
+  const link=document.createElement('a');link.download='draft.json';
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(design,null,2)]));link.click();URL.revokeObjectURL(link.href)
+ }
+ function addPage(){
+  const name=prompt('Page name','Overview');if(!name)return;
+  tab={name,id:uid(),sections:[]};pages.push(tab);
+  section={name:'Summary',id:uid(),widgets:[]};tab.sections.push(section);selected=undefined;changed()
+ }
+ /** @param {Item} target */
+ function addWidget(target){
+  const m=metrics[0];if(!m)return;
+  selected={id:uid(),title:m.name,type:'kpi',metricId:m.id,metricVersion:m.version,interval:'total',layout:{x:0,y:bottom(target),width:6,height:3}};
+  section=target;target.widgets.push(selected);mode='Data';changed()
+ }
+ /** @param {Item} w */
+ function inspector(w){
+  const m=metric(w);
+  /** @type {Item[]} */
+  const dims=m.schema.fields.filter((/** @type {Item} */f)=>m.dimensions.includes(f.key));
+  const fields=[['','None'],...dims.map(f=>[f.id,f.name])];
+  /** @type {Item[]} */
+  const sections=pages.flatMap(p=>p.sections);
+  /** @param {boolean} copy */
+  function transfer(copy){
+    const target=sections.find(s=>s.id===document.querySelector('#destination select')?.getAttribute('data-selected'))||sections[0];
+    const moved=copy?{...w,id:uid()}:w;
+    if(!copy)section.widgets=section.widgets.filter((/** @type {Item} */x)=>x.id!==w.id);
+    moved.layout={...w.layout,y:bottom(target)};
+    target.widgets.push(moved);tab=pages.find(p=>p.sections.includes(target))||tab;section=target;selected=moved;changed();
+  }
+  return html`<b>Widget properties</b>
+   <div class="tabs">${['Data','Display','Filters'].map(t=>html`<button class=${mode===t?'active':''} @click=${()=>{mode=t;draw()}}>${t}</button>`)}</div>
+   <form @submit=${submit(ctx,async d=>{
+    if(mode==='Data'){
+     const next=metrics[Number(d.metric)];
+     if(next!==m){w.filterField=null;w.localField=null;w.localValue=null}
+     w.metricId=next.id;w.metricVersion=next.version;w.type=d.type;
+     w.interval=w.type==='kpi'?'total':d.interval;
+     w.groupBy=w.type==='kpi'||!next.dimensions.includes(d.group)?null:d.group||null;
+    }else if(mode==='Display'){
+     const layout={x:+d.x,y:+d.y,width:+d.width,height:+d.height};
+     if(Object.values(layout).some(n=>!Number.isInteger(n))||layout.x<0||layout.y<0||layout.width<1||layout.height<1||layout.x+layout.width>12||
+        section.widgets.some((/** @type {Item} */other)=>{const a=other.layout;return w.id!==other.id&&layout.x<a.x+a.width&&a.x<layout.x+layout.width&&layout.y<a.y+a.height&&a.y<layout.y+layout.height}))
+       throw Error('Choose a free position inside the 12-column grid.');
+     Object.assign(w,{title:d.title,layout,color:d.color})
+    }else{
+     if(!!d.from!==!!d.to||d.from&&d.to<=d.from)throw Error('Choose both dates for a fixed period.');
+     Object.assign(w,{filterField:d.filter||null,localField:d.local||null,localValue:d.value||null,from:d.from||null,to:d.to||null})
+    }
+    changed()
+   })}>
+   ${mode==='Data'?html`${select('Metric version','metric',metrics.map((m,i)=>[String(i),m.name+' v'+m.version]),String(metrics.indexOf(m)))}
+     ${select('Widget type','type',['kpi','line','bar','table'],w.type)}${select('Interval','interval',['total','day','week','month','hour'],w.interval)}
+     ${select('Group by','group',[['','None'],...dims.map(f=>[f.key,f.name])],w.groupBy)}`:mode==='Display'?html`
+     ${field('Widget title','title',w.title)}${field('Color','color',w.color||'#11988b','color')}
+     <div class="row">${['x','y','width','height'].map(k=>field(k,k,w.layout[k],'number'))}</div>`:html`
+     ${select('Linked filter','filter',fields,w.filterField)}${select('Local field','local',fields,w.localField)}
+     ${field('Local value','value',w.localValue||'','text',false)}${field('Fixed start','from',w.from||'','date',false)}${field('Exclusive end','to',w.to||'','date',false)}`}
+   <button class="primary">Apply changes</button></form>
+   <hr><div id="destination" @change=${(/** @type {Event} */e)=>{const el=/** @type {HTMLSelectElement} */(e.target);el.dataset.selected=el.value}}>
+   ${select('Destination','destination',pages.flatMap(p=>p.sections.map((/** @type {Item} */s)=>[s.id,p.name+' / '+s.name])))}</div>
+   <button @click=${()=>transfer(false)}>Move widget</button><button @click=${()=>transfer(true)}>Copy widget</button>
+   <button @click=${()=>{section.widgets=section.widgets.filter((/** @type {Item} */x)=>x!==w);selected=undefined;changed()}}>Remove widget</button>`
+ }
+ function draw(){
+  if(signal.aborted)return;
+  view.abort();view=new AbortController();
+  const editing=draft&&!preview;
+  /** @type {Item[]} */
+  const sections=tab?.sections||[];
+  const bindings=new Map();
+  for(const s of sections)for(const w of s.widgets){
+   const f=metric(w)?.schema.fields.find((/** @type {Item} */f)=>f.id===w.filterField);
+   if(f)bindings.set(f.key,f.name);
+  }
+  show(html`${heading(design.name,html`<small class="status">${draft?preview?'Viewer preview':dirty?'Unsaved changes':'Draft · r'+revision:'Published · '+date(board.publishedAt)}</small>
+   ${editing?html`<button @click=${download}>Save local copy</button><button @click=${()=>run(save)}>Save draft</button>
+   <button @click=${()=>{preview=true;draw()}}>Preview as viewer</button><button class="primary" @click=${()=>run(publish)}>Publish</button>`:
+    draft?html`<button @click=${()=>{preview=false;draw()}}>Back to designer</button>`:
+    edit?html`<button @click=${()=>go('design/'+id)}>Edit dashboard</button>`:''}`)}
+   <form class="row" @submit=${submit(ctx,async d=>{if(d.from>=d.to)throw Error('End must be after start.');period=d;draw()})}>
+    ${field('From','from',period.from,'date')}${field('Until (exclusive)','to',period.to,'date')}
+    ${[...bindings].map(([key,name])=>field(name,'filter.'+key,period['filter.'+key]||'','text',false))}
+    <button>Apply filters</button>${editing?html`<button type="button" @click=${()=>{design.from=period.from;design.to=period.to;changed()}}>Set default period</button>`:''}
+   </form>
+   ${editing?'':html`<div class="tabs">${pages.map(p=>html`<button class=${p===tab?'active':''} @click=${()=>switchPage(p)}>${p.name}</button>`)}</div>`}
+   <div class=${editing?'designer':''}>
+    ${editing?html`<div class="tree"><b>Pages</b>${pages.map(p=>html`<button class=${p===tab?'active':''} @click=${()=>switchPage(p)}>${p.name}</button>`)}
+     <button @click=${addPage}>+ Add page</button>${tab?html`
+      <button @click=${()=>{tab.name=prompt('Page name',tab.name)||tab.name;changed()}}>Rename page</button>
+      <button @click=${()=>{design.start=tab.id;changed()}}>Set start page</button>
+      <button @click=${()=>{if(confirm('Remove page?')){pages.splice(pages.indexOf(tab),1);design.start=null;tab=pages[0];selected=undefined;changed()}}}>Remove page</button>
+      <b>Sections</b>${sections.map(s=>html`<button @click=${()=>{s.name=prompt('Section title',s.name)||s.name;changed()}}>${s.name}</button>`)}
+      <button @click=${()=>{const name=prompt('Section title');if(name){sections.push({id:uid(),name,widgets:[]});changed()}}}>+ Add section</button>`:''}</div>`:''}
+    <div class="canvas">${!tab?html`<p class="empty">Add a page to begin.</p>`:''}
+     ${sections.map(s=>html`<div class="row"><h2>${s.name}</h2>${editing?metrics.length?
+      html`<button @click=${()=>addWidget(s)}>+ Add widget</button>`:html`<p>Define a metric first.</p>`:''}</div><div class="grid-stack" id=${'grid-'+s.id}></div>`)}
+    </div>
+    ${editing?html`<div class="inspector">${selected?inspector(selected):html`<p>Select a widget to edit its data, display and filters.</p>`}</div>`:''}
+   </div>`);
+  for(const s of sections){
+   const node=document.getElementById('grid-'+s.id);if(!node)continue;
+   node.replaceChildren();node.className='grid-stack'+(media.matches?' mobile':'');node.removeAttribute('style');
+   const widgets=[...s.widgets].sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x);
+   for(const w of widgets){
+    const item=document.createElement('div');item.className=media.matches?'':'grid-stack-item';
+    for(const [k,v] of Object.entries({x:w.layout.x,y:w.layout.y,w:w.layout.width,h:w.layout.height,id:w.id}))item.setAttribute('gs-'+k,String(v));
+    render(html`<div class=${'grid-stack-item-content '+(editing&&w===selected?'selected':'')}>
+      <div class="widget-title">${w.title} ${w.from?html`<small>${w.from} – ${w.to}</small>`:''}
+       ${editing?html`<button @click=${()=>{selected=w;section=s;mode='Data';draw()}}>Edit</button>`:''}</div>
+      <div class="widget-body"></div></div>`,item);
+    node.append(item);
+    const body=/** @type {HTMLElement} */(item.querySelector('.widget-body'));
+    queueMicrotask(()=>fill(body,w,metric(w),ctx,period,draft,view.signal));
+   }
+   if(!media.matches){
+    const grid=GridStack.init({column:12,mode:'float',staticGrid:!editing,handle:'.widget-title',cellHeight:68,margin:6,animate:false},node);
+    if(grid){
+     view.signal.addEventListener('abort',()=>grid.destroy(false),{once:true});
+     if(editing)grid.on('change',(_e,nodes)=>{
+      for(const n of nodes){const w=widgets.find(w=>w.id===n.id);if(w)w.layout={x:n.x,y:n.y,width:n.w,height:n.h}}
+      dirty=true;document.querySelector('.status')?.replaceChildren('Unsaved changes');
+     })
+    }
+   }
+  }
+ }
+ draw();
+}
