@@ -1,3 +1,4 @@
+import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
 import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
@@ -29,7 +30,7 @@ await isolated(async (host) => {
   await verify(host, () => host.sql(setup));
 });
 
-async function verify({ origin, token, restart }, rerun) {
+async function verify({ origin, issuer, token, restart }, rerun) {
   const header = async (sub) => ({
     Authorization: "Bearer " + (await token(sub)),
   });
@@ -84,6 +85,17 @@ async function verify({ origin, token, restart }, rerun) {
   } finally {
     await client.close();
   }
+  const headers = {...await header("owner"),"Content-Type":"application/json"};
+  const [orders] = await (await fetch(store+"/datasets",{headers})).json();
+  for(const profile of ["viewer","writer"]){
+    const subject = profile==="viewer"?"sample-reader":"sample-writer";
+    const grant = await fetch(store+"/integrations",{method:"POST",headers,body:JSON.stringify({
+      subject,profile,datasets:[orders.id],expires:new Date(Date.now()+3600000).toISOString(),
+    })});
+    assert.equal(grant.status,201);
+  }
+  assert.deepEqual(await checkLocalAccess(origin+"/#"+list[1].id+"/datasets/"+orders.id,origin,issuer),
+    {rest:25,mcp:25,dataset:orders.name});
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);

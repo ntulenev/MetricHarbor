@@ -60,7 +60,10 @@ public sealed class Integrations : IIntegrations
             if (input.ProjectId != project || input.Id != id || input.Revision != 1)
                 throw new Rejection("invalid_request");
             input.Validate(_clock.Now);
-            grant = grant with { Author = new(Guid.Parse(s.Actor)) };
+            grant = grant with
+            {
+                Author = new(Guid.Parse(s.Actor))
+            };
             foreach (var dataset in input.Datasets)
                 if ((await _store.GetAsync(project, dataset)).Archived)
                     throw new Rejection("archived");

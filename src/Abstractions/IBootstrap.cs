@@ -21,5 +21,8 @@ public interface IBootstrap
     /// <summary>
     /// Whether the installation permits anonymous project viewing.
     /// </summary>
-    bool SharingAllowed { get; }
+    bool SharingAllowed
+    {
+        get;
+    }
 }

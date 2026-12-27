@@ -11,7 +11,7 @@ async function freePort() {
   server.close();
   return port;
 }
-export async function isolated(run) {
+export async function isolated(run, prepare) {
   const id = "mh-" + randomUUID();
   const origin = "http://127.0.0.1:" + (await freePort()),
     issuer = "http://127.0.0.1:" + (await freePort());
@@ -72,6 +72,16 @@ export async function isolated(run) {
     const dll =
       process.env.HARBOR_DLL ??
       "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";
+    const sql = (input) =>
+      execFileSync(
+        "docker",
+        [
+          "exec", "-i", "-e", "PGOPTIONS=-c metricharbor.demo_issuer=" + issuer,
+          container, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
+        ],
+        { input, encoding: "utf8", stdio: "pipe" },
+      ).trim();
+    if (prepare) await prepare({sql,container,dll,env});
     execFileSync("dotnet", [dll, "migrate"], { env, stdio: "inherit" });
     async function launch(demo = false) {
       env.Identity__Demo = String(demo);
@@ -100,16 +110,7 @@ export async function isolated(run) {
           )
         ).json()
       ).access_token;
-    const sql = (input) =>
-      execFileSync(
-        "docker",
-        [
-          "exec", "-i", "-e", "PGOPTIONS=-c metricharbor.demo_issuer=" + issuer,
-          container, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
-        ],
-        { input, encoding: "utf8", stdio: "pipe" },
-      ).trim();
-    await run({ origin, issuer, token, restart, sql });
+    await run({ origin, issuer, token, restart, sql, container, env, dll });
   } finally {
     for (const child of children) if (child.exitCode === null) child.kill();
     if (container) docker("rm", "-fv", container);

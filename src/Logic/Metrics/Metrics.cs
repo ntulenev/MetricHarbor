@@ -91,7 +91,10 @@ public sealed class Metrics : IMetrics
             return series;
         var board = (await _boards.ListAsync(scope.Project.Id, true)).FirstOrDefault(b =>
             scope.CanView(b, metrics) && b.Widgets.Any(w => w.MetricId == metric.Id && w.MetricVersion == metric.Version));
-        return series with { Link = board == null ? null : scope.LinkTo(board.Id) };
+        return series with
+        {
+            Link = board == null ? null : scope.LinkTo(board.Id)
+        };
     }, false, token);
     private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor, ProjectId project)
     {

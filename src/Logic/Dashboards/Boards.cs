@@ -97,7 +97,10 @@ public sealed class Boards : IBoards
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
         var series = await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
-        return series with { Link = preview == null ? s.LinkTo(dashboard) : null };
+        return series with
+        {
+            Link = preview == null ? s.LinkTo(dashboard) : null
+        };
     }, false, token);
 
     private readonly IWork _work;

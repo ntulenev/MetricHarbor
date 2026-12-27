@@ -42,8 +42,10 @@ public sealed class Database : IDatabase, IAsyncDisposable
             await command.ExecuteNonQueryAsync(token);
         }
         await RunAsync("select pg_advisory_xact_lock(790432);create table if not exists schema_history(version int primary key)");
-        await using var check = new NpgsqlCommand("select coalesce(max(version),0) from schema_history", connection, transaction);
+        await using var check = new NpgsqlCommand("select case when coalesce(min(version),1)=1 and count(*)=coalesce(max(version),0)             then count(*)::int else -1 end from schema_history", connection, transaction);
         var current = (int)(await check.ExecuteScalarAsync(token))!;
+        if (current < 0)
+            throw new InvalidOperationException("Migration history is incomplete.");
         if (current > _scripts.Length)
             throw new InvalidOperationException("Database is newer than the application.");
         foreach (var name in _scripts.Skip(current))
@@ -59,7 +61,7 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// <inheritdoc/>
     public async Task<bool> ReadyAsync(CancellationToken token)
     {
-        await using var cmd = Source.CreateCommand("select max(version) from schema_history");
+        await using var cmd = Source.CreateCommand("select max(version) from schema_history having min(version)=1 and count(*)=max(version)");
         try
         {
             return await cmd.ExecuteScalarAsync(token) is int v && v == _scripts.Length;

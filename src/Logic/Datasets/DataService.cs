@@ -139,7 +139,7 @@ public sealed class DataService : IDataService
             }
             catch (Rejection e)
             {
-                receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Message, e.Row, e.Field, _clock.Now, s.Channel, s.Actor, null, null);
+                receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Code, e.Row, e.Field, _clock.Now, s.Channel, s.Actor, null, null);
             }
             if (!validateOnly)
             {

@@ -1,0 +1,50 @@
+#requires -Version 7.0
+# Run only against committed source. Each run has its own disposable checkout.
+[CmdletBinding()]
+param([ValidateRange(1,3)][int]$Cycles = 3)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = Split-Path $PSScriptRoot
+$parent = [IO.DirectoryInfo]::new([IO.Path]::GetTempPath())
+$name = "harbor-candidate-$([guid]::NewGuid().ToString('N'))"
+$checkout = Join-Path $parent.FullName $name
+$previous = $env:HARBOR_DLL
+try {
+    git clone --quiet --local --no-hardlinks $root $checkout
+    Push-Location $checkout
+    try {
+        for ($cycle=1; $cycle -le $Cycles; $cycle++) {
+            $env:HARBOR_DLL = $null
+            npm ci
+            dotnet restore src/MetricHarbor.slnx
+            dotnet build src/MetricHarbor.slnx --no-restore -v:q
+            dotnet format src/MetricHarbor.slnx --no-restore --verify-no-changes
+            dotnet test src/MetricHarbor.slnx --no-build -v:q
+            npm run typecheck
+            npm run test:client
+            node tests/access.mjs
+            node tests/data.mjs
+            node tests/demo.mjs
+            node tests/upgrade.mjs
+            npx playwright install chromium --only-shell
+            npm run test:e2e
+            dotnet publish src/MetricHarbor -c Release --no-restore
+            $env:HARBOR_DLL = (Resolve-Path src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll).Path
+            node tests/demo.mjs
+            if (git status --porcelain) { throw 'Unexpected changes after verification' }
+            $files = Get-ChildItem src -Recurse -File | Measure-Object Length -Sum
+            Write-Output "Cycle $cycle passed with $($files.Count) files and $($files.Sum) bytes under src."
+            ./build/Clean.ps1
+            if ($cycle -lt $Cycles) { ./build/Clean.ps1 -Apply }
+        }
+        ./build/Test-Clean.ps1
+    } finally { Pop-Location }
+} finally {
+    $env:HARBOR_DLL = $previous
+    if (Test-Path -LiteralPath $checkout) {
+        $resolved = (Resolve-Path -LiteralPath $checkout).Path
+        if ($resolved -ne $checkout -or (Split-Path $resolved) -ne $parent.FullName.TrimEnd('/','\') -or
+            (Split-Path $resolved -Leaf) -ne $name) { throw "Unexpected checkout path $resolved" }
+        Remove-Item -Recurse -Force -LiteralPath $resolved
+    }
+}

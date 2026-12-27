@@ -19,8 +19,17 @@ public sealed class Rejection : Exception
     /// </param>
     public Rejection(string code, int? row = null, string? field = null) : base(code)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        Code = code;
         Row = row;
         Field = field;
+    }
+    /// <summary>
+    /// Stable contract identifier independent of exception formatting.
+    /// </summary>
+    public string Code
+    {
+        get;
     }
     /// <summary>
     /// One-based input position for an import error.

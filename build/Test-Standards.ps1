@@ -42,7 +42,12 @@ try {
             Invoke-ControlBuild MetricHarbor 'internal class Log(ILogger? logger=null) {}' 'Require a logger' $vs
             Invoke-ControlBuild MetricHarbor 'internal class Route(List<MetricHarbor.Abstractions.IDatabase> db) {}' 'application ports' $vs
             Invoke-ControlBuild Models.Tests 'class Test { int _value; void Change() => _value++; }' 'fields and constants' $vs
-            # Finish with a successful compiler invocation so CI sees the restored test project.
+            Invoke-ControlBuild Models "/// <inheritdoc/>`ninternal class NoContract {}" 'inherited contract' $vs
+        Invoke-ControlBuild Models "/// <summary>`n/// Declaration.`n/// </summary>`n/// <param name=`"Phantom`">`n/// Missing.`n/// </param>`ninternal class Extra {}" 'actual parameter' $vs
+        Invoke-ControlBuild Models "/// <summary>`n/// Disposable control.`n/// </summary>`ninternal class Valid : System.IDisposable {`n    /// <inheritdoc/>`n    public void Dispose() {}`n}" '' $vs
+        Invoke-ControlBuild MetricHarbor 'internal class Late { public Late(ILogger log) { var copy=log; ArgumentNullException.ThrowIfNull(log); } }' 'Require a logger' $vs
+        Invoke-ControlBuild MetricHarbor 'internal class Fallback { object Get() => Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance; }' 'configured logger' $vs
+        # Finish with a successful compiler invocation so CI sees the restored test project.
             Invoke-ControlBuild Models.Tests $type '' $vs
             Write-Output "Analyzer controls passed (Visual Studio = $vs)"
         }

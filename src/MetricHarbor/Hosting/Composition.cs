@@ -39,7 +39,8 @@ internal static class Composition
         });
         builder.Host.UseDefaultServiceProvider(o => { o.ValidateScopes = true; o.ValidateOnBuild = true; });
         var services = builder.Services;
-        services.AddOptions<DatabaseOptions>().BindConfiguration("Database")
+        const string databaseSection = "Database";
+        services.AddOptions<DatabaseOptions>().BindConfiguration(databaseSection)
             .Validate(x => !string.IsNullOrWhiteSpace(x.Connection), "Set Database__Connection.").ValidateOnStart();
         services.AddSingleton<IDatabase, Database>();
         services.AddScoped<ISql, Session>();
@@ -52,7 +53,9 @@ internal static class Composition
         const string IDENTITY = "Identity";
         var config = builder.Configuration.GetSection(IDENTITY).Get<IdentityOptions>() ?? new IdentityOptions();
         services.AddOptions<IdentityOptions>().BindConfiguration(IDENTITY)
-            .Validate(x => !string.IsNullOrWhiteSpace(x.Owner) && ValidOrigin(x.Issuer, dev || x.Demo) && ValidOrigin(x.Origin, dev || x.Demo),
+            .Validate(x => !string.IsNullOrWhiteSpace(x.Owner) && !string.IsNullOrWhiteSpace(x.ClientId) &&
+                ValidOrigin(x.Issuer, dev || x.Demo) && ValidOrigin(x.Origin, dev || x.Demo) &&
+                new Uri(x.Origin).GetLeftPart(UriPartial.Authority) == x.Origin,
                 "Set Identity issuer, owner and origin. HTTPS is required in production.").ValidateOnStart();
         services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
         {
@@ -170,7 +173,8 @@ internal static class Composition
         static bool ValidOrigin(string origin, bool local)
         {
             return Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp);
+            string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment) &&
+                (uri.Scheme == Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp);
         }
 
         DataRoutes.Map(api);

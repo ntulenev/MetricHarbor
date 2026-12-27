@@ -7,14 +7,27 @@ on:
 permissions:
   contents: read
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: ./build/Test-Clean.ps1
+      - run: ./build/Test-Standards.ps1
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -28,7 +41,18 @@ jobs:
       - run: node tests/access.mjs && node tests/data.mjs && node tests/demo.mjs
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-diagnostics
+          path: src/Host.Tests/bin/TestRuns/e2e/**/test-failed-*.png
+          retention-days: 3
+          if-no-files-found: ignore
       - run: dotnet publish src/MetricHarbor -c Release --no-restore
+      - run: node tests/upgrade.mjs
+      - run: node tests/demo.mjs
+        env:
+          HARBOR_DLL: src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll
       - run: ./build/Test-Clean.ps1
         shell: pwsh
       - run: ./build/Test-Standards.ps1

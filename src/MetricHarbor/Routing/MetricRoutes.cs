@@ -71,10 +71,15 @@ internal static class MetricRoutes
     {
         var view = new Dictionary<string, object?>
         {
-            ["id"] = metric.Id, ["key"] = metric.Key, ["name"] = metric.Name,
-            ["version"] = metric.Version, ["aggregation"] = metric.Aggregation,
-            ["unit"] = metric.Unit, ["precision"] = metric.Precision,
-            ["dimensions"] = metric.Dimensions, ["freshnessHours"] = metric.FreshnessHours,
+            ["id"] = metric.Id,
+            ["key"] = metric.Key,
+            ["name"] = metric.Name,
+            ["version"] = metric.Version,
+            ["aggregation"] = metric.Aggregation,
+            ["unit"] = metric.Unit,
+            ["precision"] = metric.Precision,
+            ["dimensions"] = metric.Dimensions,
+            ["freshnessHours"] = metric.FreshnessHours,
             ["schema"] = new
             {
                 metric.Schema.TimeZone,
