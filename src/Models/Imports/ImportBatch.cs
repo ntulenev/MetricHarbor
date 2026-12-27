@@ -83,7 +83,7 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
                 }
                 if (cell.Kind != (f.Type == "date" ? "text" : f.Type) || cell.Text.Contains('\0') ||
                     f.Type == "date" && !DateOnly.TryParseExact(cell.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
-                    f.Type == "number" && (!decimal.TryParse(cell.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || FieldValue.Number(number) != cell) ||
+                    f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) || FieldValue.Number(number) != cell) ||
                     f.Type == "boolean" && cell.Text is not ("true" or "false"))
                     throw new Rejection("invalid_field_type", n, key);
                 if (f.Allowed.Length > 0 && !f.Allowed.Contains(cell.Text))

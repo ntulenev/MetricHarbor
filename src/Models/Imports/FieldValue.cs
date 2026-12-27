@@ -25,6 +25,38 @@ public sealed record FieldValue(string Kind, string Text)
     public static FieldValue Number(decimal value) => new("number", value.ToString("G29", CultureInfo.InvariantCulture));
 
     /// <summary>
+    /// Checks the original JSON digits before decimal conversion can round them.
+    /// </summary>
+    /// <param name="text">
+    /// The numeric token.
+    /// </param>
+    /// <param name="value">
+    /// Its exact decimal value on success.
+    /// </param>
+    /// <returns>
+    /// Whether the measurement fits the portable precision and scale.
+    /// </returns>
+
+    public static bool TryNumber(string text, out decimal value)
+    {
+        const int precision = 15;
+        const int scale = 12;
+        value = default;
+        var parts = text.Split('e', 'E');
+        var exponent = 0;
+        if (parts.Length > 2 || parts.Length == 2 &&
+            !int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+            return false;
+        var dot = parts[0].IndexOf('.');
+        var fraction = dot < 0 ? 0 : parts[0].Length - dot - 1;
+        var digits = parts[0].Replace(".", "").TrimStart('-', '+', '0');
+        var significant = digits.TrimEnd('0').Length;
+        var integerPlaces = digits.Length - fraction + (long)exponent;
+        return (significant == 0 || significant <= precision && integerPlaces <= precision && significant - integerPlaces <= scale)
+            && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>
     /// Encodes type and length so embedded separators cannot alias adjacent key components.
     /// </summary>
     /// <returns>

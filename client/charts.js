@@ -6,7 +6,7 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
-import { chartData, format, canLabelLines } from "./series.js";
+import { chartData, format, canLabelLines, groupLabel } from "./series.js";
 import { html, render, table, date } from "./ui.js";
 echarts.use([
   BarChart,
@@ -61,7 +61,7 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
       ["Period", "Group", data.unit],
       points.map((p) => [
         p.date || "Total",
-        p.group || "All",
+        w.groupBy ? groupLabel(p.group) : "All",
         format(p.value, data.precision),
       ]),
     );
@@ -98,7 +98,8 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
     if (!node) return;
     const { labels, series } = chartData(data, w);
     const dayLabel = new Intl.DateTimeFormat("en", {
-      month: "short", day: "numeric", timeZone: "UTC",
+      month: "short", day: data.interval === "month" ? undefined : "numeric", timeZone: "UTC",
+    year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "2-digit" : undefined,
     });
     const graph = echarts.init(node, null, { renderer: "svg" });
     const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
@@ -150,10 +151,10 @@ export async function fill(target, w, m, ctx, period, draft, signal) {
             color: ink,
             margin: 15,
             overflow: "truncate",
-            width: w.type === "bar" ? 84 : 52,
+            width: data.interval === "hour" ? 120 : 84,
             hideOverlap: true,
             formatter: (/** @type {string} */ label) =>
-              data.interval === "day" && /^\d{4}-\d{2}-\d{2}$/.test(label)
+              data.interval !== "total" && /^\d{4}-\d{2}-\d{2}$/.test(label)
                 ? dayLabel.format(new Date(label))
                 : label,
           },
