@@ -1,3 +1,4 @@
+import {metrics} from './metrics.js';
 import {datasets} from './datasets.js';
 import './data.css';
 import {html,render,icons,icon,heading,field,select,submit,table,all,date} from './ui.js';
@@ -83,6 +84,7 @@ export async function start(doc,request){
     filter();return;
    }
    if(page==='datasets'&&edit)return await datasets(ctx);
+   if(page==='metrics')return await metrics(ctx);
    ctx.show(heading(project.name));
   }catch(e){error(e)}
  }
