@@ -18,7 +18,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
       await p.goto(origin);
       await p.getByRole("link", { name: "Sign in" }).click();
       await p.getByRole("link", { name: user, exact: true }).click();
-      await expect(p.locator("footer")).toContainText("v0.1.0");
+      await expect(p.locator("footer")).toContainText("v0.1.1");
     };
     await login(viewer, "reader");
     await login(page, "owner");
