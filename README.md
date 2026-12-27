@@ -37,6 +37,8 @@ docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /t
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
+The two setup methods use the same short, daily portfolio. The store example groups orders by store and region. To chart weekly releases, choose the releases metric and set **Interval → week**. To model sales channels, define a text dimension for channel in a new dataset and include it in the orders metric. The independent browser setup uses different first administrators and exercises moving a widget between pages. For dense charts, use the arrows above the plot to compare four series at a time. **View values** retains every group.
+
 ### Load the demo through REST
 
 Alternatively, run `docker compose --profile sample run --rm seed` and refresh the page. This route uses the regular API and skips existing project addresses. Both methods set up the same sample roles. Sign in once as **operator** to register the unassigned account.
