@@ -22,11 +22,11 @@ public sealed class BoardStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public Task<Dashboard[]> ListAsync(ProjectId project, bool published)
+    public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null)
     => _db.QueryAsync("""
         select r.definition from dashboards d join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
-        and r.revision=case when $2 then d.published else d.draft end where d.project_id=$1 order by d.id
-        """, r => Read(r.GetString(0)), project.Value, published);
+        and r.revision=case when $2 then d.published else d.draft end where d.project_id=$1 and ($3::uuid is null or d.id=$3) order by d.id
+        """, r => Read(r.GetString(0)), project.Value, published, dashboard?.Value);
 
     /// <inheritdoc/>
     public async Task SaveAsync(Dashboard state)

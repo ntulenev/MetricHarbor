@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
 
@@ -24,13 +26,17 @@ public sealed class Session : ISql, IWork
     /// <inheritdoc/>
     public async Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token)
     {
+        var begin = Stopwatch.GetTimestamp();
         await using var db = await _database.OpenAsync(token);
+        Operations.Pool.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
         await using var tx = await db.BeginTransactionAsync(token);
         _connection = (NpgsqlConnection)db;
         _token = token;
         try
         {
+            begin = Stopwatch.GetTimestamp();
             await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" : "select pg_advisory_xact_lock_shared(790433)");
+            Operations.Locks.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
             var result = await action();
             token.ThrowIfCancellationRequested();
             await tx.CommitAsync(token);
@@ -46,18 +52,23 @@ public sealed class Session : ISql, IWork
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(string sql, params object?[] values)
     {
+        var start = Stopwatch.GetTimestamp();
         await using var cmd = Command(sql, values);
-        return await cmd.ExecuteNonQueryAsync(_token);
+        var count = await cmd.ExecuteNonQueryAsync(_token);
+        Operations.Database.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        return count;
     }
 
     /// <inheritdoc/>
     public async Task<T[]> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> read, params object?[] values)
     {
+        var start = Stopwatch.GetTimestamp();
         await using var cmd = Command(sql, values);
         await using var reader = await cmd.ExecuteReaderAsync(_token);
         var result = new List<T>();
         while (await reader.ReadAsync(_token))
             result.Add(read(reader));
+        Operations.Database.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return result.ToArray();
     }
 

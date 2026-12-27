@@ -118,6 +118,7 @@ public sealed class DataService : IDataService
     /// <inheritdoc/>
     public async Task<Receipt> ImportAsync(Actor actor, ProjectId project, DatasetId dataset, ImportBatch batch, bool validateOnly, CancellationToken token)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var fingerprint = batch.Fingerprint();
         var result = await _work.RunAsync(async () =>
         {
@@ -148,6 +149,8 @@ public sealed class DataService : IDataService
             }
             return receipt;
         }, false, token);
+        Operations.Import.Record(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            new("outcome", result.Status), new("channel", actor.Channel));
         if (result.Code != null)
             throw new Rejection(result.Code, result.Row, result.Field);
         return result;

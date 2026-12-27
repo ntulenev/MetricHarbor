@@ -70,7 +70,7 @@ public sealed class Boards : IBoards
         }
         else
         {
-            var old = (await _store.ListAsync(project, false)).SingleOrDefault(b => b.Id == id) ?? throw new Rejection("not_found");
+            var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ?? throw new Rejection("not_found");
             board = old.Advance(expected, input, await _catalog.ListAsync(project, false), _clock.Now);
         }
         await _store.SaveAsync(board);
@@ -84,9 +84,9 @@ public sealed class Boards : IBoards
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(preview == null ? "admin editor viewer" : "admin editor");
-        var board = (await _store.ListAsync(s.Project.Id, preview == null)).SingleOrDefault(b => b.Id == dashboard)
+        var board = (await _store.ListAsync(s.Project.Id, preview == null, dashboard)).SingleOrDefault(b => b.Id == dashboard)
             ?? throw new Rejection("not_found");
-        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null);
+        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null, preview == null ? dashboard : null);
         if (preview != null)
             board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics, _clock.Now);
         else if (revision.HasValue)

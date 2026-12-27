@@ -1,0 +1,26 @@
+# Operating MetricHarbor
+
+Use one host and PostgreSQL 17. Route only ready pods. Scrape process and database metrics on the internal network. Take storage measurements on the database volume separately from data protection keys and backups.
+
+## Telemetry and escalation
+
+Subscribe a .NET meter listener to `MetricHarbor`. The duration histograms `harbor.request`, `harbor.pool`, `harbor.locks`, `harbor.database` and `harbor.import` use milliseconds. Pool measures acquiring a connection and locks measures the coordination lock. Database measures individual successful command durations including project locks. Import includes validation and idempotent replay. Group by channel and outcome. `harbor.freshness` samples seconds since the latest import on queried datasets. This sample needs an independent schedule monitor for datasets nobody reads.
+
+The host returns X-Trace-Id and logs the route template, response status and duration. Correlate with ASP.NET Core and Npgsql activity events using the same trace. Count 409 and 412 separately from server errors. Do not collect authorization headers, form contents, request paths with identifiers, SQL parameter values or raw MCP arguments. Keep failed job logs restricted to operators. Browser diagnostics in CI are synthetic screenshots only with three-day retention.
+
+Feed rounded five-minute aggregates to `node build/check-health.mjs` on standard input. Exit zero is healthy. An invalid feed or a threshold breach exits nonzero. Connect the exit status to the installation's on-call receiver. Supply a JSON object with all of these fields.
+
+```json
+{"migrationFailures":0,"unreadyMinutes":0,"errorPercent":0,"page90P95Ms":800,
+ "page36MonthsP95Ms":1600,"volumePercent":35,"backupAgeHours":6,"poolP95Ms":1,"lockP95Ms":5}
+```
+
+Source the first two fields from the migration Job and readiness checks, error percentage from 5xx requests, page timing from a synthetic eight-widget browser and volume and backup readings from the database operator. Missing input must alert. Investigate sustained storage growth before the 75% threshold. For lock delays inspect pg_stat_activity wait events, then query plans and concurrent imports. Keep observation payloads out of diagnostics.
+
+## Reproducing the capacity check
+
+Build Release first. Set HARBOR_DLL to the Release MetricHarbor.dll and run `node build/capacity.mjs --seed`. Start with at least 20 GiB free. This creates a disposable database, provisions ten projects, 150 datasets and 150 dashboards, sends 3,300 identified batches through REST, repeats them, verifies the totals and saves an off-volume synthetic dump under the ignored src/Host.Tests/bin/TestRuns/capacity. Run `node build/capacity.mjs --reuse` to restore into another disposable database, verify references, perform corrections and time pages. Only use dumps produced by this fixture. A later run replaces the local report. Run before cleanup.
+
+Each group of ten page opens includes one Chromium page with charts and nine API clients fetching the published snapshot and eight widget responses. Projects rotate through the browser. Eight independent datasets supply one KPI and seven charts. The first open is excluded. Compare application aggregation caching disabled and enabled, with PostgreSQL and OS caches available in both cases. This isolates application-cache misses from disk startup. A concurrent writer targets one project per second, rotating projects and refreshing twenty rows. Three runs of ten waves produce 300 page samples per condition. A failed request fails the run. The report includes request percentiles, browser completion, relation sizes, temp and WAL readings, a representative PostgreSQL plan and correction checks. Storage samples are snapshots, not continuous high-water marks.
+
+Cache entries store only unfiltered, ungrouped points. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The per-process limit is 512 series of at most 400 points each. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.

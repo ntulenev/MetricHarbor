@@ -11,4 +11,9 @@ public sealed class DatabaseOptions
     /// PostgreSQL connection for this process and role.
     /// </summary>
     public string Connection { get; init; } = "";
+
+    /// <summary>
+    /// Reuse bounded unfiltered series when their source generation has not changed.
+    /// </summary>
+    public bool CacheSeries { get; init; } = true;
 }

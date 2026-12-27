@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using System.Text.Json;
+
+using MetricHarbor.Abstractions;
 
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -128,6 +131,10 @@ internal static class HttpApi
     internal static async Task ErrorsAsync(HttpContext c, RequestDelegate next, ILogger<Program> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
+        var started = Stopwatch.GetTimestamp();
+        var route = (c.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmapped";
+        var trace = Activity.Current?.TraceId.ToString() ?? c.TraceIdentifier;
+        c.Response.Headers["X-Trace-Id"] = trace;
         try
         {
             await next(c);
@@ -160,9 +167,17 @@ internal static class HttpApi
             await Results.Problem(statusCode: status, title: code.Replace('_', ' '), extensions: new Dictionary<string, object?>
             {
                 ["code"] = code,
-                ["traceId"] = c.TraceIdentifier,
+                ["traceId"] = trace,
                 ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } }
             }).ExecuteAsync(c);
+        }
+        finally
+        {
+            var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var status = c.RequestAborted.IsCancellationRequested ? 499 : c.Response.StatusCode;
+            Operations.Request.Record(elapsed, new("route", route), new("status", status));
+            logger.LogInformation("Request {Trace} {Method} {Route} {Status} {Milliseconds}ms",
+                trace, c.Request.Method, route, status, elapsed);
         }
     }
 
@@ -194,7 +209,7 @@ internal static class HttpApi
         {
             var p = await d.CreateAsync(c.Caller(), input.Slug, input.Name, input.Admin, t);
             return c.Reply(p, p.Revision, $"/api/v1/projects/{p.Id}");
-        }).Produces<ProjectInfo>(StatusCodes.Status201Created);
+        }).Produces<Project>(StatusCodes.Status201Created);
         var g = api.MapGroup("/projects/{projectId:guid}");
         g.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {

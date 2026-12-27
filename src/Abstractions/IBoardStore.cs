@@ -18,10 +18,13 @@ public interface IBoardStore
     /// <param name="published">
     /// Published.
     /// </param>
+    /// <param name="dashboard">
+    /// Optional dashboard for targeted published or draft reads.
+    /// </param>
     /// <returns>
     /// Published or draft revisions.
     /// </returns>
-    Task<Dashboard[]> ListAsync(ProjectId project, bool published);
+    Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null);
 
     /// <summary>
     /// Writes a snapshot and advances the matching pointers.
