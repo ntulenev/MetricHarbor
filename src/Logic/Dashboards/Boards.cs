@@ -72,7 +72,11 @@ public sealed class Boards : IBoards
         else
         {
             var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ?? throw new Rejection("not_found");
-            board = old.Advance(expected, input, await _catalog.ListAsync(project, false), _clock.Now);
+            var catalog = await _catalog.ListAsync(project, false);
+            var now = _clock.Now;
+            board = old.Advance(expected, input, catalog, now);
+            if (input == null)
+                await VerifyPublicationAsync(board, catalog, now);
         }
         await _store.SaveAsync(board);
         await _registry.AuditAsync(project, s.Actor, input == null ? "dashboard.publish" : "dashboard.save", board.Id.ToString(), "ok", s.Channel);
@@ -103,6 +107,20 @@ public sealed class Boards : IBoards
             Link = preview == null ? s.LinkTo(dashboard) : null
         };
     }, false, token);
+
+    private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
+    {
+        const int DEFAULT_DAYS = 30;
+        var until = DateOnly.FromDateTime(now).AddDays(1);
+        var range = new MetricQuery(board.Design.From ?? until.AddDays(-DEFAULT_DAYS),
+            board.Design.To ?? until, "total", null,
+            System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+        foreach (var widget in board.Widgets)
+        {
+            var metric = catalog.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
+            await _catalog.QueryAsync(metric, widget.Bind(metric, range), now);
+        }
+    }
 
     private readonly IWork _work;
     private readonly IAccess _access;

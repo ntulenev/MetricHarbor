@@ -23,4 +23,14 @@ namespace MetricHarbor.Models;
 /// <param name="Empty">
 /// Whether two constraints conflict.
 /// </param>
-public sealed record MetricQuery(DateOnly From, DateOnly To, string Interval, FieldKey? GroupBy, ImmutableDictionary<string, string> Filters, bool Empty = false);
+/// <param name="PageFilters">
+/// Linked selection before intersection with widget constraints.
+/// </param>
+/// <param name="LocalFilters">
+/// Fixed restrictions on the widget.
+/// </param>
+public sealed record MetricQuery(
+    DateOnly From, DateOnly To, string Interval, FieldKey? GroupBy,
+    ImmutableDictionary<string, string> Filters, bool Empty = false,
+    ImmutableDictionary<string, string>? PageFilters = null,
+    ImmutableDictionary<string, string>? LocalFilters = null);

@@ -44,4 +44,21 @@ namespace MetricHarbor.Models;
 /// <param name="Link">
 /// Published view address.
 /// </param>
-public sealed record Series(MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To, string TimeZone, string Interval, ImmutableDictionary<string, string> Filters, ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link);
+/// <param name="EmptyIntersection">
+/// Indicates that the requested and local filters are mutually exclusive.
+/// </param>
+/// <param name="PageFilters">
+/// The page selection actually linked to this widget.
+/// </param>
+/// <param name="LocalFilters">
+/// Independent fixed restrictions from the widget definition.
+/// </param>
+/// <param name="LastChangedAt">
+/// Most recent dataset mutation, including manual corrections.
+/// </param>
+public sealed record Series(
+    MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To,
+    string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
+    ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link,
+    bool EmptyIntersection = false, ImmutableDictionary<string, string>? PageFilters = null,
+    ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null);

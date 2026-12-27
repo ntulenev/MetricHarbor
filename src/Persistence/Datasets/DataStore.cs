@@ -82,7 +82,7 @@ public sealed class DataStore : IDataStore
               payload=excluded.payload,revision=observations.revision+1,batch_id=excluded.batch_id,schema_version=excluded.schema_version
             returning revision
             """, r => r.GetInt64(0), p, d, schema.Version, batch?.Value, payload);
-        await TouchAsync(p, d);
+        await TouchAsync(p, d, batch != null);
         return result.Count(v => v == 1);
     }
 
@@ -95,7 +95,7 @@ public sealed class DataStore : IDataStore
           await _db.ExecuteAsync("update observations set revision=revision+1,payload=$5::jsonb,schema_version=$6,batch_id=null where project_id=$1 and dataset_id=$2 and id=$3 and revision=$4", p, d, id.Value, expected, JsonSerializer.Serialize(row.Values), schema.Version);
         if (count != 1)
             throw new Rejection("stale_revision");
-        await TouchAsync(p, d);
+        await TouchAsync(p, d, false);
     }
 
     /// <inheritdoc/>
@@ -109,10 +109,15 @@ public sealed class DataStore : IDataStore
     /// <inheritdoc/>
     public Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit)
     => _db.QueryAsync("select receipt from import_batches where project_id=$1 and dataset_id=$2 order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value, dataset.Value, limit, cursor);
-    private async Task TouchAsync(Guid p, Guid d)
+    private async Task TouchAsync(Guid project, Guid dataset, bool delivery)
     {
-        await _db.ExecuteAsync("update datasets set last_imported_at=now() where project_id=$1 and id=$2", p, d);
-        await _db.ExecuteAsync("update projects set last_imported_at=now() where project_id=$1", p);
+        await _db.ExecuteAsync("""
+            update datasets set last_changed_at=now(),
+                last_imported_at=case when $3 then now() else last_imported_at end
+            where project_id=$1 and id=$2
+            """, project, dataset, delivery);
+        if (delivery)
+            await _db.ExecuteAsync("update projects set last_imported_at=now() where project_id=$1", project);
     }
     private static T Decode<T>(string text)
     {

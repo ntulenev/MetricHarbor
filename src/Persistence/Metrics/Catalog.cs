@@ -67,16 +67,21 @@ public sealed class Catalog : ICatalog
         var info = (await _db.QueryAsync("""
           select last_imported_at,(select w.dashboard_id from widget_metrics w join dashboards d
            on w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=d.published
-           where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1),xmin::text
+            where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1),
+            xmin::text,last_changed_at
           from datasets where project_id=$1 and id=$2
-          """, r => new { Generation = r.GetString(2), At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
+          """, r => new
+        {
+            Changed = r.IsDBNull(3) ? (DateTime?)null : r.GetDateTime(3),
+            Generation = r.GetString(2), At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
         var cacheable = query.Filters.Count == 0 && query.GroupBy == null && !query.Empty;
         var key = FormattableString.Invariant($"{schema.ProjectId}/{schema.Id}/{metric.Id}/{metric.Version}/{query.From.DayNumber}/{query.To.DayNumber}/{query.Interval}/{info.Generation}/{info.At?.Ticks}");
         Series Result(System.Collections.Immutable.ImmutableArray<Point> points)
         {
             return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To, schema.TimeZone,
                 query.Interval, query.Filters, points, info.At,
-                metric.FreshnessHours is int hours && (now - info.At)?.TotalHours > hours, info.Link);
+                metric.FreshnessHours is int hours && (info.At == null || (now - info.At)?.TotalHours > hours),
+                info.Link, query.Empty, query.PageFilters, query.LocalFilters, info.Changed ?? info.At);
         }
 
         if (info.At.HasValue)
@@ -87,11 +92,13 @@ public sealed class Catalog : ICatalog
         var rows = await _db.QueryAsync($"""
           with input as (select observed_at,row_key,
            case when $6='total' then null else date_trunc($6,observed_at at time zone $5) end as bucket,
-           payload->$7::text->>'Text' as category,
+            case when payload->$7::text->>'Kind'<>'null' then payload->$7::text->>'Text' end as category,
            case when payload->$8::text->>'Kind'='number' then (payload->$8::text->>'Text')::numeric end as num
           from observations o where project_id=$1 and dataset_id=$2 and
            observed_at>=($3::date::timestamp at time zone $5) and observed_at<($4::date::timestamp at time zone $5)
-           and not $10 and ($9::jsonb=jsonb_build_object() or not exists(select from jsonb_each_text($9::jsonb) f where payload->f.key->>'Text' is distinct from f.value)))
+            and not $10 and ($9::jsonb=jsonb_build_object() or not exists(
+                select from jsonb_each_text($9::jsonb) f
+                where payload->f.key->>'Kind'='null' or payload->f.key->>'Text' is distinct from f.value)))
           select bucket,category,{aggregate},count(num) from input group by bucket,category order by bucket,category limit {pointLimit + 1}
           """, r => new
         {

@@ -129,7 +129,10 @@ public sealed class DataService : IDataService
             if (earlier != null)
             {
                 EnsureOwner(s, earlier.Receipt);
-                return fingerprint == earlier.Fingerprint ? earlier.Receipt : throw new Rejection("batch_conflict");
+                if (!batch.Matches(earlier.Fingerprint, fingerprint))
+                    throw new Rejection("batch_conflict");
+                if (!validateOnly)
+                    return earlier.Receipt;
             }
             Receipt receipt;
             try
@@ -140,7 +143,9 @@ public sealed class DataService : IDataService
             }
             catch (Rejection e)
             {
-                receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Code, e.Row, e.Field, _clock.Now, s.Channel, s.Actor, null, null);
+                var range = batch.Coverage();
+                receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Code, e.Row, e.Field,
+                    _clock.Now, s.Channel, s.Actor, range.Start, range.End);
             }
             if (!validateOnly)
             {
@@ -162,6 +167,7 @@ public sealed class DataService : IDataService
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(batch == null ? "admin editor" : "admin editor writer", dataset);
+        await _store.GetAsync(project, dataset);
         if (batch == null)
             return await _store.HistoryAsync(project, dataset, cursor, limit);
         var record = await _store.LookupAsync(project, dataset, batch) ?? throw new Rejection("not_found");

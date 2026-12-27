@@ -72,15 +72,19 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
         var empty = false;
         if (FilterField != null && query.Filters.TryGetValue(Key(FilterField), out var selected))
             filters = filters.Add(Key(FilterField), selected);
+        var page = filters;
+        var local = filters.Clear();
         if (LocalField != null)
         {
             var key = Key(LocalField);
             if (LocalValue == null)
                 throw new Rejection("invalid_dimension");
             empty = filters.TryGetValue(key, out var existing) && existing != LocalValue;
+            local = local.Add(key, LocalValue);
             filters = filters.SetItem(key, LocalValue);
         }
-        var result = new MetricQuery(From ?? query.From, To ?? query.To, Interval, GroupBy, filters, empty);
+        var result = new MetricQuery(From ?? query.From, To ?? query.To, Interval, GroupBy,
+            filters, empty, page, local);
         metric.Check(result);
         return result;
     }

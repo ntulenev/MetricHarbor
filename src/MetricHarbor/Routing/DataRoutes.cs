@@ -23,7 +23,7 @@ internal static class DataRoutes
         g.MapGet("", async (Guid projectId, HttpContext c, IDataService d, CancellationToken t) => c.Page(await d.ListAsync(c.Caller(), new(projectId), t)));
         g.MapPost("", async (Guid projectId, SchemaInput input, HttpContext c, IDataService d, CancellationToken t) =>
         {
-            var s = await d.DefineAsync(c.Caller(), Dataset.Define(new(projectId), new(input.Key), input.Name, input.TimeZone, input.Grain, [.. (input.Fields ?? throw new Rejection("invalid_request")).Select(f => f.Define())]), t);
+            var s = await d.DefineAsync(c.Caller(), Dataset.Define(new(projectId), new(input.Key), input.Name, input.TimeZone, input.Grain, [.. (input.Fields ?? throw new Rejection("invalid_request")).Select(f => f?.Define() ?? throw new Rejection("invalid_request", field: "fields"))]), t);
             return c.Reply(s, s.Revision, c.Request.Path + "/" + s.Id);
         }).Produces<Dataset>(StatusCodes.Status201Created);
         var item = g.MapGroup("/{id:guid}");

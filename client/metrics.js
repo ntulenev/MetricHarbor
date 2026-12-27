@@ -48,7 +48,7 @@ export async function metrics(ctx) {
                     const range = new URLSearchParams({from:d.from,to:d.to});
                     const result = await api("/metrics/preview?" + range,"POST",data);
                     f.querySelector("output")?.replaceChildren(
-                      (result.points.length ? format(result.points[0].value,result.precision) : "No observations")
+                      (result.points.length ? format(result.points[0].exactValue ?? result.points[0].value,result.precision) : "No observations")
                       + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
                       + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places");
                     return;
@@ -205,7 +205,7 @@ export async function metrics(ctx) {
             )}<button>Calculate</button>
             <output
               >${preview.result
-                ? (preview.result.points.length ? format(preview.result.points[0].value,preview.result.precision) : "No observations") +
+                ? (preview.result.points.length ? format(preview.result.points[0].exactValue ?? preview.result.points[0].value,preview.result.precision) : "No observations") +
                   " " +
                   preview.unit
                 : ""}</output
