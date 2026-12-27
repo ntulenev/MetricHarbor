@@ -2,6 +2,10 @@
 
 A self-hosted dashboard builder for project teams. Bring calculated observations through the editor, REST or an ingestion agent. Each project defines its own schema, metrics, access and published pages. There are no external collectors. All fixtures and examples are fictional.
 
+[Start locally](#start-locally) · [SQL demo setup](#load-the-demo-with-sql) · [Portal screenshots](#portal-screenshots)
+
+![Sales overview showing 335 orders, daily trends and totals by store](docs/screenshots/sales-overview.png)
+
 ## Start locally
 
 Use Docker Compose v2.24.4 or newer with Linux containers. From the repository root run
@@ -55,6 +59,127 @@ These Compose files are loopback-only development fixtures. They use a passwordl
 3. Sign in as owner in development. Choose **Portal admin** to create a project with an existing user. In **Datasets**, use one required numeric column and a text row key. Observation time in UTC is always part of the key. Add records, then define a sum in **Metrics**.
 4. Create a dashboard, add pages and sections, then add a widget. Use Data, Display and Filters to configure it. Apply changes, save the draft, preview and publish. Copy the page URL to share it with a project member. Revisions protect concurrent edits. Save a local copy before reloading a conflict.
 5. For agent access see [REST and MCP](docs/api.md). See [architecture](docs/architecture.md) and [verification](docs/implementation.md) for deployment boundaries and tests.
+
+## Portal screenshots
+
+These views use the fictional data from [the SQL setup](#load-the-demo-with-sql). Expand a section to see the full pages.
+
+<details>
+<summary>Sign-in, projects and dashboard list</summary>
+
+**Sign in** to the local workspace. Use the sun and moon button on the sign-in page or in the sidebar to switch between day and night. The browser remembers your choice.
+
+![Daylight over the harbour on the sign-in page](docs/screenshots/sign-in.png)
+
+![Night theme with illuminated harbour windows and a moonlit fjord](docs/screenshots/sign-in-night.png)
+
+**Projects** shows your role, project administrators and the most recent upload.
+
+![Engineering and Online Store in the project directory](docs/screenshots/projects.png)
+
+**Dashboards** lists publications and provides the entry point to the designer.
+
+![Online Store dashboard list with Sales overview published](docs/screenshots/dashboards.png)
+
+</details>
+
+<details>
+<summary>Sales filters, regional totals and engineering dashboards</summary>
+
+**Sales overview** shows 20 orders after applying the leap-day and north store filters. The unlinked chart still shows both stores.
+
+![Sales dashboard filtered to north on 29 February 2028](docs/screenshots/filtered-sales.png)
+
+**Regions** pairs revenue with order counts for each region. Applied filters follow you between dashboard pages. Select **Reset filters** to return to the published period and all stores.
+
+![Regional sales chart and order totals for Central, Coast and Hills](docs/screenshots/regions.png)
+
+**Delivery overview** shows the Engineering project in dark mode.
+
+![Release volume, daily trends and releases by team](docs/screenshots/delivery-overview.png)
+
+**Services** compares the prepared lead time measurements with release counts.
+
+![Daily lead time by service and a table of releases](docs/screenshots/services.png)
+
+</details>
+
+<details>
+<summary>Dashboard designer and viewer preview</summary>
+
+**Edit dashboard** opens the page tree, widget grid and settings for the selected chart.
+
+![Daily orders selected with metric, chart type, interval and grouping controls](docs/screenshots/designer.png)
+
+**Preview as viewer** shows how the draft will look before publication.
+
+![Sales overview draft with the option to return to the designer](docs/screenshots/preview.png)
+
+</details>
+
+<details>
+<summary>Datasets, schema design, observations and import history</summary>
+
+**Datasets** lists the current schemas for the project.
+
+![Orders dataset with its code, time zone, version and field count](docs/screenshots/datasets.png)
+
+**New dataset** previews how the row key works. The Shipments example is an unsaved form.
+
+![Defining a warehouse row key and numeric units field](docs/screenshots/dataset-builder.png)
+
+**Orders** lets you search observations, correct a row and inspect the original import.
+
+![Filtered observations, row editor and accepted batch of 42 rows](docs/screenshots/observations.png)
+
+</details>
+
+<details>
+<summary>Metric catalog, calculation preview and editor</summary>
+
+**Preview** calculates a metric for a date range. The leap-day total is 25 orders before filtering by store.
+
+![Metric catalog and preview of the Orders calculation](docs/screenshots/metrics.png)
+
+**Revise** opens the metric definition and its allowed dimensions.
+
+![Orders metric editor showing a sum over the count field](docs/screenshots/metric-editor.png)
+
+</details>
+
+<details>
+<summary>Portal administration, project members, integrations and audit log</summary>
+
+**Portal admin** manages projects and account access.
+
+![Create a project, choose an administrator or manage existing accounts](docs/screenshots/portal-admin.png)
+
+**Members** manages roles within one project.
+
+![Online Store members with viewer and administrator roles](docs/screenshots/members.png)
+
+**Integrations** grants a service access to selected datasets. The screenshot uses a temporary sample grant created after setup.
+
+![A sample viewer grant limited to the Orders dataset](docs/screenshots/integrations.png)
+
+**Audit log** records the source, action and result of project changes.
+
+![Audit entries for demo setup, import, publication and integration access](docs/screenshots/audit.png)
+
+</details>
+
+<details>
+<summary>Read-only demo on desktop and mobile</summary>
+
+Visitors can explore published dashboards and apply filters without signing in. Line charts label series at their endpoints when space permits. On narrower plots, use the key above the chart to show or hide series. **View values** opens the underlying numbers.
+
+![Sales overview in the read-only visitor portal](docs/screenshots/visitor.png)
+
+![Sales dashboard with vertically stacked widgets on a narrow phone screen](docs/screenshots/mobile.png)
+
+</details>
+
+To refresh the gallery, follow the [build and browser setup](docs/implementation.md#repeat-from-a-checkout), then run `node build/screenshots.mjs` from the repository root. It launches a disposable PostgreSQL database and captures the running portal with Chromium.
 
 ## Local disk
 

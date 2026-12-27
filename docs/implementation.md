@@ -30,6 +30,18 @@ Remove-Item Env:HARBOR_DLL
 
 Test-Standards clones the committed HEAD, checks clean CLI and available Visual Studio builds and injects temporary violations there. Test-Clean creates a disposable repository. Browser traces and screenshots are retained only on failure in src/Host.Tests/bin/TestRuns/e2e. The release configuration also supports dotnet test with -c Release.
 
+## Portal checks
+
+The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
+
+After building and installing Chromium, run `node build/screenshots.mjs --inspect` to regenerate the README gallery and check widths from 360 to 1680 pixels. Additional phone and tablet captures go to `src/Host.Tests/bin/TestRuns/gallery`. The capture script uses an isolated database, a temporary local identity provider and synthetic data.
+
+For visual review, check the following cases.
+
+- Wide line charts place short series names at separated endpoints. When the endpoints are crowded, missing or too long, check that the key wraps above the plot. A single series needs no key. See the [ONS chart element guidance](https://service-manual.ons.gov.uk/data-visualisation/build-specifications/chart-elements).
+- Check that line patterns, markers and the values table convey the data without relying on colour alone. Verify the default series against the plot background in both themes. Recheck any custom widget colours against the [W3C guidance on non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+- Open the metric editor, dataset history and access controls at narrow widths. Every field and action should remain reachable. Check the visitor view after restarting in demo mode.
+
 ## Evidence by stage
 
 | Stage | Checks and observed results |
