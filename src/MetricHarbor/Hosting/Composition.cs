@@ -85,6 +85,7 @@ internal static class Composition
         services.AddSingleton<IClock, Clock>();
         services.AddScoped<IDataStore, DataStore>();
         services.AddScoped<IDataService, DataService>();
+        services.AddSingleton<ISeriesCache, SeriesCache>();
         services.AddScoped<ICatalog, Catalog>();
         services.AddScoped<IMetrics, Metrics>();
         services.AddScoped<IBoardStore, BoardStore>();

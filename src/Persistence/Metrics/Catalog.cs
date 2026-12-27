@@ -17,20 +17,24 @@ public sealed class Catalog : ICatalog
     /// <param name="db">
     /// Sql dependency.
     /// </param>
-    public Catalog(ISql db)
+    /// <param name="cache">
+    /// Bounded shared cache of aggregate points.
+    /// </param>
+    public Catalog(ISql db, ISeriesCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     /// <inheritdoc/>
-    public Task<MetricDefinition[]> ListAsync(ProjectId project, bool published)
+    public Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null)
     => _db.QueryAsync("""
         select v.definition from metric_versions v join metrics m on m.project_id=v.project_id and m.id=v.metric_id
         where v.project_id=$1 and (not $2 or exists(
          select from widget_metrics w join dashboards d on d.project_id=w.project_id and d.id=w.dashboard_id and d.published=w.revision
-         where w.project_id=v.project_id and w.metric_id=v.metric_id and w.version=v.version))
+         where w.project_id=v.project_id and w.metric_id=v.metric_id and w.version=v.version and ($3::uuid is null or w.dashboard_id=$3)))
         order by m.code,v.version desc
-        """, r => Read(r.GetString(0)), project.Value, published);
+        """, r => Read(r.GetString(0)), project.Value, published, dashboard?.Value);
 
     /// <inheritdoc/>
     public async Task SaveAsync(MetricDefinition metric)
@@ -63,9 +67,22 @@ public sealed class Catalog : ICatalog
         var info = (await _db.QueryAsync("""
           select last_imported_at,(select w.dashboard_id from widget_metrics w join dashboards d
            on w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=d.published
-           where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1)
+           where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1),xmin::text
           from datasets where project_id=$1 and id=$2
-          """, r => new { At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
+          """, r => new { Generation = r.GetString(2), At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0), Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}" }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
+        var cacheable = query.Filters.Count == 0 && query.GroupBy == null && !query.Empty;
+        var key = FormattableString.Invariant($"{schema.ProjectId}/{schema.Id}/{metric.Id}/{metric.Version}/{query.From.DayNumber}/{query.To.DayNumber}/{query.Interval}/{info.Generation}/{info.At?.Ticks}");
+        Series Result(System.Collections.Immutable.ImmutableArray<Point> points)
+        {
+            return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To, schema.TimeZone,
+                query.Interval, query.Filters, points, info.At,
+                metric.FreshnessHours is int hours && (now - info.At)?.TotalHours > hours, info.Link);
+        }
+
+        if (info.At.HasValue)
+            Operations.Freshness.Record((now - info.At.Value).TotalSeconds);
+        if (cacheable && _cache.Find(key) is { } hit)
+            return Result(hit);
         const int pointLimit = 50000;
         var rows = await _db.QueryAsync($"""
           with input as (select observed_at,row_key,
@@ -74,7 +91,7 @@ public sealed class Catalog : ICatalog
            case when payload->$8::text->>'Kind'='number' then (payload->$8::text->>'Text')::numeric end as num
           from observations o where project_id=$1 and dataset_id=$2 and
            observed_at>=($3::date::timestamp at time zone $5) and observed_at<($4::date::timestamp at time zone $5)
-           and not $10 and not exists(select from jsonb_each_text($9::jsonb) f where payload->f.key->>'Text' is distinct from f.value))
+           and not $10 and ($9::jsonb=jsonb_build_object() or not exists(select from jsonb_each_text($9::jsonb) f where payload->f.key->>'Text' is distinct from f.value)))
           select bucket,category,{aggregate},count(num) from input group by bucket,category order by bucket,category limit {pointLimit + 1}
           """, r => new
         {
@@ -87,7 +104,10 @@ public sealed class Catalog : ICatalog
             throw new Rejection("too_many_points");
         if (metric.Aggregation == "prepared" && rows.Any(r => r.Count != 1))
             throw new Rejection("incompatible_grain");
-        return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To, schema.TimeZone, query.Interval, query.Filters, [.. rows.Select(r => r.Point)], info.At, metric.FreshnessHours is int hours && (now - info.At)?.TotalHours > hours, info.Link);
+        var result = Result([.. rows.Select(r => r.Point)]);
+        if (cacheable)
+            _cache.Remember(key, result.Points);
+        return result;
     }
     private static MetricDefinition Read(string json)
     {
@@ -97,5 +117,6 @@ public sealed class Catalog : ICatalog
         }
         catch (Rejection e) { throw new InvalidDataException("Invalid stored metric.", e); }
     }
+    private readonly ISeriesCache _cache;
     private readonly ISql _db;
 }

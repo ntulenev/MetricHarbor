@@ -232,7 +232,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectInfo"
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             }
@@ -2981,6 +2981,24 @@
         },
         "description": "Rectangle in a twelve-column section."
       },
+      "Member": {
+        "required": [
+          "userId",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "description": "Account identity.",
+            "$ref": "#/components/schemas/UserId"
+          },
+          "role": {
+            "type": "string",
+            "description": "Granted role."
+          }
+        },
+        "description": "Local assignment for an account."
+      },
       "MetricDefinition": {
         "required": [
           "id",
@@ -3160,6 +3178,62 @@
           }
         },
         "description": "One aggregate bucket."
+      },
+      "Project": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "archived",
+          "revision",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "publicAddress": {
+            "type": "string",
+            "description": "Visitor address for this sharing period.",
+            "format": "uuid"
+          },
+          "id": {
+            "description": "Stable project identity.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "slug": {
+            "description": "Human-readable project address.",
+            "$ref": "#/components/schemas/ProjectSlug"
+          },
+          "name": {
+            "type": "string",
+            "description": "Current display name."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Whether ordinary operations are suspended."
+          },
+          "anonymousViewer": {
+            "type": "boolean",
+            "description": "Whether this active project allows anonymous viewing of published content.",
+            "default": false
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version of project settings and membership.",
+            "format": "int64"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "description": "Immutable roster of assigned accounts."
+          }
+        },
+        "description": "Protects the membership roster and archive status of one project."
       },
       "ProjectId": {
         "type": "string",

@@ -19,10 +19,13 @@ public interface ICatalog
     /// <param name="published">
     /// Published.
     /// </param>
+    /// <param name="dashboard">
+    /// Optional dashboard for targeted published reads.
+    /// </param>
     /// <returns>
     /// Versioned catalog.
     /// </returns>
-    Task<MetricDefinition[]> ListAsync(ProjectId project, bool published);
+    Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null);
 
     /// <summary>
     /// Appends a definition after checking the current version.
