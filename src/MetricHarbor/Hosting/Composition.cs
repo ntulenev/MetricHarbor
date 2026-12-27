@@ -62,50 +62,8 @@ internal static class Composition
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
         const int MAX_BODY_BYTES = 2_097_152;
         builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MAX_BODY_BYTES);
-        services.AddOptions<CookieAuthenticationOptions>("session").Configure<ITicketStore>((o, store) => o.SessionStore = store);
-        var auth = services.AddAuthentication("session")
-            .AddCookie("session", o =>
-            {
-                o.Cookie.SecurePolicy = dev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-                o.Cookie.HttpOnly = true;
-                o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
-            })
-            .AddOpenIdConnect("oidc", o =>
-            {
-                o.Authority = config.Issuer;
-                o.ClientId = config.ClientId;
-                o.ClientSecret = config.Secret;
-                o.ResponseType = "code";
-                o.ResponseMode = "query";
-                o.UsePkce = true;
-                o.RequireHttpsMetadata = !dev;
-                o.MapInboundClaims = false;
-                o.SignInScheme = "session";
-                o.Events.OnTokenValidated = ctx =>
-                {
-                    var identity = (System.Security.Claims.ClaimsIdentity)ctx.Principal!.Identity!;
-                    if (!identity.HasClaim(c => c.Type == "iss"))
-                        identity.AddClaim(new("iss", ctx.SecurityToken.Issuer));
-                    return Task.CompletedTask;
-                };
-                o.ClaimActions.Clear();
-                o.TokenValidationParameters.ValidIssuer = config.Issuer;
-                if (dev)
-                {
-                    o.NonceCookie.SameSite = o.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                    o.NonceCookie.SecurePolicy = o.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-                }
-            });
-        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })
-            auth.AddJwtBearer(resource, o =>
-            {
-                o.Authority = config.Issuer;
-                o.Audience = config.Origin + "/" + resource;
-                o.RequireHttpsMetadata = !dev;
-                o.MapInboundClaims = false;
-                o.TokenValidationParameters.ValidIssuer = config.Issuer;
-                o.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
-            });
+        if (!config.Demo)
+            ConfigureAuthentication(services, config, dev);
         services.AddSingleton<IClock, Clock>();
         services.AddScoped<IDataStore, DataStore>();
         services.AddScoped<IDataService, DataService>();
@@ -208,5 +166,52 @@ internal static class Composition
         }
         await app.RunAsync();
     }
-}
 
+    private static void ConfigureAuthentication(IServiceCollection services, IdentityOptions config, bool dev)
+    {
+        services.AddOptions<CookieAuthenticationOptions>("session").Configure<ITicketStore>((o, store) => o.SessionStore = store);
+        var auth = services.AddAuthentication("session")
+            .AddCookie("session", o =>
+            {
+                o.Cookie.SecurePolicy = dev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+                o.Cookie.HttpOnly = true;
+                o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+            })
+            .AddOpenIdConnect("oidc", o =>
+            {
+                o.Authority = config.Issuer;
+                o.ClientId = config.ClientId;
+                o.ClientSecret = config.Secret;
+                o.ResponseType = "code";
+                o.ResponseMode = "query";
+                o.UsePkce = true;
+                o.RequireHttpsMetadata = !dev;
+                o.MapInboundClaims = false;
+                o.SignInScheme = "session";
+                o.Events.OnTokenValidated = ctx =>
+                {
+                    var identity = (System.Security.Claims.ClaimsIdentity)ctx.Principal!.Identity!;
+                    if (!identity.HasClaim(c => c.Type == "iss"))
+                        identity.AddClaim(new("iss", ctx.SecurityToken.Issuer));
+                    return Task.CompletedTask;
+                };
+                o.ClaimActions.Clear();
+                o.TokenValidationParameters.ValidIssuer = config.Issuer;
+                if (dev)
+                {
+                    o.NonceCookie.SameSite = o.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                    o.NonceCookie.SecurePolicy = o.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                }
+            });
+        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })
+            auth.AddJwtBearer(resource, o =>
+            {
+                o.Authority = config.Issuer;
+                o.Audience = config.Origin + "/" + resource;
+                o.RequireHttpsMetadata = !dev;
+                o.MapInboundClaims = false;
+                o.TokenValidationParameters.ValidIssuer = config.Issuer;
+                o.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
+            });
+    }
+}

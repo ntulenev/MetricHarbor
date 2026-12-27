@@ -49,3 +49,5 @@ Three consecutive local `dotnet test src/Models.Tests --no-restore -m:1` runs ea
 ## Remaining work
 
 Stage 7 is unverified. No throughput, storage capacity, recovery time or availability claims follow from these functional checks. Measure the 3,288,000-row workload, concurrent reads during import, cold and warm p95, disk growth, backup restoration and observability before a stable release. Review deployment credentials and multi-instance ticket storage. Validate the first release migration path against the retained 005 schema. CSV, general formulas, richer visualizations and MCP authoring are outside this prototype.
+
+The visitor process runs with the production environment and without sign-in handlers. An early Compose check found that registering OIDC there initialized an unused development authority. The isolated demo test now uses production settings on restart and verifies /version and static assets.

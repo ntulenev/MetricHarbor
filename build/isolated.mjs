@@ -75,6 +75,7 @@ export async function isolated(run) {
     execFileSync("dotnet", [dll, "migrate"], { env, stdio: "inherit" });
     async function launch(demo = false) {
       env.Identity__Demo = String(demo);
+      env.ASPNETCORE_ENVIRONMENT = demo ? "Production" : "Development";
       const child = start("dotnet", [dll]);
       for (let n = 0; n < 120 && child.exitCode === null; n++) {
         try {
