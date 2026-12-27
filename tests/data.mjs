@@ -21,18 +21,27 @@ await isolated(async ({ origin, token, restart, sql }) => {
       },
       body: JSON.stringify(body),
     });
-    if(status === 201) {
-      assert.ok(res.headers.get("location"),path);
-      assert.match(res.headers.get("etag"),/^"[0-9]+"$/);
-      assert.equal((await fetch(new URL(res.headers.get("location"),origin),{
-        headers:{authorization:"Bearer "+bearer},
-      })).status,200,path);
+    if (status === 201) {
+      assert.ok(res.headers.get("location"), path);
+      assert.match(res.headers.get("etag"), /^"[0-9]+"$/);
+      assert.equal(
+        (
+          await fetch(new URL(res.headers.get("location"), origin), {
+            headers: { authorization: "Bearer " + bearer },
+          })
+        ).status,
+        200,
+        path,
+      );
     }
     const data = await res.json().catch(() => ({}));
     assert.equal(res.status, status, path + " " + JSON.stringify(data));
-    if(status >= 400) {
-      assert.match(res.headers.get("content-type"),/application\/problem\+json/);
-      assert.equal(data.status,status);
+    if (status >= 400) {
+      assert.match(
+        res.headers.get("content-type"),
+        /application\/problem\+json/,
+      );
+      assert.equal(data.status, status);
       assert.ok(data.code && data.traceId);
     }
     return data;
@@ -71,9 +80,9 @@ await isolated(async ({ origin, token, restart, sql }) => {
     201,
   );
   const d = p + "/datasets/" + dataset.id;
-  await api(d + "/rows?limit=201",undefined,400);
-  await api(d,{name:"Test"},428,"PATCH");
-  await api(d,{name:"Test"},400,"PATCH",'"1');
+  await api(d + "/rows?limit=201", undefined, 400);
+  await api(d, { name: "Test" }, 428, "PATCH");
+  await api(d, { name: "Test" }, 400, "PATCH", '"1');
   const rows = [
     { observedAt: "2028-02-29T08:00:00Z", store: "north", count: 12 },
     { observedAt: "2028-02-29T18:00:00Z", store: "north", count: 8 },
@@ -89,9 +98,15 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal((await api(d + "/rows")).length, 0);
   const receipt = await send(batch);
   assert.equal(receipt.inserted, 2);
-  await api(d + "/imports/validate", {
-    ...batch, mode: "append", batchId: randomUUID(),
-  }, 409);
+  await api(
+    d + "/imports/validate",
+    {
+      ...batch,
+      mode: "append",
+      batchId: randomUUID(),
+    },
+    409,
+  );
   assert.deepEqual(await send(batch), receipt);
   await send({ ...batch, mode: "append" }, 409);
   await send({ ...batch, mode: "append", batchId: randomUUID() }, 409);
@@ -170,10 +185,15 @@ await isolated(async ({ origin, token, restart, sql }) => {
     { ...metric, key: "p75", aggregation: "prepared" },
     201,
   );
-  for (const [aggregation, expected] of [["avg",25/3],["countRows",3],["min",5],["max",12]]) {
+  for (const [aggregation, expected] of [
+    ["avg", 25 / 3],
+    ["countRows", 3],
+    ["min", 5],
+    ["max", 12],
+  ]) {
     const key = "test_" + aggregation.toLowerCase();
-    await api(p + "/metrics", {...metric,key,aggregation},201);
-    const original = query.replace("volume",key);
+    await api(p + "/metrics", { ...metric, key, aggregation }, 201);
+    const original = query.replace("volume", key);
     const actual = (await api(original)).points[0].value;
     assert.ok(Math.abs(actual - expected) < 1e-12);
   }
@@ -218,10 +238,14 @@ await isolated(async ({ origin, token, restart, sql }) => {
       },
     ],
   };
-  const preview = path + "/widgets/" + widget.id + "/preview?from=2028-02-29&to=2028-03-01";
-  assert.equal((await api(preview,design,200,"POST",1)).points[0].value,27);
-  await api(preview,design,412,"POST",2);
-  assert.equal((await api(path+"/draft")).revision,1);
+  const preview =
+    path + "/widgets/" + widget.id + "/preview?from=2028-02-29&to=2028-03-01";
+  assert.equal(
+    (await api(preview, design, 200, "POST", 1)).points[0].value,
+    27,
+  );
+  await api(preview, design, 412, "POST", 2);
+  assert.equal((await api(path + "/draft")).revision, 1);
   await api(path + "/publish", {}, 422, "POST", 1);
   await api(path + "/draft", design, 200, "PUT", 1);
   await api(path + "/publish", {}, 200, "POST", 2);
@@ -238,7 +262,7 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal((await api(path)).design.name, "Performance");
   const widgetPath =
     path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
-  await api(widgetPath + "&publication=1",undefined,412);
+  await api(widgetPath + "&publication=1", undefined, 412);
   assert.equal((await api(widgetPath)).points[0].value, 27);
   assert.equal(
     (await api(widgetPath + "&filter.store=north")).points[0].value,
@@ -255,6 +279,6 @@ await isolated(async ({ origin, token, restart, sql }) => {
     widget,
     rows,
   });
-  await importChecks({api,sql,origin,bearer,p,metric});
+  await importChecks({ api, sql, origin, bearer, p, metric });
   console.log("Replay, rollback, correction, CRUD and restart passed");
 });

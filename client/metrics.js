@@ -49,7 +49,8 @@ export async function metrics(ctx) {
                     const result = await api("/metrics/preview?" + range,"POST",data);
                     f.querySelector("output")?.replaceChildren(
                       (result.points.length ? format(result.points[0].value,result.precision) : "No observations")
-                      + " " + result.unit + " · " + result.timeZone);
+                      + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
+                      + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places");
                     return;
                   }
                   const m = await api(
@@ -98,7 +99,7 @@ export async function metrics(ctx) {
                   "valueField",
                   fields
                     .filter((f) => f.type === "number")
-                    .map((f) => [f.key, f.name]),
+                    .map((f) => [f.key, f.name + " (" + f.key + ")" + (f.prepared ? " · prepared" : "")]),
                   old?.valueField,
                 )}
                 ${select(

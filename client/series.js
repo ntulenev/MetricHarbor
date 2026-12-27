@@ -10,8 +10,8 @@ export function groupLabel(group) {
 export function chartData(result, widget) {
   /** @type {Item[]} */
   const points = result.points;
-  const grouped = widget.groupBy || points.some(p => p.group != null);
-  const timeline = points.some(p => p.date);
+  const grouped = widget.groupBy || points.some((p) => p.group != null);
+  const timeline = points.some((p) => p.date);
   /** @type {Map<string,Map<string,number|null>>} */
   const groups = new Map();
   for (const point of points) {
@@ -20,17 +20,28 @@ export function chartData(result, widget) {
     entries.set(point.date ?? "", point.value);
     groups.set(key, entries);
   }
-  if (!timeline) return {
-    labels: [...groups.keys()],
-    series: [{name: result.unit, type: widget.type, data: [...groups.values()].map(g => g.get("") ?? null)}],
-  };
+  if (!timeline)
+    return {
+      labels: [...groups.keys()],
+      series: [
+        {
+          name: result.unit,
+          type: widget.type,
+          data: [...groups.values()].map((g) => g.get("") ?? null),
+        },
+      ],
+    };
   const labels = calendar(result.from, result.to, result.interval);
   if (groups.size * labels.length > 50000)
-    throw new Error("Too many data points. Choose a shorter period or filter by group.");
+    throw new Error(
+      "Too many data points. Choose a shorter period or filter by group.",
+    );
   return {
     labels,
     series: [...groups].map(([name, values]) => ({
-      name, type: widget.type, data: labels.map(label => values.get(label) ?? null),
+      name,
+      type: widget.type,
+      data: labels.map((label) => values.get(label) ?? null),
     })),
   };
 }
@@ -39,14 +50,21 @@ export function chartData(result, widget) {
 function calendar(from, to, interval) {
   const tick = new Date(from);
   const stop = Date.parse(to);
-  if (interval === "week") tick.setUTCDate(tick.getUTCDate() - (tick.getUTCDay()+6)%7);
+  if (interval === "week")
+    tick.setUTCDate(tick.getUTCDate() - ((tick.getUTCDay() + 6) % 7));
   if (interval === "month") tick.setUTCDate(1);
   const labels = [];
   while (tick.getTime() < stop) {
-    if (labels.length >= 4000) throw new Error("Choose a shorter period or a coarser interval.");
-    labels.push(tick.toISOString().slice(0, interval === "hour" ? 16 : 10).replace("T", " "));
-    if (interval === "month") tick.setUTCMonth(tick.getUTCMonth()+1);
-    else if (interval === "hour") tick.setUTCHours(tick.getUTCHours()+1);
+    if (labels.length >= 4000)
+      throw new Error("Choose a shorter period or a coarser interval.");
+    labels.push(
+      tick
+        .toISOString()
+        .slice(0, interval === "hour" ? 16 : 10)
+        .replace("T", " "),
+    );
+    if (interval === "month") tick.setUTCMonth(tick.getUTCMonth() + 1);
+    else if (interval === "hour") tick.setUTCHours(tick.getUTCHours() + 1);
     else tick.setUTCDate(tick.getUTCDate() + (interval === "week" ? 7 : 1));
   }
   return labels;
@@ -71,13 +89,16 @@ export function canLabelLines(series, width, height) {
   const minimumWidth = 440;
   const labelHeight = 22;
   const axesAndFooter = 120;
-  if (width < minimumWidth || series.length < 2 || series.length > 4) return false;
+  if (width < minimumWidth || series.length < 2 || series.length > 4)
+    return false;
   /** @type {number[]} */
   const ends = [];
-  let low = 0, high = 0;
+  let low = 0,
+    high = 0;
   for (const { name, data } of series) {
     const end = data.at(-1);
-    if (!name || name.length > 10 || end == null || data.length < 2) return false;
+    if (!name || name.length > 10 || end == null || data.length < 2)
+      return false;
     ends.push(end);
     for (const value of data) {
       if (value == null) continue;
@@ -88,6 +109,13 @@ export function canLabelLines(series, width, height) {
   // Allow for rounding outwards to the next tick on each side.
   const range = (high - low) * 1.5;
   ends.sort((a, b) => a - b);
-  return range > 0 && ends.slice(1).every((end, i) =>
-    (end - ends[i]) * (height - axesAndFooter) >= labelHeight * range);
+  return (
+    range > 0 &&
+    ends
+      .slice(1)
+      .every(
+        (end, i) =>
+          (end - ends[i]) * (height - axesAndFooter) >= labelHeight * range,
+      )
+  );
 }

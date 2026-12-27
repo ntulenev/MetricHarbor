@@ -76,12 +76,21 @@ export async function isolated(run, prepare) {
       execFileSync(
         "docker",
         [
-          "exec", "-i", "-e", "PGOPTIONS=-c metricharbor.demo_issuer=" + issuer,
-          container, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres",
+          "exec",
+          "-i",
+          "-e",
+          "PGOPTIONS=-c metricharbor.demo_issuer=" + issuer,
+          container,
+          "psql",
+          "-XqAt",
+          "-v",
+          "ON_ERROR_STOP=1",
+          "-U",
+          "postgres",
         ],
         { input, encoding: "utf8", stdio: "pipe" },
       ).trim();
-    if (prepare) await prepare({sql,container,dll,env});
+    if (prepare) await prepare({ sql, container, dll, env });
     execFileSync("dotnet", [dll, "migrate"], { env, stdio: "inherit" });
     async function launch(demo = false) {
       env.Identity__Demo = String(demo);

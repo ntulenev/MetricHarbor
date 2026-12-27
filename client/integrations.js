@@ -13,7 +13,8 @@ import {
 export async function integrations(ctx) {
   const { api, show, refresh, run } = ctx;
   const sets = await all(api, "/datasets"),
-    grants = await all(api, "/integrations");
+    grants = await all(api, "/integrations"),
+    accounts = await all(api, "/users");
   show(
     html`${heading("Integrations")}
       <p>
@@ -60,12 +61,12 @@ export async function integrations(ctx) {
             .filter((s) => g.datasets.includes(s.id))
             .map((s) => s.name)
             .join(", "),
-          html`<code title=${g.author}>${g.author?.slice(0,8)}</code>`,
+          html`<code title=${g.author}>${accounts.find(a=>a.id===g.author)?.name || g.author?.slice(0,8)}</code>`,
           date(g.expires),
           date(g.lastUsed),
           g.revoked
             ? "Revoked"
-            : Date.parse(g.expires) <= Date.now() ? "Expired" : html`<button
+            : html`${Date.parse(g.expires) <= Date.now() ? "Expired · " : ""}<button
                 @click=${() =>
                   run(async () => {
                     if (confirm("Revoke access for " + g.subject + "?")) {

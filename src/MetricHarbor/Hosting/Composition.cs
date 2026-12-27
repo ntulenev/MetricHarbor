@@ -145,6 +145,8 @@ internal static class Composition
             var mcp = request.Path.StartsWithSegments("/mcp");
             if (mcp || request.Path.StartsWithSegments("/api"))
             {
+                if (mcp && request.ContentLength > MAX_BODY_BYTES)
+                    throw new Rejection("too_large");
                 var bearer = mcp || request.Headers.ContainsKey("Authorization");
                 if (bearer)
                 {

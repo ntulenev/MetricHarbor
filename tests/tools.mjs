@@ -50,7 +50,7 @@ export async function checkTools({
       reader = await connect("client", "analyst");
     const adminTools = (await admin.listTools()).tools,
       clientTools = (await reader.listTools()).tools;
-    await contracts(origin,token,adminTools,clientTools);
+    await contracts(origin, token, adminTools, clientTools);
     assert.equal(adminTools.length, 4);
     assert.equal(clientTools.length, 5);
     assert.ok(
@@ -111,40 +111,156 @@ export async function checkTools({
       ).structuredContent.status,
       "accepted",
     );
-    const alternate = await grant("backup-loader","writer");
-    const backup = await connect("admin","backup-loader");
-    assert.equal((await call(backup,"get_import_status",{...base,batchId:batch.batchId})).structuredContent.code,"not_found");
-    assert.equal((await api(p+"/integrations/"+alternate.id)).author,alternate.author);
+    const alternate = await grant("backup-loader", "writer");
+    const backup = await connect("admin", "backup-loader");
+    assert.equal(
+      (
+        await call(backup, "get_import_status", {
+          ...base,
+          batchId: batch.batchId,
+        })
+      ).structuredContent.code,
+      "not_found",
+    );
+    assert.equal(
+      (await api(p + "/integrations/" + alternate.id)).author,
+      alternate.author,
+    );
     assert.ok(alternate.author);
-    const catalog = (await call(reader,"list_metrics",{cursor:0,limit:1})).structuredContent.items;
-    const detail = (await call(reader,"describe_metric",{metricKey:"volume",version:1})).structuredContent;
-    assert.deepEqual(catalog,[detail]);
-    assert.deepEqual(detail.schema.fields.map(f=>f.key),["store"]);
-    assert.equal(detail.schema.id,undefined);
-    assert.equal((await call(reader,"describe_metric",{metricKey:"volume",version:2})).structuredContent.code,"not_found");
-    for(const args of [{metricKey:1},{metricKey:"volume",version:"1"},{metricKey:"volume",extra:true},{}])
-      assert.equal((await call(reader,"describe_metric",args)).structuredContent.code,"invalid_request");
-    const second = await api(p + "/datasets", {
-      key:"shipments", name:"Shipments", timeZone:"UTC", grain:"instant",
-      fields:[{key:"count",name:"Count",type:"number",required:true,keyPart:false}],
-    },201);
-    const count = await api(p + "/metrics", {key:"shipments",name:"Shipments",description:"",
-      owner:"owner",unit:"boxes",datasetId:second.id,aggregation:"sum",valueField:"count",precision:0,dimensions:[]},201);
-    const mixed = await api(p + "/dashboards",{name:"Mixed"},201);
+    const catalog = (
+      await call(reader, "list_metrics", { cursor: 0, limit: 1 })
+    ).structuredContent.items;
+    const detail = (
+      await call(reader, "describe_metric", { metricKey: "volume", version: 1 })
+    ).structuredContent;
+    assert.deepEqual(catalog, [detail]);
+    assert.deepEqual(
+      detail.schema.fields.map((f) => f.key),
+      ["store"],
+    );
+    assert.equal(detail.schema.id, undefined);
+    assert.equal(
+      (
+        await call(reader, "describe_metric", {
+          metricKey: "volume",
+          version: 2,
+        })
+      ).structuredContent.code,
+      "not_found",
+    );
+    for (const args of [
+      { metricKey: 1 },
+      { metricKey: "volume", version: "1" },
+      { metricKey: "volume", extra: true },
+      {},
+    ])
+      assert.equal(
+        (await call(reader, "describe_metric", args)).structuredContent.code,
+        "invalid_request",
+      );
+    const second = await api(
+      p + "/datasets",
+      {
+        key: "shipments",
+        name: "Shipments",
+        timeZone: "UTC",
+        grain: "instant",
+        fields: [
+          {
+            key: "count",
+            name: "Count",
+            type: "number",
+            required: true,
+            keyPart: false,
+          },
+        ],
+      },
+      201,
+    );
+    const count = await api(
+      p + "/metrics",
+      {
+        key: "shipments",
+        name: "Shipments",
+        description: "",
+        owner: "owner",
+        unit: "boxes",
+        datasetId: second.id,
+        aggregation: "sum",
+        valueField: "count",
+        precision: 0,
+        dimensions: [],
+      },
+      201,
+    );
+    const mixed = await api(p + "/dashboards", { name: "Mixed" }, 201);
     const mixedPath = p + "/dashboards/" + mixed.id;
-    const widgets = [widget, {...widget,id:randomUUID(),metricId:count.id,filterField:null,layout:{...widget.layout,x:6}}];
-    await api(mixedPath + "/draft",{name:"Mixed",pages:[{name:"Overview",id:randomUUID(),
-      sections:[{id:randomUUID(),name:"Values",widgets}]}]},200,"PUT",1);
-    await api(mixedPath + "/publish",{},200,"POST",2);
-    assert.deepEqual((await call(reader,"list_dashboards",{})).structuredContent.items.map(b=>b.id),[board.id]);
-    assert.equal((await call(reader,"get_widget_data",{dashboardId:mixed.id,widgetId:widget.id,
-      from:q.from,to:q.to})).isError,true);
-    const headers = {authorization:"Bearer " + await token("analyst")};
-    const visible = await (await fetch(origin + "/api/v1" + p + "/metrics/volume",{headers})).json();
-    assert.deepEqual(visible,detail);
+    const widgets = [
+      widget,
+      {
+        ...widget,
+        id: randomUUID(),
+        metricId: count.id,
+        filterField: null,
+        layout: { ...widget.layout, x: 6 },
+      },
+    ];
+    await api(
+      mixedPath + "/draft",
+      {
+        name: "Mixed",
+        pages: [
+          {
+            name: "Overview",
+            id: randomUUID(),
+            sections: [{ id: randomUUID(), name: "Values", widgets }],
+          },
+        ],
+      },
+      200,
+      "PUT",
+      1,
+    );
+    await api(mixedPath + "/publish", {}, 200, "POST", 2);
+    assert.deepEqual(
+      (await call(reader, "list_dashboards", {})).structuredContent.items.map(
+        (b) => b.id,
+      ),
+      [board.id],
+    );
+    assert.equal(
+      (
+        await call(reader, "get_widget_data", {
+          dashboardId: mixed.id,
+          widgetId: widget.id,
+          from: q.from,
+          to: q.to,
+        })
+      ).isError,
+      true,
+    );
+    const headers = { authorization: "Bearer " + (await token("analyst")) };
+    const visible = await (
+      await fetch(origin + "/api/v1" + p + "/metrics/volume", { headers })
+    ).json();
+    assert.deepEqual(visible, detail);
     const direct = origin + "/api/v1" + mixedPath;
-    assert.equal((await fetch(direct,{headers})).status,404);
-    assert.equal((await fetch(direct + "/widgets/" + widget.id + "/data?from=" + q.from + "&to=" + q.to,{headers})).status,404);
+    assert.equal((await fetch(direct, { headers })).status, 404);
+    assert.equal(
+      (
+        await fetch(
+          direct +
+            "/widgets/" +
+            widget.id +
+            "/data?from=" +
+            q.from +
+            "&to=" +
+            q.to,
+          { headers },
+        )
+      ).status,
+      404,
+    );
     const data = await read(q);
     assert.ok(data.link.endsWith("/" + board.id));
     assert.equal(data.unit, "orders");
@@ -164,8 +280,8 @@ export async function checkTools({
       20,
     );
     assert.equal((await call(reader, "upsert_rows", batch)).isError, true);
-    const elevated = await connect("client","owner");
-    assert.equal((await call(elevated,"upsert_rows",batch)).isError,true);
+    const elevated = await connect("client", "owner");
+    assert.equal((await call(elevated, "upsert_rows", batch)).isError, true);
     const wrong = await fetch(origin + "/mcp/admin", {
       method: "POST",
       headers: {
@@ -173,6 +289,39 @@ export async function checkTools({
       },
     });
     assert.equal(wrong.status, 401);
+    const envelope = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 12,
+      method: "tools/call",
+      params: {
+        name: "get_dataset_schema",
+        arguments: { projectId: project.id, ...base },
+      },
+    });
+    const post = async (size) =>
+      fetch(origin + "/mcp/admin", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + (await token("loader", "mcp/admin")),
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+        },
+        body: envelope.padEnd(size, " "),
+      });
+    const exact = await post(2097152);
+    assert.equal(exact.status, 200);
+    assert.ok((await exact.text()).includes(dataset.id));
+    assert.equal((await post(2097153)).status, 413);
+    await api(
+      p + "/integrations",
+      {
+        subject: "expired",
+        profile: "viewer",
+        datasets: [dataset.id],
+        expires: "2000-01-01T00:00:00Z",
+      },
+      403,
+    );
     await api(p + "/integrations/" + writer.id + "/revoke", {}, 200, "POST", 1);
     assert.equal(
       (await call(admin, "upsert_rows", { ...batch, batchId: randomUUID() }))

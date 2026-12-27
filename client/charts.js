@@ -196,7 +196,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
     if (!signal.aborted)
       render(
         html`<p>
-          ${e instanceof Error && e.message === "stale revision" ? html`Publication changed. <button @click=${ctx.refresh}>Reload dashboard</button>` : e instanceof Error ? e.message : "Unable to load this widget"}
+          ${e instanceof Error && e.message === "too many points" ? "Too many points. Use a shorter range or limit the groups." : e instanceof Error && e.message === "stale revision" ? html`Publication changed. <button @click=${ctx.refresh}>Reload dashboard</button>` : e instanceof Error ? e.message : "Unable to load this widget"}
         </p>`,
         target,
       );

@@ -54,53 +54,101 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   });
   assert.equal(deny.status, 403);
   const engineering = origin + "/api/v1/projects/" + list[0].id;
-  const datasets = await (await fetch(engineering + "/datasets", {
-    headers: await header("editor"),
-  })).json();
+  const datasets = await (
+    await fetch(engineering + "/datasets", {
+      headers: await header("editor"),
+    })
+  ).json();
   const datasetId = datasets[0].id;
   const client = new Client({ name: "cross-project", version: "0.1.0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(origin + "/mcp/admin"), {
-    requestInit: { headers: { Authorization: "Bearer " + await token("editor", "mcp/admin") } },
-  }));
-  const correction = (projectId, count) => client.callTool({
-    name: "upsert_rows",
-    arguments: {
-      projectId, datasetId, schemaVersion: 1, batchId: randomUUID(),
-      rows: [{ observedAt: "2028-02-29T08:00:00Z", team: "Platform", service: "Gateway", count, p75: 7 }],
-    },
-  });
-  const volume = async (prefix) => {
-    const values = await fetch(prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01", {
-      headers: await header("editor"),
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(origin + "/mcp/admin"), {
+      requestInit: {
+        headers: {
+          Authorization: "Bearer " + (await token("editor", "mcp/admin")),
+        },
+      },
+    }),
+  );
+  const correction = (projectId, count) =>
+    client.callTool({
+      name: "upsert_rows",
+      arguments: {
+        projectId,
+        datasetId,
+        schemaVersion: 1,
+        batchId: randomUUID(),
+        rows: [
+          {
+            observedAt: "2028-02-29T08:00:00Z",
+            team: "Platform",
+            service: "Gateway",
+            count,
+            p75: 7,
+          },
+        ],
+      },
     });
+  const volume = async (prefix) => {
+    const values = await fetch(
+      prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01",
+      {
+        headers: await header("editor"),
+      },
+    );
     return (await values.json()).points[0].value;
   };
   try {
-    assert.equal((await correction(list[0].id, 11)).structuredContent.updated, 1);
+    assert.equal(
+      (await correction(list[0].id, 11)).structuredContent.updated,
+      1,
+    );
     rerun?.();
     assert.equal(await volume(engineering), 20);
     assert.equal(await volume(store), 25);
     assert.equal((await correction(list[1].id, 11)).isError, true);
-    assert.equal((await correction(list[0].id, 5)).structuredContent.updated, 1);
+    assert.equal(
+      (await correction(list[0].id, 5)).structuredContent.updated,
+      1,
+    );
   } finally {
     await client.close();
   }
-  const headers = {...await header("owner"),"Content-Type":"application/json"};
-  const [orders] = await (await fetch(store+"/datasets",{headers})).json();
-  for(const profile of ["viewer","writer"]){
-    const subject = profile==="viewer"?"sample-reader":"sample-writer";
-    const grant = await fetch(store+"/integrations",{method:"POST",headers,body:JSON.stringify({
-      subject,profile,datasets:[orders.id],expires:new Date(Date.now()+3600000).toISOString(),
-    })});
-    assert.equal(grant.status,201);
+  const headers = {
+    ...(await header("owner")),
+    "Content-Type": "application/json",
+  };
+  const [orders] = await (await fetch(store + "/datasets", { headers })).json();
+  for (const profile of ["viewer", "writer"]) {
+    const subject = profile === "viewer" ? "sample-reader" : "sample-writer";
+    const grant = await fetch(store + "/integrations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        subject,
+        profile,
+        datasets: [orders.id],
+        expires: new Date(Date.now() + 3600000).toISOString(),
+      }),
+    });
+    assert.equal(grant.status, 201);
   }
-  assert.deepEqual(await checkLocalAccess(origin+"/#"+list[1].id+"/datasets/"+orders.id,origin,issuer),
-    {rest:25,mcp:25,dataset:orders.name});
+  assert.deepEqual(
+    await checkLocalAccess(
+      origin + "/#" + list[1].id + "/datasets/" + orders.id,
+      origin,
+      issuer,
+    ),
+    { rest: 25, mcp: 25, dataset: orders.name },
+  );
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
   const projects = await response.json();
-  assert.equal((await (await fetch(origin + "/version")).json()).tag, versionTag);
+  assert.equal(
+    (await (await fetch(origin + "/version")).json()).tag,
+    versionTag,
+  );
   assert.match(await (await fetch(origin + "/")).text(), /app.js/);
   assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);

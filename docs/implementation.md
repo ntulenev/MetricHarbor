@@ -1,6 +1,6 @@
-# MVP verification
+# Release verification
 
-The prototype uses schema version 006. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release uses schema version 007. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 
@@ -17,6 +17,8 @@ npm run test:client
 node tests/access.mjs
 node tests/data.mjs
 node tests/demo.mjs
+node tests/upgrade.mjs
+node tests/recovery.mjs
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -44,30 +46,22 @@ For visual review, check the following cases.
 - Check that line patterns, markers and the values table convey the data without relying on colour alone. Verify the default series against the plot background in both themes. Recheck any custom widget colours against the [W3C guidance on non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 - Open the metric editor, dataset history and access controls at narrow widths. Every field and action should remain reachable. Check the visitor view after restarting in demo mode.
 
-## Evidence by stage
+## Acceptance coverage
 
-| Stage | Checks and observed results |
+| Scenario | Automated evidence |
 | --- | --- |
-| 0 | Build, restore and release publish worked. The compiler rejected missing XML, bad XML layout, two types, nested types, invalid logger injection, raw configuration access, route dependencies and incorrect field order. An undocumented test type compiled. Both CLI and Visual Studio MSBuild ran the negative controls. |
-| 1 | tests/access.mjs exercised signed identities and two database connections. Removing the sole admin returned 409. Two removals against the same revision returned 200 and 412, with one administrator remaining. Another project retained a separate viewer role. |
-| 2 | tests/data.mjs created the schema, replayed an accepted batch, checked a conflicting fingerprint, a failed second row, an append collision and stale manual edits. Reloading after restart preserved the rows. |
-| 3 | The reference leap day returned groups 20 and 5, last values 8 and 5, a total of 25 and a corrected total of 27. Empty days remained empty. An invalid precomputed rollup was rejected. |
-| 4 | Playwright created two projects and built two tabs, a KPI and a bar chart without JSON. A reader saw only published content. A competing edit failed. Reload, restart, theme switch, keyboard focus and widths 390, 768 and 1440 were exercised. An API check revised sum to max while published widgets retained the previous calculation. |
-| 5 | The SDK initialized both resources and checked the four ingestion tools and five reader tools. A client token failed on the admin resource. Reading the published series returned 27, then 25 after reverting the correction and 20 with a north filter. A revoked writer failed while an independent reader continued to work. |
-| 6 | The published host served its HTML, JS, CSS and version. The demo test seeds Engineering and Online Store through REST and SQL in separate databases. It compares all 84 observations and batch fingerprints, checks that SQL refuses a populated REST workspace and repeats setup after editing a row. An Admin MCP correction changed Engineering from 14 to 20 releases while Online Store stayed at 25 orders. After restoring the row, the isolated visitor host denied raw data, drafts, writes and MCP. |
+| Independent teams | [Portal test](../tests/e2e/portal.spec.js) creates two teams with different administrators in the UI, builds datasets and two metrics per team, submits rows manually and through Admin MCP, publishes and checks Client MCP and browser values after a restart. The fixed gallery fixture uses more dimensions to illustrate filtering. |
+| Access and revocation | [Directory](../tests/access.mjs), [tool contracts](../tests/tools.mjs) and [public lifecycle](../tests/e2e/public-viewer.spec.js) check membership races, handover, visibility, audience revision, link rotation and mixed dataset grants. |
+| Atomic ingestion | [Data](../tests/data.mjs) and [storage failure](../tests/ingestion.mjs) cover replays, conflicts, rollback, cancellation, limits, optional fields and reporting days. A deliberate trigger failure logs a PostgresException. The test verifies a 500 with no partial observations or false receipt. |
+| Numerical reference | [Data](../tests/data.mjs), [demo](../tests/demo.mjs) and the two-team browser scenario compare 25 → 27 → 25, north 20 → 22 → 20 and the original published definition against a newer draft. |
+| API and MCP | [Schema snapshots](../tests/contracts.mjs) are checked against live discovery without transient server URLs. The SDK calls all nine tools. Both the SQL and REST seeds run the illustrated access example. |
+| Designer and charts | [Portal](../tests/e2e/portal.spec.js), [harbour](../tests/e2e/harbour.spec.js), browser gallery and [client tests](../tests/client/) cover pinned previews, conflicts, keyboard actions, layout, group identity, legend and gap behavior. |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests 005 and 006, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
-## Upgrade and access checks
+## Repeated verification
 
-A disposable PostgreSQL 17 database initialized with the five migrations and demo SQL from v0.1.1 was migrated twice with the v0.2.0 host. Both passes ended on schema 006 with two private projects, six memberships and 84 observations. Existing installations must run the host's `migrate` command before starting the updated server. The Compose migration service runs this command.
+Run `./build/Test-Candidate.ps1` from committed source to execute three verification cycles in a new disposable clone. The script previews cleanup and removes only generated project outputs between runs in that clone. It checks for unexpected changes and reports file counts and bytes. Use `./build/Test-Standards.ps1` separately to test intentional failures on CLI and, where installed, Visual Studio MSBuild. Never point verification scripts at a production workspace.
 
-The gallery capture registers an unassigned account, grants a project role, opens a shared dashboard, disables sharing and creates separate service grants. It runs [the local access example](../examples/local-access.mjs) using the temporary issuer. Both REST and MCP returned the leap-day total of 25 and the ingestion endpoint returned the Orders schema.
+## Scope
 
-## Storage checks
-
-Three consecutive local `dotnet test src/Models.Tests --no-restore -m:1` runs each left 12,952,641 bytes and 59 directories across the direct bin and obj outputs of Models, Models.Tests and Analyzers. This measurement covers the domain build and tests only. A solution-wide dry run found 13 project directories and 26 outputs, selecting 215.87 MiB and removing nothing. The disposable checkout exercised preview, WhatIf, removal, repetition, paths outside the checkout, missing projects, nested Git, links, tracked outputs and unrelated bin directories.
-
-## Remaining work
-
-Stage 7 is unverified. No throughput, storage capacity, recovery time or availability claims follow from these functional checks. Measure the 3,288,000-row workload, concurrent reads during import, cold and warm p95, disk growth, backup restoration and observability before a stable release. Review deployment credentials and multi-instance ticket storage. CSV, general formulas, richer visualizations and MCP authoring are outside this prototype.
-
-The visitor process runs with the production environment and without sign-in handlers. An early Compose check found that registering OIDC there initialized an unused development authority. The isolated demo test now uses production settings on restart and verifies /version and static assets.
+The supported profile uses one replica and persistent keys. Restarting requires sign-in. There are no built-in collection schedules, formula language, arbitrary SQL dashboards, CSV mapping, multi-replica ticket store or publication rollback UI. Treat the [measured profile](release.md) as a reference environment and validate larger volumes independently.
