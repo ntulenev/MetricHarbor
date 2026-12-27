@@ -1,3 +1,4 @@
+import { versionTag } from "../version.mjs";
 import { test, expect } from "@playwright/test";
 import { isolated } from "../../build/isolated.mjs";
 
@@ -18,7 +19,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
       await p.goto(origin);
       await p.getByRole("link", { name: "Sign in" }).click();
       await p.getByRole("link", { name: user, exact: true }).click();
-      await expect(p.locator("footer")).toContainText("v0.2.0");
+      await expect(p.locator("footer")).toContainText(versionTag);
     };
     await login(viewer, "reader");
     await login(page, "owner");

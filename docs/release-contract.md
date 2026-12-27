@@ -1,0 +1,31 @@
+# Stable release contract
+
+One ASP.NET Core replica with durable key storage, a production OIDC issuer and PostgreSQL 17 is the supported profile. A restart requires sign-in. Separate migration and runtime roles. External collection and scheduling remain the team's responsibility. All demonstrations use synthetic data.
+
+## Access
+
+| Action | Portal only | Project admin | Editor | Viewer | Writer service | Public |
+|---|---|---|---|---|---|---|
+| Create, archive, restore, hand over administration | Yes | No | No | No | No | No |
+| Assign ordinary roles, grants, audit, enable public viewing | No | Yes | No | No | No | No |
+| Emergency disable sharing | Yes | Yes | No | No | No | No |
+| Schema changes | No | Yes | No | No | No | No |
+| Read and edit raw rows, publish dashboards | No | Yes | Yes | No | No | No |
+| Import and validate | No | Yes | Yes | No | Scoped | No |
+| Published values | No | Yes | Yes | Yes | No | Shared only |
+
+A portal administrator may designate an active replacement other than themselves. Routine changes require local authority. Project creation explicitly assigns its first admin. Blocking keeps at least one active administrator even in archives. Dual roles keep their local rights. Service viewers see only entire dashboards covered by their grants. Writers read their own batch receipts only. Revocation takes effect on the next request.
+
+Public sharing covers all published metrics, filters and future publications. Disable it at installation level or per project. Rotate the public address on revocation. A publication in a shared project needs explicit acknowledgment of the current audience revision. Display the audience in the editor and confirmation. A snapshot pins definitions and layout while observations remain live.
+
+## Measurements and clients
+
+UTC instants use up to six fractional digits. Local reporting dates use half-open ranges. Repeated local hours are combined as a civil hour. Missing observations stay missing. Keep exact decimal arithmetic in storage. Reject precision loss on input. Present the declared precision consistently. Check 2028-02-29 with north 12 and 8, south 5, total 25, then change 8 to 10 for 27 and restore. Test zero, empty and null independently.
+
+Preserve v0.2.0 REST paths, scalar UUIDs, quoted ETags and camelCase bodies. Client MCP retains five read tools. Admin MCP retains four ingestion tools. Incompatible changes require migration notes and consumer checks. Check synthetic users through sign-in, REST and real MCP sessions.
+
+## Release evidence
+
+Use one independently configured pair of projects, race administrator changes, test mixed grants, rollback and import replay, compare all read surfaces, publish from two sessions and check narrow and wide layouts. Run three clean verification cycles. Exercise 3,288,000 observations, ten concurrent readers, eight widgets each, with and without imports. Target p95 of two seconds for 90 days and five seconds for three years by month. Keep data and recovery drills separate from the ordinary build.
+
+Planning objectives for the single-instance profile are a daily off-volume backup, at most 24 hours of data loss and a 60-minute recovery budget. Rehearse recovery with external access isolated. Operators must set their own backup schedule and confirm these objectives for their installation.
