@@ -131,6 +131,12 @@ export async function boards(ctx) {
     draw();
   }
   let busy = false;
+  if (draft) document.addEventListener("click", event => {
+    if (!dirty || !(event.target instanceof Element)) return;
+    const link = event.target.closest("a");
+    if (link && !link.target && !event.ctrlKey && !event.metaKey &&
+        !confirm("Leave and discard unsaved dashboard edits?")) event.preventDefault();
+  }, {signal,capture:true});
   if (draft) window.addEventListener("beforeunload", e=>{
     if (dirty || busy) e.preventDefault();
   },{signal});
@@ -155,6 +161,9 @@ export async function boards(ctx) {
     if (dirty) await save();
     /** @type {Item[]} */
     const before = live?.design.pages || [];
+    const exposed = new Set();
+    for(const p of pages) for(const s of p.sections) for(const w of s.widgets)
+      exposed.add(metric(w).name+" v"+w.metricVersion);
     const added = pages.filter((p) => !before.some((b) => b.id === p.id));
     const removed = before.filter((p) => !pages.some((b) => b.id === p.id));
     const modified = pages.filter((p) =>
@@ -173,7 +182,7 @@ export async function boards(ctx) {
           "\nChanged — " +
           names(modified) +
           "\nRemoved — " +
-          names(removed),
+          names(removed) + "\nMetric versions — " + ([...exposed].join(", ") || "None"),
       )
     ) {
       await api(path + "/publish?audienceRevision=" + project.revision, "POST", undefined, revision);

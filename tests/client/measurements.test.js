@@ -9,15 +9,40 @@ test("decimal input is checked before Number conversion", () => {
     assert.equal(measurement(good), Number(good));
 });
 test("partial weeks start Monday and category labels remain distinct", () => {
-  const view = chartData({ from:"2028-02-29", to:"2028-03-16", interval:"week", unit:"orders",
-    points:[{date:"2028-02-28",value:5},{date:"2028-03-13",value:8}] }, {type:"line"});
-  assert.deepEqual(view.labels,["2028-02-28","2028-03-06","2028-03-13"]);
-  assert.deepEqual(view.series[0].data,[5,null,8]);
-  assert.equal(new Set([null, "", "(Empty)", "(Missing)", " "].map(groupLabel)).size,5);
+  const view = chartData(
+    {
+      from: "2028-02-29",
+      to: "2028-03-16",
+      interval: "week",
+      unit: "orders",
+      points: [
+        { date: "2028-02-28", value: 5 },
+        { date: "2028-03-13", value: 8 },
+      ],
+    },
+    { type: "line" },
+  );
+  assert.deepEqual(view.labels, ["2028-02-28", "2028-03-06", "2028-03-13"]);
+  assert.deepEqual(view.series[0].data, [5, null, 8]);
+  assert.equal(
+    new Set([null, "", "(Empty)", "(Missing)", " "].map(groupLabel)).size,
+    5,
+  );
 });
 test("missing civil hours are gaps and long ranges never silently truncate", () => {
-  const data = { from:"2028-03-26", to:"2028-03-27", interval:"hour", unit:"orders",
-    points:[{date:"2028-03-26 03:00", value:0}] };
-  assert.deepEqual(chartData(data,{type:"line"}).series[0].data.slice(0,4),[null,null,null,0]);
-  assert.throws(() => chartData({...data,to:"2029-03-26"},{type:"line"}), /shorter/);
+  const data = {
+    from: "2028-03-26",
+    to: "2028-03-27",
+    interval: "hour",
+    unit: "orders",
+    points: [{ date: "2028-03-26 03:00", value: 0 }],
+  };
+  assert.deepEqual(
+    chartData(data, { type: "line" }).series[0].data.slice(0, 4),
+    [null, null, null, 0],
+  );
+  assert.throws(
+    () => chartData({ ...data, to: "2029-03-26" }, { type: "line" }),
+    /shorter/,
+  );
 });

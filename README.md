@@ -8,6 +8,12 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ![Sales overview showing 335 orders, daily trends and totals by store](docs/screenshots/sales-overview.png)
 
+## Release and operations
+
+[Release notes and capacity results](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+
+The release targets PostgreSQL 17 and a single web replica. The running version appears on the sign-in page, in the navigation and at `/version`. Run the migration job before serving traffic. New projects are private. The Helm chart disables anonymous viewing installation-wide unless explicitly enabled.
+
 ## Start locally
 
 Use Docker Compose v2.24.4 or newer with Linux containers. From the repository root run
@@ -88,7 +94,7 @@ Open **Online Store → Members** as a project administrator. Select **operator*
 
 ## Anonymous viewing
 
-Every project starts private. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project administrator.
+Every project starts private. The installation must permit sharing. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project administrator.
 
 1. Review the published content. Select **Enable anonymous viewing** and confirm.
 2. Choose **Open viewer** to check the visitor experience, then **Copy link** to share it. The link opens that project's dashboard list. You can also copy the address of a dashboard opened in the public view.

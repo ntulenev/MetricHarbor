@@ -85,7 +85,7 @@ export async function datasets(ctx) {
       const fields = Array.from({ length: count }, (_, i) => column(d, i));
       f.querySelector("output")?.replaceChildren(
         [
-          "Example · 2028-02-29T00:00:00Z",
+          d.grain === "day" ? "Row 1 · 29 Feb 2028, midnight in " + d.zone : "Row 1 · 2028-02-29T00:00:00Z",
           ...fields.map(
             (f) =>
               f.key +
@@ -93,7 +93,7 @@ export async function datasets(ctx) {
               (f.allowed[0] || (f.type === "number" ? "12" : f.type === "boolean" ? "true" : f.type === "date" ? "2028-02-29" : "sample")),
           ),
         ].join(" · ") +
-          ". Append rejects a second row with the same " +
+          ". Row 2 · Repeat the same key with changed values. Append rejects this conflict. Upsert updates row 1. Key · " +
           ["time", ...fields.filter((f) => f.keyPart).map((f) => f.key)].join(
             " + ",
           ) +
@@ -129,7 +129,7 @@ export async function datasets(ctx) {
             <h2>Fields</h2>
             <p>
               Observation time is always part of the row key. Use lowercase
-              codes with letters, digits and underscores.
+              codes with letters, digits and underscores. Enter timestamps in UTC. For daily rows convert the reporting zone’s midnight to UTC.
             </p>
             ${Array.from({ length: count }, (_, i) => columns(i))}
             <button

@@ -2,137 +2,288 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
 
-export async function measure({origin,token,sql,container,restart,projects,api,upload,delivery,
-  rows,date,record,size,usage,docker,ticks,sleep,quantiles,ledger,env}) {
+export async function measure({
+  origin,
+  token,
+  sql,
+  container,
+  restart,
+  projects,
+  api,
+  upload,
+  delivery,
+  rows,
+  date,
+  record,
+  size,
+  usage,
+  docker,
+  ticks,
+  sleep,
+  quantiles,
+  ledger,
+  env,
+}) {
   sql("analyze;");
-  assert.equal(sql(ledger),"3288000|34524000");
-  const expected = [10,150,150,150,150,20,3300];
-  const objects = ["projects","datasets","dashboards","dataset_schemas","metric_versions","memberships","import_batches"];
-  const counts=sql(objects.map(table=>"select count(*) from "+table+";").join("\n")).split(/\s+/).map(Number);
-  assert.deepEqual(counts,expected);
-  assert.equal(sql("select count(*) from dashboards where draft<>published or published is null"),"0");
-  assert.equal(sql("select count(*) from integration_grants where not revoked;select count(*) from projects where anonymous_viewer;"),"0\n0");
-  record("reconciliation",{counts,observations:sql(ledger),audit:sql("select count(*) from audit_entries")});
-  const g=projects[0];
-  const plan=sql(`explain (analyze,buffers,format json)
+  assert.equal(sql(ledger), "3288000|34524000");
+  const expected = [10, 150, 150, 150, 150, 20, 3300];
+  const objects = [
+    "projects",
+    "datasets",
+    "dashboards",
+    "dataset_schemas",
+    "metric_versions",
+    "memberships",
+    "import_batches",
+  ];
+  const counts = sql(
+    objects.map((table) => "select count(*) from " + table + ";").join("\n"),
+  )
+    .split(/\s+/)
+    .map(Number);
+  assert.deepEqual(counts, expected);
+  assert.equal(
+    sql(
+      "select count(*) from dashboards where draft<>published or published is null",
+    ),
+    "0",
+  );
+  assert.equal(
+    sql(
+      "select count(*) from integration_grants where not revoked;select count(*) from projects where anonymous_viewer;",
+    ),
+    "0\n0",
+  );
+  record("reconciliation", {
+    counts,
+    observations: sql(ledger),
+    audit: sql("select count(*) from audit_entries"),
+  });
+  const g = projects[0];
+  const plan = sql(`explain (analyze,buffers,format json)
     select date_trunc('month',observed_at at time zone 'UTC'),sum((payload->'count'->>'Text')::numeric)
     from observations where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
     and observed_at>='2026-01-01' and observed_at<'2029-01-01' group by 1`);
-  record("plan",JSON.parse(plan)[0]);
-  const browser=await chromium.launch();
-  const screen=await browser.newPage({viewport:{width:1440,height:960}});
-  const login=async()=>{
+  record("plan", JSON.parse(plan)[0]);
+  const browser = await chromium.launch();
+  const screen = await browser.newPage({
+    viewport: { width: 1440, height: 960 },
+  });
+  const login = async () => {
     await screen.goto(origin);
-    await screen.getByRole("link",{name:"Sign in"}).click();
-    await screen.getByRole("link",{name:"reader",exact:true}).click();
-    await screen.getByRole("link",{name:"Group 0",exact:true}).waitFor();
+    await screen.getByRole("link", { name: "Sign in" }).click();
+    await screen.getByRole("link", { name: "reader", exact: true }).click();
+    await screen.getByRole("link", { name: "Group 0", exact: true }).waitFor();
   };
-  const path=(p,b)=>origin+"/#"+p.id+"/overview/"+b.id;
-  const read=path=>api(path,null,null,"GET",true);
-  const daily=async (p,n,expected)=>{
-    const range={from:date(n),to:date(n+1)};
-    const value=await read(p.p+"/metrics/events_00/values?"+new URLSearchParams(range));
-    assert.equal(value.points[0]?.value,expected);
-    assert.equal(value.unit,"events");
-    const remote=await invoke(origin,token,"reader","client","query_metric",{
-      projectId:p.id,metricKey:"events_00",...range});
-    assert.deepEqual(remote.points,value.points);
-    assert.equal(remote.version,value.version);
-    assert.equal(remote.unit,value.unit);
+  const path = (p, b) => origin + "/#" + p.id + "/overview/" + b.id;
+  const read = (path) => api(path, null, null, "GET", true);
+  const daily = async (p, n, expected) => {
+    const range = { from: date(n), to: date(n + 1) };
+    const value = await read(
+      p.p + "/metrics/events_00/values?" + new URLSearchParams(range),
+    );
+    assert.equal(value.points[0]?.value, expected);
+    assert.equal(value.unit, "events");
+    const remote = await invoke(
+      origin,
+      token,
+      "reader",
+      "client",
+      "query_metric",
+      {
+        projectId: p.id,
+        metricKey: "events_00",
+        ...range,
+      },
+    );
+    assert.deepEqual(remote.points, value.points);
+    assert.equal(remote.version, value.version);
+    assert.equal(remote.unit, value.unit);
   };
   try {
     await login();
-    await screen.goto(path(g,g.boards[0]));
+    await screen.goto(path(g, g.boards[0]));
     await screen.locator(".kpi").waitFor();
-    const ui=async(n,result)=>{
-      await screen.getByLabel("From",{exact:true}).fill(date(n));
-      await screen.getByLabel("Until (exclusive)").fill(date(n+1));
+    const ui = async (n, result) => {
+      await screen.getByLabel("From", { exact: true }).fill(date(n));
+      await screen.getByLabel("Until (exclusive)").fill(date(n + 1));
       await Promise.all([
-        screen.waitForResponse(r=>r.url().includes(g.boards[0].widgets[0].id+"/data?")&&r.url().includes("from="+date(n))),
-        screen.getByRole("button",{name:"Apply filters"}).click(),
+        screen.waitForResponse(
+          (r) =>
+            r.url().includes(g.boards[0].widgets[0].id + "/data?") &&
+            r.url().includes("from=" + date(n)),
+        ),
+        screen.getByRole("button", { name: "Apply filters" }).click(),
       ]);
-      await screen.locator(".kpi").filter({hasText:String(result)}).waitFor();
+      await screen
+        .locator(".kpi")
+        .filter({ hasText: String(result) })
+        .waitFor();
     };
-    for(const n of [0,1095,789,363,364,365]) { await daily(g,n,210); await ui(n,210); }
-    const original=rows[364*20];
-    assert.equal((await upload(g,0,delivery([{...original,count:3}]))).updated,1);
-    await daily(g,364,212);
-    await ui(364,212);
-    for(const n of [363,365]) { await daily(g,n,210); await ui(n,210); }
-    await daily(projects[1],364,210);
-    await upload(g,0,delivery([original]));
-    await daily(g,364,210);
-    assert.equal((await upload(g,0,delivery([{...original,observedAt:date(-1)+"T08:00:00Z"}]))).inserted,1);
-    await daily(g,-1,1);
-    await Promise.all(projects.map(p=>upload(p,0,delivery(rows.slice(0,100)))));
-    record("corrections",{browser:browser.version(),ledger:sql(ledger),relations:size(),storage:usage()});
-    const attempts=Number(process.env.HARBOR_ROUNDS||10);
-    const repetitions=Number(process.env.HARBOR_REPEATS||3);
-    const samples=[];
-    let bytes=0;
-    async function open(p,i,render){
-      const b=p.boards[i];
-      const begin=ticks();
-      const total=i===0?18900:230160;
-      if(render){
+    for (const n of [0, 1095, 789, 363, 364, 365]) {
+      await daily(g, n, 210);
+      await ui(n, 210);
+    }
+    const original = rows[364 * 20];
+    assert.equal(
+      (await upload(g, 0, delivery([{ ...original, count: 3 }]))).updated,
+      1,
+    );
+    await daily(g, 364, 212);
+    await ui(364, 212);
+    for (const n of [363, 365]) {
+      await daily(g, n, 210);
+      await ui(n, 210);
+    }
+    await daily(projects[1], 364, 210);
+    await upload(g, 0, delivery([original]));
+    await daily(g, 364, 210);
+    assert.equal(
+      (
+        await upload(
+          g,
+          0,
+          delivery([{ ...original, observedAt: date(-1) + "T08:00:00Z" }]),
+        )
+      ).inserted,
+      1,
+    );
+    await daily(g, -1, 1);
+    await Promise.all(
+      projects.map((p) => upload(p, 0, delivery(rows.slice(0, 100)))),
+    );
+    record("corrections", {
+      browser: browser.version(),
+      ledger: sql(ledger),
+      relations: size(),
+      storage: usage(),
+    });
+    const attempts = Number(process.env.HARBOR_ROUNDS || 10);
+    const repetitions = Number(process.env.HARBOR_REPEATS || 3);
+    const samples = [];
+    let bytes = 0;
+    async function open(p, i, render) {
+      const b = p.boards[i];
+      const begin = ticks();
+      const total = i === 0 ? 18900 : 230160;
+      if (render) {
         await screen.goto("about:blank");
-        await screen.goto(path(p,b));
-        await screen.waitForFunction(()=>document.querySelectorAll(".plot svg").length===7 &&
-          !!document.querySelector(".kpi"));
-        assert.ok((await screen.locator(".kpi").innerText()).includes(total.toLocaleString("en-US")));
+        await screen.goto(path(p, b));
+        await screen.waitForFunction(
+          () =>
+            document.querySelectorAll(".plot svg").length === 7 &&
+            !!document.querySelector(".kpi"),
+        );
+        assert.ok(
+          (await screen.locator(".kpi").innerText()).includes(
+            total.toLocaleString("en-US"),
+          ),
+        );
       } else {
-        const board=await read(b.path);
-        assert.equal(board.revision,b.revision);
-        const data=await Promise.all(b.widgets.map(w=>
-          read(b.path+"/widgets/"+w.id+"/data?"+new URLSearchParams({from:b.from,to:b.to,publication:b.revision}))));
-        for(const v of data) assert.equal(v.points.reduce((sum,p)=>sum+p.value,0),total);
-        bytes+=JSON.stringify(data).length;
+        const board = await read(b.path);
+        assert.equal(board.revision, b.revision);
+        const data = await Promise.all(
+          b.widgets.map((w) =>
+            read(
+              b.path +
+                "/widgets/" +
+                w.id +
+                "/data?" +
+                new URLSearchParams({
+                  from: b.from,
+                  to: b.to,
+                  publication: b.revision,
+                }),
+            ),
+          ),
+        );
+        for (const v of data)
+          assert.equal(
+            v.points.reduce((sum, p) => sum + p.value, 0),
+            total,
+          );
+        bytes += JSON.stringify(data).length;
       }
-      return Math.round(ticks()-begin);
+      return Math.round(ticks() - begin);
     }
     const latency = [];
-    for(let i=0;i<20;i++){const t=ticks();await fetch(origin+"/health/live");latency.push(ticks()-t);}
-    record("loopback",quantiles(latency));
-    for(const cold of [true,false]){
-      env.Database__CacheSeries=String(!cold);
+    for (let i = 0; i < 20; i++) {
+      const t = ticks();
+      await fetch(origin + "/health/live");
+      latency.push(ticks() - t);
+    }
+    record("loopback", quantiles(latency));
+    for (const cold of [true, false]) {
+      env.Database__CacheSeries = String(!cold);
       await restart();
       await login();
-      for(const i of [0,1]) for(const concurrent of [false,true]) {
-        const key=[cold?"uncached":"warm",i?"threeYears":"ninetyDays",concurrent?"imports":"idle"].join("-");
-        const page=[],paint=[],writes=[],runs=[];
-        await Promise.all(projects.map((p,n)=>open(p,i,n===0)));
-        bytes=0;
-        let done=false;
-        async function writer(){
-          while(!done){
-            const begin=ticks();
-            const p=projects[writes.length%projects.length];
-            const receipt=await upload(p,1,delivery(rows.slice(-20)));
-            assert.equal(receipt.updated,20);
-            writes.push(ticks()-begin);
-            await sleep(Math.max(0,1000-(ticks()-begin)));
-          }
-        }
-        const importing=concurrent?writer():Promise.resolve();
-        try {
-          for(let rep=0;rep<repetitions;rep++){
-            const start=page.length;
-            for(let attempt=0;attempt<attempts;attempt++){
-              const times=await Promise.all(projects.map((p,n)=>open(p,i,n===attempt%projects.length)));
-              page.push(...times);
-              paint.push(times[attempt%projects.length]);
+      for (const i of [0, 1])
+        for (const concurrent of [false, true]) {
+          const key = [
+            cold ? "uncached" : "warm",
+            i ? "threeYears" : "ninetyDays",
+            concurrent ? "imports" : "idle",
+          ].join("-");
+          const page = [],
+            paint = [],
+            writes = [],
+            runs = [];
+          await Promise.all(projects.map((p, n) => open(p, i, n === 0)));
+          bytes = 0;
+          let done = false;
+          async function writer() {
+            while (!done) {
+              const begin = ticks();
+              const p = projects[writes.length % projects.length];
+              const receipt = await upload(p, 1, delivery(rows.slice(-20)));
+              assert.equal(receipt.updated, 20);
+              writes.push(ticks() - begin);
+              await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
-            runs.push(quantiles(page.slice(start)));
           }
-        }finally{done=true;await importing;}
-        const stats={pages:quantiles(page),paint:quantiles(paint),runs,errors:0,bodyBytes:bytes/(page.length-paint.length),
-          uploads:writes.length?quantiles(writes):null};
-        samples.push({key,...stats});
-        record(key,stats);
-      }
+          const importing = concurrent ? writer() : Promise.resolve();
+          try {
+            for (let rep = 0; rep < repetitions; rep++) {
+              const start = page.length;
+              for (let attempt = 0; attempt < attempts; attempt++) {
+                const times = await Promise.all(
+                  projects.map((p, n) =>
+                    open(p, i, n === attempt % projects.length),
+                  ),
+                );
+                page.push(...times);
+                paint.push(times[attempt % projects.length]);
+              }
+              runs.push(quantiles(page.slice(start)));
+            }
+          } finally {
+            done = true;
+            await importing;
+          }
+          const stats = {
+            pages: quantiles(page),
+            paint: quantiles(paint),
+            runs,
+            errors: 0,
+            bodyBytes: bytes / (page.length - paint.length),
+            uploads: writes.length ? quantiles(writes) : null,
+          };
+          samples.push({ key, ...stats });
+          record(key, stats);
+        }
     }
-    record("final",{ledger:sql(ledger),storage:usage(),relations:size()});
-    assert.equal(sql(ledger),"3288001|34524001");
-    for(const sample of samples) assert.ok(sample.pages.p95<=(sample.key.includes("ninety")?2000:5000),sample.key);
-  } finally { await browser.close(); }
+    record("final", {
+      ledger: sql(ledger),
+      storage: usage(),
+      relations: size(),
+    });
+    assert.equal(sql(ledger), "3288001|34524001");
+    for (const sample of samples)
+      assert.ok(
+        sample.pages.p95 <= (sample.key.includes("ninety") ? 2000 : 5000),
+        sample.key,
+      );
+  } finally {
+    await browser.close();
+  }
 }

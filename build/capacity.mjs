@@ -1,146 +1,334 @@
 // Opt-in destructive tests run only inside isolated()'s disposable database.
 import { randomUUID as uid } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync,writeFileSync,readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import assert from "node:assert/strict";
 import { isolated } from "./isolated.mjs";
 
 const output = "src/Host.Tests/bin/TestRuns/capacity";
-mkdirSync(output,{recursive:true});
+mkdirSync(output, { recursive: true });
 const reuse = process.argv.includes("--reuse");
-const report = reuse ? JSON.parse(readFileSync(output+"/report.json","utf8")) : {};
-const record = (key,result) => {
-  report[key]=result;
-  writeFileSync(output+"/report.json",JSON.stringify(report,null,2));
-  console.log(key, JSON.stringify(result).slice(0,320));
+const report = reuse
+  ? JSON.parse(readFileSync(output + "/report.json", "utf8"))
+  : {};
+const record = (key, result) => {
+  report[key] = result;
+  writeFileSync(output + "/report.json", JSON.stringify(report, null, 2));
+  console.log(key, JSON.stringify(result).slice(0, 320));
 };
-const docker = (...args)=>execFileSync("docker",args,{encoding:"utf8",windowsHide:true}).trim();
+const docker = (...args) =>
+  execFileSync("docker", args, { encoding: "utf8", windowsHide: true }).trim();
 const day = 86400000;
-const start = Date.UTC(2026,0,1);
-const date = i=>new Date(start+i*day).toISOString().slice(0,10);
+const start = Date.UTC(2026, 0, 1);
+const date = (i) => new Date(start + i * day).toISOString().slice(0, 10);
 const countDays = 1096;
-const dimensions = {projects:10,datasets:15,days:countDays,rows:20,widgets:8};
-const quantiles = samples => {
-  const values = [...samples].sort((a,b)=>a-b);
-  const at = p=>Math.round(values[Math.ceil(values.length*p)-1]);
-  return {n:values.length,p50:at(.5),p95:at(.95),p99:at(.99)};
+const dimensions = {
+  projects: 10,
+  datasets: 15,
+  days: countDays,
+  rows: 20,
+  widgets: 8,
 };
-const ticks = ()=>performance.now();
-const sleep = n=>new Promise(resolve=>setTimeout(resolve,n));
+const quantiles = (samples) => {
+  const values = [...samples].sort((a, b) => a - b);
+  const at = (p) => Math.round(values[Math.ceil(values.length * p) - 1]);
+  return { n: values.length, p50: at(0.5), p95: at(0.95), p99: at(0.99) };
+};
+const ticks = () => performance.now();
+const sleep = (n) => new Promise((resolve) => setTimeout(resolve, n));
 const batches = [];
 const projects = [];
-const rows = Array.from({length:countDays*20},(_,i)=>({
-  observedAt:date(Math.floor(i/20))+"T08:00:00Z",lane:"lane"+(i%20),count:i%20+1,
+const rows = Array.from({ length: countDays * 20 }, (_, i) => ({
+  observedAt: date(Math.floor(i / 20)) + "T08:00:00Z",
+  lane: "lane" + (i % 20),
+  count: (i % 20) + 1,
 }));
 const ledger = `select count(*),sum((payload->'count'->>'Text')::numeric) from observations`;
 const sizes = `select json_agg(row_to_json(s)) from (select relname,
   pg_relation_size(relid) as heap,pg_indexes_size(relid) as indexes,
   pg_total_relation_size(relid)-pg_relation_size(relid)-pg_indexes_size(relid) as other
   from pg_stat_user_tables order by relname) s`;
-await isolated(async ({origin,token,sql,container,restart,env})=>{
-  let expires=0,credential;
-  async function api(path,body,rev,method=body?"POST":"GET",viewer=false) {
-    if(ticks()>expires){
-      credential = await Promise.all(["owner","reader"].map(id=>token(id)));
-      expires=ticks()+480000;
-    }
-    const response=await fetch(origin+"/api/v1"+path,{method,headers:{
-      authorization:"Bearer "+credential[viewer?1:0],"content-type":"application/json",
-      ...(rev?{"if-match":'"'+rev+'"'}:{})},body:body?JSON.stringify(body):undefined});
-    const result=await response.json();
-    if(!response.ok) throw Error(path+" "+response.status+" "+JSON.stringify(result));
-    return result;
-  }
-  if(reuse) sql("update users set issuer=current_setting('metricharbor.demo_issuer')");
-  const admin=(await api("/me")).account.id;
-  const reader=(await api("/me",null,null,"GET",true)).account.id;
-  const size=()=>JSON.parse(sql(sizes));
-  const usage=()=>({db:Number(sql("select pg_database_size(current_database())")),
-    wal:Number(sql("select sum(size) from pg_ls_waldir()")),
-    temp:Number(sql("select temp_bytes from pg_stat_database where datname=current_database()")),
-    disk:docker("exec",container,"df","-k","/var/lib/postgresql/data").split("\n").at(-1)});
-  if(reuse) record("measuredTag",(await (await fetch(origin+"/version")).json()).tag);
-  else record("environment",{tag:(await (await fetch(origin+"/version")).json()).tag,
-    dimensions,postgres:sql("show server_version"),cpu:cpus()[0].model,logical:cpus().length,
-    schema:sql("select max(version) from schema_history"),runtime:execFileSync("dotnet",["--version"],{encoding:"utf8"}).trim(),
-    postgresImage:docker("inspect","--format","{{.Image}}",container),initial:usage()});
-  const create=async index=>{
-    const project=await api("/projects",{name:"Group "+index,slug:"group"+index,admin});
-    const p="/projects/"+project.id;
-    await api(p+"/members/"+reader,{role:"viewer"},1,"PUT");
-    const datasets=[],metrics=[],boards=[];
-    for(let i=0;i<15;i++){
-      const key="events_"+String(i).padStart(2,"0");
-      const ds=await api(p+"/datasets",{key,name:"Events "+i,timeZone:"UTC",grain:"instant",fields:[
-        {key:"lane",name:"Lane",type:"text",required:true,keyPart:true},
-        {key:"count",name:"Count",type:"number",required:true,keyPart:false}]});
-      datasets.push(ds.id);
-      metrics.push(await api(p+"/metrics",{key,name:"Events "+i,description:"Synthetic daily counts",
-        owner:"editor",datasetId:ds.id,valueField:"count",aggregation:"sum",unit:"events",precision:0,dimensions:["lane"]}));
-    }
-    for(let i=0;i<15;i++){
-      const name="Overview "+i;
-      const b=await api(p+"/dashboards",{name});
-      const path=p+"/dashboards/"+b.id;
-      const widgets=Array.from({length:8},(_,n)=>({
-        id:uid(),title:"Events "+n,type:n===0?"kpi":n%2?"line":"bar",metricId:metrics[(Math.floor(i/2)+n)%15].id,
-        metricVersion:1,layout:{x:n%2*6,y:Math.floor(n/2)*5,width:6,height:5},
-        interval:n===0?"total":i%2?"month":"day",
-      }));
-      const design={name,from:date(i%2?0:1006),to:date(1096),
-        pages:[{id:uid(),name:"Activity",sections:[{id:uid(),name:"Totals",widgets}]}]};
-      await api(path+"/draft",design,1,"PUT");
-      const state=await api(path+"/publish",{},2);
-      boards.push({path,widgets,id:b.id,revision:state.revision,from:design.from,to:design.to});
-    }
-    return {p,id:project.id,datasets,boards};
-  };
-  const upload=(g,n,batch)=>api(g.p+"/datasets/"+g.datasets[n]+"/imports",batch);
-  const delivery=(rows,batchId=uid())=>({batchId,schemaVersion:1,rows});
-  if (!reuse) {
-  const created=ticks();
-  projects.push(...await Promise.all(Array.from({length:10},(_,i)=>create(i))));
-  record("createMs",Math.round(ticks()-created));
-  for (const g of projects) {
-    const group=[];
-    for(let n=0;n<15;n++)for(let i=0;i<rows.length;i+=1000)
-      group.push({g,n,data:delivery(rows.slice(i,i+1000))});
-    batches.push(group);
-  }
-  const load=async replay=>{
-    const begin=ticks();
-    const times=[];
-    await Promise.all(batches.map(async group=>{
-      for(const {g,n,data} of group) {
-        const before=ticks();
-        const receipt=await upload(g,n,data);
-        assert.equal(receipt.inserted,data.rows.length);
-        times.push(ticks()-before);
-        if(times.length%500===0) console.log("Batches",times.length);
+await isolated(
+  async ({ origin, token, sql, container, restart, env }) => {
+    let expires = 0,
+      credential;
+    async function api(
+      path,
+      body,
+      rev,
+      method = body ? "POST" : "GET",
+      viewer = false,
+    ) {
+      if (ticks() > expires) {
+        credential = await Promise.all(
+          ["owner", "reader"].map((id) => token(id)),
+        );
+        expires = ticks() + 480000;
       }
-    }));
-    const ms=Math.round(ticks()-begin);
-    assert.equal(sql(ledger),"3288000|34524000");
-    assert.equal(sql("select count(*) from import_batches"),"3300");
-    record(replay?"replay":"ingest",{ms,rowsPerSecond:Math.round(3288000000/ms),latency:quantiles(times),storage:usage()});
-  };
-  await load(false);
-  record("relations",size());
-  await load(true);
-  sql("analyze observations;analyze datasets;analyze dashboards;analyze metric_versions;");
-  const capture=ticks();
-  docker("exec",container,"pg_dump","-U","postgres","-Fc","-Z","1","-f","/tmp/harbor.dump","postgres");
-  docker("cp",container+":/tmp/harbor.dump",output+"/harbor.dump");
-  writeFileSync(output+"/projects.json",JSON.stringify(projects));
-  record("backupMs",Math.round(ticks()-capture));
-  } else projects.push(...JSON.parse(readFileSync(output+"/projects.json","utf8")));
-  if (process.argv.includes("--seed")) return;
-  await (await import("./measure.mjs")).measure({origin,token,sql,container,restart,projects,api,upload,delivery,
-    rows,date,record,size,usage,docker,ticks,sleep,quantiles,ledger,output,env});
-}, reuse ? async ({container})=>{
-  const begin = ticks();
-  docker("cp",output+"/harbor.dump",container+":/tmp/harbor.dump");
-  docker("exec",container,"pg_restore","-U","postgres","-d","postgres","--exit-on-error","/tmp/harbor.dump");
-  record("restoreMs",Math.round(ticks()-begin));
-} : undefined);
+      const response = await fetch(origin + "/api/v1" + path, {
+        method,
+        headers: {
+          authorization: "Bearer " + credential[viewer ? 1 : 0],
+          "content-type": "application/json",
+          ...(rev ? { "if-match": '"' + rev + '"' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw Error(
+          path + " " + response.status + " " + JSON.stringify(result),
+        );
+      return result;
+    }
+    if (reuse)
+      sql(
+        "update users set issuer=current_setting('metricharbor.demo_issuer')",
+      );
+    const admin = (await api("/me")).account.id;
+    const reader = (await api("/me", null, null, "GET", true)).account.id;
+    const size = () => JSON.parse(sql(sizes));
+    const usage = () => ({
+      db: Number(sql("select pg_database_size(current_database())")),
+      wal: Number(sql("select sum(size) from pg_ls_waldir()")),
+      temp: Number(
+        sql(
+          "select temp_bytes from pg_stat_database where datname=current_database()",
+        ),
+      ),
+      disk: docker("exec", container, "df", "-k", "/var/lib/postgresql/data")
+        .split("\n")
+        .at(-1),
+    });
+    if (reuse)
+      record(
+        "measuredTag",
+        (await (await fetch(origin + "/version")).json()).tag,
+      );
+    else
+      record("environment", {
+        tag: (await (await fetch(origin + "/version")).json()).tag,
+        dimensions,
+        postgres: sql("show server_version"),
+        cpu: cpus()[0].model,
+        logical: cpus().length,
+        schema: sql("select max(version) from schema_history"),
+        runtime: execFileSync("dotnet", ["--version"], {
+          encoding: "utf8",
+        }).trim(),
+        postgresImage: docker("inspect", "--format", "{{.Image}}", container),
+        initial: usage(),
+      });
+    const create = async (index) => {
+      const project = await api("/projects", {
+        name: "Group " + index,
+        slug: "group" + index,
+        admin,
+      });
+      const p = "/projects/" + project.id;
+      await api(p + "/members/" + reader, { role: "viewer" }, 1, "PUT");
+      const datasets = [],
+        metrics = [],
+        boards = [];
+      for (let i = 0; i < 15; i++) {
+        const key = "events_" + String(i).padStart(2, "0");
+        const ds = await api(p + "/datasets", {
+          key,
+          name: "Events " + i,
+          timeZone: "UTC",
+          grain: "instant",
+          fields: [
+            {
+              key: "lane",
+              name: "Lane",
+              type: "text",
+              required: true,
+              keyPart: true,
+            },
+            {
+              key: "count",
+              name: "Count",
+              type: "number",
+              required: true,
+              keyPart: false,
+            },
+          ],
+        });
+        datasets.push(ds.id);
+        metrics.push(
+          await api(p + "/metrics", {
+            key,
+            name: "Events " + i,
+            description: "Synthetic daily counts",
+            owner: "editor",
+            datasetId: ds.id,
+            valueField: "count",
+            aggregation: "sum",
+            unit: "events",
+            precision: 0,
+            dimensions: ["lane"],
+          }),
+        );
+      }
+      for (let i = 0; i < 15; i++) {
+        const name = "Overview " + i;
+        const b = await api(p + "/dashboards", { name });
+        const path = p + "/dashboards/" + b.id;
+        const widgets = Array.from({ length: 8 }, (_, n) => ({
+          id: uid(),
+          title: "Events " + n,
+          type: n === 0 ? "kpi" : n % 2 ? "line" : "bar",
+          metricId: metrics[(Math.floor(i / 2) + n) % 15].id,
+          metricVersion: 1,
+          layout: {
+            x: (n % 2) * 6,
+            y: Math.floor(n / 2) * 5,
+            width: 6,
+            height: 5,
+          },
+          interval: n === 0 ? "total" : i % 2 ? "month" : "day",
+        }));
+        const design = {
+          name,
+          from: date(i % 2 ? 0 : 1006),
+          to: date(1096),
+          pages: [
+            {
+              id: uid(),
+              name: "Activity",
+              sections: [{ id: uid(), name: "Totals", widgets }],
+            },
+          ],
+        };
+        await api(path + "/draft", design, 1, "PUT");
+        const state = await api(path + "/publish", {}, 2);
+        boards.push({
+          path,
+          widgets,
+          id: b.id,
+          revision: state.revision,
+          from: design.from,
+          to: design.to,
+        });
+      }
+      return { p, id: project.id, datasets, boards };
+    };
+    const upload = (g, n, batch) =>
+      api(g.p + "/datasets/" + g.datasets[n] + "/imports", batch);
+    const delivery = (rows, batchId = uid()) => ({
+      batchId,
+      schemaVersion: 1,
+      rows,
+    });
+    if (!reuse) {
+      const created = ticks();
+      projects.push(
+        ...(await Promise.all(Array.from({ length: 10 }, (_, i) => create(i)))),
+      );
+      record("createMs", Math.round(ticks() - created));
+      for (const g of projects) {
+        const group = [];
+        for (let n = 0; n < 15; n++)
+          for (let i = 0; i < rows.length; i += 1000)
+            group.push({ g, n, data: delivery(rows.slice(i, i + 1000)) });
+        batches.push(group);
+      }
+      const load = async (replay) => {
+        const begin = ticks();
+        const times = [];
+        await Promise.all(
+          batches.map(async (group) => {
+            for (const { g, n, data } of group) {
+              const before = ticks();
+              const receipt = await upload(g, n, data);
+              assert.equal(receipt.inserted, data.rows.length);
+              times.push(ticks() - before);
+              if (times.length % 500 === 0)
+                console.log("Batches", times.length);
+            }
+          }),
+        );
+        const ms = Math.round(ticks() - begin);
+        assert.equal(sql(ledger), "3288000|34524000");
+        assert.equal(sql("select count(*) from import_batches"), "3300");
+        record(replay ? "replay" : "ingest", {
+          ms,
+          rowsPerSecond: Math.round(3288000000 / ms),
+          latency: quantiles(times),
+          storage: usage(),
+        });
+      };
+      await load(false);
+      record("relations", size());
+      await load(true);
+      sql(
+        "analyze observations;analyze datasets;analyze dashboards;analyze metric_versions;",
+      );
+      const capture = ticks();
+      docker(
+        "exec",
+        container,
+        "pg_dump",
+        "-U",
+        "postgres",
+        "-Fc",
+        "-Z",
+        "1",
+        "-f",
+        "/tmp/harbor.dump",
+        "postgres",
+      );
+      docker("cp", container + ":/tmp/harbor.dump", output + "/harbor.dump");
+      writeFileSync(output + "/projects.json", JSON.stringify(projects));
+      record("backupMs", Math.round(ticks() - capture));
+    } else
+      projects.push(
+        ...JSON.parse(readFileSync(output + "/projects.json", "utf8")),
+      );
+    if (process.argv.includes("--seed")) return;
+    await (
+      await import("./measure.mjs")
+    ).measure({
+      origin,
+      token,
+      sql,
+      container,
+      restart,
+      projects,
+      api,
+      upload,
+      delivery,
+      rows,
+      date,
+      record,
+      size,
+      usage,
+      docker,
+      ticks,
+      sleep,
+      quantiles,
+      ledger,
+      output,
+      env,
+    });
+  },
+  reuse
+    ? async ({ container }) => {
+        const begin = ticks();
+        docker("cp", output + "/harbor.dump", container + ":/tmp/harbor.dump");
+        docker(
+          "exec",
+          container,
+          "pg_restore",
+          "-U",
+          "postgres",
+          "-d",
+          "postgres",
+          "--exit-on-error",
+          "/tmp/harbor.dump",
+        );
+        record("restoreMs", Math.round(ticks() - begin));
+      }
+    : undefined,
+);

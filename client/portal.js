@@ -63,6 +63,10 @@ export async function start(doc, request) {
     if (!response.ok)
       throw Object.assign(
         new Error(
+          data.code === "incompatible_grain" ? "A prepared metric needs one non-null value per group. Narrow the period or add a dimension." :
+          data.code === "immutable_key" ? "Observation time and row keys cannot change. Create a separate row instead." :
+          data.code === "schema_conflict" ? "The dataset changed. Save a copy of your input and reload its schema." :
+          data.code === "invalid_field_type" ? "Check the field type and the numeric precision limits." :
           data.code?.replaceAll("_", " ") || data.title || "Request failed",
         ),
         { status: response.status, detail: data.errors?.[0] },
@@ -138,7 +142,7 @@ export async function start(doc, request) {
             ? "Someone else saved a change. Reload to review it."
             : e.message}
           ${e.detail?.row
-            ? " · Row " + e.detail.row + " · " + e.detail.field
+            ? " · Row " + e.detail.row + (e.detail.field ? " · " + e.detail.field : "")
             : ""} <button @click=${refresh}>Reload</button>
         </div>`,
         alert,
