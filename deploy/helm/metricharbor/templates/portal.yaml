@@ -1,0 +1,126 @@
+{{- if not .Values.keys.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-keys
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.keys.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.keys.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1654
+      containers:
+        - name: portal
+          image: {{ include "harbor.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: https, containerPort: 8443 }
+          securityContext:
+            {{- include "harbor.security" . | nindent 12 }}
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Production }
+            - { name: ASPNETCORE_URLS, value: "https://+:8443" }
+            - { name: ASPNETCORE_Kestrel__Certificates__Default__Path, value: /tls/tls.crt }
+            - { name: ASPNETCORE_Kestrel__Certificates__Default__KeyPath, value: /tls/tls.key }
+            - { name: Identity__Issuer, value: {{ .Values.identity.issuer | quote }} }
+            - { name: Identity__Origin, value: {{ .Values.identity.origin | quote }} }
+            - { name: Identity__ClientId, value: {{ .Values.identity.clientId | quote }} }
+            - { name: Identity__AllowPublicViewing, value: {{ .Values.identity.allowPublicViewing | quote }} }
+            - name: Identity__Owner
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.runtimeSecret }}, key: owner }
+            - name: Identity__Secret
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.runtimeSecret }}, key: clientSecret }
+            - name: Database__Connection
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.runtimeSecret }}, key: connection }
+            {{- if .Values.caSecret }}
+            - { name: SSL_CERT_FILE, value: /ca/ca.crt }
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /health/live, port: https, scheme: HTTPS }
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: { path: /health/live, port: https, scheme: HTTPS }
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: /health/ready, port: https, scheme: HTTPS }
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: keys, mountPath: /home/app/.aspnet/DataProtection-Keys }
+            - { name: tmp, mountPath: /tmp }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            {{- if .Values.caSecret }}
+            - { name: ca, mountPath: /ca, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: keys
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-keys" .Release.Name) .Values.keys.existingClaim }}
+        - { name: tmp, emptyDir: {} }
+        - name: tls
+          secret: { secretName: {{ .Values.tlsSecret }} }
+        {{- if .Values.caSecret }}
+        - name: ca
+          secret: { secretName: {{ .Values.caSecret }} }
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector: { app.kubernetes.io/instance: {{ .Release.Name }} }
+  ports:
+    - { name: https, port: 443, targetPort: https }
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  annotations:
+    {{- toYaml .Values.ingress.annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ (urlParse .Values.identity.origin).hostname | quote }}]
+      secretName: {{ .Values.tlsSecret }}
+  rules:
+    - host: {{ (urlParse .Values.identity.origin).hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port: { name: https }
+{{- end }}

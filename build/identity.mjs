@@ -1,5 +1,10 @@
 // Isolated development issuer. Never include this process in production.
-import { createServer } from "node:http";
+import { createServer as http } from "node:http";
+import { createServer as https } from "node:https";
+import { readFileSync } from "node:fs";
+const createServer = callback => process.env.FIXTURE_TLS
+  ? https({cert:readFileSync("/tls/tls.crt"),key:readFileSync("/tls/tls.key")},callback)
+  : http(callback);
 import { randomUUID, createHash } from "node:crypto";
 import { SignJWT, generateKeyPair, exportJWK } from "jose";
 const { privateKey, publicKey } = await generateKeyPair("RS256");
