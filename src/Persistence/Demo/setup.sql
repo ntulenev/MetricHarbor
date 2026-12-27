@@ -155,7 +155,7 @@ begin
             'Id', jsonb_build_object('Value', gen_random_uuid()), 'Title', title, 'Type', kind,
             'MetricId', jsonb_build_object('Value', mid), 'MetricVersion', 1,
             'Layout', jsonb_build_object('X', x, 'Y', y, 'Width', w, 'Height', h),
-            'Interval', bucket, 'Color', case when pos = 5 then '#5b79ce' else '#11988b' end,
+            'Interval', bucket,
             'GroupBy', case when dimension is not null then jsonb_build_object('Value', dimension) end,
             'FilterField', case when linked then fields->0->'Id' end
         ) order by pos) into widgets

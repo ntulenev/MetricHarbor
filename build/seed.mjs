@@ -146,7 +146,6 @@ export async function seed(origin, issuer) {
       interval = "total",
       groupBy = null,
       linked = true,
-      color = "#11988b",
     ) => ({
       id: uid(),
       title,
@@ -157,7 +156,6 @@ export async function seed(origin, issuer) {
       groupBy,
       layout: { x, y, width, height },
       filterField: linked ? ds.fields[0].id : null,
-      color,
     });
     const tab = (name, heading, widgets) => ({
       id: uid(),
@@ -191,7 +189,6 @@ export async function seed(origin, issuer) {
         "total",
         group,
         false,
-        "#5b79ce",
       ),
     ]);
     const details = tab(

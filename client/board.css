@@ -4,7 +4,7 @@
   align-items: center;
   overflow: auto;
   border-bottom: 1px solid var(--line);
-  margin: 18px 0;
+  margin: 14px 0 8px;
 }
 .tabs button {
   border: 0;
@@ -16,7 +16,7 @@
 }
 .tabs .active {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--active);
 }
 .designer {
   display: grid;
@@ -75,11 +75,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  container-type: inline-size;
 }
 .grid-stack-item-content.selected {
   border: 2px solid var(--accent);
 }
 .widget-title {
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 650;
   display: flex;
@@ -89,12 +91,22 @@
 }
 .designer .widget-title {
   cursor: grab;
+  font-size: 14px;
+}
+.widget-title button {
+  white-space: nowrap;
+  flex: none;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.designer .widget-body .kpi {
+  font-size: clamp(24px, 2.3vw, 36px);
 }
 .widget-body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
 }
@@ -104,7 +116,7 @@
 }
 .widget-body small {
   margin-top: auto;
-  font-size: 11px;
+  font-size: 12px;
 }
 .widget-body details {
   margin: 0;
@@ -116,6 +128,7 @@
   flex: 1;
 }
 .kpi {
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -133,6 +146,21 @@
   font-weight: 550;
   margin-right: auto;
 }
+.board-actions {
+  gap: 8px;
+}
+@media (max-width: 570px) {
+  .board-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    align-items: stretch;
+  }
+  .board-actions button {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+}
 .board-link {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
@@ -145,7 +173,7 @@
   height: 38px;
   width: 100%;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1439px) {
   .designer {
     grid-template-columns: minmax(0, 1fr) 215px;
   }
@@ -170,19 +198,110 @@
   .canvas {
     width: 100%;
   }
-  .grid-stack.mobile {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+}
+.grid-stack.mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mobile .grid-stack-item-content {
+  min-height: 154px;
+}
+.mobile .widget-body {
+  flex-basis: auto;
+}
+.mobile .plot {
+  min-height: 220px;
+  height: 240px;
+  flex: auto;
+}
+.canvas > .row {
+  align-items: center;
+  margin: 18px 6px 10px;
+}
+.canvas > .row h2 {
+  margin: 0;
+}
+.widget-body td, .widget-body th {
+  padding: 11px 12px;
+}
+.widget-body td:last-child, .widget-body th:last-child {
+  text-align: right;
+}
+@container (max-width: 265px) {
+  .widget-body .kpi, .designer .widget-body .kpi {
+    font-size: clamp(20px, 12cqw, 29px);
+    line-height: 1.15;
   }
-  .mobile > div {
-    min-height: 180px;
+  .widget-body td, .widget-body th {
+    padding: 9px 5px;
   }
-  .mobile .grid-stack-item-content {
-    min-height: 180px;
+  .widget-title {
+    line-height: 1.2;
   }
-  .mobile .plot {
-    height: 240px;
-    flex: auto;
+  .widget-body small {
+    font-size: 11px;
   }
+}
+@media (max-width: 1439px) {
+  .tree b {
+    flex: 1 0 100%;
+  }
+  .designer .grid-stack-item-content {
+    padding: 12px;
+  }
+}
+@media (min-width: 761px) {
+  .inspector {
+    position: sticky;
+    top: 14px;
+    max-height: calc(100svh - 28px);
+    overflow: auto;
+  }
+}
+@media (max-width: 760px) {
+  .tree button, .inspector button, .widget-title button {
+    min-height: 40px;
+  }
+}
+
+.chart-key:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  max-height: 76px;
+  overflow-y: auto;
+  flex: none;
+  padding: 2px;
+}
+.chart-key button {
+  min-width: 0;
+  padding: 4px 6px;
+  min-height: 32px;
+  font-size: 13px;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.chart-key button:focus-visible {
+  outline-offset: -2px;
+}
+.chart-key [aria-pressed=false] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.line-key, .bar-key {
+  flex: none;
+  width: 24px;
+  border-top: 3px solid;
+}
+.bar-key {
+  width: 12px;
+  border-top-width: 12px;
+  border-radius: 50%;
+}
+.chart-key button:nth-child(3n+2) .line-key {
+  border-top-style: dashed;
+}
+.chart-key button:nth-child(3n) .line-key {
+  border-top-style: dotted;
 }

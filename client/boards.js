@@ -11,7 +11,7 @@ import {
   render,
   date,
 } from "./ui.js";
-import { fill } from "./charts.js";
+import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
 const uid = () => crypto.randomUUID();
 /** @param {number} offset */
@@ -90,10 +90,18 @@ export async function boards(ctx) {
     revision = board.revision,
     view = new AbortController();
   /** @type {Item} */
-  let period = { from: design.from || day(-29), to: design.to || day(1) };
+  let period = defaultPeriod();
+  function defaultPeriod() {
+    return { from: design.from || day(-29), to: design.to || day(1) };
+  }
+  const compactDesigner = matchMedia("(max-width:1200px)");
   const media = matchMedia("(max-width:760px)");
   signal.addEventListener("abort", () => view.abort());
   media.addEventListener("change", () => draw(), { signal });
+  if (draft) compactDesigner.addEventListener("change", () => draw(), { signal });
+  function focusInspector() {
+    if (media.matches) document.querySelector(".inspector")?.scrollIntoView();
+  }
   /** @param {Item} w */
   const metric = (w) =>
     metrics.find(
@@ -110,8 +118,8 @@ export async function boards(ctx) {
   /** @param {Item} p */
   function switchPage(p) {
     if (!draft) {
-      go("overview/" + id + "/" + p.id);
-      return;
+      if (tab === p) return;
+      history.pushState(null, "", "#" + project.id + "/overview/" + id + "/" + p.id);
     }
     tab = p;
     section = p.sections[0];
@@ -191,10 +199,12 @@ export async function boards(ctx) {
     target.widgets.push(selected);
     mode = "Data";
     changed();
+    focusInspector();
   }
   /** @param {Item} w */
   function inspector(w) {
     const m = metric(w);
+    const shownColor = widgetColor(w);
     /** @type {Item[]} */
     const dims = m.schema.fields.filter((/** @type {Item} */ f) =>
       m.dimensions.includes(f.key),
@@ -296,7 +306,8 @@ export async function boards(ctx) {
               })
             )
               throw Error("Choose a free position inside the 12-column grid.");
-            Object.assign(w, { title: d.title, layout, color: d.color });
+            if (d.color !== shownColor) w.color = d.color;
+            Object.assign(w, { title: d.title, layout });
           } else {
             if (!!d.from !== !!d.to || (d.from && d.to <= d.from))
               throw Error("Choose both dates for a fixed period.");
@@ -339,7 +350,7 @@ export async function boards(ctx) {
             ? html` ${field("Widget title", "title", w.title)}${field(
                   "Color",
                   "color",
-                  w.color || "#11988b",
+                  shownColor,
                   "color",
                 )}
                 <div class="row">
@@ -406,6 +417,10 @@ export async function boards(ctx) {
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
+    const stacked = media.matches || (editing && compactDesigner.matches);
+    const defaults = defaultPeriod();
+    const filtered = period.from !== defaults.from || period.to !== defaults.to ||
+      Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
     /** @type {Item[]} */
     const sections = tab?.sections || [];
     const bindings = new Map();
@@ -429,7 +444,7 @@ export async function boards(ctx) {
                 : "Published · " + date(board.publishedAt)}</small
             >
             ${editing
-              ? html`<button @click=${download}>Save local copy</button
+              ? html`<div class="row board-actions"><button @click=${download}>Save local copy</button
                   ><button @click=${() => run(save)}>Save draft</button>
                   <button
                     @click=${() => {
@@ -440,7 +455,7 @@ export async function boards(ctx) {
                     Preview as viewer</button
                   ><button class="primary" @click=${() => run(publish)}>
                     Publish
-                  </button>`
+                  </button></div>`
               : draft
                 ? html`<button
                     @click=${() => {
@@ -479,7 +494,12 @@ export async function boards(ctx) {
               false,
             ),
           )}
-          <button>Apply filters</button>${editing
+          <button class="primary">Apply filters</button>
+          ${filtered ? html`<button type="button" @click=${() => {
+            period = defaultPeriod();
+            draw();
+          }}>Reset filters</button>` : ""}
+          ${editing
             ? html`<button
                 type="button"
                 @click=${() => {
@@ -498,6 +518,7 @@ export async function boards(ctx) {
               ${pages.map(
                 (p) =>
                   html`<button
+                    aria-pressed=${p === tab}
                     class=${p === tab ? "active" : ""}
                     @click=${() => switchPage(p)}
                   >
@@ -511,6 +532,7 @@ export async function boards(ctx) {
                 <b>Pages</b>${pages.map(
                   (p) =>
                     html`<button
+                      aria-pressed=${p === tab}
                       class=${p === tab ? "active" : ""}
                       @click=${() => switchPage(p)}
                     >
@@ -604,14 +626,14 @@ export async function boards(ctx) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;
       node.replaceChildren();
-      node.className = "grid-stack" + (media.matches ? " mobile" : "");
+      node.className = "grid-stack" + (stacked ? " mobile" : "");
       node.removeAttribute("style");
       const widgets = [...s.widgets].sort(
         (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
       );
       for (const w of widgets) {
         const item = document.createElement("div");
-        item.className = media.matches ? "" : "grid-stack-item";
+        item.className = stacked ? "" : "grid-stack-item";
         for (const [k, v] of Object.entries({
           x: w.layout.x,
           y: w.layout.y,
@@ -635,6 +657,7 @@ export async function boards(ctx) {
                       section = s;
                       mode = "Data";
                       draw();
+                      focusInspector();
                     }}
                   >
                     Edit
@@ -653,7 +676,7 @@ export async function boards(ctx) {
           fill(body, w, metric(w), ctx, period, draft, view.signal),
         );
       }
-      if (!media.matches) {
+      if (!stacked) {
         const grid = GridStack.init(
           {
             column: 12,
