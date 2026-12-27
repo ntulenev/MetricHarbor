@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <DocumentationFile />
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <VSTestResultsDirectory>$(MSBuildProjectDirectory)/bin/TestRuns</VSTestResultsDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Analyzers'">
+    <CompilerVisibleProperty Include="IsTestProject" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Analyzers/Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
