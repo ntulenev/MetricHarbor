@@ -70,11 +70,17 @@ export async function measure({
   const screen = await browser.newPage({
     viewport: { width: 1440, height: 960 },
   });
-  const login = async () => {
-    await screen.goto(origin);
-    await screen.getByRole("link", { name: "Sign in" }).click();
-    await screen.getByRole("link", { name: "reader", exact: true }).click();
-    await screen.getByRole("link", { name: "Group 0", exact: true }).waitFor();
+  const fullBrowser = process.env.HARBOR_BROWSER_WAVE === "1";
+  const screens = [screen];
+  if (fullBrowser)
+    for (let n = 1; n < projects.length; n++)
+      screens.push(await browser.newPage({viewport:{width:1440,height:960}}));
+  record("clients", { browsers:screens.length, api:projects.length-screens.length });
+  const login = async (target=screen) => {
+    await target.goto(origin);
+    await target.getByRole("link", { name: "Sign in" }).click();
+    await target.getByRole("link", { name: "reader", exact: true }).click();
+    await target.getByRole("link", { name: "Group 0", exact: true }).waitFor();
   };
   const path = (p, b) => origin + "/#" + p.id + "/overview/" + b.id;
   const read = (path) => api(path, null, null, "GET", true);
@@ -163,7 +169,8 @@ export async function measure({
     const repetitions = Number(process.env.HARBOR_REPEATS || 3);
     const samples = [];
     let bytes = 0;
-    async function open(p, i, render) {
+    async function open(p, i, render, index) {
+      const screen = screens[fullBrowser ? index : 0];
       const b = p.boards[i];
       const begin = ticks();
       const total = i === 0 ? 18900 : 230160;
@@ -217,7 +224,9 @@ export async function measure({
     for (const cold of [true, false]) {
       env.Database__CacheSeries = String(!cold);
       const pid = await restart();
-      await login();
+      await Promise.all(screens.map(login));
+      const first = await open(projects[0],0,true,0);
+      record(cold ? "firstPageNoCacheMs" : "firstPageAfterRestartMs",first);
       const counters = process.env.HARBOR_COUNTERS;
       const capture = counters
         ? promisify(execFile)(
@@ -251,7 +260,7 @@ export async function measure({
             paint = [],
             writes = [],
             runs = [];
-          await Promise.all(projects.map((p, n) => open(p, i, n === 0)));
+          await Promise.all(projects.map((p,n)=>open(p,i,fullBrowser || n===0,n)));
           bytes = 0;
           let done = false;
           async function writer() {
@@ -269,13 +278,17 @@ export async function measure({
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
               for (let attempt = 0; attempt < attempts; attempt++) {
-                const times = await Promise.all(
-                  projects.map((p, n) =>
-                    open(p, i, n === attempt % projects.length),
-                  ),
-                );
+                const results = await Promise.allSettled(projects.map((p,n)=>
+                  open(p,i,fullBrowser || n===attempt%projects.length,n)));
+                const failed = results.filter(r=>r.status==="rejected");
+                if(failed.length){
+                  record(key,{errors:failed.length,completed:page.length,rep,attempt});
+                  throw failed[0].reason;
+                }
+                const times = results.map(r=>r.value);
                 page.push(...times);
-                paint.push(times[attempt % projects.length]);
+                if (fullBrowser) paint.push(...times);
+                else paint.push(times[attempt%projects.length]);
               }
               runs.push(quantiles(page.slice(start)));
             }
@@ -288,7 +301,7 @@ export async function measure({
             paint: quantiles(paint),
             runs,
             errors: 0,
-            bodyBytes: bytes / (page.length - paint.length),
+            bodyBytes: fullBrowser ? null : bytes / (page.length - paint.length),
             uploads: writes.length ? quantiles(writes) : null,
           };
           samples.push({ key, ...stats });

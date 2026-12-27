@@ -52,4 +52,36 @@ public static class Operations
         get;
     } = Instruments.CreateHistogram<double>("harbor.import",
         "ms");
+
+    /// <summary>
+    /// Counts tool outcomes independently of the transport status.
+    /// </summary>
+    public static Counter<long> ToolCalls { get; } = Instruments.CreateCounter<long>("harbor.tools");
+
+    /// <summary>
+    /// Tracks the number of SQL statements for one request by route template.
+    /// </summary>
+    public static Histogram<int> Commands { get; } = Instruments.CreateHistogram<int>("harbor.commands");
+
+    /// <summary>
+    /// Counts a database command against the current request, including commands that later fail.
+    /// </summary>
+    public static void CountCommand()
+    {
+        var activity = System.Diagnostics.Activity.Current;
+        activity?.SetCustomProperty(COMMAND_COUNT, CommandCount() + 1);
+    }
+
+    /// <summary>
+    /// Returns the number of statements started in the current request activity.
+    /// </summary>
+    /// <returns>
+    /// Zero if the activity did not require a query.
+    /// </returns>
+    public static int CommandCount()
+    {
+        return System.Diagnostics.Activity.Current?.GetCustomProperty(COMMAND_COUNT) as int? ?? 0;
+    }
+
+    private const string COMMAND_COUNT = "harbor.sql.count";
 }

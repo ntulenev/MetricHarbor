@@ -75,6 +75,7 @@ public sealed class Session : ISql, IWork
 
     private NpgsqlCommand Command(string sql, object?[] values)
     {
+        Operations.CountCommand();
         var cmd = new NpgsqlCommand(sql, _connection ??
             throw new InvalidOperationException("No transaction."));
         foreach (var value in values)

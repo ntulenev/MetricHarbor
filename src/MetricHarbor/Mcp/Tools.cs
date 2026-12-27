@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
 using MetricHarbor.Transport;
@@ -221,6 +222,7 @@ internal static class Tools
 
     private static CallToolResult Response(object result, bool error)
     {
+        Operations.ToolCalls.Add(1, new KeyValuePair<string, object?>("outcome", error ? "error" : "ok"));
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         Wire.Configure(options);
         var node = JsonSerializer.SerializeToElement(result, options);
