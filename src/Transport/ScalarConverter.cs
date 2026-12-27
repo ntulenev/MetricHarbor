@@ -30,6 +30,7 @@ internal sealed class ScalarConverter<T> : JsonConverter<T> where T : class
         catch (FormatException) { throw new JsonException(); }
     }
     /// <inheritdoc/>
-    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
     private readonly Func<string, T> _parse;
 }

@@ -20,4 +20,5 @@ namespace MetricHarbor.Models;
 /// <param name="To">
 /// Exclusive calendar end.
 /// </param>
-public sealed record Design(string Name, ImmutableArray<DashboardPage> Pages, PageId? Start = null, DateOnly? From = null, DateOnly? To = null);
+public sealed record Design(string Name, ImmutableArray<DashboardPage> Pages, PageId? Start = null,
+    DateOnly? From = null, DateOnly? To = null);

@@ -40,19 +40,25 @@ public sealed class Dataset
     /// <param name="archived">
     /// Archive flag.
     /// </param>
-    public Dataset(ProjectId projectId, DatasetId id, DatasetKey key, string name, string timeZone, string grain, ImmutableArray<Field> fields, int version, long revision, bool archived)
+    public Dataset(ProjectId projectId, DatasetId id, DatasetKey key, string name, string timeZone,
+        string grain, ImmutableArray<Field> fields, int version, long revision, bool archived)
     {
-        if (projectId == null || id == null || key == null || version < 1 || revision < version || grain is not ("day" or "instant") ||
-           !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _) || timeZone != "UTC" && !timeZone.Contains('/'))
+        if (projectId == null || id == null || key == null || version < 1 || revision < version ||
+            grain is not ("day" or "instant") ||
+           !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _) || timeZone != "UTC" &&
+               !timeZone.Contains('/'))
             throw new Rejection("invalid_schema");
-        if (fields.IsDefaultOrEmpty || fields.Length > 64 || fields.Select(f => f.Key).Distinct().Count() != fields.Length ||
+        if (fields.IsDefaultOrEmpty || fields.Length > 64 || fields.Select(f =>
+            f.Key).Distinct().Count() != fields.Length ||
             fields.Select(f => f.Id).Distinct().Count() != fields.Length)
             throw new Rejection("invalid_fields");
         foreach (var f in fields)
         {
             Label.Require(f.Name);
-            if (f.Id == null || f.Key == null || f.KeyPart && !f.Required || f.Type is not ("text" or "number" or "boolean" or "date") ||
-               f.Prepared && f.Type != "number" || f.Allowed.IsDefault || f.Allowed.Any(string.IsNullOrWhiteSpace))
+            if (f.Id == null || f.Key == null || f.KeyPart && !f.Required || f.Type is not ("text" or
+                "number" or "boolean" or "date") ||
+               f.Prepared && f.Type != "number" || f.Allowed.IsDefault ||
+                   f.Allowed.Any(string.IsNullOrWhiteSpace))
                 throw new Rejection("invalid_field");
         }
         ProjectId = projectId;
@@ -160,8 +166,10 @@ public sealed class Dataset
     /// <returns>
     /// New dataset.
     /// </returns>
-    public static Dataset Define(ProjectId project, DatasetKey key, string name, string zone, string grain, ImmutableArray<Field> fields) =>
-        new(project, new(Guid.NewGuid()), key, name, zone, grain, [.. fields.Select(f => f.Normalize())], 1, 1, false);
+    public static Dataset Define(ProjectId project, DatasetKey key, string name, string zone, string grain,
+        ImmutableArray<Field> fields) =>
+        new(project, new(Guid.NewGuid()), key, name, zone, grain, [.. fields.Select(f => f.Normalize())], 1,
+            1, false);
     /// <summary>
     /// Extends an existing schema with one optional field.
     /// </summary>
@@ -179,7 +187,8 @@ public sealed class Dataset
         Models.Revision.Check(expected, Revision);
         if (Archived || field.Required || field.KeyPart)
             throw new Rejection("schema_conflict");
-        return new(ProjectId, Id, Key, Name, TimeZone, Grain, Fields.Add(field.Normalize()), Version + 1, Revision + 1, false);
+        return new(ProjectId, Id, Key, Name, TimeZone, Grain, Fields.Add(field.Normalize()), Version + 1,
+            Revision + 1, false);
     }
     /// <summary>
     /// Changes the label or retires this dataset.
@@ -200,5 +209,17 @@ public sealed class Dataset
     {
         Models.Revision.Check(expected, Revision);
         return new(ProjectId, Id, Key, name, TimeZone, Grain, Fields, Version, Revision + 1, archived);
+    }
+
+    /// <summary>
+    /// Protects the source of every retained metric version, including publication history.
+    /// </summary>
+    /// <param name="hasVersions">
+    /// Whether any historical or current definition uses this dataset.
+    /// </param>
+    public void CheckRetirement(bool hasVersions)
+    {
+        if (Archived && hasVersions)
+            throw new Rejection("dependency");
     }
 }

@@ -75,7 +75,8 @@ public interface IDataStore
     /// <returns>
     /// Matching rows.
     /// </returns>
-    Task<Observation[]> RowsAsync(ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit);
+    Task<Observation[]> RowsAsync(ProjectId project, DatasetId dataset, RowId? id, string search,
+        bool descending, int cursor, int limit);
 
     /// <summary>
     /// Upserts validated rows as one SQL statement.
@@ -98,7 +99,8 @@ public interface IDataStore
     /// <returns>
     /// Number inserted.
     /// </returns>
-    Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly = false);
+    Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly =
+        false);
 
     /// <summary>
     /// Checks row revision for edits and deletions.

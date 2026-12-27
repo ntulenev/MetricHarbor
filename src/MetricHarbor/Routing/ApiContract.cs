@@ -30,12 +30,13 @@ internal static class ApiContract
         parts.Schemas["ApiProblem"] = Problem();
         parts.Schemas["PublishedMetric"] = PublishedMetric();
         parts.Responses ??= new Dictionary<string, IOpenApiResponse>();
-        foreach (var status in ERRORS)
+        foreach (var status in _errors)
         {
             parts.Responses["Error" + status] = new OpenApiResponse
             {
                 Description = Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status),
-                Content = Content(new OpenApiSchemaReference("ApiProblem", document), "application/problem+json")
+                Content = Content(new OpenApiSchemaReference("ApiProblem", document),
+                    "application/problem+json")
             };
         }
         foreach (var (path, item) in document.Paths)
@@ -54,7 +55,8 @@ internal static class ApiContract
         }
     }
 
-    private static void DescribeOperation(OpenApiDocument doc, string path, HttpMethod method, OpenApiOperation op)
+    private static void DescribeOperation(OpenApiDocument doc, string path, HttpMethod method,
+        OpenApiOperation op)
     {
         var segments = path.Split('/');
         var resource = segments.Length > 2 ? segments[2] : segments[0];
@@ -63,11 +65,14 @@ internal static class ApiContract
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "integrations" or "rows" or "imports";
         var calculation = leaf is "values" or "data" or "preview";
-        var revision = method == HttpMethod.Put || method == HttpMethod.Patch || method == HttpMethod.Delete ||
-            method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or "schema-versions"
+        var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
+            method == HttpMethod.Delete ||
+            method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
+                "schema-versions"
             or "{replacement}" || resource == "dashboards" && leaf == "preview");
         if (revision)
-            Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null, ParameterLocation.Header);
+            Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
+                ParameterLocation.Header);
         if (list)
         {
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
@@ -110,7 +115,7 @@ internal static class ApiContract
             if (created)
                 Header(response, "Location", "Address of the created resource.");
         }
-        foreach (var status in ERRORS)
+        foreach (var status in _errors)
             responses[status.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
                 new OpenApiResponseReference("Error" + status, doc);
     }
@@ -126,7 +131,8 @@ internal static class ApiContract
             {
                 AnyOf = [new OpenApiSchemaReference("MetricDefinition", doc),
                     new OpenApiSchemaReference("PublishedMetric", doc)],
-                Description = "Editors receive the full definition. Viewers receive published dimensions only."
+                Description =
+                    "Editors receive the full definition. Viewers receive published dimensions only."
             };
             return list ? ArrayOf(metric) : metric;
         }
@@ -189,9 +195,19 @@ internal static class ApiContract
 
     private static OpenApiSchema Integer() => new() { Type = JsonSchemaType.Integer };
 
-    private static OpenApiSchema Text(string? format = null) => new() { Type = JsonSchemaType.String, Format = format };
+    private static OpenApiSchema Text(string? format = null) => new()
+    {
+        Type = JsonSchemaType.String,
+        Format =
+        format
+    };
 
-    private static OpenApiSchema ArrayOf(IOpenApiSchema item) => new() { Type = JsonSchemaType.Array, Items = item };
+    private static OpenApiSchema ArrayOf(IOpenApiSchema item) => new()
+    {
+        Type = JsonSchemaType.Array,
+        Items =
+        item
+    };
 
     private static OpenApiSchema ObjectOf(params (string Name, OpenApiSchema Schema)[] fields) => new()
     {
@@ -199,7 +215,8 @@ internal static class ApiContract
         Properties = fields.ToDictionary(x => x.Name, x => (IOpenApiSchema)x.Schema)
     };
 
-    private static Dictionary<string, OpenApiMediaType> Content(IOpenApiSchema schema, string type = "application/json")
+    private static Dictionary<string, OpenApiMediaType> Content(IOpenApiSchema schema, string type =
+        "application/json")
         => new()
         {
             [type] = new OpenApiMediaType { Schema = schema }
@@ -225,5 +242,5 @@ internal static class ApiContract
         });
     }
 
-    private static readonly int[] ERRORS = [400, 401, 403, 404, 409, 412, 413, 422, 428, 500];
+    private static readonly int[] _errors = [400, 401, 403, 404, 409, 412, 413, 422, 428, 500];
 }

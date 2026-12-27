@@ -32,8 +32,8 @@ public sealed record BatchInput(Guid BatchId, int SchemaVersion, JsonElement[] R
     {
         if (Rows == null)
             throw new Rejection("invalid_request");
-        const int maximumRows = 1000;
-        if (Rows.Length > maximumRows)
+        const int MAXIMUM_ROWS = 1000;
+        if (Rows.Length > MAXIMUM_ROWS)
             throw new Rejection("too_large");
         return new(new(BatchId), SchemaVersion, Mode, [.. Rows.Select(ParseRow)]);
     }
@@ -51,7 +51,8 @@ public sealed record BatchInput(Guid BatchId, int SchemaVersion, JsonElement[] R
             result.Add(pair.Name, v.ValueKind switch
             {
                 JsonValueKind.String => new("text", v.GetString()!),
-                JsonValueKind.Number when FieldValue.TryNumber(v.GetRawText(), out var number) => FieldValue.Number(number),
+                JsonValueKind.Number when FieldValue.TryNumber(v.GetRawText(), out var number) =>
+                    FieldValue.Number(number),
                 JsonValueKind.True or JsonValueKind.False => new("boolean", v.GetRawText()),
                 JsonValueKind.Null => new("null", ""),
                 _ => new("invalid", v.GetRawText())

@@ -123,7 +123,8 @@ public interface IRegistry
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task AuditAsync(ProjectId project, string actor, string action, string resource, string result, string channel);
+    Task AuditAsync(ProjectId project, string actor, string action, string resource, string result,
+        string channel);
 
     /// <summary>
     /// Returns the project log in reverse time order.

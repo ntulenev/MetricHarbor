@@ -19,9 +19,12 @@ internal static class MetricRoutes
     /// <returns>
     /// Metric query.
     /// </returns>
-    internal static MetricQuery Query(IQueryCollection q) => new(DateOnly.ParseExact(q["from"].ToString(), "yyyy-MM-dd"), DateOnly.ParseExact(q["to"].ToString(), "yyyy-MM-dd"),
-        q["interval"].FirstOrDefault() ?? "total", q["groupBy"].FirstOrDefault() is string key ? new(key) : null,
-        q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal)).ToImmutableDictionary(x => x.Key["filter.".Length..], x => x.Value.ToString()));
+    internal static MetricQuery Query(IQueryCollection q) => new(DateOnly.ParseExact(q["from"].ToString(),
+        "yyyy-MM-dd"), DateOnly.ParseExact(q["to"].ToString(), "yyyy-MM-dd"),
+        q["interval"].FirstOrDefault() ?? "total", q["groupBy"].FirstOrDefault() is string key ? new(key) :
+            null,
+        q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal)).ToImmutableDictionary(x =>
+            x.Key["filter.".Length..], x => x.Value.ToString()));
 
     /// <summary>
     /// Maps the project metric resource.
@@ -37,22 +40,29 @@ internal static class MetricRoutes
             var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t);
             return c.Page(items.Select(item => edit ? item : Published(item)));
         });
-        g.MapGet("/{key}", async (Guid projectId, string key, int? version, HttpContext c, IMetrics m, CancellationToken t) =>
+        g.MapGet("/{key}", async (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
+            CancellationToken t) =>
         {
             var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t);
-            var metric = items.FirstOrDefault(x => x.Key.Value == key && (version == null || x.Version == version)) ?? throw new Rejection("not_found");
+            var metric = items.FirstOrDefault(x => x.Key.Value == key && (version == null ||
+                x.Version == version)) ?? throw new Rejection("not_found");
             return c.Reply(edit ? metric : Published(metric), metric.Version);
         });
-        g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
+        g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m,
+            CancellationToken t) =>
             m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request.Query), t));
-        g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
-            c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" + input.Key)).Produces<MetricDefinition>(StatusCodes.Status201Created);
-        g.MapPatch("/{key}", async (Guid projectId, string key, Calculation input, HttpContext c, IMetrics m, CancellationToken t) =>
+        g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m,
+            CancellationToken t) =>
+            c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" +
+                input.Key)).Produces<MetricDefinition>(StatusCodes.Status201Created);
+        g.MapPatch("/{key}", async (Guid projectId, string key, Calculation input, HttpContext c, IMetrics m,
+            CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input with
             {
                 Key = new(key)
             }, c.Expected(), t), c.Expected() + 1));
-        g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m, CancellationToken t) =>
+        g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
+            CancellationToken t) =>
             m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request.Query), t));
     }
     /// <summary>

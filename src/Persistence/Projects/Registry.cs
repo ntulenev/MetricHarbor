@@ -12,7 +12,7 @@ public sealed class Registry : IRegistry
     /// Connects the registry dependencies.
     /// </summary>
     /// <param name="db">
-    /// Sql dependency.
+    /// Executes parameterized statements on the current transaction.
     /// </param>
     public Registry(ISql db)
     {
@@ -24,10 +24,14 @@ public sealed class Registry : IRegistry
     {
         if (actor.Service)
             throw new Rejection("forbidden");
-        var existing = await _db.QueryAsync("select id,name,portal,blocked,revision from users where issuer=$1 and subject=$2", ReadAccount, actor.Issuer, actor.Subject);
+        var existing = await _db.QueryAsync(
+            "select id,name,portal,blocked,revision from users where issuer=$1 and " + "subject=$2",
+            ReadAccount, actor.Issuer, actor.Subject);
         var account = existing.SingleOrDefault() ?? (await _db.QueryAsync("""
-            insert into users(id,issuer,subject,name,portal) values(gen_random_uuid(),$1,$2,$3,$4 and not exists(select from users where portal))
-            on conflict(issuer,subject) do update set name=excluded.name returning id,name,portal,blocked,revision
+            insert into users(id,issuer,subject,name,portal) values(gen_random_uuid(),$1,$2,$3,$4 and not
+            exists(select from users where portal))
+            on conflict(issuer,subject) do update set name=excluded.name returning
+            id,name,portal,blocked,revision
             """, ReadAccount, actor.Issuer, actor.Subject, actor.Name, bootstrap)).Single();
         if (account.Blocked)
             throw new Rejection("forbidden");
@@ -39,9 +43,11 @@ public sealed class Registry : IRegistry
     => _db.QueryAsync("select id,name,portal,blocked,revision from users order by name,id", ReadAccount);
 
     /// <inheritdoc/>
-    public async Task BlockAsync(UserId user, bool blocked, long expected, UserId administrator, string channel)
+    public async Task BlockAsync(UserId user, bool blocked, long expected, UserId administrator,
+        string channel)
     {
-        if (await _db.ExecuteAsync("update users set blocked=$1,revision=revision+1 where id=$2 and revision=$3 and not portal", blocked, user.Value, expected) != 1)
+        if (await _db.ExecuteAsync("update users set blocked=$1,revision=revision+1 where id=$2 and " +
+            "revision=$3 and not portal", blocked, user.Value, expected) != 1)
             throw new Rejection("stale_revision");
         await _db.ExecuteAsync("""
             insert into installation_audit(actor, action, target, channel) values ($1,$2,$3,$4)
@@ -52,27 +58,50 @@ public sealed class Registry : IRegistry
     public Task<ProjectInfo[]> ListAsync(Account account)
     => _db.QueryAsync("""
         select p.project_id,slug,p.name,archived,revision,m.role,
-        array(select u.name from memberships a join users u on a.user_id=u.id where a.project_id=p.project_id and a.role='admin' order by u.name),last_imported_at,p.anonymous_viewer,case when m.role='admin' then p.public_address end
+        array(select u.name from memberships a join users u on a.user_id=u.id where
+        a.project_id=p.project_id and a.role='admin' order by
+        u.name),last_imported_at,p.anonymous_viewer,case when m.role='admin' then p.public_address end
         from projects p left join memberships m on m.project_id=p.project_id and m.user_id=$1
         where $2 or m.role is not null order by p.name,p.project_id
-        """, r => new ProjectInfo(new(r.GetGuid(0)), new(r.GetString(1)), r.GetString(2), r.GetBoolean(3), r.GetInt64(4), r.IsDBNull(5) ? null : r.GetString(5), [.. r.GetFieldValue<string[]>(6)], r.IsDBNull(7) ? null : r.GetDateTime(7), r.GetBoolean(8), r.IsDBNull(9) ? null : new ProjectId(r.GetGuid(9))), account.Id.Value, account.Portal);
+        """, r => new ProjectInfo(new(r.GetGuid(0)), new(r.GetString(1)), r.GetString(2), r.GetBoolean(3),
+            r.GetInt64(4), r.IsDBNull(5) ? null : r.GetString(5), [.. r.GetFieldValue<string[]>(6)],
+            r.IsDBNull(7) ? null : r.GetDateTime(7), r.GetBoolean(8), r.IsDBNull(9) ? null :
+            new ProjectId(r.GetGuid(9))), account.Id.Value, account.Portal);
 
     /// <inheritdoc/>
     public async Task<Project> LoadSharedAsync(ProjectId address)
     {
         var id = (await _db.QueryAsync("""
-            select project_id from projects where public_address=$1 and anonymous_viewer and not archived for share
-            """, r => new ProjectId(r.GetGuid(0)), address.Value)).SingleOrDefault() ?? throw new Rejection("not_found");
+            select project_id from projects where public_address=$1 and anonymous_viewer and not archived
+            for share
+            """, r => new ProjectId(r.GetGuid(0)), address.Value)).SingleOrDefault() ??
+                throw new Rejection("not_found");
         return await LoadAsync(id, false);
     }
 
     /// <inheritdoc/>
     public async Task<Project> LoadAsync(ProjectId project, bool write)
     {
-        var header = (await _db.QueryAsync("select slug,name,archived,revision,anonymous_viewer,public_address from projects where project_id=$1 " + (write ? "for update" : "for share"),
-            r => new { Slug = r.GetString(0), Name = r.GetString(1), Archived = r.GetBoolean(2), Revision = r.GetInt64(3), AnonymousViewer = r.GetBoolean(4), Address = r.IsDBNull(5) ? null : new ProjectId(r.GetGuid(5)) }, project.Value)).SingleOrDefault() ?? throw new Rejection("not_found");
-        var members = await _db.QueryAsync("select user_id,role from memberships where project_id=$1 order by user_id", r => new Member(new(r.GetGuid(0)), r.GetString(1)), project.Value);
-        return new(project, new(header.Slug), header.Name, header.Archived, header.Revision, [.. members], header.AnonymousViewer, header.Address);
+        var header = (await _db.QueryAsync(
+            "select slug,name,archived,revision,anonymous_viewer,public_address from " +
+            "projects where project_id=$1 " + (write ? "for update" : "for share"),
+            r => new
+            {
+                Slug = r.GetString(0),
+                Name = r.GetString(1),
+                Archived = r.GetBoolean(2),
+                Revision =
+                r.GetInt64(3),
+                AnonymousViewer = r.GetBoolean(4),
+                Address = r.IsDBNull(5) ? null :
+                new ProjectId(r.GetGuid(5))
+            }, project.Value)).SingleOrDefault() ??
+                throw new Rejection("not_found");
+        var members = await _db.QueryAsync(
+            "select user_id,role from memberships where project_id=$1 order by user_id", r =>
+            new Member(new(r.GetGuid(0)), r.GetString(1)), project.Value);
+        return new(project, new(header.Slug), header.Name, header.Archived, header.Revision, [.. members],
+            header.AnonymousViewer, header.Address);
     }
 
     /// <inheritdoc/>
@@ -80,22 +109,29 @@ public sealed class Registry : IRegistry
     {
         var id = state.Id.Value;
         if (state.Revision == 1)
-            await _db.ExecuteAsync("insert into projects(project_id,slug,name,archived,revision) values($1,$2,$3,false,1)", id, state.Slug.Value, state.Name);
-        else if (await _db.ExecuteAsync("update projects set name=$2,archived=$3,anonymous_viewer=$5,public_address=$6,revision=revision+1 where project_id=$1 and revision=$4", id, state.Name, state.Archived, state.Revision - 1, state.AnonymousViewer, state.PublicAddress?.Value) != 1)
+            await _db.ExecuteAsync("insert into projects(project_id,slug,name,archived,revision) " +
+                "values($1,$2,$3,false,1)", id, state.Slug.Value, state.Name);
+        else if (await _db.ExecuteAsync("update projects set name=$2,archived=$3,anonymous_viewer=$5," +
+            "public_address=$6,revision=revision+1 where project_id=$1 and revision=$4", id, state.Name,
+            state.Archived, state.Revision - 1, state.AnonymousViewer, state.PublicAddress?.Value) != 1)
             throw new Rejection("stale_revision");
         await _db.ExecuteAsync("delete from memberships where project_id=$1", id);
         foreach (var m in state.Members)
             await _db.ExecuteAsync("insert into memberships values($1,$2,$3)", id, m.UserId.Value, m.Role);
         if (state.Archived)
-            await _db.ExecuteAsync("update integration_grants set revoked=true,revision=revision+1 where project_id=$1 and not revoked", id);
+            await _db.ExecuteAsync("update integration_grants set revoked=true,revision=revision+1 where " +
+                "project_id=$1 and not revoked", id);
     }
 
     /// <inheritdoc/>
-    public Task AuditAsync(ProjectId project, string actor, string action, string resource, string result, string channel)
-    => _db.ExecuteAsync("insert into audit_entries(project_id,actor,action,resource,result,channel) values($1,$2,$3,$4,$5,$6)", project.Value, actor, action, resource, result, channel);
+    public Task AuditAsync(ProjectId project, string actor, string action, string resource, string result,
+        string channel)
+    => _db.ExecuteAsync("insert into audit_entries(project_id,actor,action,resource,result," +
+        "channel) values($1,$2,$3,$4,$5,$6)", project.Value, actor, action, resource, result, channel);
 
     /// <inheritdoc/>
-    public Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "",
+    public Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search =
+        "",
         DateOnly? from = null, DateOnly? to = null)
     => _db.QueryAsync("""
         select at,actor,action,resource,result,channel from audit_entries
@@ -106,6 +142,7 @@ public sealed class Registry : IRegistry
         order by id desc limit $3 offset $2
         """, r => new AuditEntry(r.GetDateTime(0), r.GetString(1), r.GetString(2), r.GetString(3),
             r.GetString(4), r.GetString(5)), project.Value, cursor, limit, search, from, to);
-    private static Account ReadAccount(Npgsql.NpgsqlDataReader r) => new(new(r.GetGuid(0)), r.GetString(1), r.GetBoolean(2), r.GetBoolean(3), r.GetInt64(4));
+    private static Account ReadAccount(Npgsql.NpgsqlDataReader r) => new(new(r.GetGuid(0)), r.GetString(1),
+        r.GetBoolean(2), r.GetBoolean(3), r.GetInt64(4));
     private readonly ISql _db;
 }

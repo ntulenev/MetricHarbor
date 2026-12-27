@@ -13,19 +13,19 @@ public sealed class DataService : IDataService
     /// Connects the data service dependencies.
     /// </summary>
     /// <param name="work">
-    /// Work dependency.
+    /// Runs this use case and its audit event in one transaction.
     /// </param>
     /// <param name="access">
-    /// Access dependency.
+    /// Resolves the caller's current project permissions.
     /// </param>
     /// <param name="store">
-    /// Data Store dependency.
+    /// Reads source definitions and persists observations.
     /// </param>
     /// <param name="registry">
-    /// Registry dependency.
+    /// Loads project state and records authorized operations.
     /// </param>
     /// <param name="clock">
-    /// Clock dependency.
+    /// Supplies UTC times for validity and freshness decisions.
     /// </param>
     public DataService(IWork work, IAccess access, IDataStore store, IRegistry registry, IClock clock)
     {
@@ -64,20 +64,23 @@ public sealed class DataService : IDataService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Dataset> ChangeAsync(Actor actor, ProjectId project, DatasetId dataset, Field? field, string? name, bool? archived, long expected, CancellationToken token)
+    public Task<Dataset> ChangeAsync(Actor actor, ProjectId project, DatasetId dataset, Field? field,
+        string? name, bool? archived, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
         s.Demand("admin");
         var old = await _store.GetAsync(project, dataset);
-        var schema = field == null ? old.Configure(name ?? old.Name, archived ?? old.Archived, expected) : old.Extend(field, expected);
+        var schema = field == null ? old.Configure(name ?? old.Name, archived ?? old.Archived, expected) :
+            old.Extend(field, expected);
         await _store.SaveAsync(schema, field != null);
         await LogAsync(s, dataset, "dataset.change");
         return schema;
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Observation[]> RowsAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit, CancellationToken token)
+    public Task<Observation[]> RowsAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id,
+        string search, bool descending, int cursor, int limit, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         (await _access.EnterAsync(actor, project, false, false)).Demand("admin editor", dataset);
@@ -86,7 +89,8 @@ public sealed class DataService : IDataService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<Observation?> EditAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, ImportBatch? input, long expected, CancellationToken token)
+    public Task<Observation?> EditAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id,
+        ImportBatch? input, long expected, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, true, false);
@@ -99,7 +103,8 @@ public sealed class DataService : IDataService
             await _store.WriteAsync(schema, [row], null, true);
         else if (id != null)
         {
-            var old = (await _store.RowsAsync(project, dataset, id, "", false, 0, 1)).SingleOrDefault() ?? throw new Rejection("not_found");
+            var old = (await _store.RowsAsync(project, dataset, id, "", false, 0, 1)).SingleOrDefault() ??
+                throw new Rejection("not_found");
             Revision.Check(expected, old.Revision);
             if (row != null && (row.ObservedAt != old.ObservedAt || row.RowKey != old.RowKey))
                 throw new Rejection("immutable_key");
@@ -116,7 +121,8 @@ public sealed class DataService : IDataService
     }, false, token);
 
     /// <inheritdoc/>
-    public async Task<Receipt> ImportAsync(Actor actor, ProjectId project, DatasetId dataset, ImportBatch batch, bool validateOnly, CancellationToken token)
+    public async Task<Receipt> ImportAsync(Actor actor, ProjectId project, DatasetId dataset,
+        ImportBatch batch, bool validateOnly, CancellationToken token)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var fingerprint = batch.Fingerprint();
@@ -138,8 +144,11 @@ public sealed class DataService : IDataService
             try
             {
                 var rows = batch.Validate(schema);
-                var inserted = await _store.WriteAsync(schema, [.. rows], batch.BatchId, batch.Mode == "append", validateOnly);
-                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted, validateOnly ? 0 : rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor, rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt));
+                var inserted = await _store.WriteAsync(schema, [.. rows], batch.BatchId,
+                    batch.Mode == "append", validateOnly);
+                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted, validateOnly ? 0 :
+                    rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor, rows.Min(r =>
+                    r.ObservedAt), rows.Max(r => r.ObservedAt));
             }
             catch (Rejection e)
             {
@@ -162,7 +171,8 @@ public sealed class DataService : IDataService
     }
 
     /// <inheritdoc/>
-    public Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch, int cursor, int limit, CancellationToken token)
+    public Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch,
+        int cursor, int limit, CancellationToken token)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);

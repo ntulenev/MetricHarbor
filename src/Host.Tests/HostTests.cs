@@ -34,4 +34,24 @@ public sealed class HostTests
         Assert.Contains("/datasets/", contract);
         Assert.Contains("/publish", contract);
     }
+
+    [Theory]
+    [InlineData("Database:Connection", "Invalid key=value")]
+    [InlineData("Identity:Owner", "")]
+    [InlineData("Identity:Issuer", "invalid")]
+    [InlineData("Identity:Origin", "https://portal.example.invalid/path")]
+    public async Task InvalidSettingsPreventStartupAsync(string key, string value)
+    {
+        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Identity:Issuer", "https://identity.example.invalid");
+            builder.UseSetting("Identity:Origin", "https://portal.example.invalid");
+            builder.UseSetting("Identity:Owner", "owner");
+            builder.UseSetting("Database:Connection", "Host=localhost");
+            builder.UseSetting(key, value);
+        });
+        var error = Record.Exception(() => app.CreateClient());
+        Assert.NotNull(error);
+        Assert.Contains("OptionsValidationException", error.ToString());
+    }
 }

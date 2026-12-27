@@ -26,7 +26,8 @@ namespace MetricHarbor.Transport;
 /// <param name="Prepared">
 /// Precomputed flag.
 /// </param>
-public sealed record ColumnInput(string Key, string Name, string Type, bool Required, bool KeyPart, string[]? Allowed = null, bool Prepared = false)
+public sealed record ColumnInput(string Key, string Name, string Type, bool Required, bool KeyPart,
+    string[]? Allowed = null, bool Prepared = false)
 {
     /// <summary>
     /// Assigns an independent field identifier.
@@ -34,5 +35,6 @@ public sealed record ColumnInput(string Key, string Name, string Type, bool Requ
     /// <returns>
     /// New column definition.
     /// </returns>
-    public Field Define() => new(new(Guid.NewGuid()), new(Key), Name, Type, Required, KeyPart, [.. Allowed ?? []], Prepared);
+    public Field Define() => new(new(Guid.NewGuid()), new(Key), Name, Type, Required, KeyPart, [.. Allowed ??
+        []], Prepared);
 }

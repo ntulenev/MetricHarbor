@@ -34,7 +34,9 @@ internal static class HttpApi
         }
 
         return new(Claim("iss"), Claim("sub"), c.User.FindFirst("name")?.Value ?? Claim("sub"),
-            c.User.HasClaim("kind", "service"), c.User.Identity?.AuthenticationType == "demo" ? "demo" : c.Request.Path.StartsWithSegments("/mcp") ? "mcp" : c.Request.Headers.ContainsKey("Authorization") ? "rest" : "ui");
+            c.User.HasClaim("kind", "service"), c.User.Identity?.AuthenticationType == "demo" ? "demo" :
+                c.Request.Path.StartsWithSegments("/mcp") ? "mcp" :
+                c.Request.Headers.ContainsKey("Authorization") ? "rest" : "ui");
     }
     /// <summary>
     /// Reads a required optimistic concurrency header.
@@ -155,7 +157,8 @@ internal static class HttpApi
                 "unauthorized" => 401,
                 "forbidden" => 403,
                 "not_found" => 404,
-                "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or "last_admin" => 409,
+                "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or
+                    "last_admin" => 409,
                 "stale_revision" => 412,
                 "too_large" => 413,
                 "missing_revision" => 428,
@@ -163,13 +166,15 @@ internal static class HttpApi
                 _ => 422
             };
             if (status == 500)
-                logger.LogError("Request {TraceId} failed with {ErrorType}", c.TraceIdentifier, ex.GetType().Name);
-            await Results.Problem(statusCode: status, title: code.Replace('_', ' '), extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["traceId"] = trace,
-                ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } }
-            }).ExecuteAsync(c);
+                logger.LogError("Request {TraceId} failed with {ErrorType}", c.TraceIdentifier,
+                    ex.GetType().Name);
+            await Results.Problem(statusCode: status, title: code.Replace('_', ' '),
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = code,
+                    ["traceId"] = trace,
+                    ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } }
+                }).ExecuteAsync(c);
         }
         finally
         {
@@ -192,7 +197,8 @@ internal static class HttpApi
     /// </param>
     internal static void Projects(RouteGroupBuilder api, bool sharingAllowed)
     {
-        api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf, CancellationToken t) =>
+        api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf,
+            CancellationToken t) =>
             new
             {
                 sharingAllowed,
@@ -201,11 +207,16 @@ internal static class HttpApi
                 csrf = csrf.GetAndStoreTokens(c).RequestToken
             });
         api.MapPost("/logout", async (HttpContext c) => await c.SignOutAsync("session"));
-        api.MapGet("/users", async (HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.UsersAsync(c.Caller(), null, t)));
-        api.MapPatch("/users/{id:guid}", async (Guid id, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
-            c.Reply(await d.BlockAsync(c.Caller(), new(id), input.Blocked ?? throw new Rejection("invalid_request"), c.Expected(), t), c.Expected() + 1));
-        api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.ListAsync(c.Caller(), t)));
-        api.MapPost("/projects", async (ProjectInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        api.MapGet("/users", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Page(await d.UsersAsync(c.Caller(), null, t)));
+        api.MapPatch("/users/{id:guid}", async (Guid id, ChangeInput input, HttpContext c,
+            IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.BlockAsync(c.Caller(), new(id), input.Blocked ??
+                throw new Rejection("invalid_request"), c.Expected(), t), c.Expected() + 1));
+        api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Page(await d.ListAsync(c.Caller(), t)));
+        api.MapPost("/projects", async (ProjectInput input, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
         {
             var p = await d.CreateAsync(c.Caller(), input.Slug, input.Name, input.Admin, t);
             return c.Reply(p, p.Revision, $"/api/v1/projects/{p.Id}");
@@ -213,7 +224,8 @@ internal static class HttpApi
         var g = api.MapGroup("/projects/{projectId:guid}");
         g.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
-            var p = (await d.ListAsync(c.Caller(), t)).SingleOrDefault(p => p.Id.Value == projectId) ?? throw new Rejection("not_found");
+            var p = (await d.ListAsync(c.Caller(), t)).SingleOrDefault(p => p.Id.Value == projectId) ??
+                throw new Rejection("not_found");
             return c.Reply(p, p.Revision);
         });
         g.MapGet("/users", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
@@ -223,7 +235,8 @@ internal static class HttpApi
             var users = await d.UsersAsync(c.Caller(), new(projectId), t, lookup);
             return c.Page(users.Select(u => new { u.Id, u.Name }));
         });
-        g.MapGet("/members", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        g.MapGet("/members", async (Guid projectId, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
         {
             var p = await d.MembersAsync(c.Caller(), new(projectId), t);
             return c.Reply(c.Page(p.Members), p.Revision);
@@ -231,28 +244,39 @@ internal static class HttpApi
         g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var (cursor, limit) = c.Window();
-            DateOnly? Day(string key) => c.Request.Query.TryGetValue(key, out var value)
-                ? DateOnly.ParseExact(value.ToString(), "yyyy-MM-dd") : null;
+            DateOnly? Day(string key)
+            {
+                return c.Request.Query.TryGetValue(key, out var value)
+                    ? DateOnly.ParseExact(value.ToString(), "yyyy-MM-dd") : null;
+            }
             return await d.AuditAsync(c.Caller(), new(projectId), t, cursor, limit,
                 c.Request.Query["search"].ToString(), Day("from"), Day("to"));
         });
-        g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
-            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null, c.Expected(), t), c.Expected() + 1));
+        g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null,
+                c.Expected(), t), c.Expected() + 1));
         foreach (var archived in new[] { true, false })
-            g.MapPost(archived ? "/archive" : "/restore", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
-                c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, null, archived, c.Expected(), t), c.Expected() + 1));
+            g.MapPost(archived ? "/archive" : "/restore", async (Guid projectId, HttpContext c,
+                IDirectoryService d, CancellationToken t) =>
+                c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, null, archived,
+                    c.Expected(), t), c.Expected() + 1));
         g.MapPost("/administrators/{outgoing:guid}/transfer/{replacement:guid}",
-            async (Guid projectId, Guid outgoing, Guid replacement, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            async (Guid projectId, Guid outgoing, Guid replacement, HttpContext c, IDirectoryService d,
+                CancellationToken t) =>
             {
-                var revision = await d.HandoverAsync(c.Caller(), new(projectId), new(outgoing), new(replacement), c.Expected(), t);
+                var revision = await d.HandoverAsync(c.Caller(), new(projectId), new(outgoing),
+                    new(replacement), c.Expected(), t);
                 return c.Reply(new
                 {
                     revision
                 }, revision);
             });
-        g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c,
+            IDirectoryService d, CancellationToken t) =>
         {
-            var updated = await d.SetAnonymousViewerAsync(c.Caller(), new(projectId), input.Enabled, c.Expected(), t);
+            var updated = await d.SetAnonymousViewerAsync(c.Caller(), new(projectId), input.Enabled,
+                c.Expected(), t);
             return c.Reply(new
             {
                 updated.AnonymousViewer,
@@ -260,9 +284,13 @@ internal static class HttpApi
                 updated.Revision
             }, updated.Revision);
         });
-        g.MapPut("/members/{id:guid}", async (Guid projectId, Guid id, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
-            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), input.Role ?? throw new Rejection("invalid_request"), null, null, c.Expected(), t), c.Expected() + 1));
-        g.MapDelete("/members/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IDirectoryService d, CancellationToken t) =>
-            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), null, null, null, c.Expected(), t), c.Expected() + 1));
+        g.MapPut("/members/{id:guid}", async (Guid projectId, Guid id, ChangeInput input, HttpContext c,
+            IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), input.Role ??
+                throw new Rejection("invalid_request"), null, null, c.Expected(), t), c.Expected() + 1));
+        g.MapDelete("/members/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), null, null, null, c.Expected(),
+                t), c.Expected() + 1));
     }
 }

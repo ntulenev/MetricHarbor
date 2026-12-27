@@ -18,7 +18,8 @@ namespace MetricHarbor.Models;
 /// <param name="Allowed">
 /// Optional dataset restriction.
 /// </param>
-public sealed record Scope(Project Project, string Role, string Actor, string Channel, System.Collections.Immutable.ImmutableArray<DatasetId>? Allowed = null)
+public sealed record Scope(Project Project, string Role, string Actor, string Channel,
+    System.Collections.Immutable.ImmutableArray<DatasetId>? Allowed = null)
 {
     /// <summary>
     /// Checks operation and resource permissions.

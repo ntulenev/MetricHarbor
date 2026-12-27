@@ -27,25 +27,30 @@ public sealed class Dashboard
     /// </param>
     public Dashboard(ProjectId projectId, DashboardId id, long revision, Design design, DateTime? publishedAt)
     {
-        if (projectId == null || id == null || revision < 1 || design.Pages.IsDefault || design.Pages.Any(p => p == null) || design.Pages.Length > 50 ||
-           design.Start != null && !design.Pages.Any(p => p.Id == design.Start) || design.From.HasValue != design.To.HasValue || design.To <= design.From)
+        if (projectId == null || id == null || revision < 1 || design.Pages.IsDefault || design.Pages.Any(p =>
+            p == null) || design.Pages.Length > 50 ||
+           design.Start != null && !design.Pages.Any(p => p.Id == design.Start) ||
+               design.From.HasValue != design.To.HasValue || design.To <= design.From)
             throw new Rejection("invalid_dashboard");
         Label.Require(design.Name);
         var ids = new HashSet<Guid>();
         foreach (var page in design.Pages)
         {
             Label.Require(page.Name);
-            if (page.Id == null || !ids.Add(page.Id.Value) || page.Sections.IsDefault || page.Sections.Any(s => s == null))
+            if (page.Id == null || !ids.Add(page.Id.Value) || page.Sections.IsDefault ||
+                page.Sections.Any(s => s == null))
                 throw new Rejection("invalid_page");
             foreach (var section in page.Sections)
             {
                 Label.Require(section.Name);
-                if (section.Id == null || !ids.Add(section.Id.Value) || section.Widgets.IsDefault || section.Widgets.Any(w => w == null || w.Layout == null) || section.Widgets.Length > 100)
+                if (section.Id == null || !ids.Add(section.Id.Value) || section.Widgets.IsDefault ||
+                    section.Widgets.Any(w => w == null || w.Layout == null) || section.Widgets.Length > 100)
                     throw new Rejection("invalid_section");
                 foreach (var w in section.Widgets)
                 {
                     Label.Require(w.Title);
-                    if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or "line" or "bar" or "table") ||
+                    if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or
+                        "line" or "bar" or "table") ||
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||
                        w.From.HasValue != w.To.HasValue || w.To <= w.From)
                         throw new Rejection("invalid_widget");
@@ -120,14 +125,17 @@ public sealed class Dashboard
     /// <returns>
     /// Independent next revision.
     /// </returns>
-    public Dashboard Advance(long expected, Design? draft, IReadOnlyList<MetricDefinition> catalog, DateTime now)
+    public Dashboard Advance(long expected, Design? draft, IReadOnlyList<MetricDefinition> catalog,
+        DateTime now)
     {
         Models.Revision.Check(expected, Revision);
         var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design, draft == null ? now : null);
         foreach (var w in next.Widgets)
         {
-            var metric = catalog.SingleOrDefault(m => m.Schema.ProjectId == ProjectId && m.Id == w.MetricId && m.Version == w.MetricVersion) ?? throw new Rejection("unknown_metric");
-            w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null, ImmutableDictionary<string, string>.Empty));
+            var metric = catalog.SingleOrDefault(m => m.Schema.ProjectId == ProjectId && m.Id == w.MetricId &&
+                m.Version == w.MetricVersion) ?? throw new Rejection("unknown_metric");
+            w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,
+                ImmutableDictionary<string, string>.Empty));
         }
         return next;
     }

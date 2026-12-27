@@ -100,7 +100,8 @@ public interface IDirectoryService
     /// <returns>
     /// Created project.
     /// </returns>
-    Task<Project> CreateAsync(Actor actor, ProjectSlug slug, string name, UserId admin, CancellationToken token);
+    Task<Project> CreateAsync(Actor actor, ProjectSlug slug, string name, UserId admin,
+        CancellationToken token);
 
     /// <summary>
     /// Changes membership or project settings.
@@ -132,7 +133,8 @@ public interface IDirectoryService
     /// <returns>
     /// New state.
     /// </returns>
-    Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name, bool? archived, long expected, CancellationToken token);
+    Task<Project> ChangeAsync(Actor actor, ProjectId project, UserId? user, string? role, string? name,
+        bool? archived, long expected, CancellationToken token);
 
     /// <summary>
     /// Reads the name of an active project that permits anonymous viewing.
@@ -196,7 +198,8 @@ public interface IDirectoryService
     /// <returns>
     /// Updated project.
     /// </returns>
-    Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected, CancellationToken token);
+    Task<Project> SetAnonymousViewerAsync(Actor actor, ProjectId project, bool enabled, long expected,
+        CancellationToken token);
 
     /// <summary>
     /// Reads the project roster.
@@ -245,6 +248,7 @@ public interface IDirectoryService
     /// <returns>
     /// Safe operation details.
     /// </returns>
-    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "",
+    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0,
+        int limit = 50, string search = "",
         DateOnly? from = null, DateOnly? to = null);
 }

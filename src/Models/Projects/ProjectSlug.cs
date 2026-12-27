@@ -15,7 +15,8 @@ public sealed record ProjectSlug
     /// </param>
     public ProjectSlug(string value)
     {
-        if (value == null || !Regex.IsMatch(value, @"\A[a-z][a-z0-9_-]{0,63}\z", RegexOptions.CultureInvariant))
+        if (value == null || !Regex.IsMatch(value, @"\A[a-z][a-z0-9_-]{0,63}\z",
+            RegexOptions.CultureInvariant))
             throw new Rejection("invalid_code");
         Value = value;
     }

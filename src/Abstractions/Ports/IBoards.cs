@@ -58,7 +58,8 @@ public interface IBoards
     /// <returns>
     /// New snapshot.
     /// </returns>
-    Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token, long? audience = null);
+    Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected,
+        CancellationToken token, long? audience = null);
 
     /// <summary>
     /// Reads the published widget and its pinned metric.
@@ -90,5 +91,6 @@ public interface IBoards
     /// <returns>
     /// Filtered series.
     /// </returns>
-    Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null);
+    Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget,
+        MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null);
 }

@@ -18,26 +18,38 @@ internal static class BoardRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/dashboards");
-        g.MapGet("", async (Guid projectId, bool? draft, HttpContext c, IBoards b, CancellationToken t) => c.Page(await b.ListAsync(c.Caller(), new(projectId), draft == true, t)));
-        g.MapPost("", async (Guid projectId, ChangeInput input, HttpContext c, IBoards b, CancellationToken t) =>
+        g.MapGet("", async (Guid projectId, bool? draft, HttpContext c, IBoards b, CancellationToken t) =>
+            c.Page(await b.ListAsync(c.Caller(), new(projectId), draft == true, t)));
+        g.MapPost("", async (Guid projectId, ChangeInput input, HttpContext c, IBoards b,
+            CancellationToken t) =>
         {
-            var board = await b.SaveAsync(c.Caller(), new(projectId), null, new(Label.Require(input.Name), []), 0, t);
+            var board = await b.SaveAsync(c.Caller(), new(projectId), null, new(Label.Require(input.Name),
+                []), 0, t);
             return c.Reply(board, 1, c.Request.Path + "/" + board.Id + "/draft");
         }).Produces<Dashboard>(StatusCodes.Status201Created);
         foreach (var draft in new[] { true, false })
-            g.MapGet(draft ? "/{id:guid}/draft" : "/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IBoards b, CancellationToken t) =>
+            g.MapGet(draft ? "/{id:guid}/draft" : "/{id:guid}", async (Guid projectId, Guid id, HttpContext c,
+                IBoards b, CancellationToken t) =>
             {
                 var board = (await b.ListAsync(c.Caller(), new(projectId), draft, t, new(id)))
                     .SingleOrDefault() ?? throw new Rejection("not_found");
                 return c.Reply(board, board.Revision);
             });
-        g.MapPut("/{id:guid}/draft", async (Guid projectId, Guid id, Design input, HttpContext c, IBoards b, CancellationToken t) =>
-            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), input, c.Expected(), t), c.Expected() + 1));
-        g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, long? audienceRevision, HttpContext c, IBoards b, CancellationToken t) =>
-            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t, audienceRevision), c.Expected() + 1));
-        g.MapGet("/{id:guid}/widgets/{widgetId:guid}/data", (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards b, CancellationToken t) =>
-            b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId), MetricRoutes.Query(c.Request.Query), t, publication));
-        g.MapPost("/{id:guid}/widgets/{widgetId:guid}/preview", (Guid projectId, Guid id, Guid widgetId, Design design, HttpContext c, IBoards b, CancellationToken t) =>
-            b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId), MetricRoutes.Query(c.Request.Query), t, c.Expected(), design));
+        g.MapPut("/{id:guid}/draft", async (Guid projectId, Guid id, Design input, HttpContext c, IBoards b,
+            CancellationToken t) =>
+            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), input, c.Expected(), t),
+                c.Expected() + 1));
+        g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, long? audienceRevision, HttpContext c,
+            IBoards b, CancellationToken t) =>
+            c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t,
+                audienceRevision), c.Expected() + 1));
+        g.MapGet("/{id:guid}/widgets/{widgetId:guid}/data", (Guid projectId, Guid id, Guid widgetId,
+            long? publication, HttpContext c, IBoards b, CancellationToken t) =>
+            b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId),
+                MetricRoutes.Query(c.Request.Query), t, publication));
+        g.MapPost("/{id:guid}/widgets/{widgetId:guid}/preview", (Guid projectId, Guid id, Guid widgetId,
+            Design design, HttpContext c, IBoards b, CancellationToken t) =>
+            b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId),
+                MetricRoutes.Query(c.Request.Query), t, c.Expected(), design));
     }
 }
