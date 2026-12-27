@@ -1,3 +1,4 @@
+import {boards} from './boards.js';
 import {metrics} from './metrics.js';
 import {datasets} from './datasets.js';
 import './data.css';
@@ -85,7 +86,7 @@ export async function start(doc,request){
    }
    if(page==='datasets'&&edit)return await datasets(ctx);
    if(page==='metrics')return await metrics(ctx);
-   ctx.show(heading(project.name));
+   await boards(ctx);
   }catch(e){error(e)}
  }
  doc.documentElement.dataset.theme=localStorage.theme||'light';

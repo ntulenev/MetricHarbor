@@ -32,6 +32,7 @@ public sealed class DataStore : IDataStore
     public async Task SaveAsync(Dataset schema,bool newVersion)
     {
         var p=schema.ProjectId.Value;var d=schema.Id.Value;
+        if(schema.Archived&&(await _db.QueryAsync("select 1 from metric_versions where project_id=$1 and dataset_id=$2 limit 1",r=>r.GetInt32(0),p,d)).Length!=0)throw new Rejection("dependency");
         var json=JsonSerializer.Serialize(schema);
         if(schema.Revision==1)await _db.ExecuteAsync("insert into datasets(project_id,id,code,definition,revision) values($1,$2,$3,$4::jsonb,1)",p,d,schema.Key.Value,json);
         else if(await _db.ExecuteAsync("update datasets set definition=$3::jsonb,revision=revision+1 where project_id=$1 and id=$2 and revision=$4",p,d,json,schema.Revision-1)!=1)throw new Rejection("stale_revision");
