@@ -27,7 +27,8 @@ internal static class BoardRoutes
         foreach (var draft in new[] { true, false })
             g.MapGet(draft ? "/{id:guid}/draft" : "/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IBoards b, CancellationToken t) =>
             {
-                var board = (await b.ListAsync(c.Caller(), new(projectId), draft, t)).SingleOrDefault(x => x.Id.Value == id) ?? throw new Rejection("not_found");
+                var board = (await b.ListAsync(c.Caller(), new(projectId), draft, t, new(id)))
+                    .SingleOrDefault() ?? throw new Rejection("not_found");
                 return c.Reply(board, board.Revision);
             });
         g.MapPut("/{id:guid}/draft", async (Guid projectId, Guid id, Design input, HttpContext c, IBoards b, CancellationToken t) =>

@@ -17,15 +17,19 @@ public interface IBoards
     /// Project being accessed.
     /// </param>
     /// <param name="draft">
-    /// Draft.
+    /// Whether to read unpublished working copies.
     /// </param>
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="dashboard">
+    /// Optional identifier to read only one dashboard.
+    /// </param>
     /// <returns>
     /// Authorized dashboards.
     /// </returns>
-    Task<Dashboard[]> ListAsync(Actor actor, ProjectId project, bool draft, CancellationToken token);
+    Task<Dashboard[]> ListAsync(
+        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null);
 
     /// <summary>
     /// Creates or saves a draft, or publishes the current revision.

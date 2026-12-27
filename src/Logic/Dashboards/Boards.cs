@@ -41,15 +41,16 @@ public sealed class Boards : IBoards
     }
 
     /// <inheritdoc/>
-    public Task<Dashboard[]> ListAsync(Actor actor, ProjectId project, bool draft, CancellationToken token)
+    public Task<Dashboard[]> ListAsync(
+        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
-        var boards = await _store.ListAsync(s.Project.Id, !draft);
+        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard);
         if (s.Allowed == null)
             return boards;
-        var metrics = await _catalog.ListAsync(s.Project.Id, true);
+        var metrics = await _catalog.ListAsync(s.Project.Id, true, dashboard);
         return boards.Where(b => s.CanView(b, metrics)).ToArray();
     }, false, token);
 

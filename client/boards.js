@@ -22,7 +22,7 @@ export async function boards(ctx) {
   const { api, project, id, page, show, run, go, signal } = ctx;
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
-  const published = await all(api, "/dashboards");
+  const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
     show(
@@ -75,11 +75,16 @@ export async function boards(ctx) {
   const path = "/dashboards/" + id,
     live = published.find((b) => b.id === id);
   const board = await api(path + (draft ? "/draft" : ""));
-  const metrics = await all(api, "/metrics");
   /** @type {Item} */
   const design = structuredClone(board.design);
   /** @type {Item[]} */
   const pages = design.pages;
+  const needsFields = pages.some((page) =>
+    page.sections.some((/** @type {Item} */ section) =>
+      section.widgets.some((/** @type {Item} */ widget) => widget.filterField),
+    ),
+  );
+  const metrics = draft || needsFields ? await all(api, "/metrics") : [];
   let tab = pages.find((p) => p.id === (ctx.sub || design.start)) || pages[0],
     section = tab?.sections[0];
   /** @type {Item|undefined} */
