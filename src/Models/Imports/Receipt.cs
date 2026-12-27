@@ -1,0 +1,45 @@
+namespace MetricHarbor.Models;
+
+/// <summary>
+/// Persisted outcome of one submission.
+/// </summary>
+/// <param name="BatchId">
+/// Client batch.
+/// </param>
+/// <param name="Status">
+/// Result state.
+/// </param>
+/// <param name="Inserted">
+/// New rows.
+/// </param>
+/// <param name="Updated">
+/// Replaced rows.
+/// </param>
+/// <param name="Rejected">
+/// Refused rows.
+/// </param>
+/// <param name="Code">
+/// Failure code.
+/// </param>
+/// <param name="Row">
+/// First failing position.
+/// </param>
+/// <param name="Field">
+/// Invalid column.
+/// </param>
+/// <param name="At">
+/// Arrival time.
+/// </param>
+/// <param name="Channel">
+/// Origin.
+/// </param>
+/// <param name="Actor">
+/// Audit identity.
+/// </param>
+/// <param name="Start">
+/// Earliest timestamp.
+/// </param>
+/// <param name="End">
+/// Latest timestamp.
+/// </param>
+public sealed record Receipt(BatchId BatchId,string Status,int Inserted,int Updated,int Rejected,string? Code,int? Row,string? Field,DateTime At,string Channel,string Actor,DateTime? Start,DateTime? End);

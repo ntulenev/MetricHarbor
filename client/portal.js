@@ -1,3 +1,5 @@
+import {datasets} from './datasets.js';
+import './data.css';
 import {html,render,icons,icon,heading,field,select,submit,table,all,date} from './ui.js';
 /** @import {Context,Api,Item} from './ui.js' */
 /** @param {Document} doc @param {typeof fetch} request */
@@ -80,6 +82,7 @@ export async function start(doc,request){
      ctx.show(html`${heading('Audit log')}<input id="log" placeholder="Search actions, IDs, dates or results" @input=${filter}>${table(['Time','Actor','Channel','Action','Object','Result'],entries.filter(e=>JSON.stringify(e).includes(q)).map(e=>[date(e.at),e.actor,e.channel,e.action,e.resource,e.result]))}`)};
     filter();return;
    }
+   if(page==='datasets'&&edit)return await datasets(ctx);
    ctx.show(heading(project.name));
   }catch(e){error(e)}
  }
