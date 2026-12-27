@@ -49,7 +49,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
-    const values = table(
+    const values = () => table(
       ["Period", "Group", data.unit],
       points.map((p) => [
         p.date || "Total",
@@ -68,16 +68,21 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
           : chart
             ? html`<div class="chart-key" hidden></div>
                 <div class="plot" role="img" aria-label=${w.title + " (" + data.unit + ")"}></div>
-                <details>
+                <details @toggle=${(/** @type {Event} */ event) => {
+                  const panel = /** @type {HTMLDetailsElement} */ (event.currentTarget);
+                  const slot = panel.querySelector(".values");
+                  if (panel.open && slot && !slot.childElementCount && !signal.aborted)
+                    render(values(), /** @type {HTMLElement} */ (slot));
+                }}>
                   <summary>View values</summary>
-                  ${values}
+                  <div class="values"></div>
                 </details>`
             : w.type === "kpi"
               ? html`<div class="kpi">
                   ${format(points[0].value, data.precision)}
                   <span>${data.unit}</span>
                 </div>`
-              : values}
+              : values()}
         <small
           >${data.stale ? "Stale · " : ""}Updated ${date(data.lastImportedAt)} ·
           v${data.version}</small
@@ -177,7 +182,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal) {
     drawChart();
     window.addEventListener("harbor-theme", drawChart, { signal });
     const observer = new ResizeObserver(() => {
-      graph.resize();
+      if (graph.getWidth() !== node.clientWidth || graph.getHeight() !== node.clientHeight)
+        graph.resize();
       if (direct() !== inline) {
         inline = direct();
         drawChart();

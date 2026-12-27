@@ -71,6 +71,14 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
       await button("Toggle theme").click();
     }
 
+    const disclosure = line.locator("summary");
+    await expect(line.locator("table")).toHaveCount(0);
+    await disclosure.press("Enter");
+    await expect(line.getByRole("row").filter({ hasText: "2028-02-29" })
+      .filter({ hasText: "north" })).toContainText("20");
+    await disclosure.press("Enter");
+    await expect(line.locator("table")).toBeHidden();
+
     await page.getByLabel("Store", { exact: true }).fill("north");
     await page.getByLabel("From", { exact: true }).fill("2028-02-29");
     await button("Apply filters").click();
