@@ -23,9 +23,9 @@ internal static class DataRoutes
         g.MapGet("", async (Guid projectId, HttpContext c, IDataService d, CancellationToken t) => c.Page(await d.ListAsync(c.Caller(), new(projectId), t)));
         g.MapPost("", async (Guid projectId, SchemaInput input, HttpContext c, IDataService d, CancellationToken t) =>
         {
-            var s = await d.DefineAsync(c.Caller(), Dataset.Define(new(projectId), new(input.Key), input.Name, input.TimeZone, input.Grain, [.. input.Fields.Select(f => f.Define())]), t);
+            var s = await d.DefineAsync(c.Caller(), Dataset.Define(new(projectId), new(input.Key), input.Name, input.TimeZone, input.Grain, [.. (input.Fields ?? throw new Rejection("invalid_request")).Select(f => f.Define())]), t);
             return c.Reply(s, s.Revision, c.Request.Path + "/" + s.Id);
-        });
+        }).Produces<Dataset>(StatusCodes.Status201Created);
         var item = g.MapGroup("/{id:guid}");
         foreach (var path in new[] { "", "/schema" })
             item.MapGet(path, async (Guid projectId, Guid id, HttpContext c, IDataService d, CancellationToken t) =>
@@ -51,7 +51,7 @@ internal static class DataRoutes
         {
             var row = (await d.EditAsync(c.Caller(), new(projectId), new(id), null, new BatchInput(Guid.NewGuid(), schemaVersion, [input]).Parse(), 0, t))!;
             return c.Reply(row, 1, c.Request.Path + "/" + row.Id);
-        });
+        }).Produces<Observation>(StatusCodes.Status201Created);
         item.MapPatch("/rows/{rowId:guid}", async (Guid projectId, Guid id, Guid rowId, int schemaVersion, JsonElement input, HttpContext c, IDataService d, CancellationToken t) =>
             c.Reply((await d.EditAsync(c.Caller(), new(projectId), new(id), new(rowId), new BatchInput(Guid.NewGuid(), schemaVersion, [input]).Parse(), c.Expected(), t))!, c.Expected() + 1));
         item.MapDelete("/rows/{rowId:guid}", async (Guid projectId, Guid id, Guid rowId, HttpContext c, IDataService d, CancellationToken t) =>

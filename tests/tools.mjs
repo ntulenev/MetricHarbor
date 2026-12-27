@@ -1,3 +1,4 @@
+import { contracts } from "./contracts.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -49,6 +50,7 @@ export async function checkTools({
       reader = await connect("client", "analyst");
     const adminTools = (await admin.listTools()).tools,
       clientTools = (await reader.listTools()).tools;
+    await contracts(origin,token,adminTools,clientTools);
     assert.equal(adminTools.length, 4);
     assert.equal(clientTools.length, 5);
     assert.ok(
@@ -109,6 +111,19 @@ export async function checkTools({
       ).structuredContent.status,
       "accepted",
     );
+    const alternate = await grant("backup-loader","writer");
+    const backup = await connect("admin","backup-loader");
+    assert.equal((await call(backup,"get_import_status",{...base,batchId:batch.batchId})).structuredContent.code,"not_found");
+    assert.equal((await api(p+"/integrations/"+alternate.id)).author,alternate.author);
+    assert.ok(alternate.author);
+    const catalog = (await call(reader,"list_metrics",{cursor:0,limit:1})).structuredContent.items;
+    const detail = (await call(reader,"describe_metric",{metricKey:"volume",version:1})).structuredContent;
+    assert.deepEqual(catalog,[detail]);
+    assert.deepEqual(detail.schema.fields.map(f=>f.key),["store"]);
+    assert.equal(detail.schema.id,undefined);
+    assert.equal((await call(reader,"describe_metric",{metricKey:"volume",version:2})).structuredContent.code,"not_found");
+    for(const args of [{metricKey:1},{metricKey:"volume",version:"1"},{metricKey:"volume",extra:true},{}])
+      assert.equal((await call(reader,"describe_metric",args)).structuredContent.code,"invalid_request");
     const second = await api(p + "/datasets", {
       key:"shipments", name:"Shipments", timeZone:"UTC", grain:"instant",
       fields:[{key:"count",name:"Count",type:"number",required:true,keyPart:false}],
@@ -125,6 +140,8 @@ export async function checkTools({
     assert.equal((await call(reader,"get_widget_data",{dashboardId:mixed.id,widgetId:widget.id,
       from:q.from,to:q.to})).isError,true);
     const headers = {authorization:"Bearer " + await token("analyst")};
+    const visible = await (await fetch(origin + "/api/v1" + p + "/metrics/volume",{headers})).json();
+    assert.deepEqual(visible,detail);
     const direct = origin + "/api/v1" + mixedPath;
     assert.equal((await fetch(direct,{headers})).status,404);
     assert.equal((await fetch(direct + "/widgets/" + widget.id + "/data?from=" + q.from + "&to=" + q.to,{headers})).status,404);
@@ -147,6 +164,8 @@ export async function checkTools({
       20,
     );
     assert.equal((await call(reader, "upsert_rows", batch)).isError, true);
+    const elevated = await connect("client","owner");
+    assert.equal((await call(elevated,"upsert_rows",batch)).isError,true);
     const wrong = await fetch(origin + "/mcp/admin", {
       method: "POST",
       headers: {

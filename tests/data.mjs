@@ -21,8 +21,20 @@ await isolated(async ({ origin, token, restart, sql }) => {
       },
       body: JSON.stringify(body),
     });
+    if(status === 201) {
+      assert.ok(res.headers.get("location"),path);
+      assert.match(res.headers.get("etag"),/^"[0-9]+"$/);
+      assert.equal((await fetch(new URL(res.headers.get("location"),origin),{
+        headers:{authorization:"Bearer "+bearer},
+      })).status,200,path);
+    }
     const data = await res.json().catch(() => ({}));
     assert.equal(res.status, status, path + " " + JSON.stringify(data));
+    if(status >= 400) {
+      assert.match(res.headers.get("content-type"),/application\/problem\+json/);
+      assert.equal(data.status,status);
+      assert.ok(data.code && data.traceId);
+    }
     return data;
   }
   const admin = (await api("/me")).account.id;
@@ -59,6 +71,9 @@ await isolated(async ({ origin, token, restart, sql }) => {
     201,
   );
   const d = p + "/datasets/" + dataset.id;
+  await api(d + "/rows?limit=201",undefined,400);
+  await api(d,{name:"Test"},428,"PATCH");
+  await api(d,{name:"Test"},400,"PATCH",'"1');
   const rows = [
     { observedAt: "2028-02-29T08:00:00Z", store: "north", count: 12 },
     { observedAt: "2028-02-29T18:00:00Z", store: "north", count: 8 },

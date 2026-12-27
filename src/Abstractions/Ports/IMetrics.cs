@@ -22,7 +22,7 @@ public interface IMetrics
     /// <returns>
     /// Visible revisions newest first per key.
     /// </returns>
-    Task<MetricDefinition[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
+    Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Creates or revises a metric without changing older publications.

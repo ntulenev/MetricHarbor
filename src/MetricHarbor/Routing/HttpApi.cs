@@ -42,7 +42,16 @@ internal static class HttpApi
     /// <returns>
     /// Expected revision.
     /// </returns>
-    internal static long Expected(this HttpContext c) => long.TryParse(c.Request.Headers.IfMatch.ToString().Trim('"'), out var value) ? value : throw new Rejection("missing_revision");
+    internal static long Expected(this HttpContext c)
+    {
+        var text = c.Request.Headers.IfMatch.ToString();
+        if (string.IsNullOrEmpty(text))
+            throw new Rejection("missing_revision");
+        if (text.Length > 2 && text[0] == '"' && text[^1] == '"')
+            text = text[1..^1];
+        return long.TryParse(text, System.Globalization.NumberStyles.None, null, out var value) && value > 0
+            ? value : throw new Rejection("invalid_request");
+    }
 
     /// <summary>
     /// Adds a strong version and optional creation address.
@@ -185,7 +194,7 @@ internal static class HttpApi
         {
             var p = await d.CreateAsync(c.Caller(), input.Slug, input.Name, input.Admin, t);
             return c.Reply(p, p.Revision, $"/api/v1/projects/{p.Id}");
-        });
+        }).Produces<ProjectInfo>(StatusCodes.Status201Created);
         var g = api.MapGroup("/projects/{projectId:guid}");
         g.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {

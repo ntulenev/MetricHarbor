@@ -52,7 +52,7 @@ export async function integrations(ctx) {
         </div>
       </form>
       ${table(
-        ["Subject", "Profile", "Datasets", "Expires", "Last used", "Status"],
+        ["Subject", "Profile", "Datasets", "Issued by", "Expires", "Last used", "Status"],
         grants.map((g) => [
           g.subject,
           g.profile,
@@ -60,11 +60,12 @@ export async function integrations(ctx) {
             .filter((s) => g.datasets.includes(s.id))
             .map((s) => s.name)
             .join(", "),
+          html`<code title=${g.author}>${g.author?.slice(0,8)}</code>`,
           date(g.expires),
           date(g.lastUsed),
           g.revoked
             ? "Revoked"
-            : html`<button
+            : Date.parse(g.expires) <= Date.now() ? "Expired" : html`<button
                 @click=${() =>
                   run(async () => {
                     if (confirm("Revoke access for " + g.subject + "?")) {

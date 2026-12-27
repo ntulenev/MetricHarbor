@@ -41,21 +41,7 @@ internal static class PublicRoutes
         group.MapGet("/metrics", async (Guid projectId, HttpContext c, IMetrics metrics, CancellationToken token) =>
         {
             var published = await metrics.ListAsync(Actor.Visitor, new(projectId), token);
-            return c.Page(published.Select(metric => new
-            {
-                metric.Id,
-                metric.Key,
-                metric.Name,
-                metric.Version,
-                metric.Aggregation,
-                metric.Unit,
-                metric.Dimensions,
-                schema = new
-                {
-                    fields = metric.Schema.Fields.Where(field => metric.Dimensions.Contains(field.Key))
-                        .Select(field => new { field.Id, field.Key, field.Name })
-                }
-            }));
+            return c.Page(published.Items.Select(metric => MetricRoutes.Published(metric, true)));
         });
         group.MapGet("/metrics/{key}/values",
             (Guid projectId, string key, int? version, HttpContext c, IMetrics metrics, CancellationToken token) =>
