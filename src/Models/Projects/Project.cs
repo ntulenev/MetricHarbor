@@ -57,7 +57,10 @@ public sealed class Project
     /// <summary>
     /// Visitor address for this sharing period.
     /// </summary>
-    public ProjectId? PublicAddress { get; }
+    public ProjectId? PublicAddress
+    {
+        get;
+    }
 
     /// <summary>
     /// Stable project identity.

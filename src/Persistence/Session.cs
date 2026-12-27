@@ -32,6 +32,7 @@ public sealed class Session : ISql, IWork
         {
             await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" : "select pg_advisory_xact_lock_shared(790433)");
             var result = await action();
+            token.ThrowIfCancellationRequested();
             await tx.CommitAsync(token);
             return result;
         }

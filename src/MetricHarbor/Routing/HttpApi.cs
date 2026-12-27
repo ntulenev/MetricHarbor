@@ -135,7 +135,7 @@ internal static class HttpApi
         catch (Exception ex) when (!c.Response.HasStarted && !c.RequestAborted.IsCancellationRequested)
         {
             var reason = ex as Rejection;
-            var code = reason?.Message ?? (ex switch
+            var code = reason?.Code ?? (ex switch
             {
                 AntiforgeryValidationException => "forbidden",
                 BadHttpRequestException { StatusCode: 413 } => "too_large",
@@ -209,8 +209,8 @@ internal static class HttpApi
         });
         g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
-            var (cursor,limit) = c.Window();
-            return await d.AuditAsync(c.Caller(), new(projectId), t, cursor,limit,c.Request.Query["search"].ToString());
+            var (cursor, limit) = c.Window();
+            return await d.AuditAsync(c.Caller(), new(projectId), t, cursor, limit, c.Request.Query["search"].ToString());
         });
         g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
             c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null, c.Expected(), t), c.Expected() + 1));
@@ -221,7 +221,10 @@ internal static class HttpApi
             async (Guid projectId, Guid outgoing, Guid replacement, HttpContext c, IDirectoryService d, CancellationToken t) =>
             {
                 var revision = await d.HandoverAsync(c.Caller(), new(projectId), new(outgoing), new(replacement), c.Expected(), t);
-                return c.Reply(new { revision }, revision);
+                return c.Reply(new
+                {
+                    revision
+                }, revision);
             });
         g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {

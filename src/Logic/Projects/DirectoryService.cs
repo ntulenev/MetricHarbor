@@ -155,7 +155,7 @@ public sealed class DirectoryService : IDirectoryService
     => _work.RunAsync(async () =>
     {
         (await _access.EnterAsync(actor, project, false, false)).Demand("admin");
-        return await _registry.HistoryAsync(project,cursor,limit,search);
+        return await _registry.HistoryAsync(project, cursor, limit, search);
     }, false, token);
     private async Task ActiveAsync(UserId user)
     {

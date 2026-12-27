@@ -65,7 +65,7 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
                 if (symbol is INamedTypeSymbol || symbol?.DeclaredAccessibility is Accessibility.Public or
                     Accessibility.Internal or Accessibility.ProtectedOrInternal ||
                     member.GetLeadingTrivia().Any(t => t.HasStructure && t.GetStructure() is DocumentationCommentTriviaSyntax))
-                    CheckDocs(member, limit, Fail);
+                    CheckDocs(member, symbol, limit, Fail);
             }
             if (node is ParameterSyntax parameter && model.GetDeclaredSymbol(parameter) is IParameterSymbol arg)
             {
@@ -80,6 +80,8 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
             if (node is SimpleNameSyntax name)
             {
                 var symbol = model.GetSymbolInfo(name).Symbol;
+                if (symbol is IAliasSymbol alias)
+                    symbol = alias.Target;
                 if (symbol is INamedTypeSymbol t && t.Name is "NullLogger" or "NullLoggerFactory" &&
                     t.ContainingNamespace.ToString().StartsWith("Microsoft.Extensions.Logging", StringComparison.Ordinal))
                     Fail(node, "Use a configured logger");
@@ -139,7 +141,8 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
         foreach (var statement in method.Body.Statements)
         {
             if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call } ||
-                model.GetSymbolInfo(call).Symbol is not IMethodSymbol { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" })
+                model.GetSymbolInfo(call).Symbol is not IMethodSymbol { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" } guard ||
+                guard.ContainingNamespace.ToString() != "System")
                 break;
             if (call.ArgumentList.Arguments.FirstOrDefault()?.Expression.ToString() == arg.Name)
                 return;
@@ -147,7 +150,7 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
         fail(node, REQUIRED_LOGGER);
     }
 
-    private static void CheckDocs(MemberDeclarationSyntax member, int limit, Action<SyntaxNode, string> fail)
+    private static void CheckDocs(MemberDeclarationSyntax member, ISymbol? symbol, int limit, Action<SyntaxNode, string> fail)
     {
         var trivia = member.GetLeadingTrivia().LastOrDefault(t => t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia));
         var indent = member.GetLocation().GetLineSpan().StartLinePosition.Character;
@@ -171,10 +174,19 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
         }
         catch (System.Xml.XmlException) { fail(member, "Malformed XML"); return; }
         if (doc.Element("inheritdoc") != null)
+        {
+            if (symbol == null || !(symbol.IsOverride ||
+                symbol.ContainingType is { } owner && owner.AllInterfaces.SelectMany(i => i.GetMembers())
+                    .Any(m => SymbolEqualityComparer.Default.Equals(owner.FindImplementationForInterfaceMember(m), symbol))))
+                fail(member, "Use inheritdoc only for an inherited contract");
             return;
+        }
         if (string.IsNullOrWhiteSpace(doc.Element("summary")?.Value))
             fail(member, "Provide a nonempty summary");
         var parameters = member.ChildNodes().OfType<BaseParameterListSyntax>().SelectMany(list => list.Parameters);
+        foreach (var group in doc.Elements("param").GroupBy(p => p.Attribute("name")?.Value))
+            if (group.Count() != 1 || !parameters.Any(p => p.Identifier.ValueText == group.Key))
+                fail(member, "Document each actual parameter exactly once");
         foreach (var p in parameters)
             if (!doc.Elements("param").Any(x => x.Attribute("name")?.Value == p.Identifier.ValueText && !string.IsNullOrWhiteSpace(x.Value)))
                 fail(member, "Document parameter " + p.Identifier.ValueText);
