@@ -1,0 +1,166 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions.Ports;
+
+/// <summary>
+/// Manages the project directory and administrator assignments.
+/// </summary>
+public interface IDirectoryService
+{
+    /// <summary>
+    /// Checks a browser identity.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Current account.
+    /// </returns>
+    Task<Account> MeAsync(Actor actor,CancellationToken token);
+
+    /// <summary>
+    /// Lists accessible projects.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Visible summaries.
+    /// </returns>
+    Task<ProjectInfo[]> ListAsync(Actor actor,CancellationToken token);
+
+    /// <summary>
+    /// Looks up registered users for role assignment.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Directory entries.
+    /// </returns>
+    Task<Account[]> UsersAsync(Actor actor,ProjectId? project,CancellationToken token);
+
+    /// <summary>
+    /// Blocks an account after checking every affected project.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="user">
+    /// Account identity.
+    /// </param>
+    /// <param name="blocked">
+    /// Block flag.
+    /// </param>
+    /// <param name="expected">
+    /// Version expected by the caller.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Updated account.
+    /// </returns>
+    Task<Account> BlockAsync(Actor actor,UserId user,bool blocked,long expected,CancellationToken token);
+
+    /// <summary>
+    /// Creates a project with an active owner.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="slug">
+    /// Stable address.
+    /// </param>
+    /// <param name="name">
+    /// Display name.
+    /// </param>
+    /// <param name="admin">
+    /// First project administrator.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Created project.
+    /// </returns>
+    Task<Project> CreateAsync(Actor actor,ProjectSlug slug,string name,UserId admin,CancellationToken token);
+
+    /// <summary>
+    /// Changes membership or project settings.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="user">
+    /// Account identity.
+    /// </param>
+    /// <param name="role">
+    /// Requested permission.
+    /// </param>
+    /// <param name="name">
+    /// Display name.
+    /// </param>
+    /// <param name="archived">
+    /// Archive flag.
+    /// </param>
+    /// <param name="expected">
+    /// Version expected by the caller.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// New state.
+    /// </returns>
+    Task<Project> ChangeAsync(Actor actor,ProjectId project,UserId? user,string? role,string? name,bool? archived,long expected,CancellationToken token);
+
+    /// <summary>
+    /// Reads the project roster.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Current assignments.
+    /// </returns>
+    Task<Project> MembersAsync(Actor actor,ProjectId project,CancellationToken token);
+
+    /// <summary>
+    /// Reads the project audit trail.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Safe operation details.
+    /// </returns>
+    Task<AuditEntry[]> AuditAsync(Actor actor,ProjectId project,CancellationToken token);
+}

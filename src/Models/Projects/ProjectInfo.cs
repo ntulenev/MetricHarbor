@@ -1,0 +1,30 @@
+namespace MetricHarbor.Models;
+
+/// <summary>
+/// Project metadata visible to a member or portal operator.
+/// </summary>
+/// <param name="Id">
+/// Project identity.
+/// </param>
+/// <param name="Slug">
+/// Stable address.
+/// </param>
+/// <param name="Name">
+/// Display name.
+/// </param>
+/// <param name="Archived">
+/// Archive status.
+/// </param>
+/// <param name="Revision">
+/// Roster version.
+/// </param>
+/// <param name="Role">
+/// Local role.
+/// </param>
+/// <param name="Admins">
+/// Administrators.
+/// </param>
+/// <param name="LastImportedAt">
+/// Latest data arrival.
+/// </param>
+public sealed record ProjectInfo(ProjectId Id,ProjectSlug Slug,string Name,bool Archived,long Revision,string? Role,string[] Admins,DateTime? LastImportedAt);

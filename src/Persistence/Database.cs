@@ -68,6 +68,9 @@ public sealed class Database : IDatabase, IAsyncDisposable
     }
 
     /// <inheritdoc/>
+    public async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken token)=>await Source.OpenConnectionAsync(token);
+
+    /// <inheritdoc/>
     public ValueTask DisposeAsync() => Source.DisposeAsync();
 
     private static readonly string[] Scripts = typeof(Database).Assembly.GetManifestResourceNames()
