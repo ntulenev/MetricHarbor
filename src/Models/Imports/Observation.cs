@@ -20,4 +20,4 @@ namespace MetricHarbor.Models;
 /// <param name="Revision">
 /// Optimistic revision.
 /// </param>
-public sealed record Observation(RowId Id,DateTime ObservedAt,string RowKey,ImmutableDictionary<string,FieldValue> Values,long Revision);
+public sealed record Observation(RowId Id, DateTime ObservedAt, string RowKey, ImmutableDictionary<string, FieldValue> Values, long Revision);

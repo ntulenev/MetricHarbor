@@ -29,4 +29,4 @@ namespace MetricHarbor.Models;
 /// <param name="Prepared">
 /// Whether values are already aggregated.
 /// </param>
-public sealed record Field(FieldId Id,FieldKey Key,string Name,string Type,bool Required,bool KeyPart,ImmutableArray<string> Allowed,bool Prepared=false);
+public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, bool Required, bool KeyPart, ImmutableArray<string> Allowed, bool Prepared = false);

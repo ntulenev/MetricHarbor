@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Abstractions;
@@ -31,7 +32,7 @@ public interface IDataStore
     /// <returns>
     /// Current schema.
     /// </returns>
-    Task<Dataset> GetAsync(ProjectId project,DatasetId dataset);
+    Task<Dataset> GetAsync(ProjectId project, DatasetId dataset);
 
     /// <summary>
     /// Persists catalog metadata and immutable schema versions.
@@ -45,7 +46,7 @@ public interface IDataStore
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task SaveAsync(Dataset schema,bool newVersion);
+    Task SaveAsync(Dataset schema, bool newVersion);
 
     /// <summary>
     /// Reads a bounded page of raw rows.
@@ -74,7 +75,7 @@ public interface IDataStore
     /// <returns>
     /// Matching rows.
     /// </returns>
-    Task<Observation[]> RowsAsync(ProjectId project,DatasetId dataset,RowId? id,string search,bool descending,int cursor,int limit);
+    Task<Observation[]> RowsAsync(ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit);
 
     /// <summary>
     /// Upserts validated rows as one SQL statement.
@@ -88,13 +89,16 @@ public interface IDataStore
     /// <param name="batch">
     /// Incoming observations.
     /// </param>
+    /// <param name="validateOnly">
+    /// Check existing keys and skip all writes for a preview.
+    /// </param>
     /// <param name="append">
     /// Append.
     /// </param>
     /// <returns>
     /// Number inserted.
     /// </returns>
-    Task<int> WriteAsync(Dataset schema,Observation[] rows,BatchId? batch,bool append);
+    Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly = false);
 
     /// <summary>
     /// Checks row revision for edits and deletions.
@@ -114,7 +118,7 @@ public interface IDataStore
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task EditAsync(Dataset schema,RowId id,Observation? row,long expected);
+    Task EditAsync(Dataset schema, RowId id, Observation? row, long expected);
 
     /// <summary>
     /// Finds an earlier delivery.
@@ -131,7 +135,7 @@ public interface IDataStore
     /// <returns>
     /// Original response or no match.
     /// </returns>
-    Task<Delivery?> LookupAsync(ProjectId project,DatasetId dataset,BatchId batch);
+    Task<Delivery?> LookupAsync(ProjectId project, DatasetId dataset, BatchId batch);
 
     /// <summary>
     /// Records the original batch outcome.
@@ -148,7 +152,7 @@ public interface IDataStore
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task RecordAsync(ProjectId project,DatasetId dataset,Delivery value);
+    Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value);
 
     /// <summary>
     /// Fetches delivery history.
@@ -168,5 +172,5 @@ public interface IDataStore
     /// <returns>
     /// Recent import results.
     /// </returns>
-    Task<Receipt[]> HistoryAsync(ProjectId project,DatasetId dataset,int cursor,int limit);
+    Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit);
 }

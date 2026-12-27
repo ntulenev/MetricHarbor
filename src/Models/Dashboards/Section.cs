@@ -14,4 +14,4 @@ namespace MetricHarbor.Models;
 /// <param name="Widgets">
 /// Ordered widget placements.
 /// </param>
-public sealed record Section(SectionId Id,string Name,ImmutableArray<Widget> Widgets);
+public sealed record Section(SectionId Id, string Name, ImmutableArray<Widget> Widgets);

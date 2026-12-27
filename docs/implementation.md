@@ -1,13 +1,53 @@
-# Verification log
+# MVP verification
 
-Stage 0 covers the solution, schema runner, build contracts and cleanup. Run npm ci, dotnet restore src/MetricHarbor.slnx, dotnet build src/MetricHarbor.slnx --no-restore, dotnet test src/MetricHarbor.slnx --no-build and dotnet publish src/MetricHarbor -c Release --no-restore. Run build/Test-Clean.ps1 from PowerShell 7. Use Docker for isolated PostgreSQL tests.
+The prototype uses schema version 005. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
-Stage 1. node tests/access.mjs starts a disposable cluster and a signed local OIDC issuer. Concurrent removals returned 200 and 412 with one remaining administrator. Both CLI and Visual Studio passed the negative build controls.
+## Repeat from a checkout
 
-Stage 2. node tests/data.mjs passed replay, rejection with row and field, append conflict, manual edit/delete and restart on PostgreSQL. The sum test continues in stage 3 with the shared query engine.
+Install Git, Docker with Linux containers, the .NET 10 SDK, Node 24 and PowerShell 7. These tests use disposable PostgreSQL instances. No external accounts or connection settings are needed.
 
-Stage 3. tests/data.mjs checks leap-day grouping (20 and 5), last values (8 and 5), incompatible grain, missing data and corrected total 27. Publication is checked with the designer in stage 4.
+```powershell
+npm ci
+dotnet restore src/MetricHarbor.slnx
+dotnet build src/MetricHarbor.slnx --no-restore
+dotnet format src/MetricHarbor.slnx --verify-no-changes --no-restore
+dotnet test src/MetricHarbor.slnx --no-build
+npm run typecheck
+npm run test:client
+node tests/access.mjs
+node tests/data.mjs
+node tests/demo.mjs
+npx playwright install chromium --only-shell
+npm run test:e2e
+dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
+$env:HARBOR_DLL = 'src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll'
+node tests/demo.mjs
+Remove-Item Env:HARBOR_DLL
+./build/Test-Clean.ps1
+./build/Clean.ps1
+./build/Test-Standards.ps1
+```
 
-Stage 4. tests/data.mjs passed publication, draft conflict, pinned version and widget filtering across restart. Playwright exercises the designer with separate browser sessions. The initial local sign-in dropped the issuer claim. The callback now preserves it explicitly.
+Test-Standards clones the committed HEAD, checks clean CLI and available Visual Studio builds and injects temporary violations there. Test-Clean creates a disposable repository. Browser traces and screenshots are retained only on failure in src/Host.Tests/bin/TestRuns/e2e. The release configuration also supports dotnet test with -c Release.
 
-Stage 5. tests/data.mjs uses the MCP client SDK for real initialize, tools/list and tools/call on separate audiences. The writer was revoked mid-session and the independent reader retained access. The published series returned 27 before correction and 25 after reverting, with 20 for north.
+## Evidence by stage
+
+| Stage | Checks and observed results |
+| --- | --- |
+| 0 | Build, restore and release publish worked. The compiler rejected missing XML, bad XML layout, two types, nested types, invalid logger injection, raw configuration access, route dependencies and incorrect field order. An undocumented test type compiled. Both CLI and Visual Studio MSBuild ran the negative controls. |
+| 1 | tests/access.mjs exercised signed identities and two database connections. Removing the sole admin returned 409. Two removals against the same revision returned 200 and 412, with one administrator remaining. Another project retained a separate viewer role. |
+| 2 | tests/data.mjs created the schema, replayed an accepted batch, checked a conflicting fingerprint, a failed second row, an append collision and stale manual edits. Reloading after restart preserved the rows. |
+| 3 | The reference leap day returned groups 20 and 5, last values 8 and 5, a total of 25 and a corrected total of 27. Empty days remained empty. An invalid precomputed rollup was rejected. |
+| 4 | Playwright created two projects and built two tabs, a KPI and a bar chart without JSON. A reader saw only published content. A competing edit failed. Reload, restart, theme switch, keyboard focus and widths 390, 768 and 1440 were exercised. An API check revised sum to max while published widgets retained the previous calculation. |
+| 5 | The SDK initialized both resources and checked the four ingestion tools and five reader tools. A client token failed on the admin resource. Reading the published series returned 27, then 25 after reverting the correction and 20 with a north filter. A revoked writer failed while an independent reader continued to work. |
+| 6 | The published host served its HTML, JS, CSS and version. The demo test seeded Engineering and Online Store through the API. An Admin MCP correction changed Engineering from 14 to 20 releases while Online Store stayed at 25 orders. After restoring the row, the isolated visitor host denied raw data, drafts, writes and MCP. |
+
+## Storage checks
+
+Three consecutive local `dotnet test src/Models.Tests --no-restore -m:1` runs each left 12,952,641 bytes and 59 directories across the direct bin and obj outputs of Models, Models.Tests and Analyzers. This measurement covers the domain build and tests only. A solution-wide dry run found 13 project directories and 26 outputs, selecting 215.87 MiB and removing nothing. The disposable checkout exercised preview, WhatIf, removal, repetition, paths outside the checkout, missing projects, nested Git, links, tracked outputs and unrelated bin directories.
+
+## Remaining work
+
+Stage 7 is unverified. No throughput, storage capacity, recovery time or availability claims follow from these functional checks. Measure the 3,288,000-row workload, concurrent reads during import, cold and warm p95, disk growth, backup restoration and observability before a stable release. Review deployment credentials and multi-instance ticket storage. Validate the first release migration path against the retained 005 schema. CSV, general formulas, richer visualizations and MCP authoring are outside this prototype.
+
+The visitor process runs with the production environment and without sign-in handlers. An early Compose check found that registering OIDC there initialized an unused development authority. The isolated demo test now uses production settings on restart and verifies /version and static assets.

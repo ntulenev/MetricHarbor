@@ -17,4 +17,4 @@ namespace MetricHarbor.Transport;
 /// <param name="Expires">
 /// UTC expiry.
 /// </param>
-public sealed record GrantInput(string Subject,string Profile,DatasetId[] Datasets,DateTime Expires);
+public sealed record GrantInput(string Subject, string Profile, DatasetId[] Datasets, DateTime Expires);

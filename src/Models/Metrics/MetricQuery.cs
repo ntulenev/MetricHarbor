@@ -23,4 +23,4 @@ namespace MetricHarbor.Models;
 /// <param name="Empty">
 /// Whether two constraints conflict.
 /// </param>
-public sealed record MetricQuery(DateOnly From,DateOnly To,string Interval,FieldKey? GroupBy,ImmutableDictionary<string,string> Filters,bool Empty=false);
+public sealed record MetricQuery(DateOnly From, DateOnly To, string Interval, FieldKey? GroupBy, ImmutableDictionary<string, string> Filters, bool Empty = false);

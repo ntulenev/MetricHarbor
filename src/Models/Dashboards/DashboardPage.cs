@@ -14,4 +14,4 @@ namespace MetricHarbor.Models;
 /// <param name="Sections">
 /// Ordered sections.
 /// </param>
-public sealed record DashboardPage(PageId Id,string Name,ImmutableArray<Section> Sections);
+public sealed record DashboardPage(PageId Id, string Name, ImmutableArray<Section> Sections);

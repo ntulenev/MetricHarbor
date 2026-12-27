@@ -25,7 +25,7 @@ public interface IBoards
     /// <returns>
     /// Authorized dashboards.
     /// </returns>
-    Task<Dashboard[]> ListAsync(Actor actor,ProjectId project,bool draft,CancellationToken token);
+    Task<Dashboard[]> ListAsync(Actor actor, ProjectId project, bool draft, CancellationToken token);
 
     /// <summary>
     /// Creates or saves a draft, or publishes the current revision.
@@ -51,7 +51,7 @@ public interface IBoards
     /// <returns>
     /// New snapshot.
     /// </returns>
-    Task<Dashboard> SaveAsync(Actor actor,ProjectId project,DashboardId? id,Design? input,long expected,CancellationToken token);
+    Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input, long expected, CancellationToken token);
 
     /// <summary>
     /// Reads the published widget and its pinned metric.
@@ -77,5 +77,5 @@ public interface IBoards
     /// <returns>
     /// Filtered series.
     /// </returns>
-    Task<Series> WidgetAsync(Actor actor,ProjectId project,DashboardId dashboard,WidgetId widget,MetricQuery query,CancellationToken token);
+    Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget, MetricQuery query, CancellationToken token);
 }

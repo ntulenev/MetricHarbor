@@ -23,35 +23,43 @@ public sealed class Access : IAccess
     /// <param name="clock">
     /// Current time for expiration checks.
     /// </param>
-    public Access(IRegistry registry,IBootstrap bootstrap,IGrantStore grants,IClock clock)
+    public Access(IRegistry registry, IBootstrap bootstrap, IGrantStore grants, IClock clock)
     {
-        _registry=registry;_grants=grants;_clock=clock;
-        _bootstrap=bootstrap;
+        _registry = registry;
+        _grants = grants;
+        _clock = clock;
+        _bootstrap = bootstrap;
     }
 
     /// <inheritdoc/>
     public Task<Account> AccountAsync(Actor actor)
-    =>_registry.IdentifyAsync(actor,_bootstrap.Matches(actor));
+    => _registry.IdentifyAsync(actor, _bootstrap.Matches(actor));
 
     /// <inheritdoc/>
-    public async Task<Scope> EnterAsync(Actor actor,ProjectId project,bool write,bool management)
+    public async Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management)
     {
-        if(actor.Service)
+        if (actor.Service)
         {
-            var current=await _registry.LoadAsync(project,write);
-            if(current.Archived)throw new Rejection("forbidden");
-            var grant=(await _grants.ListAsync(project)).SingleOrDefault(g=>g.Subject==actor.Subject&&!g.Revoked)??throw new Rejection("not_found");
+            var current = await _registry.LoadAsync(project, write);
+            if (current.Archived)
+                throw new Rejection("forbidden");
+            var grant = (await _grants.ListAsync(project)).SingleOrDefault(g => g.Subject == actor.Subject && !g.Revoked) ?? throw new Rejection("not_found");
             grant.Validate(_clock.Now);
             await _grants.TouchAsync(grant);
-            return new(current,grant.Profile,grant.Id.ToString(),actor.Channel,grant.Datasets);
+            return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);
         }
-        var account=await AccountAsync(actor);
-        var state=await _registry.LoadAsync(project,write);
-        var role=state.Role(account.Id);
-        if(management && account.Portal)role="portal";
-        if(role==null)throw new Rejection("not_found");
-        if(state.Archived && role!="portal" && write)throw new Rejection("archived");
-        return new(state,role,account.Id.ToString(),actor.Channel);
+        var account = await AccountAsync(actor);
+        var state = await _registry.LoadAsync(project, write);
+        var role = state.Role(account.Id);
+        if (management && account.Portal)
+            role = "portal";
+        if (actor.Channel == "demo" && (role != "viewer" || state.Archived || write))
+            throw new Rejection("forbidden");
+        if (role == null)
+            throw new Rejection("not_found");
+        if (state.Archived && role != "portal" && write)
+            throw new Rejection("archived");
+        return new(state, role, account.Id.ToString(), actor.Channel);
     }
 
     private readonly IGrantStore _grants;

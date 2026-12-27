@@ -1,0 +1,19 @@
+name: metric-harbor-demo
+services:
+  identity:
+    ports: !reset []
+  seed:
+    profiles: !reset []
+  demo:
+    build: .
+    environment:
+      Database__Connection: Host=db;Database=harbor;Username=portal
+      Identity__Demo: "true"
+      Identity__Issuer: http://localhost:5090
+      Identity__Origin: http://localhost:5081
+      Identity__Owner: owner
+    ports:
+      - "127.0.0.1:5081:8080"
+    depends_on:
+      seed:
+        condition: service_completed_successfully

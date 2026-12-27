@@ -1,9 +1,11 @@
+using System.Text.Json;
+
 using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Models;
 using MetricHarbor.Transport;
+
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
-using System.Text.Json;
-using MetricHarbor.Models;
 
 namespace MetricHarbor;
 
@@ -23,9 +25,13 @@ internal static class HttpApi
     /// </returns>
     internal static Actor Caller(this HttpContext c)
     {
-        string Claim(string key)=>c.User.FindFirst(key)?.Value??throw new Rejection("unauthorized");
-        return new(Claim("iss"),Claim("sub"),c.User.FindFirst("name")?.Value??Claim("sub"),
-            c.User.HasClaim("kind","service"),c.Request.Path.StartsWithSegments("/mcp")?"mcp":c.Request.Headers.ContainsKey("Authorization")?"rest":"ui");
+        string Claim(string key)
+        {
+            return c.User.FindFirst(key)?.Value ?? throw new Rejection("unauthorized");
+        }
+
+        return new(Claim("iss"), Claim("sub"), c.User.FindFirst("name")?.Value ?? Claim("sub"),
+            c.User.HasClaim("kind", "service"), c.User.Identity?.AuthenticationType == "demo" ? "demo" : c.Request.Path.StartsWithSegments("/mcp") ? "mcp" : c.Request.Headers.ContainsKey("Authorization") ? "rest" : "ui");
     }
     /// <summary>
     /// Reads a required optimistic concurrency header.
@@ -36,7 +42,7 @@ internal static class HttpApi
     /// <returns>
     /// Expected revision.
     /// </returns>
-    internal static long Expected(this HttpContext c)=>long.TryParse(c.Request.Headers.IfMatch.ToString().Trim('"'),out var value)?value:throw new Rejection("missing_revision");
+    internal static long Expected(this HttpContext c) => long.TryParse(c.Request.Headers.IfMatch.ToString().Trim('"'), out var value) ? value : throw new Rejection("missing_revision");
 
     /// <summary>
     /// Adds a strong version and optional creation address.
@@ -56,10 +62,10 @@ internal static class HttpApi
     /// <returns>
     /// JSON result.
     /// </returns>
-    internal static IResult Reply(this HttpContext c,object body,long revision,string? location=null)
+    internal static IResult Reply(this HttpContext c, object body, long revision, string? location = null)
     {
-        c.Response.Headers.ETag=$"\"{revision}\"";
-        return location==null?Results.Ok(body):Results.Created(location,body);
+        c.Response.Headers.ETag = $"\"{revision}\"";
+        return location == null ? Results.Ok(body) : Results.Created(location, body);
     }
     /// <summary>
     /// Applies the API cursor and page size.
@@ -73,9 +79,9 @@ internal static class HttpApi
     /// <returns>
     /// Current page.
     /// </returns>
-    internal static T[] Page<T>(this HttpContext c,IEnumerable<T> items)
+    internal static T[] Page<T>(this HttpContext c, IEnumerable<T> items)
     {
-        var (cursor,limit)=c.Window();
+        var (cursor, limit) = c.Window();
         return items.Skip(cursor).Take(limit).ToArray();
     }
     /// <summary>
@@ -87,12 +93,13 @@ internal static class HttpApi
     /// <returns>
     /// Offset and size.
     /// </returns>
-    internal static (int Cursor,int Limit) Window(this HttpContext c)
+    internal static (int Cursor, int Limit) Window(this HttpContext c)
     {
-        var q=c.Request.Query;
-        if(!int.TryParse(q["cursor"].FirstOrDefault()??"0",out var offset)||offset<0||
-           !int.TryParse(q["limit"].FirstOrDefault()??"50",out var limit)||limit is <1 or >200)throw new Rejection("invalid_request");
-        return(offset,limit);
+        var q = c.Request.Query;
+        if (!int.TryParse(q["cursor"].FirstOrDefault() ?? "0", out var offset) || offset < 0 ||
+           !int.TryParse(q["limit"].FirstOrDefault() ?? "50", out var limit) || limit is < 1 or > 200)
+            throw new Rejection("invalid_request");
+        return (offset, limit);
     }
     /// <summary>
     /// Maps safe application errors without disclosing exception text.
@@ -103,23 +110,49 @@ internal static class HttpApi
     /// <param name="next">
     /// Remaining pipeline.
     /// </param>
+    /// <param name="logger">
+    /// Host logger for safe error metadata.
+    /// </param>
     /// <returns>
     /// Completion of the response.
     /// </returns>
-    internal static async Task ErrorsAsync(HttpContext c,RequestDelegate next)
+    internal static async Task ErrorsAsync(HttpContext c, RequestDelegate next, ILogger<Program> logger)
     {
-        try{await next(c);}
-        catch(Exception ex) when(!c.Response.HasStarted && !c.RequestAborted.IsCancellationRequested)
+        ArgumentNullException.ThrowIfNull(logger);
+        try
         {
-            var reason=ex as Rejection;
-            var code=reason?.Message??(ex switch{AntiforgeryValidationException=>"forbidden",BadHttpRequestException {StatusCode:413}=>"too_large",BadHttpRequestException or JsonException or FormatException=>"invalid_request",_=>"server_error"});
-            var status=code switch{
-                "invalid_request"=>400,"unauthorized"=>401,"forbidden"=>403,"not_found"=>404,
-                "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or "last_admin"=>409,
-                "stale_revision"=>412,"too_large"=>413,"missing_revision"=>428,"server_error"=>500,_=>422};
-            if(status==500)Console.Error.WriteLine($"Unexpected failure {ex.GetType().Name} {c.TraceIdentifier} {ex.StackTrace}");
-            await Results.Problem(statusCode:status,title:code.Replace('_',' '),extensions:new Dictionary<string,object?>{
-                ["code"]=code,["traceId"]=c.TraceIdentifier,["errors"]=new[]{new{row=reason?.Row,field=reason?.Field}}
+            await next(c);
+        }
+        catch (Exception ex) when (!c.Response.HasStarted && !c.RequestAborted.IsCancellationRequested)
+        {
+            var reason = ex as Rejection;
+            var code = reason?.Message ?? (ex switch
+            {
+                AntiforgeryValidationException => "forbidden",
+                BadHttpRequestException { StatusCode: 413 } => "too_large",
+                BadHttpRequestException or JsonException or FormatException => "invalid_request",
+                _ => "server_error"
+            });
+            var status = code switch
+            {
+                "invalid_request" => 400,
+                "unauthorized" => 401,
+                "forbidden" => 403,
+                "not_found" => 404,
+                "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or "last_admin" => 409,
+                "stale_revision" => 412,
+                "too_large" => 413,
+                "missing_revision" => 428,
+                "server_error" => 500,
+                _ => 422
+            };
+            if (status == 500)
+                logger.LogError("Request {TraceId} failed with {ErrorType}", c.TraceIdentifier, ex.GetType().Name);
+            await Results.Problem(statusCode: status, title: code.Replace('_', ' '), extensions: new Dictionary<string, object?>
+            {
+                ["code"] = code,
+                ["traceId"] = c.TraceIdentifier,
+                ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } }
             }).ExecuteAsync(c);
         }
     }
@@ -132,36 +165,44 @@ internal static class HttpApi
     /// </param>
     internal static void Projects(RouteGroupBuilder api)
     {
-        api.MapGet("/me",async(HttpContext c,IDirectoryService d,IAntiforgery csrf,CancellationToken t)=>
-            new {account=await d.MeAsync(c.Caller(),t),csrf=csrf.GetAndStoreTokens(c).RequestToken});
-        api.MapPost("/logout",async (HttpContext c)=>await c.SignOutAsync("session"));
-        api.MapGet("/users",async(HttpContext c,IDirectoryService d,CancellationToken t)=>c.Page(await d.UsersAsync(c.Caller(),null,t)));
-        api.MapPatch("/users/{id:guid}",async(Guid id,ChangeInput input,HttpContext c,IDirectoryService d,CancellationToken t)=>
-            c.Reply(await d.BlockAsync(c.Caller(),new(id),input.Blocked??throw new Rejection("invalid_request"),c.Expected(),t),c.Expected()+1));
-        api.MapGet("/projects",async(HttpContext c,IDirectoryService d,CancellationToken t)=>c.Page(await d.ListAsync(c.Caller(),t)));
-        api.MapPost("/projects",async(ProjectInput input,HttpContext c,IDirectoryService d,CancellationToken t)=>{
-            var p=await d.CreateAsync(c.Caller(),input.Slug,input.Name,input.Admin,t);
-            return c.Reply(p,p.Revision,$"/api/v1/projects/{p.Id}");
+        api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf, CancellationToken t) =>
+            new
+            {
+                account = await d.MeAsync(c.Caller(), t),
+                demo = c.Caller().Channel == "demo",
+                csrf = csrf.GetAndStoreTokens(c).RequestToken
+            });
+        api.MapPost("/logout", async (HttpContext c) => await c.SignOutAsync("session"));
+        api.MapGet("/users", async (HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.UsersAsync(c.Caller(), null, t)));
+        api.MapPatch("/users/{id:guid}", async (Guid id, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.BlockAsync(c.Caller(), new(id), input.Blocked ?? throw new Rejection("invalid_request"), c.Expected(), t), c.Expected() + 1));
+        api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.ListAsync(c.Caller(), t)));
+        api.MapPost("/projects", async (ProjectInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var p = await d.CreateAsync(c.Caller(), input.Slug, input.Name, input.Admin, t);
+            return c.Reply(p, p.Revision, $"/api/v1/projects/{p.Id}");
         });
-        var g=api.MapGroup("/projects/{projectId:guid}");
-        g.MapGet("",async(Guid projectId,HttpContext c,IDirectoryService d,CancellationToken t)=>{
-            var p=(await d.ListAsync(c.Caller(),t)).SingleOrDefault(p=>p.Id.Value==projectId)??throw new Rejection("not_found");
-            return c.Reply(p,p.Revision);
+        var g = api.MapGroup("/projects/{projectId:guid}");
+        g.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var p = (await d.ListAsync(c.Caller(), t)).SingleOrDefault(p => p.Id.Value == projectId) ?? throw new Rejection("not_found");
+            return c.Reply(p, p.Revision);
         });
-        g.MapGet("/users",async(Guid projectId,HttpContext c,IDirectoryService d,CancellationToken t)=>c.Page(await d.UsersAsync(c.Caller(),new(projectId),t)));
-        g.MapGet("/members",async(Guid projectId,HttpContext c,IDirectoryService d,CancellationToken t)=>{
-            var p=await d.MembersAsync(c.Caller(),new(projectId),t);
-            return c.Reply(c.Page(p.Members),p.Revision);
+        g.MapGet("/users", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.UsersAsync(c.Caller(), new(projectId), t)));
+        g.MapGet("/members", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var p = await d.MembersAsync(c.Caller(), new(projectId), t);
+            return c.Reply(c.Page(p.Members), p.Revision);
         });
-        g.MapGet("/audit",async(Guid projectId,HttpContext c,IDirectoryService d,CancellationToken t)=>c.Page(await d.AuditAsync(c.Caller(),new(projectId),t)));
-        g.MapPatch("",async(Guid projectId,ChangeInput input,HttpContext c,IDirectoryService d,CancellationToken t)=>
-            c.Reply(await d.ChangeAsync(c.Caller(),new(projectId),null,null,input.Name,null,c.Expected(),t),c.Expected()+1));
-        foreach(var archived in new[]{true,false})
-            g.MapPost(archived?"/archive":"/restore",async(Guid projectId,HttpContext c,IDirectoryService d,CancellationToken t)=>
-                c.Reply(await d.ChangeAsync(c.Caller(),new(projectId),null,null,null,archived,c.Expected(),t),c.Expected()+1));
-        g.MapPut("/members/{id:guid}",async(Guid projectId,Guid id,ChangeInput input,HttpContext c,IDirectoryService d,CancellationToken t)=>
-            c.Reply(await d.ChangeAsync(c.Caller(),new(projectId),new(id),input.Role??throw new Rejection("invalid_request"),null,null,c.Expected(),t),c.Expected()+1));
-        g.MapDelete("/members/{id:guid}",async(Guid projectId,Guid id,HttpContext c,IDirectoryService d,CancellationToken t)=>
-            c.Reply(await d.ChangeAsync(c.Caller(),new(projectId),new(id),null,null,null,c.Expected(),t),c.Expected()+1));
+        g.MapGet("/audit", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) => c.Page(await d.AuditAsync(c.Caller(), new(projectId), t)));
+        g.MapPatch("", async (Guid projectId, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, input.Name, null, c.Expected(), t), c.Expected() + 1));
+        foreach (var archived in new[] { true, false })
+            g.MapPost(archived ? "/archive" : "/restore", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
+                c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), null, null, null, archived, c.Expected(), t), c.Expected() + 1));
+        g.MapPut("/members/{id:guid}", async (Guid projectId, Guid id, ChangeInput input, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), input.Role ?? throw new Rejection("invalid_request"), null, null, c.Expected(), t), c.Expected() + 1));
+        g.MapDelete("/members/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IDirectoryService d, CancellationToken t) =>
+            c.Reply(await d.ChangeAsync(c.Caller(), new(projectId), new(id), null, null, null, c.Expected(), t), c.Expected() + 1));
     }
 }

@@ -15,13 +15,17 @@ public sealed record FieldKey
     /// </param>
     public FieldKey(string value)
     {
-        if(value==null || !Regex.IsMatch(value,@"\A[a-z][a-z0-9_]{0,63}\z",RegexOptions.CultureInvariant)) throw new Rejection("invalid_code");
-        Value=value;
+        if (value == null || !Regex.IsMatch(value, @"\A[a-z][a-z0-9_]{0,63}\z", RegexOptions.CultureInvariant))
+            throw new Rejection("invalid_code");
+        Value = value;
     }
     /// <summary>
     /// Canonical value for persistence and transport.
     /// </summary>
-    public string Value {get;}
+    public string Value
+    {
+        get;
+    }
     /// <inheritdoc/>
-    public override string ToString()=>Value;
+    public override string ToString() => Value;
 }

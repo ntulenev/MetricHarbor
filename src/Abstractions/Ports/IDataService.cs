@@ -22,7 +22,7 @@ public interface IDataService
     /// <returns>
     /// Current definitions.
     /// </returns>
-    Task<Dataset[]> ListAsync(Actor actor,ProjectId project,CancellationToken token);
+    Task<Dataset[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Reads one authorized schema.
@@ -42,7 +42,7 @@ public interface IDataService
     /// <returns>
     /// Dataset contract.
     /// </returns>
-    Task<Dataset> GetAsync(Actor actor,ProjectId project,DatasetId dataset,CancellationToken token);
+    Task<Dataset> GetAsync(Actor actor, ProjectId project, DatasetId dataset, CancellationToken token);
 
     /// <summary>
     /// Creates a dataset in the selected project.
@@ -59,7 +59,7 @@ public interface IDataService
     /// <returns>
     /// Initial definition.
     /// </returns>
-    Task<Dataset> DefineAsync(Actor actor,Dataset schema,CancellationToken token);
+    Task<Dataset> DefineAsync(Actor actor, Dataset schema, CancellationToken token);
 
     /// <summary>
     /// Changes the dataset label or appends a compatible column.
@@ -91,7 +91,7 @@ public interface IDataService
     /// <returns>
     /// Revised definition.
     /// </returns>
-    Task<Dataset> ChangeAsync(Actor actor,ProjectId project,DatasetId dataset,Field? field,string? name,bool? archived,long expected,CancellationToken token);
+    Task<Dataset> ChangeAsync(Actor actor, ProjectId project, DatasetId dataset, Field? field, string? name, bool? archived, long expected, CancellationToken token);
 
     /// <summary>
     /// Reads raw observations for editors.
@@ -126,7 +126,7 @@ public interface IDataService
     /// <returns>
     /// Requested page.
     /// </returns>
-    Task<Observation[]> RowsAsync(Actor actor,ProjectId project,DatasetId dataset,RowId? id,string search,bool descending,int cursor,int limit,CancellationToken token);
+    Task<Observation[]> RowsAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, string search, bool descending, int cursor, int limit, CancellationToken token);
 
     /// <summary>
     /// Applies a manual edit without allowing key changes.
@@ -155,7 +155,7 @@ public interface IDataService
     /// <returns>
     /// Saved row or null after removal.
     /// </returns>
-    Task<Observation?> EditAsync(Actor actor,ProjectId project,DatasetId dataset,RowId? id,ImportBatch? input,long expected,CancellationToken token);
+    Task<Observation?> EditAsync(Actor actor, ProjectId project, DatasetId dataset, RowId? id, ImportBatch? input, long expected, CancellationToken token);
 
     /// <summary>
     /// Validates or delivers an entire idempotent batch.
@@ -181,7 +181,7 @@ public interface IDataService
     /// <returns>
     /// Durable outcome or preview.
     /// </returns>
-    Task<Receipt> ImportAsync(Actor actor,ProjectId project,DatasetId dataset,ImportBatch batch,bool validateOnly,CancellationToken token);
+    Task<Receipt> ImportAsync(Actor actor, ProjectId project, DatasetId dataset, ImportBatch batch, bool validateOnly, CancellationToken token);
 
     /// <summary>
     /// Reads import outcomes subject to ownership.
@@ -210,5 +210,5 @@ public interface IDataService
     /// <returns>
     /// Delivery receipts.
     /// </returns>
-    Task<Receipt[]> HistoryAsync(Actor actor,ProjectId project,DatasetId dataset,BatchId? batch,int cursor,int limit,CancellationToken token);
+    Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch, int cursor, int limit, CancellationToken token);
 }

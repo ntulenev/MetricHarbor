@@ -30,7 +30,7 @@ public interface IGrantStore
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task SaveAsync(IntegrationGrant grant,UserId user);
+    Task SaveAsync(IntegrationGrant grant, UserId user);
 
     /// <summary>
     /// Records successful service use.

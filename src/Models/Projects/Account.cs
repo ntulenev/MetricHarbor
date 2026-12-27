@@ -18,4 +18,4 @@ namespace MetricHarbor.Models;
 /// <param name="Revision">
 /// Version.
 /// </param>
-public sealed record Account(UserId Id,string Name,bool Portal,bool Blocked,long Revision);
+public sealed record Account(UserId Id, string Name, bool Portal, bool Blocked, long Revision);

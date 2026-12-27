@@ -28,39 +28,64 @@ public sealed class Project
     /// <param name="members">
     /// Memberships.
     /// </param>
-    public Project(ProjectId id,ProjectSlug slug,string name,bool archived,long revision,ImmutableArray<Member> members)
+    public Project(ProjectId id, ProjectSlug slug, string name, bool archived, long revision, ImmutableArray<Member> members)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(slug);
-        if(!members.Any(m=>m.Role=="admin"))throw new Rejection("last_admin");
-        if(revision<1 || members.Select(m=>m.UserId).Distinct().Count()!=members.Length ||
-            members.Any(m=>m.Role is not ("admin" or "editor" or "viewer") || m.UserId==null))throw new Rejection("invalid_members");
-        Id=id;Slug=slug;Name=Label.Require(name);Archived=archived;Revision=revision;Members=members;
+        if (!members.Any(m => m.Role == "admin"))
+            throw new Rejection("last_admin");
+        if (revision < 1 || members.Select(m => m.UserId).Distinct().Count() != members.Length ||
+            members.Any(m => m.Role is not ("admin" or "editor" or "viewer") || m.UserId == null))
+            throw new Rejection("invalid_members");
+        Id = id;
+        Slug = slug;
+        Name = Label.Require(name);
+        Archived = archived;
+        Revision = revision;
+        Members = members;
     }
     /// <summary>
     /// Stable project identity.
     /// </summary>
-    public ProjectId Id {get;}
+    public ProjectId Id
+    {
+        get;
+    }
     /// <summary>
     /// Human-readable project address.
     /// </summary>
-    public ProjectSlug Slug {get;}
+    public ProjectSlug Slug
+    {
+        get;
+    }
     /// <summary>
     /// Current display name.
     /// </summary>
-    public string Name {get;}
+    public string Name
+    {
+        get;
+    }
     /// <summary>
     /// Whether ordinary operations are suspended.
     /// </summary>
-    public bool Archived {get;}
+    public bool Archived
+    {
+        get;
+    }
     /// <summary>
     /// Version of project settings and membership.
     /// </summary>
-    public long Revision {get;}
+    public long Revision
+    {
+        get;
+    }
     /// <summary>
     /// Immutable roster of assigned accounts.
     /// </summary>
-    public ImmutableArray<Member> Members {get;}
+    public ImmutableArray<Member> Members
+    {
+        get;
+    }
 
     /// <summary>
     /// Assigns the first administrator atomically.
@@ -77,8 +102,8 @@ public sealed class Project
     /// <returns>
     /// New project.
     /// </returns>
-    public static Project Create(ProjectSlug slug,string name,UserId admin)=>
-        new(new ProjectId(Guid.NewGuid()),slug,name,false,1,[new Member(admin,"admin")]);
+    public static Project Create(ProjectSlug slug, string name, UserId admin) =>
+        new(new ProjectId(Guid.NewGuid()), slug, name, false, 1, [new Member(admin, "admin")]);
 
     /// <summary>
     /// Looks up a local role.
@@ -89,7 +114,7 @@ public sealed class Project
     /// <returns>
     /// Role or null for a nonmember.
     /// </returns>
-    public string? Role(UserId user)=>Members.FirstOrDefault(m=>m.UserId==user)?.Role;
+    public string? Role(UserId user) => Members.FirstOrDefault(m => m.UserId == user)?.Role;
 
     /// <summary>
     /// Changes or removes an assignment without losing the last administrator.
@@ -106,12 +131,13 @@ public sealed class Project
     /// <returns>
     /// Changed roster.
     /// </returns>
-    public Project Assign(UserId user,string? role,long expected)
+    public Project Assign(UserId user, string? role, long expected)
     {
-        Models.Revision.Check(expected,Revision);
-        if(Archived)throw new Rejection("archived");
-        var roster=Members.Where(m=>m.UserId!=user).ToImmutableArray();
-        return new(Id,Slug,Name,false,Revision+1,role==null?roster:roster.Add(new Member(user,role)));
+        Models.Revision.Check(expected, Revision);
+        if (Archived)
+            throw new Rejection("archived");
+        var roster = Members.Where(m => m.UserId != user).ToImmutableArray();
+        return new(Id, Slug, Name, false, Revision + 1, role == null ? roster : roster.Add(new Member(user, role)));
     }
 
     /// <summary>
@@ -129,10 +155,11 @@ public sealed class Project
     /// <returns>
     /// Updated project.
     /// </returns>
-    public Project Configure(string name,bool archived,long expected)
+    public Project Configure(string name, bool archived, long expected)
     {
-        Models.Revision.Check(expected,Revision);
-        if(Archived && archived) throw new Rejection("archived");
-        return new(Id,Slug,name,archived,Revision+1,Members);
+        Models.Revision.Check(expected, Revision);
+        if (Archived && archived)
+            throw new Rejection("archived");
+        return new(Id, Slug, name, archived, Revision + 1, Members);
     }
 }

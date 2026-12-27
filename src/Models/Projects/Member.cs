@@ -9,4 +9,4 @@ namespace MetricHarbor.Models;
 /// <param name="Role">
 /// Granted role.
 /// </param>
-public sealed record Member(UserId UserId,string Role);
+public sealed record Member(UserId UserId, string Role);

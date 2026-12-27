@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Abstractions;
@@ -20,7 +21,7 @@ public interface IBoardStore
     /// <returns>
     /// Published or draft revisions.
     /// </returns>
-    Task<Dashboard[]> ListAsync(ProjectId project,bool published);
+    Task<Dashboard[]> ListAsync(ProjectId project, bool published);
 
     /// <summary>
     /// Writes a snapshot and advances the matching pointers.

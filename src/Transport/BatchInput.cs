@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Transport;
@@ -19,7 +20,7 @@ namespace MetricHarbor.Transport;
 /// <param name="Mode">
 /// Write mode.
 /// </param>
-public sealed record BatchInput(Guid BatchId,int SchemaVersion,JsonElement[] Rows,string Mode="upsert")
+public sealed record BatchInput(Guid BatchId, int SchemaVersion, JsonElement[] Rows, string Mode = "upsert")
 {
     /// <summary>
     /// Converts primitives to normalized domain values.
@@ -29,24 +30,29 @@ public sealed record BatchInput(Guid BatchId,int SchemaVersion,JsonElement[] Row
     /// </returns>
     public ImportBatch Parse()
     {
-        if(Rows.Length>1000)throw new Rejection("too_large");
-        return new(new(BatchId),SchemaVersion,Mode,[..Rows.Select(ParseRow)]);
+        if (Rows.Length > 1000)
+            throw new Rejection("too_large");
+        return new(new(BatchId), SchemaVersion, Mode, [.. Rows.Select(ParseRow)]);
     }
 
-    private static ImmutableDictionary<string,FieldValue> ParseRow(JsonElement row)
+    private static ImmutableDictionary<string, FieldValue> ParseRow(JsonElement row)
     {
-        if(row.ValueKind!=JsonValueKind.Object)throw new Rejection("invalid_request");
-        var result=ImmutableDictionary.CreateBuilder<string,FieldValue>();
-        foreach(var pair in row.EnumerateObject())
+        if (row.ValueKind != JsonValueKind.Object)
+            throw new Rejection("invalid_request");
+        var result = ImmutableDictionary.CreateBuilder<string, FieldValue>();
+        foreach (var pair in row.EnumerateObject())
         {
-            if(result.ContainsKey(pair.Name))throw new Rejection("invalid_request");
-            var v=pair.Value;
-            result.Add(pair.Name,v.ValueKind switch{
-                JsonValueKind.String=>new("text",v.GetString()!),
-                JsonValueKind.Number when v.TryGetDecimal(out var number)=>FieldValue.Number(number),
-                JsonValueKind.True or JsonValueKind.False=>new("boolean",v.GetRawText()),
-                JsonValueKind.Null=>new("null",""),
-                _=>new("invalid",v.GetRawText())});
+            if (result.ContainsKey(pair.Name))
+                throw new Rejection("invalid_request");
+            var v = pair.Value;
+            result.Add(pair.Name, v.ValueKind switch
+            {
+                JsonValueKind.String => new("text", v.GetString()!),
+                JsonValueKind.Number when v.TryGetDecimal(out var number) => FieldValue.Number(number),
+                JsonValueKind.True or JsonValueKind.False => new("boolean", v.GetRawText()),
+                JsonValueKind.Null => new("null", ""),
+                _ => new("invalid", v.GetRawText())
+            });
         }
         return result.ToImmutable();
     }

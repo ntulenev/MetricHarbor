@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { isolated } from "../build/isolated.mjs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { randomUUID } from "node:crypto";
+import { seed } from "../build/seed.mjs";
+await isolated(async ({ origin, issuer, token, restart }) => {
+  await seed(origin, issuer);
+  const header = async (sub) => ({
+    Authorization: "Bearer " + (await token(sub)),
+  });
+  const list = await (
+    await fetch(origin + "/api/v1/projects", {
+      headers: await header("editor"),
+    })
+  ).json();
+  assert.deepEqual(
+    list.map((p) => p.role),
+    ["admin", "viewer"],
+  );
+  const store = origin + "/api/v1/projects/" + list[1].id;
+  const deny = await fetch(store + "/dashboards", {
+    method: "POST",
+    headers: {
+      ...(await header("editor")),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name: "Refused" }),
+  });
+  assert.equal(deny.status, 403);
+  const engineering = origin + "/api/v1/projects/" + list[0].id;
+  const datasets = await (await fetch(engineering + "/datasets", {
+    headers: await header("editor"),
+  })).json();
+  const datasetId = datasets[0].id;
+  const client = new Client({ name: "cross-project", version: "0.1.0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(origin + "/mcp/admin"), {
+    requestInit: { headers: { Authorization: "Bearer " + await token("editor", "mcp/admin") } },
+  }));
+  const correction = (projectId, count) => client.callTool({
+    name: "upsert_rows",
+    arguments: {
+      projectId, datasetId, schemaVersion: 1, batchId: randomUUID(),
+      rows: [{ observedAt: "2028-02-29T08:00:00Z", team: "Platform", service: "Gateway", count, p75: 7 }],
+    },
+  });
+  const volume = async (prefix) => {
+    const values = await fetch(prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01", {
+      headers: await header("editor"),
+    });
+    return (await values.json()).points[0].value;
+  };
+  try {
+    assert.equal((await correction(list[0].id, 11)).structuredContent.updated, 1);
+    assert.equal(await volume(engineering), 20);
+    assert.equal(await volume(store), 25);
+    assert.equal((await correction(list[1].id, 11)).isError, true);
+    assert.equal((await correction(list[0].id, 5)).structuredContent.updated, 1);
+  } finally {
+    await client.close();
+  }
+  await restart(true);
+  const response = await fetch(origin + "/api/v1/projects");
+  assert.equal(response.status, 200);
+  const projects = await response.json();
+  assert.equal((await (await fetch(origin + "/version")).json()).tag, "v0.1.0");
+  assert.match(await (await fetch(origin + "/")).text(), /app.js/);
+  assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
+  assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
+  assert.equal(projects.length, 2);
+  const volumes = [];
+  for (const project of projects) {
+    const prefix = origin + "/api/v1/projects/" + project.id;
+    const board = (await (await fetch(prefix + "/dashboards")).json())[0];
+    const series = await (
+      await fetch(
+        prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01",
+      )
+    ).json();
+    assert.equal(board.design.pages.length, 2);
+    assert.equal((await fetch(prefix + "/datasets")).status, 403);
+    assert.equal((await fetch(prefix + "/dashboards?draft=true")).status, 403);
+    assert.equal(
+      (await fetch(prefix + "/dashboards", { method: "POST" })).status,
+      403,
+    );
+    volumes.push([series.unit, series.points[0].value]);
+  }
+  assert.deepEqual(volumes, [
+    ["releases", 14],
+    ["orders", 25],
+  ]);
+  assert.equal(
+    (await fetch(origin + "/mcp/client", { method: "POST" })).status,
+    403,
+  );
+  console.log("Isolated read-only demonstration passed");
+});

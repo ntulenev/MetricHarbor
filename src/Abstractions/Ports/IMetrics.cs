@@ -22,7 +22,7 @@ public interface IMetrics
     /// <returns>
     /// Visible revisions newest first per key.
     /// </returns>
-    Task<MetricDefinition[]> ListAsync(Actor actor,ProjectId project,CancellationToken token);
+    Task<MetricDefinition[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Creates or revises a metric without changing older publications.
@@ -45,7 +45,7 @@ public interface IMetrics
     /// <returns>
     /// New definition.
     /// </returns>
-    Task<MetricDefinition> SaveAsync(Actor actor,ProjectId project,Calculation input,long expected,CancellationToken token);
+    Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected, CancellationToken token);
 
     /// <summary>
     /// Queries the requested visible revision or the newest visible revision.
@@ -71,5 +71,5 @@ public interface IMetrics
     /// <returns>
     /// Bucketed series.
     /// </returns>
-    Task<Series> QueryAsync(Actor actor,ProjectId project,MetricKey key,int? version,MetricQuery query,CancellationToken token);
+    Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version, MetricQuery query, CancellationToken token);
 }

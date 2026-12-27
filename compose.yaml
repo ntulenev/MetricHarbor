@@ -1,3 +1,4 @@
+name: metric-harbor
 services:
   db:
     image: postgres:17-alpine
@@ -8,10 +9,10 @@ services:
       - pg:/var/lib/postgresql/data
       - ./build/local.sql:/docker-entrypoint-initdb.d/local.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "harbor"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "harbor"]
       interval: 2s
       timeout: 3s
-      retries: 30
+      retries: 45
   migrate:
     build: .
     command: ["migrate"]
@@ -20,14 +21,38 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  identity:
+    build:
+      context: .
+      target: identity
+    ports:
+      - "127.0.0.1:5080:5080"
+      - "127.0.0.1:5090:5090"
   web:
     build: .
+    network_mode: service:identity
     environment:
       Database__Connection: Host=db;Database=harbor;Username=portal
-    ports:
-      - "127.0.0.1:5080:8080"
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5080
+      Identity__Issuer: http://localhost:5090
+      Identity__Origin: http://localhost:5080
+      Identity__Owner: owner
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
+      identity:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
+  seed:
+    profiles: [sample]
+    image: node:24-bookworm-slim
+    command: ["node", "/seed.mjs"]
+    volumes:
+      - ./build/seed.mjs:/seed.mjs:ro
+    network_mode: service:identity
+    depends_on: [web]
 volumes:
   pg:
+  keys:
