@@ -58,7 +58,13 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 | Numerical reference | [Data](../tests/data.mjs), [demo](../tests/demo.mjs) and the two-team browser scenario compare 25 → 27 → 25, north 20 → 22 → 20 and the original published definition against a newer draft. |
 | API and MCP | [Schema snapshots](../tests/contracts.mjs) are checked against live discovery without transient server URLs. The SDK calls all nine tools. Both the SQL and REST seeds run the illustrated access example. |
 | Designer and charts | [Portal](../tests/e2e/portal.spec.js), [harbour](../tests/e2e/harbour.spec.js), browser gallery and [client tests](../tests/client/) cover pinned previews, conflicts, keyboard actions, layout, group identity, legend and gap behavior. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests 005 and 006, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 008, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+
+## After each merge
+
+Stop running builds and tests. Preserve any required evidence before merging. Run `./build/Install-MergeCleanup.ps1` once per trusted checkout. This installs a local Git post-merge hook. It leaves existing hooks and shared hook directories untouched. The hook runs `./build/Clean.ps1 -Apply` after a successful Git merge, including a fast-forward. A hook error cannot roll back the merge.
+
+For a manually completed conflict resolution, an existing custom hook, or an installation without the hook, run that command directly after merging. Check that `./build/Clean.ps1` reports zero outputs and that `git status --short` has no unexpected changes. The next local build needs restore. Remove only the installed MetricHarbor hook from `.git/hooks/post-merge` to opt out.
 
 ## Repeated verification
 
