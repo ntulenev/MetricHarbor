@@ -1,0 +1,880 @@
+{
+  "measuredTag": "v1.0.0",
+  "environment": {
+    "tag": "v1.0.0-alpha.5",
+    "dimensions": {
+      "projects": 10,
+      "datasets": 15,
+      "days": 1096,
+      "rows": 20,
+      "widgets": 8
+    },
+    "postgres": "17.12",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+    "logical": 12,
+    "schema": "7",
+    "runtime": "10.0.404",
+    "postgresImage": "sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67",
+    "initial": {
+      "db": 8476339,
+      "wal": 16777216,
+      "temp": 0
+    }
+  },
+  "launch": "Release publish, single Windows host with PostgreSQL 17 on Docker Desktop",
+  "clock": "milliseconds unless otherwise specified",
+  "size": "bytes",
+  "seed": {
+    "createMs": 34295,
+    "ingest": {
+      "ms": 297592,
+      "rowsPerSecond": 11049,
+      "latency": {
+        "n": 3300,
+        "p50": 758,
+        "p95": 1959,
+        "p99": 2684
+      },
+      "storage": {
+        "db": 1574753971,
+        "wal": 1073741824,
+        "temp": 0
+      }
+    },
+    "relations": [
+      {
+        "relname": "audit_entries",
+        "heap": 679936,
+        "indexes": 253952,
+        "other": 40960
+      },
+      {
+        "relname": "dashboard_revisions",
+        "heap": 638976,
+        "indexes": 57344,
+        "other": 32768
+      },
+      {
+        "relname": "dashboards",
+        "heap": 90112,
+        "indexes": 16384,
+        "other": 40960
+      },
+      {
+        "relname": "dataset_schemas",
+        "heap": 147456,
+        "indexes": 16384,
+        "other": 32768
+      },
+      {
+        "relname": "datasets",
+        "heap": 278528,
+        "indexes": 32768,
+        "other": 40960
+      },
+      {
+        "relname": "grant_datasets",
+        "heap": 0,
+        "indexes": 8192,
+        "other": 0
+      },
+      {
+        "relname": "import_batches",
+        "heap": 1859584,
+        "indexes": 303104,
+        "other": 40960
+      },
+      {
+        "relname": "installation",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "integration_grants",
+        "heap": 0,
+        "indexes": 16384,
+        "other": 8192
+      },
+      {
+        "relname": "memberships",
+        "heap": 65536,
+        "indexes": 16384,
+        "other": 32768
+      },
+      {
+        "relname": "metric_versions",
+        "heap": 229376,
+        "indexes": 16384,
+        "other": 32768
+      },
+      {
+        "relname": "metrics",
+        "heap": 139264,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "observations",
+        "heap": 816373760,
+        "indexes": 743432192,
+        "other": 253952
+      },
+      {
+        "relname": "projects",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 40960
+      },
+      {
+        "relname": "schema_fields",
+        "heap": 73728,
+        "indexes": 106496,
+        "other": 32768
+      },
+      {
+        "relname": "schema_history",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "users",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 8192
+      },
+      {
+        "relname": "widget_metrics",
+        "heap": 303104,
+        "indexes": 270336,
+        "other": 32768
+      }
+    ],
+    "replay": {
+      "ms": 36597,
+      "rowsPerSecond": 89843,
+      "latency": {
+        "n": 3300,
+        "p50": 106,
+        "p95": 161,
+        "p99": 196
+      },
+      "storage": {
+        "db": 1574753971,
+        "wal": 1073741824,
+        "temp": 0
+      }
+    },
+    "backupMs": 12160
+  },
+  "restoreMs": 59464,
+  "reconciliation": {
+    "counts": [
+      10,
+      150,
+      150,
+      150,
+      150,
+      20,
+      3300
+    ],
+    "observations": "3288000|34524000",
+    "audit": "4070"
+  },
+  "corrections": {
+    "browser": "161.0.8219.4",
+    "ledger": "3288001|34524001",
+    "relations": [
+      {
+        "relname": "audit_entries",
+        "heap": 671744,
+        "indexes": 188416,
+        "other": 40960
+      },
+      {
+        "relname": "dashboard_revisions",
+        "heap": 786432,
+        "indexes": 49152,
+        "other": 32768
+      },
+      {
+        "relname": "dashboards",
+        "heap": 16384,
+        "indexes": 16384,
+        "other": 32768
+      },
+      {
+        "relname": "dataset_schemas",
+        "heap": 163840,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "datasets",
+        "heap": 163840,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "grant_datasets",
+        "heap": 0,
+        "indexes": 8192,
+        "other": 0
+      },
+      {
+        "relname": "import_batches",
+        "heap": 1810432,
+        "indexes": 245760,
+        "other": 40960
+      },
+      {
+        "relname": "installation",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "integration_grants",
+        "heap": 0,
+        "indexes": 16384,
+        "other": 8192
+      },
+      {
+        "relname": "memberships",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 8192
+      },
+      {
+        "relname": "metric_versions",
+        "heap": 327680,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "metrics",
+        "heap": 16384,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "observations",
+        "heap": 816488448,
+        "indexes": 477995008,
+        "other": 237568
+      },
+      {
+        "relname": "projects",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 8192
+      },
+      {
+        "relname": "schema_fields",
+        "heap": 32768,
+        "indexes": 81920,
+        "other": 32768
+      },
+      {
+        "relname": "schema_history",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "users",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 8192
+      },
+      {
+        "relname": "widget_metrics",
+        "heap": 262144,
+        "indexes": 204800,
+        "other": 32768
+      }
+    ],
+    "storage": {
+      "db": 1308923571,
+      "wal": 1073741824,
+      "temp": 421822464
+    }
+  },
+  "loopback": {
+    "n": 20,
+    "p50": 3,
+    "p95": 19,
+    "p99": 29
+  },
+  "plan": {
+    "root": "Aggregate",
+    "strategy": "Hashed",
+    "groups": 36,
+    "time": 15.256,
+    "scan": "Bitmap Heap Scan",
+    "rows": 21920
+  },
+  "measurements": {
+    "uncached-ninetyDays-idle": {
+      "pages": {
+        "n": 300,
+        "p50": 414,
+        "p95": 901,
+        "p99": 1195
+      },
+      "paint": {
+        "n": 30,
+        "p50": 693,
+        "p95": 1253,
+        "p99": 1312
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 714,
+          "p95": 1033,
+          "p99": 1253
+        },
+        {
+          "n": 100,
+          "p50": 358,
+          "p95": 634,
+          "p99": 815
+        },
+        {
+          "n": 100,
+          "p50": 390,
+          "p95": 654,
+          "p99": 767
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 32204.8,
+      "uploads": null
+    },
+    "uncached-ninetyDays-imports": {
+      "pages": {
+        "n": 300,
+        "p50": 476,
+        "p95": 795,
+        "p99": 995
+      },
+      "paint": {
+        "n": 30,
+        "p50": 789,
+        "p95": 1108,
+        "p99": 1161
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 473,
+          "p95": 789,
+          "p99": 909
+        },
+        {
+          "n": 100,
+          "p50": 434,
+          "p95": 795,
+          "p99": 1108
+        },
+        {
+          "n": 100,
+          "p50": 505,
+          "p95": 791,
+          "p99": 995
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 32204.733333333334,
+      "uploads": {
+        "n": 25,
+        "p50": 139,
+        "p95": 442,
+        "p99": 619
+      }
+    },
+    "uncached-threeYears-idle": {
+      "pages": {
+        "n": 300,
+        "p50": 1531,
+        "p95": 2012,
+        "p99": 2363
+      },
+      "paint": {
+        "n": 30,
+        "p50": 1704,
+        "p95": 2222,
+        "p99": 2560
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 1414,
+          "p95": 1611,
+          "p99": 1704
+        },
+        {
+          "n": 100,
+          "p50": 1535,
+          "p95": 1988,
+          "p99": 2018
+        },
+        {
+          "n": 100,
+          "p50": 1725,
+          "p95": 2341,
+          "p99": 2411
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 14705.7,
+      "uploads": null
+    },
+    "uncached-threeYears-imports": {
+      "pages": {
+        "n": 300,
+        "p50": 1540,
+        "p95": 2060,
+        "p99": 2253
+      },
+      "paint": {
+        "n": 30,
+        "p50": 1733,
+        "p95": 2347,
+        "p99": 2409
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 1377,
+          "p95": 1654,
+          "p99": 1770
+        },
+        {
+          "n": 100,
+          "p50": 1626,
+          "p95": 2085,
+          "p99": 2301
+        },
+        {
+          "n": 100,
+          "p50": 1855,
+          "p95": 2117,
+          "p99": 2253
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 14705.714814814815,
+      "uploads": {
+        "n": 52,
+        "p50": 432,
+        "p95": 1376,
+        "p99": 1523
+      }
+    },
+    "warm-ninetyDays-idle": {
+      "pages": {
+        "n": 300,
+        "p50": 293,
+        "p95": 604,
+        "p99": 834
+      },
+      "paint": {
+        "n": 30,
+        "p50": 576,
+        "p95": 852,
+        "p99": 863
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 320,
+          "p95": 643,
+          "p99": 712
+        },
+        {
+          "n": 100,
+          "p50": 293,
+          "p95": 604,
+          "p99": 840
+        },
+        {
+          "n": 100,
+          "p50": 279,
+          "p95": 588,
+          "p99": 599
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 32204.9,
+      "uploads": null
+    },
+    "warm-ninetyDays-imports": {
+      "pages": {
+        "n": 300,
+        "p50": 220,
+        "p95": 529,
+        "p99": 593
+      },
+      "paint": {
+        "n": 30,
+        "p50": 509,
+        "p95": 678,
+        "p99": 934
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 234,
+          "p95": 552,
+          "p99": 678
+        },
+        {
+          "n": 100,
+          "p50": 216,
+          "p95": 488,
+          "p99": 529
+        },
+        {
+          "n": 100,
+          "p50": 219,
+          "p95": 506,
+          "p99": 559
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 32204.9,
+      "uploads": {
+        "n": 16,
+        "p50": 44,
+        "p95": 620,
+        "p99": 620
+      }
+    },
+    "warm-threeYears-idle": {
+      "pages": {
+        "n": 300,
+        "p50": 205,
+        "p95": 478,
+        "p99": 595
+      },
+      "paint": {
+        "n": 30,
+        "p50": 478,
+        "p95": 632,
+        "p99": 665
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 203,
+          "p95": 460,
+          "p99": 513
+        },
+        {
+          "n": 100,
+          "p50": 193,
+          "p95": 464,
+          "p99": 493
+        },
+        {
+          "n": 100,
+          "p50": 250,
+          "p95": 574,
+          "p99": 632
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 14705.9,
+      "uploads": null
+    },
+    "warm-threeYears-imports": {
+      "pages": {
+        "n": 300,
+        "p50": 301,
+        "p95": 639,
+        "p99": 769
+      },
+      "paint": {
+        "n": 30,
+        "p50": 639,
+        "p95": 815,
+        "p99": 946
+      },
+      "runs": [
+        {
+          "n": 100,
+          "p50": 340,
+          "p95": 722,
+          "p99": 771
+        },
+        {
+          "n": 100,
+          "p50": 315,
+          "p95": 616,
+          "p99": 740
+        },
+        {
+          "n": 100,
+          "p50": 256,
+          "p95": 557,
+          "p99": 639
+        }
+      ],
+      "errors": 0,
+      "bodyBytes": 14705.788888888888,
+      "uploads": {
+        "n": 20,
+        "p50": 110,
+        "p95": 297,
+        "p99": 321
+      }
+    }
+  },
+  "final": {
+    "ledger": "3288001|34524001",
+    "relations": [
+      {
+        "relname": "audit_entries",
+        "heap": 745472,
+        "indexes": 188416,
+        "other": 40960
+      },
+      {
+        "relname": "dashboard_revisions",
+        "heap": 786432,
+        "indexes": 49152,
+        "other": 32768
+      },
+      {
+        "relname": "dashboards",
+        "heap": 16384,
+        "indexes": 16384,
+        "other": 32768
+      },
+      {
+        "relname": "dataset_schemas",
+        "heap": 163840,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "datasets",
+        "heap": 163840,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "grant_datasets",
+        "heap": 0,
+        "indexes": 8192,
+        "other": 0
+      },
+      {
+        "relname": "import_batches",
+        "heap": 1908736,
+        "indexes": 262144,
+        "other": 40960
+      },
+      {
+        "relname": "installation",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "integration_grants",
+        "heap": 0,
+        "indexes": 16384,
+        "other": 8192
+      },
+      {
+        "relname": "memberships",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 8192
+      },
+      {
+        "relname": "metric_versions",
+        "heap": 327680,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "metrics",
+        "heap": 16384,
+        "indexes": 32768,
+        "other": 32768
+      },
+      {
+        "relname": "observations",
+        "heap": 816619520,
+        "indexes": 477995008,
+        "other": 262144
+      },
+      {
+        "relname": "projects",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 8192
+      },
+      {
+        "relname": "schema_fields",
+        "heap": 32768,
+        "indexes": 81920,
+        "other": 32768
+      },
+      {
+        "relname": "schema_history",
+        "heap": 8192,
+        "indexes": 16384,
+        "other": 0
+      },
+      {
+        "relname": "users",
+        "heap": 8192,
+        "indexes": 49152,
+        "other": 8192
+      },
+      {
+        "relname": "widget_metrics",
+        "heap": 262144,
+        "indexes": 204800,
+        "other": 32768
+      }
+    ],
+    "storage": {
+      "db": 1309267635,
+      "wal": 1073741824,
+      "temp": 421822464
+    }
+  },
+  "priorProfiles": {
+    "sharedMachine": {
+      "uncached-ninetyDays-idle": {
+        "pagesP95": 657,
+        "browserP95": 869,
+        "errors": 0
+      },
+      "uncached-ninetyDays-imports": {
+        "pagesP95": 579,
+        "browserP95": 822,
+        "errors": 0
+      },
+      "uncached-threeYears-idle": {
+        "pagesP95": 1542,
+        "browserP95": 1726,
+        "errors": 0
+      },
+      "uncached-threeYears-imports": {
+        "pagesP95": 3253,
+        "browserP95": 3824,
+        "errors": 0
+      },
+      "warm-ninetyDays-idle": {
+        "pagesP95": 1440,
+        "browserP95": 2612,
+        "errors": 0
+      },
+      "warm-ninetyDays-imports": {
+        "pagesP95": 1326,
+        "browserP95": 1843,
+        "errors": 0
+      },
+      "warm-threeYears-idle": {
+        "pagesP95": 717,
+        "browserP95": 1255,
+        "errors": 0
+      },
+      "warm-threeYears-imports": {
+        "pagesP95": 984,
+        "browserP95": 1403,
+        "errors": 0
+      }
+    },
+    "beforeTargetedReads": {
+      "uncached-ninetyDays-idle": {
+        "pagesP95": 914,
+        "browserP95": 1269,
+        "errors": 0
+      },
+      "uncached-ninetyDays-imports": {
+        "pagesP95": 1492,
+        "browserP95": 2348,
+        "errors": 0
+      },
+      "uncached-threeYears-idle": {
+        "pagesP95": 1956,
+        "browserP95": 2297,
+        "errors": 0
+      },
+      "uncached-threeYears-imports": {
+        "pagesP95": 2424,
+        "browserP95": 2939,
+        "errors": 0
+      },
+      "warm-ninetyDays-idle": {
+        "pagesP95": 711,
+        "browserP95": 1240,
+        "errors": 0
+      },
+      "warm-ninetyDays-imports": {
+        "pagesP95": 635,
+        "browserP95": 1178,
+        "errors": 0
+      },
+      "warm-threeYears-idle": {
+        "pagesP95": 645,
+        "browserP95": 726,
+        "errors": 0
+      },
+      "warm-threeYears-imports": {
+        "pagesP95": 751,
+        "browserP95": 1436,
+        "errors": 0
+      }
+    }
+  },
+  "telemetry": {
+    "disabled": {
+      "pool": {
+        "intervals": 30,
+        "medianIntervalP95": 0.03839111328125,
+        "maxIntervalP95": 502
+      },
+      "locks": {
+        "intervals": 30,
+        "medianIntervalP95": 33.4375,
+        "maxIntervalP95": 151
+      },
+      "database": {
+        "intervals": 30,
+        "medianIntervalP95": 78.75,
+        "maxIntervalP95": 429
+      },
+      "peakWorkingSet": 202940416,
+      "meanCpuSecondsPerSecond": 1.249
+    },
+    "warm": {
+      "pool": {
+        "intervals": 30,
+        "medianIntervalP95": 0.049072265625,
+        "maxIntervalP95": 402.5
+      },
+      "locks": {
+        "intervals": 30,
+        "medianIntervalP95": 26.28125,
+        "maxIntervalP95": 92
+      },
+      "database": {
+        "intervals": 30,
+        "medianIntervalP95": 44.5,
+        "maxIntervalP95": 167.5
+      },
+      "peakWorkingSet": 200880128,
+      "meanCpuSecondsPerSecond": 1.195
+    }
+  }
+}
