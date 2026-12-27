@@ -4,7 +4,7 @@
 
 A self-hosted dashboard builder for project teams. Bring calculated observations through the editor, REST or an ingestion agent. Each project defines its own schema, metrics, access and published pages. There are no external collectors. All fixtures and examples are fictional.
 
-[Start locally](#start-locally) · [SQL demo setup](#load-the-demo-with-sql) · [Portal screenshots](#portal-screenshots)
+[Start locally](#start-locally) · [SQL demo setup](#load-the-demo-with-sql) · [Users and roles](#users-and-roles) · [Anonymous viewing](#anonymous-viewing) · [REST and MCP access](#rest-and-mcp-access) · [Portal screenshots](#portal-screenshots)
 
 ![Sales overview showing 335 orders, daily trends and totals by store](docs/screenshots/sales-overview.png)
 
@@ -60,7 +60,114 @@ These Compose files are loopback-only development fixtures. They use a passwordl
 2. Open **Regions**. Follow the same steps in **Engineering** to see a different calculation for the same `volume` code and separate units.
 3. Sign in as owner in development. Choose **Portal admin** to create a project with an existing user. In **Datasets**, use one required numeric column and a text row key. Observation time in UTC is always part of the key. Add records, then define a sum in **Metrics**.
 4. Create a dashboard, add pages and sections, then add a widget. Use Data, Display and Filters to configure it. Apply changes, save the draft, preview and publish. Copy the page URL to share it with a project member. Revisions protect concurrent edits. Save a local copy before reloading a conflict.
-5. For agent access see [REST and MCP](docs/api.md). See [architecture](docs/architecture.md) and [verification](docs/implementation.md) for deployment boundaries and tests.
+5. For agent access see [REST and MCP access](#rest-and-mcp-access). See [architecture](docs/architecture.md) and [verification](docs/implementation.md) for deployment boundaries and tests.
+
+## Users and roles
+
+### Register a user and manage accounts
+
+1. Have the person sign in once through the configured identity provider. Their account appears in **Portal admin → Accounts**. In the local demo sign in as **operator**, sign out, then sign back in as **owner**.
+2. As the portal administrator, open **Portal admin**. To create a project, enter a name and a unique address such as `weekly-orders`, choose an active **First administrator** and select **Create project**. You can also archive or restore projects here.
+3. Use **Block** to suspend an account across the workspace. **Unblock** restores sign-in access. Blocking removes project administrator assignments, so reassign them explicitly if needed. Assign a second administrator before blocking, removing or demoting the last one.
+
+The first portal administrator is identified by the configured `Identity__Issuer` and `Identity__Owner` (the provider's stable user subject). The portal administrator manages accounts, projects, membership and public access. Reading project data, managing integrations and reviewing the audit log require the corresponding project role.
+
+![Portal admin with project creation, archive controls and the list of registered accounts](docs/screenshots/portal-admin.png)
+
+### Assign a project role
+
+Open **Online Store → Members** as a project or portal administrator. Select **operator** under **Account**, choose **editor** under **Role** and select **Assign role**. Verify the new row. Repeat with another role to replace it, or use **Remove** to end membership in this project. The same account can have different roles in different projects.
+
+| Project role | What the person can do |
+| --- | --- |
+| Viewer | Explore published dashboards, apply filters and calculate published metrics. |
+| Editor | Everything a viewer can do, plus read and edit observations, import data, review imports, revise metrics and design and publish dashboards. |
+| Admin | Everything an editor can do, plus manage datasets, schemas, membership, anonymous viewing, integration grants and the project audit log. |
+
+![Members page ready to assign the operator account the editor role in Online Store](docs/screenshots/members.png)
+
+## Anonymous viewing
+
+Every project starts private. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project or portal administrator.
+
+1. Review the published content. Select **Enable anonymous viewing** and confirm.
+2. Choose **Open viewer** to check the visitor experience, then **Copy link** to share it. The link opens that project's dashboard list. You can also copy the address of a dashboard opened in the public view.
+3. Select **Disable anonymous viewing** to stop subsequent public reads. Archiving also switches it off. A restored project stays private. Membership and integration grants are separate.
+
+![Enabled anonymous viewing with the public link, copy, preview and disable controls](docs/screenshots/sharing.png)
+
+**Treat all published content in the project as public.** Anyone who can reach the portal and knows or discovers the link can see current and future published dashboards and query published metrics, including filters and groupings. Visitors cannot list other projects, read raw observations or drafts, view the roster, change data or use MCP through this link. The URL is stable, so enabling access again reactivates old links. Disabling access cannot recall data already loaded or saved.
+
+![Anonymous visitor viewing Sales overview with only Dashboards and Metrics in navigation](docs/screenshots/public-viewer.png)
+
+The [visitor-only demo](#visitor-only-demo) is a separate installation. Use the regular workspace to configure individual public projects. A link to localhost only works on that machine.
+
+## REST and MCP access
+
+### Grant access to a service
+
+Sign in as a **project administrator** and open **Online Store → Integrations**. Create a separate service identity for each connection at your issuer. Match **Subject** to the token's `sub` claim, select a profile, set a future expiry in local time, check **Orders**, then select **Grant access**. Repeat for the second row to run the example.
+
+| Example subject | Profile | Allowed datasets | Intended use |
+| --- | --- | --- | --- |
+| `sample-reader` | Viewer | Orders | Read published metrics and dashboards through REST or the MCP client endpoint. |
+| `sample-writer` | Data writer | Orders | Read the ingestion schema, validate and upsert batches and check their status through REST or the MCP admin endpoint. |
+
+![Reader grant for Orders and the form for creating a separate data writer grant](docs/screenshots/integrations.png)
+
+Each subject can have one unrevoked grant across the installation. Use a distinct subject for another project. The identity provider issues access tokens with `kind=service`, a matching `sub` and an audience for the selected resource. **Grant access** records the permissions in MetricHarbor. It does not generate a token.
+
+### Connect a REST or MCP client
+
+Use the full resource URL as the token audience. Send `Authorization: Bearer <access-token>` on each request. Configure an MCP client for **Streamable HTTP**, supply the endpoint and bearer header through its secret settings, then initialize the connection and list tools. Use a separate token for each audience.
+
+| Interface | Local request base or endpoint | Required token audience | Local fixture resource |
+| --- | --- | --- | --- |
+| REST | `http://localhost:5080/api/v1` | `http://localhost:5080/api` | `api` |
+| MCP reader | `http://localhost:5080/mcp/client` | `http://localhost:5080/mcp/client` | `mcp/client` |
+| MCP ingestion | `http://localhost:5080/mcp/admin` | `http://localhost:5080/mcp/admin` | `mcp/admin` |
+
+For the local development stack only, a script can request a ten-minute token with `POST http://localhost:5090/fixture?sub=sample-reader&resource=api`. For MCP use the matching resource above and the corresponding subject. Outside the disposable stack use your trusted issuer and HTTPS.
+
+### Verify both connections locally
+
+Open **Online Store → Datasets → Orders** and copy the full browser URL. Its fragment is `#<projectId>/datasets/<datasetId>`. From the repository root with Node 24, replace the quoted argument below with that URL.
+
+```sh
+npm ci
+node examples/local-access.mjs "http://localhost:5080/#<projectId>/datasets/<datasetId>"
+```
+
+The [runnable example](examples/local-access.mjs) obtains three short-lived tokens in memory. It sends a REST `GET /api/v1/projects/{projectId}/metrics/volume/values?from=2028-02-29&to=2028-03-01`, calls `query_metric` on the reader connection and calls `get_dataset_schema` on the ingestion connection. It prints no tokens and changes no observations. The original demo returns
+
+```text
+REST volume 25
+MCP volume 25
+MCP dataset Orders
+```
+
+For a standalone REST request in PowerShell, use the same Orders URL when prompted.
+
+```powershell
+$orders = [uri](Read-Host 'Paste the Orders dataset URL')
+$projectId = [guid]($orders.Fragment.TrimStart('#').Split('/')[0])
+$token = Invoke-RestMethod -Method Post -Uri 'http://localhost:5090/fixture?sub=sample-reader&resource=api'
+$headers = @{ Authorization = "Bearer $($token.access_token)" }
+$uri = "http://localhost:5080/api/v1/projects/$projectId/metrics/volume/values?from=2028-02-29&to=2028-03-01"
+(Invoke-RestMethod -Uri $uri -Headers $headers).points
+```
+
+For HTTP 401 check the issuer, audience and token expiry. For 403 check the profile and grant expiry. For 404 check the project ID, publication, dataset scope and revocation. See the [API and MCP reference](docs/api.md) for batch examples, tool arguments and revision headers.
+
+### Review and revoke access
+
+Return to **Integrations** and refresh to check **Last used**. Select **Revoke** and confirm to end access. Retire the corresponding credentials at your identity provider. To change scope or rotate a service, revoke its old grant and create a replacement.
+
+![Reader and writer grants with expiry, last use and individual Revoke buttons](docs/screenshots/grants.png)
+
+Open **Audit log** to review membership, public access and grant changes. Search for `role.editor`, `viewer.enable`, `viewer.disable` or `grant.issue` to find the steps above.
+
+![Project audit log showing changes to a role, public access and integration grants](docs/screenshots/audit.png)
 
 ## Portal screenshots
 
@@ -146,27 +253,6 @@ These views use the fictional data from [the SQL setup](#load-the-demo-with-sql)
 **Revise** opens the metric definition and its allowed dimensions.
 
 ![Orders metric editor showing a sum over the count field](docs/screenshots/metric-editor.png)
-
-</details>
-
-<details>
-<summary>Portal administration, project members, integrations and audit log</summary>
-
-**Portal admin** manages projects and account access.
-
-![Create a project, choose an administrator or manage existing accounts](docs/screenshots/portal-admin.png)
-
-**Members** manages roles within one project.
-
-![Online Store members with viewer and administrator roles](docs/screenshots/members.png)
-
-**Integrations** grants a service access to selected datasets. The screenshot uses a temporary sample grant created after setup.
-
-![A sample viewer grant limited to the Orders dataset](docs/screenshots/integrations.png)
-
-**Audit log** records the source, action and result of project changes.
-
-![Audit entries for demo setup, import, publication and integration access](docs/screenshots/audit.png)
 
 </details>
 

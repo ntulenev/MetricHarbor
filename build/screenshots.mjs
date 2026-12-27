@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 import { isolated } from "./isolated.mjs";
+import { checkLocalAccess } from "../examples/local-access.mjs";
 
 // Capture the real portal in a new database. Never read a user's workspace.
-await isolated(async ({ origin, sql, restart }) => {
+await isolated(async ({ origin, issuer, sql, restart, token }) => {
   sql(readFileSync("src/Persistence/Demo/setup.sql", "utf8"));
+  const operator = await fetch(origin + "/api/v1/me", {
+    headers: { Authorization: "Bearer " + await token("operator") },
+  });
+  const account = (await operator.json()).account;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ locale: "en-US", timezoneId: "UTC" });
@@ -113,6 +118,7 @@ await isolated(async ({ origin, sql, restart }) => {
     await capture("datasets");
     await link("Orders").click();
     await field("Search values").fill("384");
+    const ordersUrl = page.url();
     await button("Search").click();
     await expect(byRole("cell", "384")).toHaveCount(2);
     await expect(button("Edit")).toHaveCount(2);
@@ -151,7 +157,24 @@ await isolated(async ({ origin, sql, restart }) => {
 
     await link("Members").click();
     await button("Assign role").waitFor();
+    const membersUrl = page.url();
+    await field("Account").selectOption(account.id);
+    await field("Role").selectOption("editor");
     await capture("members");
+    await button("Assign role").click();
+    await byRole("cell", "operator").waitFor();
+    page.once("dialog", dialog => dialog.accept());
+    await button("Enable anonymous viewing").click();
+    const publicUrl = await field("Public viewer link").inputValue();
+    await capture("sharing", 1360, 900);
+    await page.goto(publicUrl);
+    await link("Sales overview").click();
+    await expect(page.locator(".kpi").first()).toContainText("335");
+    await expect(button("Edit dashboard")).toHaveCount(0);
+    await capture("public-viewer", 1440, 980);
+    await page.goto(membersUrl);
+    await button("Disable anonymous viewing").click();
+    await button("Enable anonymous viewing").waitFor();
     await link("Integrations").click();
     await field("Subject").fill("sample-reader");
     await field("Expires (local time)").fill(
@@ -160,7 +183,21 @@ await isolated(async ({ origin, sql, restart }) => {
     await field("Orders").check();
     await button("Grant access").click();
     await button("Revoke").waitFor();
+    await field("Subject").fill("sample-writer");
+    await field("Profile").selectOption("writer");
+    await field("Expires (local time)").fill(
+      new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) + "T12:00",
+    );
+    await field("Orders").check();
     await capture("integrations");
+    await button("Grant access").click();
+    await expect(button("Revoke")).toHaveCount(2);
+    const results = await checkLocalAccess(ordersUrl, origin, issuer);
+    expect(results).toEqual({ rest: 25, mcp: 25, dataset: "Orders" });
+    console.log("Verified example", results);
+    await page.reload();
+    await expect(button("Revoke")).toHaveCount(2);
+    await capture("grants");
     await link("Audit log").click();
     await page.getByText("demo.setup", { exact: true }).waitFor();
     await capture("audit", 1550);

@@ -56,12 +56,18 @@ For visual review, check the following cases.
 | 5 | The SDK initialized both resources and checked the four ingestion tools and five reader tools. A client token failed on the admin resource. Reading the published series returned 27, then 25 after reverting the correction and 20 with a north filter. A revoked writer failed while an independent reader continued to work. |
 | 6 | The published host served its HTML, JS, CSS and version. The demo test seeds Engineering and Online Store through REST and SQL in separate databases. It compares all 84 observations and batch fingerprints, checks that SQL refuses a populated REST workspace and repeats setup after editing a row. An Admin MCP correction changed Engineering from 14 to 20 releases while Online Store stayed at 25 orders. After restoring the row, the isolated visitor host denied raw data, drafts, writes and MCP. |
 
+## Upgrade and access checks
+
+A disposable PostgreSQL 17 database initialized with the five migrations and demo SQL from v0.1.1 was migrated twice with the v0.2.0 host. Both passes ended on schema 006 with two private projects, six memberships and 84 observations. Existing installations must run the host's `migrate` command before starting the updated server. The Compose migration service runs this command.
+
+The gallery capture registers an unassigned account, grants a project role, opens a shared dashboard, disables sharing and creates separate service grants. It runs [the local access example](../examples/local-access.mjs) using the temporary issuer. Both REST and MCP returned the leap-day total of 25 and the ingestion endpoint returned the Orders schema.
+
 ## Storage checks
 
 Three consecutive local `dotnet test src/Models.Tests --no-restore -m:1` runs each left 12,952,641 bytes and 59 directories across the direct bin and obj outputs of Models, Models.Tests and Analyzers. This measurement covers the domain build and tests only. A solution-wide dry run found 13 project directories and 26 outputs, selecting 215.87 MiB and removing nothing. The disposable checkout exercised preview, WhatIf, removal, repetition, paths outside the checkout, missing projects, nested Git, links, tracked outputs and unrelated bin directories.
 
 ## Remaining work
 
-Stage 7 is unverified. No throughput, storage capacity, recovery time or availability claims follow from these functional checks. Measure the 3,288,000-row workload, concurrent reads during import, cold and warm p95, disk growth, backup restoration and observability before a stable release. Review deployment credentials and multi-instance ticket storage. Validate the first release migration path against the retained 005 schema. CSV, general formulas, richer visualizations and MCP authoring are outside this prototype.
+Stage 7 is unverified. No throughput, storage capacity, recovery time or availability claims follow from these functional checks. Measure the 3,288,000-row workload, concurrent reads during import, cold and warm p95, disk growth, backup restoration and observability before a stable release. Review deployment credentials and multi-instance ticket storage. CSV, general formulas, richer visualizations and MCP authoring are outside this prototype.
 
 The visitor process runs with the production environment and without sign-in handlers. An early Compose check found that registering OIDC there initialized an unused development authority. The isolated demo test now uses production settings on restart and verifies /version and static assets.
