@@ -90,6 +90,9 @@ internal static class Composition
                 o.TokenValidationParameters.ValidIssuer=config.Issuer;
                 o.TokenValidationParameters.ClockSkew=TimeSpan.Zero;
             });
+        services.AddSingleton<IClock,Clock>();
+        services.AddScoped<IDataStore,DataStore>();
+        services.AddScoped<IDataService,DataService>();
         await using var app = builder.Build();
         if (args.Contains("migrate"))
         {
@@ -130,6 +133,7 @@ internal static class Composition
         HttpApi.Projects(api);
         static bool ValidOrigin(string origin,bool local)=>Uri.TryCreate(origin,UriKind.Absolute,out var uri) &&
             (uri.Scheme==Uri.UriSchemeHttps || local && uri.IsLoopback && uri.Scheme==Uri.UriSchemeHttp);
+        DataRoutes.Map(api);
         await app.RunAsync();
     }
 }

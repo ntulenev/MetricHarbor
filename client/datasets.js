@@ -1,0 +1,76 @@
+import {html,field,select,submit,table,heading,all,date} from './ui.js';
+/** @import {Context,Item} from './ui.js' */
+/** @param {Context} ctx */
+export async function datasets(ctx){
+ const {api,project,show,id,run,go}=ctx;
+ const admin=project.role==='admin'&&!project.archived;
+ const writable=!project.archived;
+ const columns=(index=0,optional=false)=>html`<div class="row column">
+ ${field('Label','label'+index)}${field('Field code','key'+index)}${select('Type','type'+index,['text','number','boolean','date'])}
+ ${optional?'':select('Usage','usage'+index,['Required','Row key','Optional'])}
+ ${field('Allowed values, comma separated','allowed'+index,'','text',false)}
+ <label>Precomputed<input type="checkbox" name=${'prepared'+index}></label></div>`;
+ /** @param {Record<string,string>} d @param {number} i */
+ const column=(d,i)=>({name:d['label'+i],key:d['key'+i],type:d['type'+i],keyPart:d['usage'+i]==='Row key',required:!!d['usage'+i]&&d['usage'+i]!=='Optional',
+   allowed:d['allowed'+i].split(',').map(x=>x.trim()).filter(Boolean),prepared:!!d['prepared'+i]});
+ if(!id){
+  const data=await all(api,'/datasets');
+  show(html`${heading('Datasets',admin?html`<button class="primary" @click=${()=>go('datasets/new')}>New dataset</button>`:'')}
+   ${table(['Dataset','Code','Time zone','Version','Fields'],data.map(s=>[html`<a href="${ '#'+project.id+'/datasets/'+s.id}">${s.name} ${s.archived?'(archived)':''}</a>`,s.key,s.timeZone,s.version,s.fields.length]))}`);return;
+ }
+ if(id==='new'&&admin){
+  let count=1;
+  /** @param {Event} e */
+  function example(e){
+   const f=/** @type {HTMLFormElement} */(e.currentTarget);
+   const d=/** @type {Record<string,string>} */(Object.fromEntries(new FormData(f)));
+   const fields=Array.from({length:count},(_,i)=>column(d,i));
+   f.querySelector('output')?.replaceChildren(['Example · 2028-02-29T00:00:00Z',...fields.map(f=>f.key+' = '+(f.type==='number'?'12':f.allowed[0]||'sample'))].join(' · ')+
+    '. Append rejects a second row with the same '+['time',...fields.filter(f=>f.keyPart).map(f=>f.key)].join(' + ')+'.');
+  }
+  const draw=()=>show(html`${heading('Define dataset')}
+  <form @input=${example} @submit=${submit(ctx,async d=>{
+   const s=await api('/datasets','POST',{name:d.name,key:d.code,grain:d.grain,timeZone:d.zone,fields:Array.from({length:count},(_,i)=>column(d,i))});go('datasets/'+s.id)
+  })}>
+  <div class="row">${field('Dataset name','name')}${field('Code','code')}${field('Time zone','zone','UTC')}${select('Observation time','grain',[['instant','Exact instant'],['day','Local midnight']])}</div>
+  <h2>Fields</h2><p>Observation time is always part of the row key. Use lowercase codes with letters, digits and underscores.</p>
+  ${Array.from({length:count},(_,i)=>columns(i))}
+  <button type="button" @click=${()=>{count++;draw()}}>Add field</button> <button type="button" ?disabled=${count===1} @click=${()=>{count--;draw()}}>Remove last</button>
+  <output class="panel">Enter a field to preview the row key.</output><button class="primary">Create dataset</button></form>`);draw();return;
+ }
+ const path='/datasets/'+id;
+ const schema=await api(path);
+ /** @type {Item[]} */
+ const fields=schema.fields;
+ let offset=0,search='',sort='desc',iteration=0;
+ const limit=20;
+ /** @param {Item} [edit] */
+ async function draw(edit){
+  const turn=++iteration;
+  const rows=await api(path+'/rows?'+new URLSearchParams({search,sort,cursor:String(offset),limit:String(limit)}));
+  const history=await all(api,path+'/imports');
+  if(turn!==iteration)return;
+  show(html`${heading(schema.name,html`<small>${schema.timeZone} · Schema v${schema.version}</small>`)}
+  ${!writable||schema.archived?'':html`<form class="row panel" @submit=${submit(ctx,async d=>{
+    /** @type {Item} */
+    const body={observedAt:new Date(d.observedAt+'Z').toISOString()};
+    for(const f of fields)if(d[f.key]!=='')body[f.key]=f.type==='number'?Number(d[f.key]):f.type==='boolean'?d[f.key]==='true':d[f.key];
+    await api(path+'/rows'+(edit?'/'+edit.id:'')+'?schemaVersion='+schema.version,edit?'PATCH':'POST',body,edit?.revision);ctx.refresh()
+  })}>
+  ${field('Observed at (UTC)','observedAt',edit?.observedAt.replace(/Z$/,'')||'','datetime-local')}
+  ${fields.map(f=>{const value=edit?.values[f.key]?.text||'';return f.type==='boolean'||f.allowed.length?
+   select(f.name,f.key,['',...(f.type==='boolean'?['true','false']:f.allowed)],value):
+   field(f.name,f.key,value,f.type,f.required)})}
+  <button class="primary">${edit?'Save row':'Add row'}</button>${edit?html`<button type="button" @click=${ctx.refresh}>Cancel</button>`:''}</form>`}
+  <form class="row" @submit=${submit(ctx,async d=>{search=d.search;sort=d.sort;offset=0;await draw()})}>${field('Search values','search',search,'search',false)}
+  ${select('Time order','sort',[['desc','Newest first'],['asc','Oldest first']],sort)}<button>Search</button></form>
+  ${table(['Observed at (UTC)',...fields.map(f=>f.name),''],rows.map((/** @type {Item} */r)=>[r.observedAt,...fields.map(f=>r.values[f.key]?.text??'—'),!writable||schema.archived?'':html`
+  <button @click=${()=>run(()=>draw(r))}>Edit</button> <button @click=${()=>run(async()=>{if(confirm('Delete this row?')){await api(path+'/rows/'+r.id,'DELETE',undefined,r.revision);await draw()}})}>Delete</button>`]))}
+  <button ?disabled=${!offset} @click=${()=>run(()=>{offset-=limit;return draw()})}>Previous</button> <button ?disabled=${rows.length<limit} @click=${()=>run(()=>{offset+=limit;return draw()})}>Next</button>
+  <h2>Import history</h2>${table(['Received','Status','Source','Inserted','Updated','Rejected','Issue','Batch'],history.map(r=>[date(r.at),r.status,r.channel,r.inserted,r.updated,r.rejected,r.code?r.code+' · row '+r.row+' · '+r.field:'—',r.batchId]))}
+  ${admin?html`<details><summary>Schema settings</summary><form class="row panel" @submit=${submit(ctx,async d=>{await api(path,'PATCH',{name:d.name,archived:d.archived==='yes'},schema.revision);ctx.refresh()})}>
+    ${field('Name','name',schema.name)}${select('Archived','archived',['no','yes'],schema.archived?'yes':'no')}<button>Update</button></form>
+    <form @submit=${submit(ctx,async d=>{await api(path+'/schema-versions','POST',column(d,0),schema.revision);ctx.refresh()})}>${columns(0,true)}<button>Add optional field</button></form></details>`:''}`)
+ }
+ await draw();
+}

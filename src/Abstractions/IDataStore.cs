@@ -1,0 +1,172 @@
+using System.Text.Json;
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions;
+
+/// <summary>
+/// Stores versioned schemas, observations and import outcomes.
+/// </summary>
+public interface IDataStore
+{
+    /// <summary>
+    /// Reads the project catalog.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <returns>
+    /// Available datasets.
+    /// </returns>
+    Task<Dataset[]> ListAsync(ProjectId project);
+
+    /// <summary>
+    /// Reads a dataset in its owning project.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <returns>
+    /// Current schema.
+    /// </returns>
+    Task<Dataset> GetAsync(ProjectId project,DatasetId dataset);
+
+    /// <summary>
+    /// Persists catalog metadata and immutable schema versions.
+    /// </summary>
+    /// <param name="schema">
+    /// Selected schema.
+    /// </param>
+    /// <param name="newVersion">
+    /// New Version.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task SaveAsync(Dataset schema,bool newVersion);
+
+    /// <summary>
+    /// Reads a bounded page of raw rows.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="id">
+    /// Resource identity.
+    /// </param>
+    /// <param name="search">
+    /// Text to find.
+    /// </param>
+    /// <param name="descending">
+    /// Whether to sort newest first.
+    /// </param>
+    /// <param name="cursor">
+    /// Number of results to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Page size.
+    /// </param>
+    /// <returns>
+    /// Matching rows.
+    /// </returns>
+    Task<Observation[]> RowsAsync(ProjectId project,DatasetId dataset,RowId? id,string search,bool descending,int cursor,int limit);
+
+    /// <summary>
+    /// Upserts validated rows as one SQL statement.
+    /// </summary>
+    /// <param name="schema">
+    /// Selected schema.
+    /// </param>
+    /// <param name="rows">
+    /// Validated records.
+    /// </param>
+    /// <param name="batch">
+    /// Incoming observations.
+    /// </param>
+    /// <param name="append">
+    /// Append.
+    /// </param>
+    /// <returns>
+    /// Number inserted.
+    /// </returns>
+    Task<int> WriteAsync(Dataset schema,Observation[] rows,BatchId? batch,bool append);
+
+    /// <summary>
+    /// Checks row revision for edits and deletions.
+    /// </summary>
+    /// <param name="schema">
+    /// Selected schema.
+    /// </param>
+    /// <param name="id">
+    /// Resource identity.
+    /// </param>
+    /// <param name="row">
+    /// Observation to store.
+    /// </param>
+    /// <param name="expected">
+    /// Version expected by the caller.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task EditAsync(Dataset schema,RowId id,Observation? row,long expected);
+
+    /// <summary>
+    /// Finds an earlier delivery.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="batch">
+    /// Incoming observations.
+    /// </param>
+    /// <returns>
+    /// Original response or no match.
+    /// </returns>
+    Task<Delivery?> LookupAsync(ProjectId project,DatasetId dataset,BatchId batch);
+
+    /// <summary>
+    /// Records the original batch outcome.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="value">
+    /// Value to persist.
+    /// </param>
+    /// <returns>
+    /// Completion of the operation.
+    /// </returns>
+    Task RecordAsync(ProjectId project,DatasetId dataset,Delivery value);
+
+    /// <summary>
+    /// Fetches delivery history.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="cursor">
+    /// Number of results to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Page size.
+    /// </param>
+    /// <returns>
+    /// Recent import results.
+    /// </returns>
+    Task<Receipt[]> HistoryAsync(ProjectId project,DatasetId dataset,int cursor,int limit);
+}
