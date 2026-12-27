@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
       - run: ./build/Test-Standards.ps1
         shell: pwsh
-      - if: startsWith(github.ref, 'refs/tags/v1.0.0-rc.')
+      - if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-rc.')
         name: Repeat candidate in a disposable checkout
         shell: pwsh
         run: ./build/Test-Candidate.ps1
