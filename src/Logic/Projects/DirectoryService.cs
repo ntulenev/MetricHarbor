@@ -41,14 +41,21 @@ public sealed class DirectoryService : IDirectoryService
     => _work.RunAsync(async () => await _registry.ListAsync(await _access.AccountAsync(actor)), false, token);
 
     /// <inheritdoc/>
-    public Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token)
+    public Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token,
+        UserId? lookup = null)
     => _work.RunAsync(async () =>
     {
         if (project == null)
+        {
             await PortalAsync(actor);
-        else
-            (await _access.EnterAsync(actor, project, false, true)).Demand("admin portal");
-        return await _registry.UsersAsync();
+            return await _registry.UsersAsync();
+        }
+        var scope = await _access.EnterAsync(actor, project, false, true);
+        scope.Demand("admin portal");
+        var users = await _registry.UsersAsync();
+        return lookup == null
+            ? users.Where(u => scope.Project.Role(u.Id) != null).ToArray()
+            : users.Where(u => u.Id == lookup && !u.Blocked).ToArray();
     }, false, token);
 
     /// <inheritdoc/>
@@ -70,7 +77,7 @@ public sealed class DirectoryService : IDirectoryService
             }
             await _registry.AuditAsync(p.Id, admin.Id.ToString(), blocked ? "block" : "unblock", user.ToString(), "ok", actor.Channel);
         }
-        await _registry.BlockAsync(user, blocked, expected);
+        await _registry.BlockAsync(user, blocked, expected, admin.Id, actor.Channel);
         return target with
         {
             Blocked = blocked,
@@ -151,11 +158,14 @@ public sealed class DirectoryService : IDirectoryService
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "")
+    public Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "",
+        DateOnly? from = null, DateOnly? to = null)
     => _work.RunAsync(async () =>
     {
         (await _access.EnterAsync(actor, project, false, false)).Demand("admin");
-        return await _registry.HistoryAsync(project, cursor, limit, search);
+        if (from >= to)
+            throw new Rejection("invalid_request");
+        return await _registry.HistoryAsync(project, cursor, limit, search, from, to);
     }, false, token);
     private async Task ActiveAsync(UserId user)
     {

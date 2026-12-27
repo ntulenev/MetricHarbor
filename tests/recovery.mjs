@@ -21,6 +21,7 @@ const inventory = [
   "observations",
   "import_batches",
   "audit_entries",
+    "installation_audit",
   "widget_metrics",
 ]
   .map((t) => "select row_to_json(r)::text from " + t + " r order by 1;")

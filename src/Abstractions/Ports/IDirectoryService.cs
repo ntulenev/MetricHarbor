@@ -47,10 +47,14 @@ public interface IDirectoryService
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="lookup">
+    /// Exact registered identity when looking up a potential member.
+    /// </param>
     /// <returns>
     /// Directory entries.
     /// </returns>
-    Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token);
+    Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token,
+        UserId? lookup = null);
 
     /// <summary>
     /// Blocks an account after checking every affected project.
@@ -232,8 +236,15 @@ public interface IDirectoryService
     /// <param name="search">
     /// Literal text to find in the audit record.
     /// </param>
+    /// <param name="from">
+    /// First included UTC day.
+    /// </param>
+    /// <param name="to">
+    /// First excluded UTC day.
+    /// </param>
     /// <returns>
     /// Safe operation details.
     /// </returns>
-    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "");
+    Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0, int limit = 50, string search = "",
+        DateOnly? from = null, DateOnly? to = null);
 }

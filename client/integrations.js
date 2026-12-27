@@ -17,7 +17,7 @@ export async function integrations(ctx) {
     accounts = await all(api, "/users");
   show(
     html`${heading("Integrations")}
-      <p>
+      ${ctx.project.archived ? html`<p>Archived project · Access is read-only.</p>` : html`<p>
         Create a separate service identity at your provider for each connection.
         Set its kind claim to service.
       </p>
@@ -51,7 +51,7 @@ export async function integrations(ctx) {
                 /></label>`,
             )} <button class="primary">Grant access</button>
         </div>
-      </form>
+      </form>`}
       ${table(
         ["Subject", "Profile", "Datasets", "Issued by", "Expires", "Last used", "Status"],
         grants.map((g) => [
@@ -66,7 +66,7 @@ export async function integrations(ctx) {
           date(g.lastUsed),
           g.revoked
             ? "Revoked"
-            : html`${Date.parse(g.expires) <= Date.now() ? "Expired · " : ""}<button
+            : ctx.project.archived ? "Inactive" : html`${Date.parse(g.expires) <= Date.now() ? "Expired · " : ""}<button
                 @click=${() =>
                   run(async () => {
                     if (confirm("Revoke access for " + g.subject + "?")) {

@@ -287,6 +287,11 @@ export async function start(doc, request) {
                     >`
                   : "",
               )}
+          ${!admin && account.id && !account.demo ? html`<details class="panel">
+            <summary>My account ID</summary>
+            <p>Share this ID with a project administrator to request membership.</p>
+            <code>${account.id}</code>
+          </details>` : ""}
               ${admin
                 ? html`<form
                     class="panel row"
@@ -407,11 +412,22 @@ export async function start(doc, request) {
         return;
       }
       if (page === "members" && manage) {
-        const users = await all(ctx.api, "/users"),
+      const users = await all(account.portal ? api : ctx.api, "/users"),
           members = await all(ctx.api, "/members");
         ctx.show(
           html`${heading("Members")}
-            ${role === "admin" && !project.archived ? html`<form
+        ${role === "admin" && !project.archived ? html`
+          ${account.portal ? "" : html`<form class="row panel" @submit=${submit(ctx, async d => {
+            const [user] = await ctx.api("/users?id=" + encodeURIComponent(d.invitee.trim()));
+            if (!user) throw Error("No active account found. Check the ID in Projects → My account ID.");
+            if (!confirm("Assign " + d.role + " to " + user.name + " (" + user.id + ")?")) return;
+            await ctx.api("/members/" + user.id, "PUT", { role: d.role }, project.revision);
+            refresh();
+          })}>
+          ${field("Account ID", "invitee")}
+          ${select("New role", "role", ["viewer", "editor", "admin"])}
+          <button>Add by ID</button></form>`}
+          <form
               class="panel row"
               @submit=${submit(ctx, async (d) => {
                 await ctx.api(
@@ -480,18 +496,23 @@ export async function start(doc, request) {
         return;
       }
       if (page === "audit" && role === "admin") {
-        let cursor = 0, ticket = 0, query = "";
+      let cursor = 0, ticket = 0, query = "", from = "", to = "";
       const size = 25;
       async function log() {
         const generation = ++ticket;
         /** @type {Item[]} */
         const entries = await ctx.api("/audit?" + new URLSearchParams({
           cursor:String(cursor), limit:String(size), search:query,
+          ...(from ? { from } : {}), ...(to ? { to } : {}),
         }));
         if (generation !== ticket) return;
         ctx.show(html`${heading("Audit log")}
-          <form class="row" @submit=${submit(ctx, async d=>{query=d.q;cursor=0;await log();})}>
-            <input id="log" name="q" aria-label="Search audit log" placeholder="Search actions, IDs, dates or results">
+          <form class="row" @submit=${submit(ctx, async d=>{
+            query=d.q; from=d.from; to=d.to; cursor=0; await log();
+          })}>
+          <input id="log" name="q" .value=${query} aria-label="Search audit log" placeholder="Actions, IDs or results">
+          ${field("From (UTC)", "from", from, "date", false)}
+          ${field("Until (exclusive, UTC)", "to", to, "date", false)}
             <button>Search</button>
           </form>
           ${table(["Time", "Actor", "Channel", "Action", "Object", "Result"],
