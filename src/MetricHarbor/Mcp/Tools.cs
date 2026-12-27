@@ -1,0 +1,127 @@
+using ModelContextProtocol.Protocol;
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Transport;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MetricHarbor.Models;
+
+namespace MetricHarbor;
+
+/// <summary>
+/// Publishes disjoint tool catalogs for the two protected HTTP resources.
+/// </summary>
+internal static class Tools
+{
+    /// <summary>
+    /// Builds tool schemas for the requested resource.
+    /// </summary>
+    /// <param name="context">
+    /// Authenticated HTTP request.
+    /// </param>
+    /// <returns>
+    /// Advertised tools.
+    /// </returns>
+    internal static ListToolsResult List(HttpContext context)
+    {
+        var tools=new List<Tool>();
+        void Add(string name,string description,string required,string optional="")
+        {
+            var fields=new Dictionary<string,object>();
+            foreach(var key in ("projectId "+required+" "+optional).Split(' ',StringSplitOptions.RemoveEmptyEntries))
+                fields[key]=key switch{
+                    "rows"=>new{type="array",items=new{type="object"},minItems=1,maxItems=1000},
+                    "filters"=>new{type="object",additionalProperties=new{type="string"}},
+                    "schemaVersion" or "version" or "limit" or "cursor"=>new{type="integer"},
+                    "from" or "to"=>new{type="string",format="date"},
+                    "interval"=>new{type="string",@enum=new[]{"total","day","week","month","hour"}},
+                    _ when key.EndsWith("Id",StringComparison.Ordinal)=>new{type="string",format="uuid"},
+                    _=>new{type="string"}};
+            var schema=new{type="object",properties=fields,required=("projectId "+required).Split(' ',StringSplitOptions.RemoveEmptyEntries),additionalProperties=false};
+            tools.Add(new Tool{Name=name,Description=description,InputSchema=JsonSerializer.SerializeToElement(schema)});
+        }
+        if(context.Request.Path.StartsWithSegments("/mcp/admin")){
+            Add("get_dataset_schema","Read ingestion fields and key.","datasetId");
+            Add("validate_batch","Check a delivery without reserving the batch ID.","datasetId batchId schemaVersion rows");
+            Add("upsert_rows","Apply an atomic upsert.","datasetId batchId schemaVersion rows");
+            Add("get_import_status","Read an authorized import receipt.","datasetId batchId");
+        }
+        else{
+            Add("list_dashboards","List published dashboards.","","cursor limit");
+            Add("list_metrics","List published metric versions.","","cursor limit");
+            Add("describe_metric","Read a published definition.","metricKey","version");
+            Add("query_metric","Read values from inclusive start to exclusive end.","metricKey from to","version interval groupBy filters");
+            Add("get_widget_data","Read the published widget with its original definition.","dashboardId widgetId from to","filters");
+        }
+        return new ListToolsResult{Tools=tools};
+    }
+
+    /// <summary>
+    /// Dispatches an SDK call to the same use cases used by REST.
+    /// </summary>
+    /// <param name="context">
+    /// Request context.
+    /// </param>
+    /// <param name="call">
+    /// Invocation.
+    /// </param>
+    /// <param name="data">
+    /// Data operations.
+    /// </param>
+    /// <param name="metrics">
+    /// Published metrics.
+    /// </param>
+    /// <param name="boards">
+    /// Dashboard projection.
+    /// </param>
+    /// <param name="token">
+    /// Request lifetime.
+    /// </param>
+    /// <returns>
+    /// Structured result or safe failure.
+    /// </returns>
+    internal static async Task<CallToolResult> CallAsync(HttpContext context,CallToolRequestParams call,IDataService data,IMetrics metrics,IBoards boards,CancellationToken token)
+    {
+        try{
+            var tool=List(context).Tools.SingleOrDefault(t=>t.Name==call.Name)??throw new Rejection("forbidden");
+            var arguments=call.Arguments??throw new Rejection("invalid_request");
+            JsonElement Get(string key)=>arguments.TryGetValue(key,out var v)?v:throw new Rejection("invalid_request");
+            string Text(string key)=>Get(key).GetString()??throw new Rejection("invalid_request");
+            int? Number(string key)=>arguments.TryGetValue(key,out var v)?v.GetInt32():null;
+            var schema=tool.InputSchema;
+            if(arguments.Keys.Any(k=>!schema.GetProperty("properties").TryGetProperty(k,out _)))throw new Rejection("invalid_request");
+            var admin=context.Request.Path.StartsWithSegments("/mcp/admin");
+            var actor=context.Caller() with{Channel=admin?"mcp":"client"};
+            var p=new ProjectId(Get("projectId").GetGuid());
+            DatasetId Dataset()=>new(Get("datasetId").GetGuid());
+            MetricQuery Query()=>new(DateOnly.ParseExact(Text("from"),"yyyy-MM-dd"),DateOnly.ParseExact(Text("to"),"yyyy-MM-dd"),
+                arguments.ContainsKey("interval")?Text("interval"):"total",arguments.ContainsKey("groupBy")?new(Text("groupBy")):null,
+                arguments.ContainsKey("filters")?Get("filters").EnumerateObject().ToImmutableDictionary(f=>f.Name,f=>f.Value.GetString()??throw new Rejection("invalid_request")):ImmutableDictionary<string,string>.Empty);
+            var cursor=Number("cursor")??0;var limit=Number("limit")??50;
+            if(cursor<0||limit is <1 or >200)throw new Rejection("invalid_request");
+            object result=call.Name switch{
+                "list_dashboards"=>new{items=(await boards.ListAsync(actor,p,false,token)).Skip(cursor).Take(limit)},
+                "list_metrics"=>new{items=(await metrics.ListAsync(actor,p,token)).Skip(cursor).Take(limit)},
+                "describe_metric"=>(await metrics.ListAsync(actor,p,token)).FirstOrDefault(m=>m.Key.Value==Text("metricKey")&&(Number("version")==null||m.Version==Number("version")))??throw new Rejection("not_found"),
+                "query_metric"=>await metrics.QueryAsync(actor,p,new(Text("metricKey")),Number("version"),Query(),token),
+                "get_widget_data"=>await boards.WidgetAsync(actor,p,new(Get("dashboardId").GetGuid()),new(Get("widgetId").GetGuid()),Query(),token),
+                "get_dataset_schema"=>await data.GetAsync(actor,p,Dataset(),token),
+                "get_import_status"=>(await data.HistoryAsync(actor,p,Dataset(),new(Get("batchId").GetGuid()),0,1,token)).Single(),
+                "validate_batch" or "upsert_rows"=>await data.ImportAsync(actor,p,Dataset(),
+                    new BatchInput(Get("batchId").GetGuid(),Get("schemaVersion").GetInt32(),[..Get("rows").EnumerateArray()]).Parse(),call.Name=="validate_batch",token),
+                _=>throw new Rejection("forbidden")};
+            return Response(result,false);
+        }
+        catch(Rejection e){return Response(new{code=e.Message,row=e.Row,field=e.Field},true);}
+        catch(Exception e) when(e is FormatException or InvalidOperationException or JsonException)
+        {return Response(new{code="invalid_request"},true);}
+    }
+
+    private static CallToolResult Response(object result,bool error)
+    {
+        var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Wire.Configure(options);
+        var node=JsonSerializer.SerializeToElement(result,options);
+        return new CallToolResult{IsError=error,StructuredContent=node,Content=[new TextContentBlock{Text=node.GetRawText()}]};
+    }
+}

@@ -10,9 +10,9 @@ export const icon=name=>html`<i data-lucide=${name}></i>`;
 /** @param {string} title @param {any} [actions] */
 export const heading=(title,actions)=>html`<div class="row heading"><h1>${title}</h1>${actions}</div>`;
 /** @param {string} label @param {string} name @param {string|number} [value] @param {string} [type] @param {boolean} [required] */
-export const field=(label,name,value='',type='text',required=true)=>html`<label>${label}<input name=${name} type=${type} .value=${String(value)} ?required=${required} step="any"></label>`;
+export const field=(label,name,value='',type='text',required=true)=>html`<label>${label}<input aria-label=${label} name=${name} type=${type} .value=${String(value)} ?required=${required} step="any"></label>`;
 /** @param {string} label @param {string} name @param {Array<string|string[]>} choices @param {string} [current] */
-export const select=(label,name,choices,current)=>html`<label>${label}<select name=${name}>${choices.map(c=>{
+export const select=(label,name,choices,current)=>html`<label>${label}<select aria-label=${label} name=${name}>${choices.map(c=>{
  const [key,title]=Array.isArray(c)?c:[c,c];return html`<option value=${key} ?selected=${key===current}>${title}</option>`
 })}</select></label>`;
 /** @param {string[]} heads @param {any[][]} rows */

@@ -1,4 +1,5 @@
 using System.Reflection;
+using ModelContextProtocol.AspNetCore;
 using MetricHarbor.Logic;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Transport;
@@ -103,6 +104,16 @@ internal static class Composition
         services.AddScoped<IMetrics,Metrics>();
         services.AddScoped<IBoardStore,BoardStore>();
         services.AddScoped<IBoards,Boards>();
+        services.AddScoped<IGrantStore,GrantStore>();
+        services.AddScoped<IIntegrations,Integrations>();
+        services.AddHttpContextAccessor();
+        services.AddMcpServer().WithHttpTransport(o=>o.SessionMode=HttpServerSessionMode.Stateless)
+            .WithListToolsHandler((r,ct)=>ValueTask.FromResult(Tools.List(r.Services!.GetRequiredService<IHttpContextAccessor>().HttpContext!)))
+            .WithCallToolHandler(async(r,ct)=>{
+                var scope=r.Services!;
+                return await Tools.CallAsync(scope.GetRequiredService<IHttpContextAccessor>().HttpContext!,r.Params!,
+                    scope.GetRequiredService<IDataService>(),scope.GetRequiredService<IMetrics>(),scope.GetRequiredService<IBoards>(),ct);
+            });
         await using var app = builder.Build();
         if (args.Contains("migrate"))
         {
@@ -146,6 +157,11 @@ internal static class Composition
         DataRoutes.Map(api);
         MetricRoutes.Map(api);
         BoardRoutes.Map(api);
+        GrantRoutes.Map(api);
+        foreach(var resource in new[]{"mcp/client","mcp/admin"}){
+            app.MapMcp("/"+resource);
+            app.MapGet("/.well-known/oauth-protected-resource/"+resource,()=>new{resource=config.Origin+"/"+resource,authorization_servers=new[]{config.Issuer}});
+        }
         await app.RunAsync();
     }
 }

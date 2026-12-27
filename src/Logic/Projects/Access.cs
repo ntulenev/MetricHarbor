@@ -17,9 +17,15 @@ public sealed class Access : IAccess
     /// <param name="bootstrap">
     /// Bootstrap dependency.
     /// </param>
-    public Access(IRegistry registry,IBootstrap bootstrap)
+    /// <param name="grants">
+    /// Current service bindings.
+    /// </param>
+    /// <param name="clock">
+    /// Current time for expiration checks.
+    /// </param>
+    public Access(IRegistry registry,IBootstrap bootstrap,IGrantStore grants,IClock clock)
     {
-        _registry=registry;
+        _registry=registry;_grants=grants;_clock=clock;
         _bootstrap=bootstrap;
     }
 
@@ -30,6 +36,15 @@ public sealed class Access : IAccess
     /// <inheritdoc/>
     public async Task<Scope> EnterAsync(Actor actor,ProjectId project,bool write,bool management)
     {
+        if(actor.Service)
+        {
+            var current=await _registry.LoadAsync(project,write);
+            if(current.Archived)throw new Rejection("forbidden");
+            var grant=(await _grants.ListAsync(project)).SingleOrDefault(g=>g.Subject==actor.Subject&&!g.Revoked)??throw new Rejection("not_found");
+            grant.Validate(_clock.Now);
+            await _grants.TouchAsync(grant);
+            return new(current,grant.Profile,grant.Id.ToString(),actor.Channel,grant.Datasets);
+        }
         var account=await AccountAsync(actor);
         var state=await _registry.LoadAsync(project,write);
         var role=state.Role(account.Id);
@@ -39,6 +54,8 @@ public sealed class Access : IAccess
         return new(state,role,account.Id.ToString(),actor.Channel);
     }
 
+    private readonly IGrantStore _grants;
+    private readonly IClock _clock;
     private readonly IRegistry _registry;
     private readonly IBootstrap _bootstrap;
 }
