@@ -1,3 +1,7 @@
+import {execFileSync} from "node:child_process";
+import {randomBytes} from "node:crypto";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {join,resolve} from "node:path";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
@@ -33,4 +37,40 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   await restart();
   assert.equal((await send("backups")).jobs[0].stage,"cancelled");
   console.log("Job permissions, idempotency, cancellation and restart passed");
+  const scratch="src/Host.Tests/bin/TestRuns/backups-"+randomUUID();
+  const dir=resolve(scratch);
+  mkdirSync(dir,{recursive:true});
+  const env={...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,
+    HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")};
+  const run=(overrides={})=>execFileSync(process.execPath,["build/backup-worker.mjs","--once"],
+    {env:{...env,...overrides},stdio:"pipe",windowsHide:true,timeout:120000});
+  const info=async id=>(await send("backups")).jobs.find(job=>job.id===id);
+  const job=async(action,options={})=>{
+    const ref=await send(action,options);
+    run();
+    const item=await info(ref.id);
+    assert.equal(item.stage,"complete",JSON.stringify(item));
+    return item;
+  };
+  const full=await job("backup");
+  assert.ok(full.result.bytes>0);
+  assert.equal(full.result.counts.observations,42);
+  await send("recover",{id:full.id,slug:"example",name:"Example"},400);
+  const file=join(dir,full.id+".mhb");
+  const original=readFileSync(file);
+  assert.equal(original.includes("Online Store"),false);
+  writeFileSync(file,original.subarray(0,original.length-3));
+  const invalid=await send("verify",{id:full.id});
+  assert.throws(()=>run());
+  assert.equal((await info(invalid.id)).stage,"failed");
+  writeFileSync(file,original);
+  await job("verify",{id:full.id});
+  await send("expire",{id:full.id},409);
+  const missing=await send("configuration",{});
+  assert.throws(()=>run({HARBOR_BACKUP_DIR:join(dir,"missing")}));
+  assert.equal((await info(missing.id)).stage,"failed");
+  const structure=await job("configuration");
+  assert.equal(structure.result.counts.observations,undefined);
+  await job("verify",{id:structure.id});
+  console.log("Encrypted snapshots, separate verification, truncation and storage failure passed");
 });

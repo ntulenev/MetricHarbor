@@ -1,3 +1,4 @@
+import { backups } from "./backups.js";
 import { settings } from "./settings.js";
 import { harbour } from "./harbour.js";
 import { integrations } from "./integrations.js";
@@ -184,6 +185,7 @@ export async function start(doc, request) {
         ...(role === "admin"
           ? [
               ["integrations", "plug", "Integrations"],
+                ["backups", "database", "Backups"],
               ["audit", "history", "Audit log"],
             ]
           : []),
@@ -424,6 +426,7 @@ export async function start(doc, request) {
         search();
         return;
       }
+      if (page === "backups" && role === "admin") return await backups(ctx);
       if (page === "settings" && manage) return await settings(ctx);
       if (page === "members" && manage) {
       const users = await all(account.portal ? api : ctx.api, "/users"),
