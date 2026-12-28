@@ -4,6 +4,34 @@ namespace MetricHarbor.Models.Tests;
 
 public sealed class WorkspaceTests
 {
+    [Fact]
+    public void ProtectMigrationCheckpoints()
+    {
+        var comparing = new DeliveryState("compared", true, true, true);
+        comparing.Demand("cutover");
+        (comparing with { Stage = "live" }).Demand("rollback");
+        (comparing with { Owned = false }).Demand("takeover");
+        new DeliveryState("staging", false, true, false).Demand("stage");
+        Assert.Throws<Rejection>(() => comparing.Demand("rollback"));
+        Assert.Throws<Rejection>(() => (comparing with { Matches = false }).Demand("cutover"));
+        Assert.Throws<Rejection>(() => (comparing with { Owned = false }).Demand("abandon"));
+        Assert.Throws<Rejection>(() => (comparing with { Migration = false }).Demand("cutover"));
+        Assert.Throws<Rejection>(() => new DeliveryState("ready", false, true, false).Demand("pause-upload"));
+    }
+
+    [Fact]
+    public void RequireLatestVerificationAndCurrentAccessForRecovery()
+    {
+        var job = new RecoveryState("backup", "complete", true, true, true, true);
+        job.Demand("recover");
+        (job with { Current = false }).Demand("expire");
+        (job with { Stage = "failed" }).Demand("retry");
+        Assert.Throws<Rejection>(() => (job with { Verified = false }).Demand("recover"));
+        Assert.Throws<Rejection>(() => (job with { Current = false }).Demand("recover"));
+        Assert.Throws<Rejection>(() => (job with { Authorized = false }).Demand("verify"));
+        Assert.Throws<Rejection>(() => job.Demand("cancel"));
+    }
+
     [Theory]
     [InlineData("line", 4, 5)]
     [InlineData("bar", 4, 5)]

@@ -46,7 +46,19 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("Map columns").click();
     await button("Validate file").click();
     await expect(page.getByText("1 new · 0 changed · 0 unchanged")).toBeVisible();
+    for(const action of ["begin-file","stage"]){
+      const lost=page.waitForEvent("requestfailed",r=>r.url().includes("/"+action+"/"));
+      await page.route("**/"+action+"/*",async route=>{
+        expect((await route.fetch()).ok()).toBe(true);
+        await route.abort("failed");
+      },{times:1});
+      await button("Stage rows").click();
+      await lost;
+      await expect(page.getByRole("alert").first()).toBeVisible();
+    }
     await button("Stage rows").click();
+    await expect(button("Apply validated rows")).toHaveCount(1);
+    expect(sql("select count(*) from project_jobs where operation='file'")).toBe("1");
     page.once("dialog",dialog=>dialog.accept());
     await button("Apply validated rows").click();
     await expect(page.getByText(/file · complete/)).toBeVisible();

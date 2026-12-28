@@ -98,10 +98,14 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
     /// <param name="schema">
     /// Selected dataset schema.
     /// </param>
+    /// <param name="issues">
+    /// Optional preview collector. Staging always fails on the first invalid row.
+    /// </param>
     /// <returns>
     /// Complete validated delivery.
     /// </returns>
-    public ImmutableArray<Observation> Validate(Dataset schema)
+    public ImmutableArray<Observation> Validate(Dataset schema,
+        ICollection<DeliveryIssue>? issues = null)
     {
         if (schema.Archived || schema.Version != SchemaVersion)
             throw new Rejection("schema_conflict");
@@ -113,46 +117,54 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         var seen = new HashSet<(DateTime, string)>();
         var output = ImmutableArray.CreateBuilder<Observation>();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(schema.TimeZone);
+        var n = 0;
         foreach (var row in Rows)
         {
-            var n = output.Count + 1;
-            if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at)
-               || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
-                   zone).TimeOfDay != TimeSpan.Zero)
-                throw new Rejection("invalid_field_type", n, "observedAt");
-            var values = row.Remove("observedAt");
-            foreach (var key in values.Keys)
-                if (!schema.Fields.Any(f => f.Key.Value == key))
-                    throw new Rejection("unknown_field", n, key);
-            var tuple = new StringBuilder();
-            foreach (var f in schema.Fields)
+            n++;
+            try
             {
-                var key = f.Key.Value;
-                if (!values.TryGetValue(key, out var cell) || cell.Kind == "null")
+                if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at)
+                   || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
+                       zone).TimeOfDay != TimeSpan.Zero)
+                    throw new Rejection("invalid_field_type", n, "observedAt");
+                var values = row.Remove("observedAt");
+                foreach (var key in values.Keys)
+                    if (!schema.Fields.Any(f => f.Key.Value == key))
+                        throw new Rejection("unknown_field", n, key);
+                var tuple = new StringBuilder();
+                foreach (var f in schema.Fields)
                 {
-                    if (f.Required)
-                        throw new Rejection("required_field", n, key);
-                    continue;
+                    var key = f.Key.Value;
+                    if (!values.TryGetValue(key, out var cell) || cell.Kind == "null")
+                    {
+                        if (f.Required)
+                            throw new Rejection("required_field", n, key);
+                        continue;
+                    }
+                    if (cell.Kind != (f.Type == "date" ? "text" : f.Type) || cell.Text.Contains('\0') ||
+                        f.Type == "date" && !DateOnly.TryParseExact(cell.Text, "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+                        f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) ||
+                            FieldValue.Number(number) != cell) ||
+                        f.Type == "boolean" && cell.Text is not ("true" or "false"))
+                        throw new Rejection("invalid_field_type", n, key);
+                    if (!f.Allows(cell.Text))
+                        throw new Rejection("not_allowed", n, key);
+                    if (f.KeyPart)
+                        tuple.Append(cell.Encode());
                 }
-                if (cell.Kind != (f.Type == "date" ? "text" : f.Type) || cell.Text.Contains('\0') ||
-                    f.Type == "date" && !DateOnly.TryParseExact(cell.Text, "yyyy-MM-dd",
-                        CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
-                    f.Type == "number" && (!FieldValue.TryNumber(cell.Text, out var number) ||
-                        FieldValue.Number(number) != cell) ||
-                    f.Type == "boolean" && cell.Text is not ("true" or "false"))
-                    throw new Rejection("invalid_field_type", n, key);
-                if (!f.Allows(cell.Text))
-                    throw new Rejection("not_allowed", n, key);
-                if (f.KeyPart)
-                    tuple.Append(cell.Encode());
+                var rowKey = tuple.ToString();
+                const int MAX_INDEXED_KEY_BYTES = 1800;
+                if (Encoding.UTF8.GetByteCount(rowKey) > MAX_INDEXED_KEY_BYTES)
+                    throw new Rejection("key_too_long", n);
+                if (!seen.Add((at, rowKey)))
+                    throw new Rejection("duplicate_key", n);
+                output.Add(new(new(Guid.NewGuid()), at, rowKey, values, 1));
             }
-            var rowKey = tuple.ToString();
-            const int MAX_INDEXED_KEY_BYTES = 1800;
-            if (Encoding.UTF8.GetByteCount(rowKey) > MAX_INDEXED_KEY_BYTES)
-                throw new Rejection("key_too_long", n);
-            if (!seen.Add((at, rowKey)))
-                throw new Rejection("duplicate_key", n);
-            output.Add(new(new(Guid.NewGuid()), at, rowKey, values, 1));
+            catch (Rejection failure) when (issues != null && failure.Row == n)
+            {
+                issues.Add(new(n, failure.Field, failure.Code));
+            }
         }
         return output.ToImmutable();
     }

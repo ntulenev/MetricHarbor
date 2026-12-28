@@ -99,7 +99,8 @@ public static class WorkspaceReader
             "inspect" or "stage" => new DeliveryChunk(Target(),
                 action == "stage" ? new(Id("job")) : null,
                 new BatchInput(request, Integer("schema"), [.. body.GetProperty("rows").EnumerateArray()])
-                    .Parse()),
+                    .Parse(), action == "inspect" && body.TryGetProperty("collect", out var collect) &&
+                    collect.GetBoolean()),
             "template" => new DeliverySettings(Target(), Integer("schema"),
                 body.GetProperty("mapping").EnumerateObject().ToImmutableDictionary(x => x.Name,
                     x => x.Value.GetString() ?? throw Invalid())),
@@ -109,7 +110,8 @@ public static class WorkspaceReader
                 Value("file"), [.. body.GetProperty("chunks").EnumerateArray().Select(c =>
                     c.GetString() ?? throw Invalid())]),
             "compare" or "cutover" or "rollback" or "apply-file" or "abandon" or "pause-upload" or
-                "resume-upload" or "cancel-upload" => new JobTransition(new(Id("job")), Value("reason")),
+                "resume-upload" or "cancel-upload" or "takeover" =>
+                new JobTransition(new(Id("job")), Value("reason")),
             "expect" => new DeliveryExpectation(Dataset(),
                 Optional("owner") is { } owner ? new(owner) : null, Integer("hours")),
             "label-field" => new FieldRename(Dataset(), body.GetProperty("revision").GetInt64(),
@@ -125,7 +127,8 @@ public static class WorkspaceReader
             "find-rows" => new RowSearch(Dataset(), Value("date"),
                 Optional("batch") is { } batch ? new(batch) : null,
                 Optional("row") is { } row ? new(row) : null, Value("term"), Value("dimension"),
-                body.TryGetProperty("offset", out _) ? Integer("offset") : 0),
+                body.TryGetProperty("offset", out _) ? Integer("offset") : 0,
+                Optional("cursor") is { } cursor ? new(cursor) : null),
             _ => throw Invalid()
         };
     }

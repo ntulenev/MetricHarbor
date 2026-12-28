@@ -5,9 +5,12 @@ export function parseCsv(text,delimiter){
   text=text.replace(/^\uFEFF/,"");
   /** @type {string[][]} */
   const rows=[];
+  const lines=[1];
+  let line=1;
   let row=[],value="",quoted=false,closed=false;
   for(let i=0;i<text.length;i++){
     const c=text[i];
+    if(c==="\n"||c==="\r"&&text[i+1]!=="\n")line++;
     if(quoted){
       if(c!=='"')value+=c;
       else if(text[i+1]==='"'){value+='"';i++;}
@@ -15,7 +18,8 @@ export function parseCsv(text,delimiter){
     }else if(c===delimiter||c==="\n"||c==="\r"){
       row.push(value);value="";closed=false;
       if(c!==delimiter){
-        if(c==="\r"&&text[i+1]==="\n")i++;
+        if(c==="\r"&&text[i+1]==="\n"){i++;line++;}
+        lines.push(line);
         rows.push(row);row=[];
       }
     }else if(c==='"'&&!value&&!closed)quoted=true;
@@ -28,16 +32,18 @@ export function parseCsv(text,delimiter){
   if(!headers.length||headers.some(h=>!h.trim())||new Set(headers).size!==headers.length)
     throw Error("Provide a distinct non-empty heading for each column.");
   if(!rows.length)throw Error("No records to load.");
-  return {headers,rows};
+  return {headers,rows,lines:lines.slice(1,rows.length+1)};
 }
 
 /** @param {string} text @param {string} format */
 function instant(text,format){
   if(format==="date")text+="T00:00:00Z";
-  const match=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.exec(text);
+  const match=/^(\d{4}-\d\d-\d\d)T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?(?:Z|[+-]\d\d:\d\d)$/.exec(text);
   if(!match||!Number.isFinite(Date.parse(text))||new Date(match[1]).toISOString().slice(0,10)!==match[1])
     throw Error("Use a valid instant and an explicit offset.");
-  return new Date(text).toISOString();
+  const extra=(match[2]||"").slice(3).padEnd(3,"0");
+  const iso=new Date(text).toISOString();
+  return extra==="000"?iso:iso.replace("Z",extra+"Z");
 }
 
 /** @param {string} text @param {string} type @param {string} decimal */
@@ -56,7 +62,7 @@ function cell(text,type,decimal){
   return text;
 }
 
-/** @param {{headers:string[],rows:string[][]}} file @param {Item} schema @param {Item} options */
+/** @param {{headers:string[],rows:string[][],lines?:(string|number)[]}} file @param {Item} schema @param {Item} options */
 export function mapDelivery(file,schema,options){
   const indices=[options.time,...schema.fields.map((/** @type {Item} */ f)=>options["col-"+f.id])];
   const mapped=indices.filter(s=>s!==""&&s!==undefined);
@@ -64,6 +70,7 @@ export function mapDelivery(file,schema,options){
   if(options.time==="")throw Error("Choose the observation timestamp column.");
   const seen=new Set(),rows=[],errors=[],lines=[];
   for(const [index,values] of file.rows.entries()){
+    const line=file.lines?.[index]??index+2;
     let field="observedAt";
     try{
       if(file.headers.length!==values.length)throw Error("Column count differs from the headings.");
@@ -85,8 +92,8 @@ export function mapDelivery(file,schema,options){
       const key=JSON.stringify(identity);
       if(seen.has(key))throw Error("Duplicate source key.");
       seen.add(key);
-      rows.push(row);lines.push(index+2);
-    }catch(e){errors.push({row:index+2,field,error:e instanceof Error?e.message:"Invalid value."});}
+      rows.push(row);lines.push(line);
+    }catch(e){errors.push({row:line,field,error:e instanceof Error?e.message:"Invalid value."});}
   }
   return {rows,errors,lines};
 }

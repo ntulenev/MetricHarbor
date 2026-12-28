@@ -70,6 +70,7 @@ public static class WorkspaceAction
         ("resume-upload", true) => "admin editor",
         ("cancel-upload", true) => "admin editor",
         ("apply-file", true) => "admin editor",
+        ("takeover", true) => "admin",
         ("compare", true) => "admin",
         ("abandon", true) => "admin",
         ("cutover", true) => "admin",
@@ -94,6 +95,6 @@ public static class WorkspaceAction
         "retry", "expire", "recover", "history", "revoke-selected", "expect", "label-field", "find-rows",
         "correct", "undo", "inspect", "stage", "template", "begin-file", "begin-migration",
         "pause-upload", "resume-upload", "cancel-upload", "apply-file", "compare", "abandon", "cutover",
-        "rollback"
+        "rollback", "takeover"
     ];
 }

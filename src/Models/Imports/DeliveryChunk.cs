@@ -12,4 +12,8 @@ namespace MetricHarbor.Models;
 /// <param name="Batch">
 /// Parsed delivery with a stable request identity.
 /// </param>
-public sealed record DeliveryChunk(DatasetId Target, WorkspaceId? Job, ImportBatch Batch) : WorkspaceInput;
+/// <param name="Collect">
+/// Request indexed validation failures when previewing.
+/// </param>
+public sealed record DeliveryChunk(DatasetId Target, WorkspaceId? Job, ImportBatch Batch,
+    bool Collect = false) : WorkspaceInput;
