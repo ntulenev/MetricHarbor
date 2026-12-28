@@ -17,6 +17,7 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     const button = (name) => byRole("button", name);
     const link = (name) => byRole("link", name);
     const field = (name) => page.getByLabel(name, { exact: true });
+    page.setDefaultTimeout(75000);
     const errors = [];
     const inspect = process.argv.includes("--inspect");
     page.on("pageerror", (e) => errors.push(e.message));
@@ -54,6 +55,8 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
           await settle();
           const issues = await page.evaluate(() => {
             const issues = [];
+            const footer=document.querySelector('aside footer');
+            if(innerWidth>850&&footer&&footer.getBoundingClientRect().bottom>innerHeight+1) issues.push('footer clipped');
             if (document.documentElement.scrollWidth > innerWidth) issues.push("page overflows");
             for (const el of document.querySelectorAll("button, .kpi, .widget-body, .widget-title, .plot, .tabs, .panel, .overflow, .grid-stack-item-content")) {
               if (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)
@@ -139,6 +142,7 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await capture("regions", 1360, 820);
 
     await button("Edit dashboard").click();
+    await button("Preview as viewer").waitFor();
     await button("Overview").click();
     await page.locator(".widget-title").filter({ hasText: "Daily orders" })
       .getByRole("button", { name: "Edit" }).click();

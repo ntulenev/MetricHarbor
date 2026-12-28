@@ -29,24 +29,65 @@ export async function measure({
   ledger,
   env,
 }) {
+  // Start the queue and wait for the lease before timing clients. Synchronous docker
+  // sampling during a wave would otherwise inflate the browser measurements.
+  let drill;
   async function snapshot(sample,project){
     const owner=sql("select id from users where portal");
     await api(project.p+"/workspace/grant-backup/"+randomUUID(),{id:owner});
-    const {id}=await api(project.p+"/workspace/backup/"+randomUUID(),{});
-    const start=ticks();
     const before=usage();
+    const start=ticks();
+    const {id}=await api(project.p+"/workspace/backup/"+randomUUID(),{});
     const dir=resolve(output,"archive-"+id);
     mkdirSync(dir);
-    await promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once"],{
-      windowsHide:true,env:{...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,
-        HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")}
+    const workerEnv={...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,
+      HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")};
+    const worker=async()=>promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once"],{
+      windowsHide:true,env:workerEnv
     });
-    const details=JSON.parse(sql("select json_build_object('stage',stage,'bytes',result->>'bytes',"+
-      "'rows',result#>>'{counts,observations}','elapsedMs',extract(epoch from updated_at-created_at)*1000,"+
-      "'queueMs',extract(epoch from (started_at-created_at))*1000) from project_jobs where id='"+id+"'"));
-    record(sample+"-backup",{...details,wallMs:Math.round(ticks()-start),before,after:usage()});
-    assert.equal(details.stage,"complete");
-    assert.ok(+details.rows>=328800);
+    let finished=false;
+    const completion=worker().catch(e=>e).finally(()=>{finished=true});
+    const info=async jobId=>(await api(project.p+"/workspace/backups")).jobs.find(job=>job.id===jobId);
+    for(let n=0;n<240&&!finished;n++){
+      if((await info(id)).stage==="working")break;
+      await sleep(250);
+    }
+    const overlap=!finished;
+    drill=async()=>{
+      const restore=(action)=>api(project.p+"/workspace/"+action+"/"+randomUUID(),{
+        id,name:"Recovery exercise",slug:"recovery-exercise"
+      });
+      const began=ticks();
+      const verification=await restore("verify");
+      await worker();
+      assert.equal((await info(verification.id)).stage,"complete");
+      const verified=ticks();
+      const task=await restore("recover");
+      await worker();
+      const copy=await info(task.id);
+      assert.equal(copy.stage,"complete");
+      const path="/projects/"+copy.result.project;
+      const boards=await api(path+"/dashboards");
+      assert.equal(boards.length,15);
+      const points=await api(path+"/metrics/events_00/values?from="+date(0)+"&to="+date(1));
+      assert.equal(points.points[0].exactValue,"210");
+      const usable=ticks();
+      const later=+sql("select count(*) from import_batches where project_id='"+project.id+
+        "' and at>(select (result->>'cutoff')::timestamptz from project_jobs where id='"+id+"')");
+      record("restoreDrill",{verifyMs:Math.round(verified-began),usableMs:Math.round(usable-verified),
+        batchesAfterCutoff:later,storage:usage()});
+    };
+    return async()=>{
+      const result=await completion;
+      if(result instanceof Error)throw result;
+      const wallMs=Math.round(ticks()-start);
+      const details=JSON.parse(sql("select json_build_object('stage',stage,'bytes',result->>'bytes',"+
+        "'rows',result#>>'{counts,observations}','elapsedMs',extract(epoch from updated_at-created_at)*1000,"+
+        "'queueMs',extract(epoch from (started_at-created_at))*1000) from project_jobs where id='"+id+"'"));
+      record(sample+"-backup",{...details,overlap,wallMs,before,after:usage()});
+      assert.equal(details.stage,"complete");
+      assert.ok(+details.rows>=328800);
+    };
   }
   sql("analyze;");
   assert.equal(sql(ledger), "3288000|34524000");
@@ -297,7 +338,7 @@ export async function measure({
             }
           }
           const snapshotting=concurrent&&process.env.HARBOR_BACKUP_WAVE==="1"
-            ? snapshot(key,projects[0]).catch(error=>error) : null;
+            ? await snapshot(key,projects[0]) : null;
           const importing = concurrent ? writer() : Promise.resolve();
           try {
             for (let rep = 0; rep < repetitions; rep++) {
@@ -320,8 +361,7 @@ export async function measure({
           } finally {
             done = true;
             await importing;
-            const captured=await snapshotting;
-            if(captured instanceof Error)throw captured;
+            if(snapshotting)await snapshotting();
           }
           const stats = {
             pages: quantiles(page),
@@ -343,6 +383,7 @@ export async function measure({
       relations: size(),
     });
     assert.equal(sql(ledger), "3288001|34524001");
+    if(drill)await drill();
     for (const sample of samples) {
       const limit = sample.key.includes("ninety") ? 2000 : 5000;
       assert.ok(sample.pages.p95 <= limit, sample.key + " page p95");

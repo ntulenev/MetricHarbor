@@ -33,7 +33,7 @@ export function personal(ctx){
     if(!enabled||!page)return "";
     const key=ctx.id+"/"+page;
     const saved=get(key);
-    return html`<div class="row">
+    return html`<div class="row saved-view">
       <button title="Keep this period and filters in this browser" @click=${()=>{
         put(key,period);apply(period);
       }}>${saved?"Update saved view":"Save view"}</button>

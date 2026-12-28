@@ -19,7 +19,7 @@ try {
             dotnet restore src/MetricHarbor.slnx
             dotnet build src/MetricHarbor.slnx --no-restore -v:q
             dotnet format src/MetricHarbor.slnx --no-restore --verify-no-changes
-            dotnet test src/MetricHarbor.slnx --no-build -v:q
+            dotnet test src/MetricHarbor.slnx --no-build --logger "console;verbosity=normal"
             npm run typecheck
             npm run test:client
             node tests/access.mjs
