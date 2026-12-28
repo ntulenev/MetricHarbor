@@ -97,3 +97,18 @@ $env:KUBECTL = (Resolve-Path -LiteralPath $binary).Path
 ```
 
 The script creates a temporary kubeconfig and cluster, exercises Production mode with a disposable HTTPS issuer, checks permissions and durable keys, and performs an upgrade and same-schema rollback. The fixture identity image stays separate from the deployment. This test uses port forwarding on loopback ports 15443 and 15444. External ingress and the installation's chosen provider require separate verification.
+
+## Restore verification at the cutoff
+
+The local recovery rehearsal compares every public application table, including empty
+tables, and sequence state on an isolated PostgreSQL installation before quarantine.
+It verifies a pending delivery, schedule, template, expectation, correction and retry
+receipt. Removing a schedule from the restored copy inside a rolled-back transaction
+must break the comparison. The source also changes after the dump.
+
+Quarantine retires public links and integrations, clears backup operators and schedules
+and cancels unfinished jobs. Staged rows are retained for reconciliation. A cancelled
+file cannot be applied. Review the source file and begin a fresh delivery after sign-off.
+A replayed correction returns its prior receipt and undo restores the reference total.
+Never assume writes accepted after cutoff were recovered. Reconcile them against
+delivery receipts and record the actual loss window and time to reopen.
