@@ -1,3 +1,4 @@
+import {chooseGroups} from "./group-picker.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
@@ -175,11 +176,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const categoryLimit=()=>Math.max(3,Math.floor((node.clientWidth-70)/86));
     let start=0;
     const windowLimit=4000;
-    let size=Math.min(allLabels.length,category?categoryLimit():windowLimit);
+    const groupLimit=4;
+    const minWindow=7;
+    // Leave room for both axes and a distinct pattern on each bar.
+    const autoSize=()=>Math.min(allLabels.length,category?categoryLimit():w.type==="bar"?
+      Math.max(minWindow,Math.floor((node.clientWidth-100)/(9*Math.min(groupLimit,groups.length)))):windowLimit);
+    let automatic=true;
+    let size=autoSize();
     let labels=allLabels.slice(start,start+size);
-    const groupLimit = 4;
+    /** @type {typeof groups|null} */
+    let compared=null;
     let offset = 0;
-    const visibleSeries=()=>groups.slice(offset,offset+groupLimit)
+    const visibleSeries=()=>(compared??groups.slice(offset,offset+groupLimit))
       .map(s=>({name:s.name,type:s.type,data:"forLabels" in s?s.forLabels(labels):s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
@@ -196,6 +204,15 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
     const menu=/** @type {HTMLButtonElement} */(target.querySelector(".series-options"));
     const dialog=/** @type {HTMLDialogElement} */(target.querySelector(".series-dialog"));
+    /** @param {string[] | null} names */
+    function compare(names){
+      const byName=new Map(groups.map(s=>[s.name,s]));
+      compared=names?names.map(name=>byName.get(name)).filter(s=>s!==undefined):null;
+      hidden.clear();
+      series=visibleSeries();
+      drawChart();
+      if(dialog.open)dialog.close();
+    }
     function choices(){
       render(html`<form method="dialog" class="row"><strong>Visible series</strong><button>Close</button></form>
         ${series.map(s=>html`<div class="series-choice">
@@ -210,9 +227,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             series.filter(item=>item!==s).forEach(item=>hidden.add(item.name));
             drawChart();choices();
           }}>Only</button></div>`)}
-        <button @click=${()=>{hidden.clear();drawChart();choices();}}>Show all</button>`,dialog);
+        <button @click=${()=>{hidden.clear();drawChart();choices();}}>Show all</button>
+        ${groups.length>groupLimit?html`<hr><strong>Compare across groups</strong><div class="group-picker"></div>`:""}`,dialog);
+      const picker=/** @type {HTMLElement|null} */(dialog.querySelector(".group-picker"));
+      if(picker&&!picker.childElementCount)chooseGroups(picker,groups.map(s=>s.name),compared?.map(s=>s.name)??[],groupLimit,compare);
     }
-    menu.addEventListener("click",()=>{choices();dialog.showModal();},{signal});
+    menu.addEventListener("click",()=>{render(null,dialog);choices();dialog.showModal();},{signal});
     const measure=document.createElement("canvas").getContext("2d");
     if(measure)measure.font="600 13px system-ui";
     const direct = () => !!measure && groups.length <= groupLimit && w.type === "line" && !hidden.size &&
@@ -222,7 +242,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     keyRow.before(hint);
     let inline = direct();
     /** @param {number} first @param {number} count */
-    function range(first,count){
+    function range(first,count,auto=false){
+      automatic=auto;
       size=Math.min(allLabels.length,count,windowLimit);
       start=Math.min(Math.max(0,first),allLabels.length-1);
       start=Math.floor(start/size)*size;
@@ -240,19 +261,19 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if(!node||signal.aborted)return;
       clear();
       inline=direct();
-      menu.hidden=series.length<2;
+      menu.hidden=groups.length<2;
       const theme = getComputedStyle(node),
         ink = theme.getPropertyValue("--muted");
       palette=chartPalette(w);
       const active=series.filter(s=>!hidden.has(s.name));
       const hasValues=active.some(s=>s.data.some(value=>value!=null));
       const allZero=hasValues&&active.every(s=>s.data.every(value=>value==null||value===0));
-      const dense=labels.length>Math.max(15,node.clientWidth/10);
+      const dense=w.type==="bar"?!category&&size>autoSize():labels.length>Math.max(15,node.clientWidth/10);
       hint.textContent=!hasValues?"No values in this window. Change the range or series.":
         allZero?"All visible measurements are zero.":
         dense&&w.type==="bar"?"Zoom in to separate individual bars.":"";
       hint.hidden=!hint.textContent;
-      ranges.hidden=category?size===allLabels.length:allLabels.length<=30;
+      ranges.hidden=category?size===allLabels.length:allLabels.length<=30&&size===allLabels.length&&autoSize()===allLabels.length;
       if(!ranges.hidden){
         render(html`
           <button aria-label="Previous range" ?disabled=${start===0}
@@ -261,8 +282,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           <button aria-label="Next range" ?disabled=${start+size>=allLabels.length}
             @click=${()=>range(start+size,size)}>›</button>
           ${category?"":html`
-            <button aria-label="Zoom in" ?disabled=${size<=7}
-              @click=${()=>range(start,Math.max(7,Math.ceil(size/2)))}>+</button>
+            <button aria-label="Zoom in" ?disabled=${size<=minWindow}
+              @click=${()=>range(start,Math.max(minWindow,Math.ceil(size/2)))}>+</button>
             <button aria-label="Zoom out" ?disabled=${size===Math.min(allLabels.length,windowLimit)}
               @click=${()=>range(start,size*2)}>−</button>
             <button ?disabled=${!start&&size===Math.min(allLabels.length,windowLimit)}
@@ -282,11 +303,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           drawChart();
         }
         render(html`${groups.length > groupLimit ? html`
+          ${compared?html`<button @click=${()=>compare(null)}>Browse groups</button>`:html`
           <button aria-label="Previous groups" ?disabled=${!offset}
             @click=${()=>groupPage(-groupLimit)}>‹</button>
           <span aria-live="polite">Groups ${offset+1}–${offset+series.length} of ${groups.length}</span>
           <button aria-label="Next groups" ?disabled=${offset+groupLimit>=groups.length}
-            @click=${()=>groupPage(groupLimit)}>›</button>` : ""}
+            @click=${()=>groupPage(groupLimit)}>›</button>`}` : ""}
           ${series.map((s, i) => html`
           <button type="button" aria-pressed=${!hidden.has(s.name)}
             title=${s.name+" · Select to toggle. Shift + select to isolate."}
@@ -371,7 +393,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           symbol: ["circle", "diamond", "rect", "triangle"][i % 4],
           symbolSize: dense ? (/** @type {unknown} */ _, /** @type {Item} */ point)=>
             isolatedPoint(s.data,point.dataIndex)?7:0 : 7,
-          itemStyle: { color: palette[i % palette.length], borderRadius: [3, 3, 0, 0] },
+          itemStyle: { color: palette[i % palette.length], borderRadius: [3, 3, 0, 0],
+            decal:w.type==="bar"&&i>0?{
+              symbol:"rect",color:theme.getPropertyValue("--panel").trim(),dashArrayX:[1,0],
+              dashArrayY:[1,5],rotation:[0,-Math.PI/4,0,Math.PI/4][i]
+            }:undefined },
           lineStyle: { width: 2.5, type: ["solid", "dashed", "dotted", [8,3,2,3]][i] },
           endLabel: {
             show: inline,
@@ -390,8 +416,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         if(changedWidth||!target.querySelector(".chart-reading.docked:not([hidden])"))clear();
         graph.resize();
       }
-      if(category&&size!==Math.min(categoryLimit(),allLabels.length)){
-        range(start,categoryLimit());
+      if((category||automatic)&&size!==autoSize()){
+        range(start,autoSize(),true);
       }else if ((category && changedWidth) || direct() !== inline) {
         inline = direct();
         drawChart();

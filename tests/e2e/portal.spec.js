@@ -116,6 +116,21 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Group by").selectOption("store");
     await button("Apply changes").click();
     await expect(page.locator(".plot svg")).toBeVisible();
+    // Check an unpublished draft against an independent reader after publication.
+    const snapshot=async target=>{
+      await expect(target.locator(".published-grid .plot svg")).toBeVisible();
+      await target.locator(".widget-body summary").click();
+      await expect(target.locator(".widget-body tbody tr")).toHaveCount(2);
+      return {
+        title:await target.locator(".widget-title").allInnerTexts(),
+        values:await target.locator(".widget-body tbody tr").allInnerTexts(),
+        ticks:await target.locator(".plot svg text").allTextContents(),
+        scope:await target.locator(".widget-scope").allInnerTexts()
+      };
+    };
+    await button("Preview as viewer").click();
+    const draftView=await snapshot(page);
+    await button("Back to designer").click();
     await button("Save draft").click();
     await expect(page.locator(".status")).toContainText("r2");
     await viewer.goto(origin + "/#" + pid + "/overview");
@@ -133,6 +148,9 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await viewer.goto(url);
     await viewer.reload();
     await expect(viewer.locator(".kpi")).toContainText("25");
+    await button("Regions",viewer).click();
+    expect(await snapshot(viewer)).toEqual(draftView);
+    await button("Overview",viewer).click();
     await label("Store", viewer).fill("north");
     await button("Apply filters", viewer).click();
     await expect(viewer.locator(".kpi")).toContainText("20");

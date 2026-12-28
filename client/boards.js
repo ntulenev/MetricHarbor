@@ -113,8 +113,7 @@ export async function boards(ctx) {
     document.body.classList.remove("viewer-preview");
     view.abort();
   });
-  if(draft)media.addEventListener("change", () => draw(), { signal });
-  if (draft) compactDesigner.addEventListener("change", () => draw(), { signal });
+  if (draft) compactDesigner.addEventListener("change", () => {if(!preview)draw();}, { signal });
   function focusInspector() {
     if (media.matches) document.querySelector(".inspector")?.scrollIntoView();
   }
@@ -518,7 +517,7 @@ export async function boards(ctx) {
     if(!draft)history.replaceState({reloadPeriod:period},"",location.href);
     const reader = preview ? {...ctx, project:{...project,role:"viewer"},me:{...ctx.me,preview:true}} : ctx;
     document.body.classList.toggle("viewer-preview",preview);
-    const stacked = (editing && (media.matches || compactDesigner.matches)) ||
+    const stacked = (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
     const filtered = period.from !== defaults.from || period.to !== defaults.to ||

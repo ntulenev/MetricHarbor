@@ -50,26 +50,35 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
       });
       console.log("Captured", name);
       if (inspect) {
-        for (const w of [360, 390, 768, 1024, 1280, width]) {
-          await page.setViewportSize({ width: w, height: 900 });
-          await settle();
-          const issues = await page.evaluate(() => {
-            const issues = [];
-            const footer=document.querySelector('aside footer');
-            if(innerWidth>850&&footer&&footer.getBoundingClientRect().bottom>innerHeight+1) issues.push('footer clipped');
-            if (document.documentElement.scrollWidth > innerWidth) issues.push("page overflows");
-            for (const el of document.querySelectorAll("button, .kpi, .widget-body, .widget-title, .plot, .tabs, .panel, .overflow, .grid-stack-item-content")) {
-              if (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)
-                issues.push([el.className || el.textContent.trim(), el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight]);
-            }
-            return issues;
-          });
-          if (issues.length) errors.push({ name, width: w, issues });
-          if ([390, 1024].includes(w)) await page.screenshot({
-            path: "src/Host.Tests/bin/TestRuns/gallery/" + name + "-" + w + ".png",
-            fullPage: true, animations: "disabled",
-          });
+        const initial=await page.locator("html").getAttribute("data-theme");
+        const toggle=()=>page.locator(".theme-switch").first().evaluate(button=>button.click());
+        for(const theme of [initial,initial==="dark"?"light":"dark"]){
+          if(theme!==initial)await toggle();
+          await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+          for (const w of new Set([360,390,768,1024,1280,width,1680])) {
+            await page.setViewportSize({ width: w, height: 900 });
+            await settle();
+            const issues = await page.evaluate(() => {
+              const issues = [];
+              const footer=document.querySelector('aside footer');
+              if(innerWidth>850&&footer&&footer.getBoundingClientRect().bottom>innerHeight+1) issues.push('footer clipped');
+              if (document.documentElement.scrollWidth > innerWidth) issues.push("page overflows");
+              for (const el of document.querySelectorAll("button, .kpi, .widget-body, .widget-title, .plot, .tabs, .panel, .overflow, .grid-stack-item-content")) {
+                if (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)
+                  issues.push([el.className || el.textContent.trim(), el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight]);
+              }
+              return issues;
+            });
+            if (issues.length) errors.push({ name, theme, width: w, issues });
+            if ([390, 1024].includes(w)) await page.screenshot({
+              path: "src/Host.Tests/bin/TestRuns/gallery/" + name + "-" + theme + "-" + w + ".png",
+              fullPage: true, animations: "disabled",
+            });
+          }
         }
+        await toggle();
+        await page.setViewportSize({width,height});
+        await settle();
       }
     }
 

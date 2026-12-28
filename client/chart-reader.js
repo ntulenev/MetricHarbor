@@ -26,7 +26,7 @@ export function reader(node,graph,state,data,exact,signal){
       ${visible.map(({s,i})=>{
         const value=(total?exact(label,""):exact(s.name,label))??s.data[index];
         return html`<span class="reading-line">
-          <span class="reading-label"><i style=${"background:"+palette[i]}></i>${s.name}</span>
+          <span class="reading-label"><i class=${s.type==="bar"?"bar-key":"line-key"} data-series=${i} style=${"color:"+palette[i]}></i>${s.name}</span>
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
         </span>`;
       })}`,output);
