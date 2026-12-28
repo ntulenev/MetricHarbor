@@ -84,8 +84,20 @@ async function processOne(){
       const replacement=await run(guard+"select replacement_point(j) from project_jobs j where id=((pg_temp.job()).options->>'source')::uuid;",vars);
       const alternate=replacement?await unseal(archive(replacement),replacement,key,quota,tick):null;
       assert.equal(await run(guard+sql("reserve-expiry"),{...vars,replacement,checksum:alternate?.sha256||""}),id);
-      await unlink(archive(id));
-      await done({source:id});
+      const sourceFile=archive(id);
+      // Persist evidence of a real file before unlink. An initially missing package must fail.
+      if(!j.options.removalSeen){
+        assert.ok((await stat(sourceFile)).isFile());
+        assert.equal(await run(guard+sql("confirm-source"),vars),j.id);
+      }
+      let reconciled=false;
+      try{await unlink(sourceFile);}
+      catch(error){
+        if(error.code!=="ENOENT"||!j.options.removalSeen)throw error;
+        assert.ok((await stat(dir)).isDirectory());
+        reconciled=true;
+      }
+      await done({source:id,reconciled});
     }else{
       const id=j.options.source;
       const manifest=await unseal(archive(id),id,key,quota,async()=>tick());

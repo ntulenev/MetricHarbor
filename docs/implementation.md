@@ -20,6 +20,9 @@ node tests/data.mjs
 node tests/demo.mjs
 node tests/upgrade.mjs
 node tests/recovery.mjs
+# Requires local tags v1.3.0 and v2.0.0
+node tests/legacy.mjs
+node tests/predecessor.mjs
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore

@@ -119,7 +119,18 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   const secondPoint=(await send("backups")).jobs.find(j=>j.operation==="backup");
   assert.ok(secondPoint.verified_at);
   await send("schedule",{days:0});
-  await job("expire",{id:secondPoint.id});
+  const expiration=await send("expire",{id:secondPoint.id});
+  sql(`create function interrupt_expiry() returns trigger language plpgsql as $$
+    begin if new.stage='expired' then raise exception 'receipt interrupted'; end if; return new; end $$;
+    create trigger interrupted before update on project_jobs for each row execute function interrupt_expiry();`);
+  await assert.rejects(run());
+  assert.equal((await info(expiration.id)).stage,"failed");
+  assert.equal((await info(secondPoint.id)).stage,"removing");
+  sql("drop trigger interrupted on project_jobs; drop function interrupt_expiry()");
+  await send("retry",{id:expiration.id});
+  await run();
+  assert.equal((await info(expiration.id)).result.reconciled,true);
+  assert.equal((await info(secondPoint.id)).stage,"expired");
   await send("expire",{id:full.id},409);
   await migrateSource({id,send,origin,token,sql,backup:full.id,restart});
 });
