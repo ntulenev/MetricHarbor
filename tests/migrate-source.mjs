@@ -1,3 +1,4 @@
+import {daily} from "./daily.mjs";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {invoke} from "./invoke.mjs";
@@ -62,4 +63,5 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   assert.equal(sql("select max(version) from metrics where project_id='"+id+"'"),"3");
   assert.equal(sql("select max(version) from metrics where project_id<>'"+id+"'"),"1");
   console.log("Validated import, staging, restart, comparison, cutover, replay and reversal passed");
+  await daily({send,sql,read,id,source});
 }

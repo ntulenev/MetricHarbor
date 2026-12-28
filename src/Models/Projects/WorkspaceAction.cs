@@ -25,7 +25,10 @@ public static class WorkspaceAction
             throw new Rejection("archived");
         var roles = (action, write) switch
         {
-            ("migration-panel", false) => "admin editor",
+            ("access-review", false) => "admin",
+            ("expect" or "revoke-selected" or "label-field", true) => "admin",
+            ("history" or "find-rows" or "correct" or "undo", true) => "admin editor",
+            ("health" or "migration-panel", false) => "admin editor",
             ("inspect" or "stage" or "template" or "begin-file" or "apply-file" or "pause-upload"
                 or "resume-upload" or "cancel-upload", true) => "admin editor",
             ("compare" or "begin-migration" or "cutover" or "rollback", true) => "admin",

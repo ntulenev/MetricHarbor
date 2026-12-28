@@ -30,3 +30,25 @@ input[type="checkbox"] {
   height: 20px;
   accent-color: var(--accent);
 }
+
+dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  max-width: min(94vw, 56rem);
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: rgb(5 20 40 / 55%);
+}
+.work-form progress {
+  accent-color: var(--accent);
+  width: 100%;
+}
+.work-form details {
+  margin-block: 4px;
+}
+.work-form h2 { margin: 0; }

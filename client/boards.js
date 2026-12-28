@@ -1,3 +1,5 @@
+import { personal } from "./views.js";
+import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
 import { GridStack } from "gridstack";
@@ -20,6 +22,7 @@ const day = (offset) =>
 /** @param {Context} ctx */
 export async function boards(ctx) {
   const { api, project, id, page, show, run, go, signal } = ctx;
+  const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
   const published = !id || draft ? await all(api, "/dashboards") : [];
@@ -42,9 +45,10 @@ export async function boards(ctx) {
         : ""}
       ${list.length
         ? html`<div class="panel">
-            ${list.map((b) => {
+            ${list.sort((a,b)=>Number(mine.favorite(b.id))-Number(mine.favorite(a.id))).map((b) => {
               const live = published.find((p) => p.id === b.id);
               return html`<div class="row board-link">
+                ${mine.star(b)}
                 <a
                   href=${"#" +
                   project.id +
@@ -77,14 +81,10 @@ export async function boards(ctx) {
   const board = await api(path + (draft ? "/draft" : ""));
   /** @type {Item} */
   const design = structuredClone(board.design);
+  const recovery=archive(ctx,board);
   /** @type {Item[]} */
   const pages = design.pages;
-  const needsFields = pages.some((page) =>
-    page.sections.some((/** @type {Item} */ section) =>
-      section.widgets.some((/** @type {Item} */ widget) => widget.filterField),
-    ),
-  );
-  const metrics = draft || needsFields ? await all(api, "/metrics") : [];
+  const metrics = await all(api, "/metrics");
   if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
     show(html`${heading("Page unavailable")}
       <p role="alert">This page is no longer available in this dashboard.</p>
@@ -139,7 +139,7 @@ export async function boards(ctx) {
     draw();
   }
   function changed() {
-    dirty = true;
+    dirty = true; recovery.remember(design,revision);
     draw();
   }
   let busy = false;
@@ -173,6 +173,7 @@ export async function boards(ctx) {
     const result = await api(path + "/draft", "PUT", design, revision);
     revision = result.revision;
     dirty = sent !== JSON.stringify(design);
+    if(!dirty)recovery.remember();
     draw();
     if (dirty) throw Error('There are newer edits. Save again before publishing.');
   }
@@ -518,11 +519,15 @@ export async function boards(ctx) {
                   : dirty
                     ? "Unsaved changes"
                     : "Draft · r" + revision
-                : "Published · " + date(board.publishedAt)}</small
+                : "Published · " + date(board.publishedAt) + (project.anonymousViewer||ctx.me.publicView?" · Public":" · Members")}</small
             >
             ${editing
               ? html`<div class="row board-actions"><button @click=${()=>{ ctx.refresh(); }}>Reload draft</button>
-          <button @click=${download}>Save local copy</button
+          <button @click=${()=>run(async()=>{
+                if(pending||dirty)throw Error("Save or reload the current changes first.");
+                await recovery.list();
+              })}>Publication history${!dirty&&recovery.local()?" · Local copy":""}</button>
+              <button @click=${download}>Save local copy</button
                   ><button @click=${() => run(() => write(save))}>Save draft</button>
                   <button
                     @click=${() => {
@@ -590,6 +595,7 @@ export async function boards(ctx) {
               </button>`
             : ""}
         </form>
+        ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
         ${editing
           ? ""
           : html`<div class="tabs">
@@ -790,7 +796,7 @@ export async function boards(ctx) {
                 const w = widgets.find((w) => w.id === n.id);
                 if (w) w.layout = { x: n.x, y: n.y, width: n.w, height: n.h };
               }
-              dirty = true;
+              dirty = true; recovery.remember(design,revision);
               document.querySelector(".status")?.classList.add("moved");
             });
         }

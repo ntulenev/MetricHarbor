@@ -1,3 +1,4 @@
+import { health } from "./health.js";
 import { deliveries } from "./deliveries.js";
 import { backups } from "./backups.js";
 import { settings } from "./settings.js";
@@ -181,7 +182,7 @@ export async function start(doc, request) {
               ["metrics", "chart-no-axes-combined", "Metrics"],
             ]
           : []),
-        ...(edit ? [["datasets", "database", "Datasets"],["deliveries","folder-open","Imports and migration"]] : []),
+        ...(edit ? [["datasets", "database", "Datasets"],["deliveries","folder-open","Imports and migration"],["health","history","Project health"]] : []),
         ...(manage ? [["members", "users", "Members"],["settings", "settings", "Project settings"]] : []),
         ...(role === "admin"
           ? [
@@ -224,6 +225,8 @@ export async function start(doc, request) {
                       if (!mayLeave()) return;
                       mayLeave = () => true;
                       await api("/logout", "POST");
+                      for(const key of Object.keys(sessionStorage))
+                        if(key.startsWith("draft/"+account.id+"/"))sessionStorage.removeItem(key);
                       location.href = "/";
                     }}
                   >
@@ -541,6 +544,7 @@ export async function start(doc, request) {
       await log();
         return;
       }
+      if (page === "health" && edit) return await health(ctx);
       if (page === "deliveries" && edit) return await deliveries(ctx);
       if (page === "datasets" && edit) return await datasets(ctx);
       if (page === "metrics") return await metrics(ctx);

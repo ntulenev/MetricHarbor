@@ -1,3 +1,4 @@
+import {explain} from "./views.js";
 import * as echarts from "echarts/core";
 import { BarChart, LineChart } from "echarts/charts";
 import {
@@ -85,8 +86,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               : values()}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
-          v${data.version}</small
-        >`,
+          v${data.version} ${explain(ctx,w,m,data,revision)}</small>`,
       target,
     );
     const node = /** @type {HTMLElement|null} */ (
