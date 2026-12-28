@@ -43,16 +43,17 @@ public sealed class Boards : IBoards
 
     /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(
-        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null)
+        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null,
+        int offset = 0, int? limit = null)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
-        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard);
         if (s.Allowed == null)
-            return boards;
+            return await _store.ListAsync(s.Project.Id, !draft, dashboard, offset, limit);
+        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard);
         var metrics = await _catalog.ListAsync(s.Project.Id, true, dashboard);
-        return boards.Where(b => s.CanView(b, metrics)).ToArray();
+        return boards.Where(b => s.CanView(b, metrics)).Skip(offset).Take(limit ?? int.MaxValue).ToArray();
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
@@ -75,7 +76,8 @@ public sealed class Boards : IBoards
         {
             var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ??
                 throw new Rejection("not_found");
-            var catalog = await _catalog.ListAsync(project, false);
+            Revision.Check(expected, old.Revision);
+            var catalog = await DefinitionsAsync(old, input);
             var now = _clock.Now;
             board = old.Advance(expected, input, catalog, now);
             if (input == null)
@@ -97,8 +99,7 @@ public sealed class Boards : IBoards
         var board = (await _store.ListAsync(s.Project.Id, preview == null, dashboard)).SingleOrDefault(b =>
             b.Id == dashboard)
             ?? throw new Rejection("not_found");
-        var metrics = await _catalog.ListAsync(s.Project.Id, preview == null, preview == null ? dashboard :
-            null);
+        var metrics = await DefinitionsAsync(board, preview);
         if (preview != null)
             board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics,
                 _clock.Now);
@@ -131,8 +132,7 @@ public sealed class Boards : IBoards
         var board = (await _store.ListAsync(scope.Project.Id, preview == null, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
         Revision.Check(revision, board.Revision);
-        var metrics = await _catalog.ListAsync(scope.Project.Id, preview == null,
-            preview == null ? dashboard : null);
+        var metrics = await DefinitionsAsync(board, preview);
         var now = _clock.Now;
         if (preview != null)
             board = board.Advance(revision, preview, metrics, now);
@@ -167,6 +167,13 @@ public sealed class Boards : IBoards
             });
         return result;
     }, false, token, snapshot: !actor.Service);
+
+    private Task<MetricDefinition[]> DefinitionsAsync(Dashboard board, Design? changes)
+    {
+        var snapshot = changes == null ? board :
+            new Dashboard(board.ProjectId, board.Id, board.Revision, changes, null);
+        return _catalog.PinnedAsync(snapshot);
+    }
 
     private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
     {

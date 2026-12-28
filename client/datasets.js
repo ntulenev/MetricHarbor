@@ -162,7 +162,7 @@ export async function datasets(ctx) {
   const schema = await api(path);
   /** @type {Item[]} */
   const fields = schema.fields;
-  const dependencies = admin ? (await all(api, '/metrics')).filter(m=>m.schema.id===schema.id) : [];
+  const dependencies = admin ? await all(api,"/metrics?dataset="+schema.id) : [];
   let imports = 0;
   let batch = /^[0-9a-f-]{36}$/i.test(ctx.sub) ? ctx.sub : "";
   async function impact() {

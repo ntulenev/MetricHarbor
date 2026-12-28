@@ -19,7 +19,10 @@ internal static class GrantRoutes
     {
         var g = api.MapGroup("/projects/{projectId:guid}/integrations");
         g.MapGet("", async (Guid projectId, HttpContext c, IIntegrations service, CancellationToken t) =>
-            c.Page(await service.ListAsync(c.Caller(), new(projectId), t)));
+        {
+            var (offset, limit) = c.Window();
+            return await service.ListAsync(c.Caller(), new(projectId), t, offset, limit);
+        });
         g.MapGet("/{id:guid}", async (Guid projectId, Guid id, HttpContext c, IIntegrations service,
             CancellationToken t) =>
         {

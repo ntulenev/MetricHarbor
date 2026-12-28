@@ -224,6 +224,8 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal(await sum(), 27);
   assert.equal((await api(query)).points[0].value, 27);
   const m = await api(p + "/metrics/volume");
+  assert.deepEqual(await api(p+"/metrics?dataset="+randomUUID()),[]);
+  assert.ok((await api(p+"/metrics?dataset="+m.schema.id)).some(item=>item.id===m.id));
   const b = await api(p + "/dashboards", { name: "Performance" }, 201);
   const path = p + "/dashboards/" + b.id;
   const widget = {
@@ -282,6 +284,8 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.ok(destinations.every(link=>!link.title.includes("Pending")));
   await restart();
   assert.equal((await api(path)).design.name, "Performance");
+  assert.deepEqual(await api(p+"/dashboards?cursor=1&limit=1"),[]);
+  assert.equal((await api(p+"/dashboards?cursor=0&limit=1"))[0].id,b.id);
   const widgetPath =
     path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
   const pagePath=path+"/pages/"+design.pages[0].id+"/series?from=2028-02-29&to=2028-03-01";

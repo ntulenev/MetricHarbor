@@ -92,6 +92,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     await check(shared + "/dashboards", 405, { method: "POST" });
     const dashboards = await (await check(shared + "/dashboards", 200)).json();
     expect(dashboards).toHaveLength(1);
+    expect(await (await check(shared+"/dashboards?limit=1&cursor=1",200)).json()).toEqual([]);
     const dashboard = "/dashboards/" + dashboards[0].id;
     const publish = {
       method: "POST",

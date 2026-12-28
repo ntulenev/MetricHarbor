@@ -52,11 +52,15 @@ public interface IMetrics
     /// <param name="limit">
     /// Maximum definitions requested.
     /// </param>
+    /// <param name="dataset">
+    /// Optional dataset whose dependencies are being inspected within the caller's scope.
+    /// </param>
     /// <returns>
     /// Visible revisions newest first per key.
     /// </returns>
     Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
-        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null);
+        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null,
+        DatasetId? dataset = null);
 
     /// <summary>
     /// Creates or revises a metric without changing older publications.

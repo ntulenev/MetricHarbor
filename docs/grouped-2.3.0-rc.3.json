@@ -1,0 +1,65 @@
+{
+  "workload": "tests/grouped.mjs",
+  "environment": "Shared host, local Chromium, disposable PostgreSQL. All timings in milliseconds. One warmup excluded.",
+  "baseline": {
+    "readers": 10,
+    "rounds": 6,
+    "count": 60,
+    "dataP95": 1160,
+    "plotsP95": 1692
+  },
+  "rendererTrials": [
+    {
+      "readers": 10,
+      "rounds": 6,
+      "count": 60,
+      "dataP95": 835,
+      "plotsP95": 976,
+      "responseEndP95": 820,
+      "overBudget": 0,
+      "remote": false,
+      "browser": "161.0.8219.4"
+    },
+    {
+      "readers": 25,
+      "rounds": 6,
+      "count": 150,
+      "dataP95": 2449,
+      "plotsP95": 2639,
+      "responseEndP95": 2371,
+      "overBudget": 42,
+      "remote": false,
+      "browser": "161.0.8219.4"
+    },
+    {
+      "readers": 50,
+      "rounds": 6,
+      "count": 300,
+      "dataP95": 38442,
+      "plotsP95": 38839,
+      "responseEndP95": 15664,
+      "overBudget": 296,
+      "remote": false,
+      "browser": "161.0.8219.4"
+    }
+  ],
+  "csv": {
+    "rows": 100000,
+    "retainedHeapAndArrayBuffersAboveParsedInput": {
+      "materialized": 14827888,
+      "staged": 595920
+    },
+    "method": "Separate Node processes with --expose-gc, using the fixture in tests/client/csv.test.js. Excludes parsing, transient validation allocations and network buffers."
+  },
+  "afterPaging": {
+    "readers": 10,
+    "rounds": 6,
+    "count": 60,
+    "dataP95": 991,
+    "plotsP95": 1071,
+    "responseEndP95": 909,
+    "overBudget": 0,
+    "remote": false,
+    "browser": "161.0.8219.4"
+  }
+}

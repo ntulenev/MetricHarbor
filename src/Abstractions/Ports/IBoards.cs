@@ -25,11 +25,18 @@ public interface IBoards
     /// <param name="dashboard">
     /// Optional identifier to read only one dashboard.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Authorized dashboards.
     /// </returns>
     Task<Dashboard[]> ListAsync(
-        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null);
+        Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Creates or saves a draft, or publishes the current revision.

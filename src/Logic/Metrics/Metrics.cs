@@ -47,10 +47,11 @@ public sealed class Metrics : IMetrics
 
     /// <inheritdoc/>
     public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
-        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null)
+        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null,
+        DatasetId? dataset = null)
     => _work.RunAsync(async () =>
     {
-        var (scope, metrics) = await VisibleAsync(actor, project, dashboard, offset, limit);
+        var (scope, metrics) = await VisibleAsync(actor, project, dashboard, offset, limit, dataset);
         return (metrics, scope.Role != "viewer" && actor.Channel != "client");
     }, false, token, snapshot: !actor.Service);
 
@@ -108,13 +109,21 @@ public sealed class Metrics : IMetrics
         };
     }, false, token, snapshot: !actor.Service);
     private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
-        ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null)
+        ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null,
+        DatasetId? dataset = null)
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand("admin editor viewer");
         var published = scope.Role == "viewer" || actor.Channel == "client";
+        IReadOnlyCollection<DatasetId>? allowed = scope.Allowed;
+        if (dataset != null)
+        {
+            if (allowed != null && !allowed.Contains(dataset))
+                return (scope, []);
+            allowed = [dataset];
+        }
         var catalog = await _catalog.ListAsync(scope.Project.Id, published || dashboard != null,
-            dashboard, offset, limit, scope.Allowed);
+            dashboard, offset, limit, allowed);
         return (scope, catalog);
     }
     private readonly IBoardStore _boards;

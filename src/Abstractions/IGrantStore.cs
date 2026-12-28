@@ -13,10 +13,17 @@ public interface IGrantStore
     /// <param name="project">
     /// Project being accessed.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Service grants.
     /// </returns>
-    Task<IntegrationGrant[]> ListAsync(ProjectId project);
+    Task<IntegrationGrant[]> ListAsync(ProjectId project,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Issues or permanently revokes one grant.

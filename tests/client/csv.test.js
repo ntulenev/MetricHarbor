@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseCsv,mapDelivery,parseCsvAsync,mapDeliveryAsync,identity,csvText} from "../../client/csv.js";
+import {parseCsv,mapDelivery,parseCsvAsync,mapDeliveryAsync,planDelivery,identity,csvText} from "../../client/csv.js";
 
 test("CSV counts significant digits independently of trailing zeros and enforces scale",()=>{
   for(const decimal of [",","."]){
@@ -28,6 +28,13 @@ test("cooperative CSV work preserves source lines and duplicates and cancels bef
   const result=await mapDeliveryAsync(file,schema,mapping,controller.signal,()=>{});
   assert.deepEqual(result,mapDelivery(file,schema,mapping));
   assert.equal(result.errors.at(-1).row,60002);
+  const plan=await planDelivery(file,schema,mapping,controller.signal,()=>{});
+  assert.equal(plan.count,30000);
+  assert.equal(plan.rows,undefined);
+  assert.deepEqual(plan.errors,result.errors);
+  assert.equal(plan.line(12012),result.lines[12012]);
+  assert.deepEqual(plan.batch(12012,1000),result.rows.slice(12012,13012));
+  assert.deepEqual(plan.batch(29998,1000),result.rows.slice(29998));
   const stopped=await mapDeliveryAsync(file,schema,mapping,controller.signal,()=>controller.abort());
   assert.equal(stopped,null);
   assert.equal(await parseCsvAsync(text,";",40000,controller.signal,()=>{}),null);

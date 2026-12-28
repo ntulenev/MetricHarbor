@@ -8001,6 +8001,14 @@
             }
           },
           {
+            "name": "dataset",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Zero-based offset, default 0.",

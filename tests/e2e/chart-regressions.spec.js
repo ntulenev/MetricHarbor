@@ -42,8 +42,10 @@ test("wide names keep a complete key and a chart engine outage preserves values"
     await page.route("**/chart-engine.js*",route=>route.abort());
     await page.reload();
     await expect(page.getByText("Chart unavailable.",{exact:false}).first()).toBeVisible();
-    await page.getByText("View values",{exact:true}).first().click();
-    await expect(page.locator(".values table").first()).toContainText("WWWWWWWWW2");
+    await expect(page.locator(".timeline")).toBeVisible();
+    const failed=page.locator(".widget-body[data-degraded]");
+    await failed.getByText("View values",{exact:true}).click();
+    await expect(failed.locator(".values table")).toContainText("WWWWWWWWW2");
     await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-degraded").length)).toBe(1);
     expect(await page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(0);
   });

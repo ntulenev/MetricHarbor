@@ -183,7 +183,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       .map(s=>({name:s.name,type:s.type,data:"forLabels" in s?s.forLabels(labels):s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
-    const simple=!category&&!w.groupBy&&groups.length===1&&data.interval!=="hour";
+    const simple=!category&&data.interval!=="hour";
     const engine=simple?null:await import("./chart-engine.js");
     if(signal.aborted)return;
     const graph=engine?engine.initialize(node):timeline(node);
@@ -308,7 +308,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           </button>`)}`, keyRow);
       }
       if("paint" in graph){
-        graph.paint({values:series[0].data,labels,color:palette[0],calendar:dayLabel,
+        const traces=series.map((s,slot)=>({...s,slot,color:palette[slot]})).filter(s=>!hidden.has(s.name));
+        graph.paint({traces,labels,inline,calendar:dayLabel,
           unit:data.unit,bar:w.type==="bar"});
         return;
       }

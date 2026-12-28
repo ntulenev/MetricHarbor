@@ -5,8 +5,22 @@ import { html, field, select, submit, table, heading, all } from "./ui.js";
 export async function metrics(ctx) {
   const { api, project, show, id, run, go } = ctx;
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
-  const metrics = await all(api, "/metrics");
-  const old = metrics.find((m) => m.key === id);
+  const pageSize=50;
+  let cursor=0;
+  /** @param {number} start @returns {Promise<Item[]>} */
+  const windowAt=start=>api("/metrics?cursor="+Math.max(0,start-1)+"&limit="+(pageSize+(start?2:1)));
+  let metricPage=await windowAt(cursor);
+  const old=id&&id!=="new"&&edit?await api("/metrics/"+encodeURIComponent(id)):undefined;
+  /** @param {number} start */
+  async function move(start){
+    const ticket=++generation;
+    const next=await windowAt(start);
+    if(ctx.signal.aborted||ticket!==generation)return;
+    cursor=start;
+    metricPage=next;
+    preview=undefined;
+    draw();
+  }
   const sets = edit
     ? (await all(api, "/datasets")).filter((s) => !s.archived)
     : [];
@@ -47,6 +61,9 @@ export async function metrics(ctx) {
     }
   }
   function draw() {
+    const skip=cursor?1:0;
+    const metrics=metricPage.slice(skip,skip+pageSize);
+    const more=metricPage.length>skip+pageSize;
     /** @type {Item[]} */
     const fields = ds?.fields || [];
     show(
@@ -193,7 +210,7 @@ export async function metrics(ctx) {
         : ""}
       ${table(
         ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
-        metrics.map((m) => [
+        metrics.map((m,i) => [
           m.name,
           m.key,
           m.version,
@@ -209,13 +226,18 @@ export async function metrics(ctx) {
             >
               Preview
             </button>
-            ${edit && metrics.find((x) => x.key === m.key) === m
+            ${edit && metricPage[i+skip-1]?.key !== m.key
               ? html`<button @click=${() => go("metrics/" + m.key)}>
                   Revise
                 </button>`
               : ""}`,
         ]),
       )}
+      ${cursor||more?html`<div class="row">
+        <button ?disabled=${!cursor} @click=${()=>run(()=>move(cursor-pageSize))}>Previous</button>
+        <span aria-live="polite">Page ${1+cursor/pageSize}</span>
+        <button ?disabled=${!more} @click=${()=>run(()=>move(cursor+pageSize))}>Next</button>
+      </div>`:""}
       ${preview
         ? html`<form
             class="panel row"
