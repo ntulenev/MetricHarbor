@@ -45,9 +45,11 @@ public sealed class Workspace : IWorkspace
         var request = command.Request;
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
+        command.DemandInput();
         var manage = action is "grant-backup" or "revoke-backup";
         var scope = await _access.EnterAsync(actor, project, command.Writes, manage);
         WorkspaceAction.Demand(scope, action, request != null);
+        command.Validate();
         if (action is "inspect" or "stage")
         {
             if (command.Input is not DeliveryChunk chunk)
@@ -72,7 +74,6 @@ public sealed class Workspace : IWorkspace
                 Input = order.Validate(schema)
             };
         }
-        command.Validate();
         var user = new UserId(Guid.Parse(scope.Actor));
         var result = await _store.ExecuteAsync(project, user, command);
         if (action is "cutover" or "rollback" && request is { } key &&

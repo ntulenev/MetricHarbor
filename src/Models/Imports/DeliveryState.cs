@@ -18,8 +18,11 @@ namespace MetricHarbor.Models;
 /// <param name="RecoveryReady">
 /// A verified, unexpired backup belongs to this project and migration.
 /// </param>
+/// <param name="ConsumersCurrent">
+/// The reviewed migration still has the same dependent metrics, grants and dashboards.
+/// </param>
 public sealed record DeliveryState(string Stage, bool Migration, bool Owned, bool Matches,
-    bool RecoveryReady)
+    bool RecoveryReady, bool ConsumersCurrent = true)
 {
     /// <summary>
     /// Refuses invalid commands before storing any new rows or receipts.
@@ -45,6 +48,8 @@ public sealed record DeliveryState(string Stage, bool Migration, bool Owned, boo
             _ => false
         };
         if (!allowed)
+            throw new Rejection("stale_revision");
+        if (Migration && !ConsumersCurrent && action is "apply-file" or "compare" or "cutover" or "rollback")
             throw new Rejection("stale_revision");
         if (action == "cutover" && !Matches || action is "cutover" or "rollback" && !RecoveryReady)
             throw new Rejection("dependency");

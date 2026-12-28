@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -121,9 +123,9 @@ public sealed class Boards : IBoards
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
-    public Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null,
-        int? count = null, Design? preview = null)
+    public Task<ImmutableDictionary<WidgetId, Series>> PageAsync(Actor actor, ProjectId project,
+        DashboardId dashboard, PageId page, MetricQuery query, CancellationToken token, long revision,
+        int? start = null, int? count = null, Design? preview = null)
         => _work.RunAsync(async () =>
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
@@ -146,9 +148,9 @@ public sealed class Boards : IBoards
             widgets = widgets.Skip(start ?? 0).Take(count ?? WIDGET_LIMIT).ToArray();
         if (widgets.Length > WIDGET_LIMIT)
             throw new Rejection("too_many_points");
-        var result = new Dictionary<string, Series>(StringComparer.Ordinal);
+        var result = ImmutableDictionary.CreateBuilder<WidgetId, Series>();
         if (widgets.Length == 0)
-            return result;
+            return result.ToImmutable();
         var readings = widgets.Select(widget =>
         {
             var metric = metrics.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
@@ -160,11 +162,11 @@ public sealed class Boards : IBoards
             throw new Rejection("too_many_points");
         var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
         for (var i = 0; i < widgets.Length; i++)
-            result.Add(widgets[i].Id.ToString(), values[i] with
+            result.Add(widgets[i].Id, values[i] with
             {
                 Link = link
             });
-        return result;
+        return result.ToImmutable();
     }, false, token, snapshot: !actor.Service);
 
     private Task<MetricDefinition[]> DefinitionsAsync(Dashboard board, Design? changes)
