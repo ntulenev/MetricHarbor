@@ -27,7 +27,7 @@ public static class WorkspaceAction
         {
             ("access-review", false) => "admin",
             ("expect" or "revoke-selected" or "label-field", true) => "admin",
-            ("find-rows" or "correct" or "undo", true) => "admin editor",
+            ("history" or "find-rows" or "correct" or "undo", true) => "admin editor",
             ("health" or "migration-panel", false) => "admin editor",
             ("inspect" or "stage" or "template" or "begin-file" or "apply-file" or "pause-upload"
                 or "resume-upload" or "cancel-upload", true) => "admin editor",

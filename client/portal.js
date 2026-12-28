@@ -225,6 +225,8 @@ export async function start(doc, request) {
                       if (!mayLeave()) return;
                       mayLeave = () => true;
                       await api("/logout", "POST");
+                      for(const key of Object.keys(sessionStorage))
+                        if(key.startsWith("draft/"+account.id+"/"))sessionStorage.removeItem(key);
                       location.href = "/";
                     }}
                   >

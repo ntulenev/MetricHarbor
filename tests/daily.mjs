@@ -4,6 +4,11 @@ import {randomUUID} from "node:crypto";
 export async function daily({send,sql,read,id,source}){
   await send("health",undefined,403,"reader");
   await send("access-review",undefined,403,"reader");
+  const dashboard=sql("select id from dashboards where project_id='"+id+"'");
+  const {items}=await send("history",{dashboard});
+  assert.equal(items.length,3);
+  assert.equal(items.at(-1).revision,3);
+  assert.deepEqual((await send("history",{dashboard:randomUUID()})).items,[]);
   const report=await send("health");
   const owner=report.owners[0].id;
   const dataset=source.id;

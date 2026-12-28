@@ -62,6 +62,15 @@ declare
   f text:=b->>'field'; note text:=trim(b->>'reason'); prev uuid:=(b->>'correction')::uuid;
   changes jsonb:=b->'changes'; old correction_batches;
 begin
+  if a='history' then
+    select coalesce(jsonb_agg(q),'[]') into data from (
+      select revision, definition->>'PublishedAt' as published,definition->'Design' as design
+      from dashboard_revisions
+      where project_id=p and dashboard_id=(b->>'dashboard')::uuid and definition->>'PublishedAt' is not null
+      and revision<coalesce((b->>'before')::bigint,9223372036854775807)
+      order by revision desc limit 10) q;
+    return jsonb_build_object('items',data);
+  end if;
   if a='revoke-selected' then
     n:=jsonb_array_length(b->'grants');
     if n is null or n not between 1 and 100 then raise exception 'invalid_request'; end if;
@@ -155,7 +164,7 @@ begin
    if a='backups' then return backup_panel(p,u); end if;
    raise exception 'invalid_request';
  end if;
- if a='find-rows' then return daily_command(p,u,a,k,b); end if;
+ if a in ('find-rows','history') then return daily_command(p,u,a,k,b); end if;
   if a='inspect' then return migrate_project(p,u,a,k,b); end if;
  select * into prior from project_requests where project_id=p and user_id=u and id=k;
  if found then

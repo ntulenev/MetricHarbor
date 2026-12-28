@@ -1,3 +1,4 @@
+import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
 import { GridStack } from "gridstack";
@@ -77,6 +78,7 @@ export async function boards(ctx) {
   const board = await api(path + (draft ? "/draft" : ""));
   /** @type {Item} */
   const design = structuredClone(board.design);
+  const recovery=archive(ctx,board);
   /** @type {Item[]} */
   const pages = design.pages;
   const needsFields = pages.some((page) =>
@@ -139,7 +141,7 @@ export async function boards(ctx) {
     draw();
   }
   function changed() {
-    dirty = true;
+    dirty = true; recovery.remember(design,revision);
     draw();
   }
   let busy = false;
@@ -173,6 +175,7 @@ export async function boards(ctx) {
     const result = await api(path + "/draft", "PUT", design, revision);
     revision = result.revision;
     dirty = sent !== JSON.stringify(design);
+    if(!dirty)recovery.remember();
     draw();
     if (dirty) throw Error('There are newer edits. Save again before publishing.');
   }
@@ -522,7 +525,11 @@ export async function boards(ctx) {
             >
             ${editing
               ? html`<div class="row board-actions"><button @click=${()=>{ ctx.refresh(); }}>Reload draft</button>
-          <button @click=${download}>Save local copy</button
+          <button @click=${()=>run(async()=>{
+                if(pending||dirty)throw Error("Save or reload the current changes first.");
+                await recovery.list();
+              })}>Publication history${!dirty&&recovery.local()?" · Local copy":""}</button>
+              <button @click=${download}>Save local copy</button
                   ><button @click=${() => run(() => write(save))}>Save draft</button>
                   <button
                     @click=${() => {
@@ -790,7 +797,7 @@ export async function boards(ctx) {
                 const w = widgets.find((w) => w.id === n.id);
                 if (w) w.layout = { x: n.x, y: n.y, width: n.w, height: n.h };
               }
-              dirty = true;
+              dirty = true; recovery.remember(design,revision);
               document.querySelector(".status")?.classList.add("moved");
             });
         }
