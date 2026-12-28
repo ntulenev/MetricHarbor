@@ -41,8 +41,9 @@ test("missing civil hours are gaps and long ranges never silently truncate", () 
     chartData(data, { type: "line" }).series[0].data.slice(0, 4),
     [null, null, null, 0],
   );
+  assert.equal(chartData({ ...data, to: "2029-03-26" }, {type:"line"}).labels.length,8760);
   assert.throws(
-    () => chartData({ ...data, to: "2029-03-26" }, { type: "line" }),
+    () => chartData({ ...data, to: "2032-03-26" }, { type: "line" }),
     /shorter/,
   );
 });

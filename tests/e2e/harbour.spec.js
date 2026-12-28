@@ -61,6 +61,12 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
       await checkLayout(1440);
       await expect(line.locator("svg text").filter({ hasText: /^north$/ })).toBeVisible();
       await expect(line.locator(".chart-key")).toBeHidden();
+      await line.getByRole("button",{name:"Series",exact:true}).click();
+      const menu=page.getByRole("dialog",{name:"Visible series"});
+      await menu.getByRole("button",{name:"Only"}).first().click();
+      await expect(menu.getByRole("button",{name:"south"})).toHaveAttribute("aria-pressed","false");
+      await menu.getByRole("button",{name:"Show all"}).click();
+      await menu.getByRole("button",{name:"Close"}).click();
       const plot=line.locator(".plot");
       const readout=line.locator(".chart-reading");
       await plot.hover();
@@ -140,6 +146,8 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await expect(line.locator(".chart-key")).toHaveText("north");
     await expect(line.locator(".bar-key")).toHaveCount(1);
     await expect(line.locator(".line-key")).toHaveCount(0);
+    await expect(link("Members")).toBeHidden();
+    await button("Back to designer").click();
     await page.setViewportSize({ width: 390, height: 844 });
     await button("Menu").click();
     await expect(link("Members")).toBeVisible();

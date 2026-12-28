@@ -46,3 +46,14 @@ categories directly.
 When comparing sums, choose a manual reference or a sum metric in the same time zone.
 A reference metric uses the displayed dates and its own optional dimension filter. A missing
 sum stays missing and division by zero is undefined.
+
+### Reading longer histories in 2.2
+
+Choose **Series** to isolate one visible line or restore the full group. Short endpoint labels remain on the plot.
+When shortened category names would coincide, match each numbered tick to its full label above the plot.
+On narrow plots large readings appear below the graph. Use **View values** to browse 100 observations per page.
+Closing the table releases those rows. **Details** still offers the full download. A comparison requires sums
+in the same unit and time zone. The reference filter is independent and appears alongside the result.
+
+New or edited KPI layouts need three columns and three rows. Other widgets need four columns and five rows.
+Older undersized layouts open stacked so their contents remain readable. Resize them before saving.

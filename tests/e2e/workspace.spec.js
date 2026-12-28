@@ -57,6 +57,14 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("Find rows").click();
     await expect(page.getByText(/^3 shown/)).toBeVisible();
     await page.getByLabel("Value for south / Hills").fill("7");
+    await page.getByLabel("Correction reason").fill("Discarded change");
+    page.once("dialog",dialog=>dialog.dismiss());
+    await button("Find rows").click();
+    await expect(page.getByLabel("Correction reason")).toHaveValue("Discarded change");
+    page.once("dialog",dialog=>dialog.accept());
+    await button("Find rows").click();
+    await expect(page.getByLabel("Correction reason")).toHaveValue("");
+    await page.getByLabel("Value for south / Hills").fill("7");
     await page.getByLabel("Correction reason").fill("Synthetic count");
     await button("Review correction").click();
     await button("Apply correction").click();
@@ -73,6 +81,7 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("Load saved view").click();
     await expect(page.locator(".kpi").first()).toContainText("27");
     await button("About Orders delivered").click();
+    await expect(page.getByRole("dialog",{name:"Orders delivered"}).getByLabel("Compare with").locator("option").filter({hasText:"credits"})).toHaveCount(0);
     const file=page.waitForEvent("download");
     await button("Download values").click();
     const downloaded=await file;
@@ -82,13 +91,20 @@ test("manage a delivery, inspect health and recover a publication without publis
     expect(csv).toContain('"27"');
     await button("Close").click();
     await button("Edit dashboard").click();
+    await button("Save draft").click();
+    await expect(page.locator(".status")).toContainText("Draft · r4");
     await button("Publication history").click();
     await button("Compare r3").click();
+    await expect(page.getByText("Current draft · r4")).toBeVisible();
     await button("Restore as new draft").click();
-    await expect(page.locator(".status")).toContainText("Draft · r4");
+    await expect(page.locator(".status")).toContainText("Draft · r5");
     expect(sql("select max(published) from dashboards")).toBe("3");
     await button("Preview as viewer").click();
     await expect(page.locator(".kpi").first()).toContainText("337");
+    await button("About Orders delivered").click();
+    await expect(link("Delivery health")).toHaveCount(0);
+    await expect(link("Members")).toBeHidden();
+    await button("Close").click();
     for(const width of [1440,768,390,360]){
       await page.setViewportSize({width,height:900});
       await expect(page.locator(".plot svg")).toHaveCount(2);

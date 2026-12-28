@@ -273,8 +273,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  max-height: 76px;
-  overflow-y: auto;
+  overflow: visible;
   flex: none;
   padding: 2px;
 }
@@ -355,3 +354,19 @@
 .widget-body td:last-child {font-variant-numeric:tabular-nums;}
 .widget-body tbody tr:hover { background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
 .widget-body thead {position:sticky; top:0; background:var(--panel); z-index:1;}
+
+.viewer-preview #navigation nav, .viewer-preview article > header > :is(.menu,a,small) { display:none; }
+
+.widget-title { max-height: 4.5em; overflow-y:auto; flex:none; }
+.series-options { background:transparent; color:var(--accent); min-height:0; font-size:inherit; padding:2px 6px; }
+.series-dialog { width:min(440px,92vw); }
+.series-dialog form { justify-content:space-between; }
+.series-choice { display:grid; grid-template-columns: 1fr auto; gap:8px; margin:10px 0; }
+.series-choice button:first-child { overflow-wrap:anywhere; text-align:left; }
+.series-choice [aria-pressed=false] { text-decoration:line-through; color:var(--muted); }
+.category-index:not([hidden]) { display:grid; gap:3px; font-size:13px; overflow-wrap:anywhere; }
+.chart-reading.docked:not([hidden]) { position:static; flex:none; width:100%; box-shadow:none; }
+.table-navigation { font-size:13px; gap:6px; }
+.table-navigation button { min-height:30px; padding:4px 8px; }
+.table-values,.values { min-width:0; }
+.mobile .plot { flex:none; }

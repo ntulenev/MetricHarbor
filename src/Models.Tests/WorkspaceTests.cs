@@ -4,6 +4,18 @@ namespace MetricHarbor.Models.Tests;
 
 public sealed class WorkspaceTests
 {
+    [Theory]
+    [InlineData("line", 4, 5)]
+    [InlineData("bar", 4, 5)]
+    [InlineData("table", 4, 5)]
+    [InlineData("kpi", 3, 3)]
+    public void ProtectReadingSpace(string kind, int width, int height)
+    {
+        new Layout(0, 0, width, height).RequireReadable(kind);
+        Assert.Throws<Rejection>(() => new Layout(0, 0, width - 1, height).RequireReadable(kind));
+        Assert.Throws<Rejection>(() => new Layout(0, 0, width, height - 1).RequireReadable(kind));
+    }
+
     [Fact]
     public void BoundSchedulesAndBulkChangesBeforeStorage()
     {
