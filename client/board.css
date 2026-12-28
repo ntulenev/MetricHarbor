@@ -318,6 +318,14 @@
 .bar-key[data-series="1"] { --hatch: 45deg; }
 .bar-key[data-series="2"] { --hatch: 0deg; }
 .bar-key[data-series="3"] { --hatch: -45deg; }
+/* Keep these samples consistent with the SVG strokes and hatching in forced colors. */
+@media (forced-colors: active) {
+  .bar-key, .line-key {
+    forced-color-adjust: none;
+    --panel: Canvas;
+  }
+  .bar-key { outline: 1px solid CanvasText; }
+}
 .line-key[data-series="1"] {
   border-top-style: dashed;
 }
