@@ -61,4 +61,10 @@ public sealed record Series(
     string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
     ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link,
     bool EmptyIntersection = false, ImmutableDictionary<string, string>? PageFilters = null,
-    ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null);
+    ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null)
+{
+    /// <summary>
+    /// Maximum combined readings in a single dashboard response.
+    /// </summary>
+    public const int PAGE_LIMIT = 100_000;
+}

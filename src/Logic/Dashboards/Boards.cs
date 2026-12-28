@@ -126,7 +126,6 @@ public sealed class Boards : IBoards
         int? count = null, Design? preview = null)
         => _work.RunAsync(async () =>
     {
-        const int POINT_LIMIT = 100_000;
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand(preview == null ? "admin editor viewer" : "admin editor");
         var board = (await _store.ListAsync(scope.Project.Id, preview == null, dashboard)).SingleOrDefault()
@@ -157,7 +156,7 @@ public sealed class Boards : IBoards
             return (metric, widget.Bind(metric, query));
         }).ToArray();
         var values = await _catalog.ReadPageAsync(readings, now);
-        if (values.Sum(series => series.Points.Length) > POINT_LIMIT)
+        if (values.Sum(series => series.Points.Length) > Series.PAGE_LIMIT)
             throw new Rejection("too_many_points");
         var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
         for (var i = 0; i < widgets.Length; i++)

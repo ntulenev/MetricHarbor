@@ -53,8 +53,9 @@ public sealed class MetricDefinition
         Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
         ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours)
     {
+        const int MAX_PRECISION = 12;
         if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
-            precision is < 0 or > 12 || freshnessHours <= 0)
+            precision is < 0 or > MAX_PRECISION || freshnessHours <= 0)
             throw new Rejection("invalid_metric");
         var field = schema.Fields.FirstOrDefault(f => f.Key == valueField);
         if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or "prepared") ||

@@ -14,7 +14,9 @@ const project = "e8110000-0000-4000-8000-000000000001";
 const quarantine=readFileSync("src/Persistence/Recovery/quarantine.sql","utf8");
 const inventory = "select count(*) from observations;select count(*) from metric_versions;"+
   "select count(*) from dashboards where published=draft;select count(*) from import_batches;";
-for (const version of Array.from({length:scripts.length-5},(_,i)=>i+5)) {
+const start=Number(process.argv[2]??5);
+assert.ok(Number.isInteger(start)&&start>=5&&start<scripts.length);
+for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) {
   await isolated(
     async ({ origin, sql, token }) => {
       assert.equal(+sql("select count(*) from schema_history"), scripts.length);
@@ -91,6 +93,27 @@ for (const version of Array.from({length:scripts.length-5},(_,i)=>i+5)) {
           "0",
         );
         sql("alter table projects drop column public_address");
+      }
+      if(version===19){
+        // Pause inside the migration transaction after the backfill and before commit.
+        sql(`create function pause_ledger() returns trigger language plpgsql as $pause$
+            begin perform pg_sleep(60); return new; end $pause$;
+          create trigger pause_ledger after insert on schema_history
+          for each row when(new.version=20) execute function pause_ledger();`);
+        const interrupted=migrate().then(()=>false,()=>true);
+        let cancelled=false;
+        for(let n=0;n<100&&!cancelled;n++){
+          await new Promise(resolve=>setTimeout(resolve,150));
+          cancelled=sql("select pg_cancel_backend(pid) from pg_stat_activity "+
+            "where datname=current_database() and wait_event='PgSleep' and pid<>pg_backend_pid()")==="t";
+        }
+        assert.ok(await interrupted);
+        assert.ok(cancelled);
+        assert.equal(sql("select max(version) from schema_history"),"19");
+        assert.equal(sql("select to_regclass('observation_days') is null"),"t");
+        assert.equal(sql(inventory),"84\n6\n2\n2");
+        sql("drop trigger pause_ledger on schema_history; drop function pause_ledger()");
+        console.log("Cancelled the 020 commit and verified transactional rollback");
       }
       await Promise.all([migrate(), migrate()]);
       sql("delete from schema_history where version=3");

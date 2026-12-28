@@ -15,7 +15,11 @@ namespace MetricHarbor.Models;
 /// <param name="Matches">
 /// Whether a comparison proved full equivalence.
 /// </param>
-public sealed record DeliveryState(string Stage, bool Migration, bool Owned, bool Matches)
+/// <param name="RecoveryReady">
+/// A verified, unexpired backup belongs to this project and migration.
+/// </param>
+public sealed record DeliveryState(string Stage, bool Migration, bool Owned, bool Matches,
+    bool RecoveryReady)
 {
     /// <summary>
     /// Refuses invalid commands before storing any new rows or receipts.
@@ -42,7 +46,7 @@ public sealed record DeliveryState(string Stage, bool Migration, bool Owned, boo
         };
         if (!allowed)
             throw new Rejection("stale_revision");
-        if (action == "cutover" && !Matches)
+        if (action == "cutover" && !Matches || action is "cutover" or "rollback" && !RecoveryReady)
             throw new Rejection("dependency");
     }
 }

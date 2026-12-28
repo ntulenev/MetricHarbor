@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// Keep source identity, day and lane in disjoint ranges. One day's sum has a closed form.
+// Assign disjoint source ranges and vary the daily total by date. One day's sum has a closed form.
 const lanes=20;
 const days=1096;
 const date=i=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10);

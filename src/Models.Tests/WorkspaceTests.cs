@@ -17,9 +17,25 @@ public sealed class WorkspaceTests
     }
 
     [Fact]
+    public void MonitorOnlyWithAnActiveAssigneeInTheProject()
+    {
+        var expectation = new DeliveryExpectation(new(Guid.NewGuid()), new(Guid.NewGuid()), 1);
+        expectation.DemandOwner("editor", false);
+        expectation.DemandOwner("admin", false);
+        Assert.Throws<Rejection>(() => expectation.DemandOwner("viewer", false));
+        Assert.Throws<Rejection>(() => expectation.DemandOwner("admin", true));
+        Assert.Throws<Rejection>(() => expectation.DemandOwner(null, false));
+        (expectation with
+        {
+            Owner = null,
+            Hours = 0
+        }).DemandOwner(null, true);
+    }
+
+    [Fact]
     public void ProtectMigrationCheckpoints()
     {
-        var comparing = new DeliveryState("compared", true, true, true);
+        var comparing = new DeliveryState("compared", true, true, true, true);
         comparing.Demand("cutover");
         (comparing with
         {
@@ -29,12 +45,18 @@ public sealed class WorkspaceTests
         {
             Owned = false
         }).Demand("takeover");
-        new DeliveryState("staging", false, true, false).Demand("stage");
+        new DeliveryState("staging", false, true, false, false).Demand("stage");
+        var expired = comparing with
+        {
+            RecoveryReady = false
+        };
+        Assert.Throws<Rejection>(() => expired.Demand("cutover"));
+        Assert.Throws<Rejection>(() => (expired with { Stage = "live" }).Demand("rollback"));
         Assert.Throws<Rejection>(() => comparing.Demand("rollback"));
         Assert.Throws<Rejection>(() => (comparing with { Matches = false }).Demand("cutover"));
         Assert.Throws<Rejection>(() => (comparing with { Owned = false }).Demand("abandon"));
         Assert.Throws<Rejection>(() => (comparing with { Migration = false }).Demand("cutover"));
-        Assert.Throws<Rejection>(() => new DeliveryState("ready", false, true, false).Demand("pause-upload"));
+        Assert.Throws<Rejection>(() => new DeliveryState("ready", false, true, false, false).Demand("pause-upload"));
     }
 
     [Fact]
