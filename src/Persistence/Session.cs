@@ -24,12 +24,16 @@ public sealed class Session : ISql, IWork
     }
 
     /// <inheritdoc/>
-    public async Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token)
+    public async Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token,
+        bool snapshot = false)
     {
         var begin = Stopwatch.GetTimestamp();
         await using var db = await _database.OpenAsync(token);
         Operations.Pool.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
-        await using var tx = await db.BeginTransactionAsync(token);
+        var isolation = snapshot ? System.Data.IsolationLevel.RepeatableRead :
+            System.Data.IsolationLevel.ReadCommitted;
+        await using var tx = await db.BeginTransactionAsync(isolation, token);
+        Snapshot = snapshot;
         _connection = (NpgsqlConnection)db;
         _token = token;
         try
@@ -47,7 +51,15 @@ public sealed class Session : ISql, IWork
         {
             throw new Rejection("duplicate_key");
         }
-        finally { _connection = null; }
+        catch (PostgresException e) when (snapshot && e.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            throw new Rejection("stale_revision");
+        }
+        finally
+        {
+            _connection = null;
+            Snapshot = false;
+        }
     }
 
     /// <inheritdoc/>
@@ -82,6 +94,13 @@ public sealed class Session : ISql, IWork
             cmd.Parameters.Add(new NpgsqlParameter { Value = value ?? DBNull.Value });
         return cmd;
     }
+    /// <inheritdoc/>
+    public bool Snapshot
+    {
+        get;
+        private set;
+    }
+
     private readonly IDatabase _database;
     private NpgsqlConnection? _connection;
     private CancellationToken _token;

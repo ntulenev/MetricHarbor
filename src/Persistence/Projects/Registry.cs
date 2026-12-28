@@ -86,7 +86,6 @@ public sealed class Registry : IRegistry
     {
         var id = (await _db.QueryAsync("""
             select project_id from projects where public_address=$1 and anonymous_viewer and not archived
-            for share
             """, r => new ProjectId(r.GetGuid(0)), address.Value)).SingleOrDefault() ??
                 throw new Rejection("not_found");
         return await LoadAsync(id, false);
@@ -95,9 +94,10 @@ public sealed class Registry : IRegistry
     /// <inheritdoc/>
     public async Task<Project> LoadAsync(ProjectId project, bool write)
     {
+        var rowLock = write ? "for update" : _db.Snapshot ? "" : "for share";
         var header = (await _db.QueryAsync(
             "select slug,name,archived,revision,anonymous_viewer,public_address from " +
-            "projects where project_id=$1 " + (write ? "for update" : "for share"),
+            "projects where project_id=$1 " + rowLock,
             r => new
             {
                 Slug = r.GetString(0),

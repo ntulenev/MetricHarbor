@@ -43,11 +43,20 @@ public interface IMetrics
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="dashboard">
+    /// Optional published dashboard whose definitions are needed.
+    /// </param>
+    /// <param name="offset">
+    /// First visible item.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum definitions requested.
+    /// </param>
     /// <returns>
     /// Visible revisions newest first per key.
     /// </returns>
     Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
-        CancellationToken token);
+        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null);
 
     /// <summary>
     /// Creates or revises a metric without changing older publications.

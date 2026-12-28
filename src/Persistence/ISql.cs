@@ -10,6 +10,14 @@ namespace MetricHarbor.Persistence;
 public interface ISql
 {
     /// <summary>
+    /// Whether this transaction already guarantees a single consistent reporting snapshot.
+    /// </summary>
+    bool Snapshot
+    {
+        get;
+    }
+
+    /// <summary>
     /// Executes a mutation.
     /// </summary>
     /// <param name="sql">

@@ -74,7 +74,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
 
         var filters = query.Filters.Clear();
         var empty = false;
-        if (FilterField != null && query.Filters.TryGetValue(Key(FilterField), out var selected))
+        if (FilterField != null && (query.Filters.TryGetValue(FilterField.ToString(), out var selected) ||
+            query.Filters.TryGetValue(Key(FilterField), out selected)))
             filters = filters.Add(Key(FilterField), selected);
         var page = filters;
         var local = filters.Clear();

@@ -13,6 +13,8 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     const line = page.locator(".widget-body").filter({ has: page.locator(".plot") }).first();
     const revenue = page.locator(".kpi").last();
 
+    const reads=[];
+    page.on("request",r=>{if(/\/(series|data)\?/.test(r.url()))reads.push(r.url())});
     async function checkLayout(width) {
       await page.setViewportSize({ width, height: 900 });
       await expect(charts).toHaveCount(2);
@@ -56,6 +58,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await link("Online Store").click();
     await link("Sales overview").click();
     await expect(revenue).toContainText("12,365");
+    const initialReads=reads.length;
     for (const theme of ["dark", "light"]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await checkLayout(1440);
@@ -105,6 +108,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     }
 
     const disclosure = line.locator("summary");
+    expect(reads.length).toBe(initialReads);
     await expect(line.locator("table")).toHaveCount(0);
     await disclosure.press("Enter");
     await expect(line.getByRole("row").filter({ hasText: "2028-02-29" })

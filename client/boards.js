@@ -79,7 +79,7 @@ export async function boards(ctx) {
   }
   const path = "/dashboards/" + id,
     live = published.find((b) => b.id === id);
-  const [board,metrics] = await Promise.all([api(path + (draft ? "/draft" : "")),all(api, "/metrics")]);
+  const [board,metrics] = await Promise.all([api(path + (draft ? "/draft" : "")),all(api, draft?"/metrics":"/metrics?dashboard="+id)]);
   /** @type {Item} */
   const design = structuredClone(board.design);
   const recovery=archive(ctx,board);
@@ -116,7 +116,7 @@ export async function boards(ctx) {
     document.body.classList.remove("viewer-preview");
     view.abort();
   });
-  media.addEventListener("change", () => draw(), { signal });
+  if(draft)media.addEventListener("change", () => draw(), { signal });
   if (draft) compactDesigner.addEventListener("change", () => draw(), { signal });
   function focusInspector() {
     if (media.matches) document.querySelector(".inspector")?.scrollIntoView();
@@ -510,7 +510,7 @@ export async function boards(ctx) {
     const editing = draft && !preview;
     const reader = preview ? {...ctx, project:{...project,role:"viewer"},me:{...ctx.me,preview:true}} : ctx;
     document.body.classList.toggle("viewer-preview",preview);
-    const stacked = media.matches || (editing && compactDesigner.matches) ||
+    const stacked = (draft && media.matches) || (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
     const filtered = period.from !== defaults.from || period.to !== defaults.to ||
@@ -735,28 +735,41 @@ export async function boards(ctx) {
             : ""}
         </div>`,
     );
-    const count=sections.reduce((n,s)=>n+s.widgets.length,0);
+    const pageWidgets=sections.flatMap(s=>s.widgets);
     const query=new URLSearchParams({from:period.from,to:period.to,publication:String(revision)});
-    const scoped=Object.keys(period).some(k=>k.startsWith("filter.")&&period[k]);
-    const combined=!draft&&!scoped&&tab&&count>=5&&count<=16
-      ? api(path+"/pages/"+tab.id+"/series?"+query,"GET",undefined,undefined,view.signal)
+    for(const [key,value] of Object.entries(period))
+      if(key.startsWith("filter.")&&value)query.set(key,value);
+    const pageLimit=16;
+    const batches=new Map();
+    if(!draft&&tab){
+      for(let offset=0;offset<pageWidgets.length;offset+=pageLimit){
+        const url=path+"/pages/"+tab.id+"/series?"+query+(pageWidgets.length>pageLimit?"&start="+offset:"");
+        const response=api(url,"GET",undefined,undefined,view.signal)
           .catch(error=>{
             if(error.status===412)publicationChanged();
-            return null;
-          })
-      : null;
+            if(error.status===400||error.status===422)return null;
+            return {failure:error};
+          });
+        for(const widget of pageWidgets.slice(offset,offset+pageLimit))batches.set(widget.id,response);
+      }
+    }
     for (const s of sections) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;
       node.replaceChildren();
-      node.className = "grid-stack" + (stacked ? " mobile" : "");
+      node.className = !draft&&!stacked ? "published-grid" : "grid-stack" + (stacked ? " mobile" : "");
       node.removeAttribute("style");
       const widgets = [...s.widgets].sort(
         (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
       );
       for (const w of widgets) {
         const item = document.createElement("div");
-        item.className = stacked ? "" : "grid-stack-item";
+        item.className = stacked||!draft ? "" : "grid-stack-item";
+        if(!draft&&!stacked){
+          const {x,y,width,height}=w.layout;
+          item.style.gridColumn=(x+1)+" / span "+width;
+          item.style.gridRow=(y+1)+" / span "+height;
+        }
         for (const [k, v] of Object.entries({
           x: w.layout.x,
           y: w.layout.y,
@@ -802,10 +815,10 @@ export async function boards(ctx) {
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
               (/** @type {Item} */ s)=>s.widgets.some((/** @type {Item} */ item)=>
-                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, combined),
+                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, batches.get(w.id)??null),
         );
       }
-      if (!stacked) {
+      if (draft && !stacked) {
         const grid = GridStack.init(
           {
             column: 12,

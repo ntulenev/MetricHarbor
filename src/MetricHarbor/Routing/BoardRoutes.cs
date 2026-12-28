@@ -44,9 +44,9 @@ internal static class BoardRoutes
             c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t,
                 audienceRevision), c.Expected() + 1));
         g.MapGet("/{id:guid}/pages/{page:guid}/series", (Guid projectId, Guid id, Guid page,
-            long publication, HttpContext c, IBoards b, CancellationToken t) =>
+            long publication, int? start, HttpContext c, IBoards b, CancellationToken t) =>
             b.PageAsync(c.Caller(), new(projectId), new(id), new(page),
-                MetricRoutes.Query(c.Request.Query), t, publication));
+                MetricRoutes.Query(c.Request.Query), t, publication, start));
         g.MapGet("/{id:guid}/widgets/{widgetId:guid}/data", (Guid projectId, Guid id, Guid widgetId,
             long? publication, HttpContext c, IBoards b, CancellationToken t) =>
             b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId),

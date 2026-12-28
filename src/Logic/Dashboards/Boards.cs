@@ -53,7 +53,7 @@ public sealed class Boards : IBoards
             return boards;
         var metrics = await _catalog.ListAsync(s.Project.Id, true, dashboard);
         return boards.Where(b => s.CanView(b, metrics)).ToArray();
-    }, false, token);
+    }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
     public Task<Dashboard> SaveAsync(Actor actor, ProjectId project, DashboardId? id, Design? input,
@@ -117,11 +117,12 @@ public sealed class Boards : IBoards
                     page.Sections.Any(section => section.Widgets.Any(item => item.Id == widget))).Id
                 : null
         };
-    }, false, token);
+    }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
     public Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision) => _work.RunAsync(async () =>
+        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null)
+        => _work.RunAsync(async () =>
     {
         const int WIDGET_LIMIT = 16;
         const int POINT_LIMIT = 100_000;
@@ -136,26 +137,31 @@ public sealed class Boards : IBoards
         var selected = board.Design.Pages.SingleOrDefault(p => p.Id == page)
             ?? throw new Rejection("not_found");
         var widgets = selected.Sections.SelectMany(s => s.Widgets).ToArray();
+        if (start is < 0)
+            throw new Rejection("invalid_request");
+        if (start is int offset)
+            widgets = widgets.Skip(offset).Take(WIDGET_LIMIT).ToArray();
         if (widgets.Length > WIDGET_LIMIT)
             throw new Rejection("too_many_points");
         var result = new Dictionary<string, Series>(StringComparer.Ordinal);
         var now = _clock.Now;
-        var remaining = POINT_LIMIT;
-        foreach (var widget in widgets)
+        var readings = widgets.Select(widget =>
         {
             var metric = metrics.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
             scope.Demand("admin editor viewer", metric.Schema.Id);
-            var series = await _catalog.QueryAsync(metric, widget.Bind(metric, query), now);
-            remaining -= series.Points.Length;
-            if (remaining < 0)
-                throw new Rejection("too_many_points");
-            result.Add(widget.Id.ToString(), series with
+            return (metric, widget.Bind(metric, query));
+        }).ToArray();
+        var values = await _catalog.ReadPageAsync(readings, now);
+        if (values.Sum(series => series.Points.Length) > POINT_LIMIT)
+            throw new Rejection("too_many_points");
+        var link = scope.LinkTo(dashboard) + "/" + page;
+        for (var i = 0; i < widgets.Length; i++)
+            result.Add(widgets[i].Id.ToString(), values[i] with
             {
-                Link = scope.LinkTo(dashboard) + "/" + page
+                Link = link
             });
-        }
         return result;
-    }, false, token);
+    }, false, token, snapshot: !actor.Service);
 
     private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
     {

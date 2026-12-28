@@ -79,7 +79,7 @@ public sealed class Workspace : IWorkspace
             await _store.CheckpointAsync(project, key, user);
         }
         return result;
-    }, false, token);
+    }, false, token, snapshot: !command.Writes);
 
     private readonly ISourceSwitcher _switcher;
     private readonly IDataStore _data;
