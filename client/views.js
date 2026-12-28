@@ -94,10 +94,26 @@ export function explain(ctx,w,m,data,revision,metrics){
         data.lastImportedAt,data.lastChangedAt])
     ]);
   }
+  /** @type {AbortController|undefined} */
+  let pending;
+  /** @param {Event} event */
+  function invalidate(event){
+    pending?.abort();
+    pending=undefined;
+    const element=/** @type {HTMLElement} */(event.currentTarget);
+    const output=element.querySelector("output");
+    if(output)output.value="";
+  }
   /** @param {SubmitEvent} e */
   function calculate(e){
     e.preventDefault();
     const form=/** @type {HTMLFormElement} */(e.currentTarget);
+    invalidate(e);
+    const dialog=form.closest("dialog");
+    const request=new AbortController();
+    pending=request;
+    const signal=AbortSignal.any([ctx.signal,request.signal]);
+    const current=()=>!signal.aborted&&pending===request&&dialog?.open&&form.isConnected;
     const values=Object.fromEntries(new FormData(form));
     const out=form.querySelector("output");
     if(!out)return;
@@ -116,17 +132,25 @@ export function explain(ctx,w,m,data,revision,metrics){
             if(pos<1)throw Error("Enter a field=value filter.");
             q.set("filter."+filter.slice(0,pos),filter.slice(pos+1));
           }
-          const reference=await ctx.api("/metrics/"+selected.key+"/values?"+q);
-        if(reference.unit!==data.unit)throw Error("Choose a reference with matching units.");
-        base=reference.points;
+          const reference=await ctx.api("/metrics/"+selected.key+"/values?"+q,"GET",undefined,undefined,signal);
+          if(!current())return;
+          if(reference.unit!==data.unit)throw Error("Choose a reference with matching units.");
+          base=reference.points;
         }
+        if(!current())return;
         const {ratio,percent,delta,total,met}=compare(points,base,String(values.threshold));
         out.value=total===null?"No observed values":"Sum "+total+" · Change "+(delta??"Undefined")+
           " · Ratio "+(ratio===null?"Undefined":ratio+" ("+percent+"%)")+
           (met===null?"":met?" · Threshold met":" · Below threshold")+
           " · "+data.unit+" · Reference "+(selected?selected.name+" · "+(values.dimension||"All groups"):"Manual");
         store.put(key,values);
-      }catch(error){out.value="Cannot compare";throw error;}
+      }catch(error){
+        if(!current())return;
+        out.value="Cannot compare";
+        throw error;
+      }finally{
+        if(pending===request)pending=undefined;
+      }
     });
   }
   return html`<button class="metric-info" aria-label=${"About "+w.title}
@@ -154,7 +178,7 @@ export function explain(ctx,w,m,data,revision,metrics){
         });
       }
     }}>Details</button>
-    <dialog class="explain" aria-label=${w.title}>
+    <dialog @close=${invalidate} class="explain" aria-label=${w.title}>
     <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
     <p>${m.description}</p>
@@ -164,7 +188,7 @@ export function explain(ctx,w,m,data,revision,metrics){
         · <a href=${"#"+ctx.project.id+"/health"}>Delivery health</a>`:source}</p>`:""}
     ${points.length?html`<button @click=${csv}>Download values</button>`:""}
     ${points.length&&m.aggregation==="sum"&&ctx.me.id&&!ctx.me.demo&&!ctx.me.publicView?html`
-      <form class="work-form" @submit=${calculate}>
+      <form class="work-form" @input=${invalidate} @submit=${calculate}>
         <small>Compare the sum of all returned groups to a reference sum. Results are rounded for display.
           This note and reference are stored in this browser.</small>
         ${select("Compare with","reference",[["","Manual reference"],...candidates.map(x=>
