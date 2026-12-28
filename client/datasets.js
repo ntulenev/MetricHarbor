@@ -164,7 +164,7 @@ export async function datasets(ctx) {
   const fields = schema.fields;
   const dependencies = admin ? (await all(api, '/metrics')).filter(m=>m.schema.id===schema.id) : [];
   let imports = 0;
-  let batch = "";
+  let batch = /^[0-9a-f-]{36}$/i.test(ctx.sub) ? ctx.sub : "";
   async function impact() {
     const versions = new Map(dependencies.map((m) => [m.id + "/" + m.version, m.name]));
     const hits = [];
@@ -220,6 +220,16 @@ export async function datasets(ctx) {
           schema.name,
           html`<small>${schema.timeZone} · Schema v${schema.version}</small>`,
         )}
+        ${admin&&!schema.archived?html`<details class="panel"><summary>Field labels and impact</summary>
+          <p>Labels change in the current dataset. Codes, links and historical metric versions stay the same.</p>
+          <a href=${"#"+project.id+"/deliveries"}>Check affected metrics and publications</a>
+          ${fields.map(f=>html`<form class="row" @submit=${submit(ctx,async d=>{
+            if(!confirm("Change "+f.name+" to "+d.label+"?"))return;
+            await api("/workspace/label-field/"+crypto.randomUUID(),"POST",
+              {dataset:id,field:f.id,label:d.label,revision:schema.revision});
+            ctx.refresh();
+          })}>${field("Label for "+f.key,"label",f.name)}<button>Save label</button></form>`)}
+        </details>`:""}
         ${!writable || schema.archived
           ? ""
           : html`<form

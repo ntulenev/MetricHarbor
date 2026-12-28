@@ -1,0 +1,124 @@
+import {html,render,field,heading,select,submit,table,all,date} from "./ui.js";
+/** @import {Context,Item} from "./ui.js" */
+
+/** @param {Context} ctx */
+export async function health(ctx){
+  const admin=ctx.project.role==="admin", active=!ctx.project.archived;
+  const [report,impact,sets,review]=await Promise.all([
+    ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"),all(ctx.api,"/datasets"),
+    admin?ctx.api("/workspace/access-review"):null
+  ]);
+  const path="#"+ctx.project.id+"/";
+  /** @param {string} command @param {Item} data */
+  const post=(command,data)=>ctx.api("/workspace/"+command+"/"+crypto.randomUUID(),"POST",data);
+  const owners=/** @type {Item[]} */(report.owners);
+  const grants=/** @type {Item[]} */(review?.grants||[]);
+  /** @param {string} dataset */
+  const dependencies=dataset=>impact.impact.filter((/** @type {Item} */ w)=>w.dataset_id===dataset&&(w.published||w.draft))
+    .map((/** @type {Item} */ w)=>html`<li><a href=${path+(w.published?"overview":"design")+"/"+w.dashboard}>
+      ${w.name} · ${w.code} v${w.version} · ${w.published?"Published":"Draft"}</a></li>`);
+  /** @param {Item} d */
+  function status(d){
+    const alarms=/** @type {Item[]} */ (d.issues||[]);
+    const check=owners.find(o=>o.id===d.owner_id);
+    const links=dependencies(d.id);
+    return html`<section class="panel work-form">
+      <div class="row"><h2><a href=${path+"datasets/"+d.id}>${d.name}</a></h2>
+      <strong>${d.overdue?"Delivery overdue":d.hours?"On time":"No schedule"}</strong>
+      ${active?html`<button @click=${()=>ctx.go("health/"+d.id)}>Review observations</button>`:""}</div>
+      ${table(["Last delivery","Last change","Coverage","Expected","Owner"],[[
+        date(d.last_imported_at),date(d.last_changed_at||d.last_imported_at),
+        d.first?date(d.first)+" – "+date(d.last):"Empty",d.hours?"Every "+d.hours+" h":"—",check?.name||"Unassigned"
+      ]])}
+      ${alarms.length?html`<details open><summary>Recent import issues</summary>
+        <ul>${alarms.map(r=>html`<li><a href=${path+"datasets/"+d.id+"/"+r.batch_id}>
+          ${date(r.at)} · ${r.status} · ${r.rejected} rejected</a></li>`)}</ul></details>`:""}
+      ${links.length?html`<details><summary>Affected dashboards</summary><ul>${links}</ul></details>`:""}
+      ${admin&&active?html`<details><summary>Delivery settings</summary>
+        <form class="row" @submit=${submit(ctx,async values=>{
+          await post("expect",{dataset:d.id,...values});ctx.refresh();
+        })}>${select("Responsible member","owner",owners.map(o=>[o.id,o.name]),d.owner_id)}
+        ${field("Hours between imports · 0 to disable","hours",d.hours||24,"number")}
+        <button>Save schedule</button></form></details>`:""}
+    </section>`;
+  }
+  function access(){
+    return html`<section class="panel work-form"><div class="row"><h2>Access review</h2>
+      <strong>${ctx.project.anonymousViewer?"Public viewer enabled":"Private project"}</strong>
+      <a href=${path+"members"}>Manage roles</a></div>
+      ${table(["Member","Role","Status","Last audited action"],review.members.map((/** @type {Item} */ m)=>
+        [m.name,m.role,m.blocked?"Blocked":m.last?"Active":"No recorded activity",date(m.last)]))}
+      <h3>Service access</h3>
+      <form class="work-form" @submit=${submit(ctx,async (values,form)=>{
+        const ids=new FormData(form).getAll("revoke");
+        const selected=grants.filter(g=>ids.includes(g.id));
+        if(!selected.length)throw Error("Select at least one grant.");
+        if(!confirm("Revoke access immediately for "+selected.map(g=>g.subject).join(", ")+"?"))return;
+        await post("revoke-selected",{grants:selected.map(({id,revision})=>({id,revision}))});ctx.refresh();
+      })}>
+      ${table(["Subject","Profile","Status","Expires","Recent use"],grants.map(g=>[
+        g.revoked||!active?g.subject:html`<label><input type="checkbox" name="revoke" value=${g.id}>${g.subject}</label>`,
+        g.profile,g.revoked?"Revoked":Date.parse(g.expires)<Date.now()?"Expired":
+          Date.parse(g.expires)-Date.now()<7*86400000?"Expires in 7 days or less":"Active",date(g.expires),date(g.last_used)
+      ]))}
+      <div class="row">${active&&grants.some(g=>!g.revoked)?html`<button>Revoke selected</button>`:""}
+      <a href=${path+"integrations"}>Manage grants</a></div></form></section>`;
+  }
+  const dataset=sets.find(d=>d.id===ctx.id&&!d.archived);
+  if(!dataset||!active){
+    ctx.show(html`${heading("Project health")}
+      ${report.datasets.length?report.datasets.map(status):html`<p>No active datasets.</p>`}
+      <section class="panel work-form"><h2>Recent corrections</h2>
+      ${table(["Changed","Dataset","Field","Reason","Action"],report.changes.map((/** @type {Item} */ c)=>[
+        date(c.at),sets.find(d=>d.id===c.dataset_id)?.name,c.field,c.reason,c.reversed_at?"Reversed":!active?"—":
+        html`<button @click=${()=>ctx.run(async()=>{
+          const reason=prompt("Restore all previous values from this batch? Enter a reason to confirm.");
+          if(!reason?.trim())return;
+          await post("undo",{dataset:c.dataset_id,correction:c.id,reason});ctx.refresh();
+        })}>Undo batch</button>`
+      ]))}</section>${admin?access():""}`);
+    return;
+  }
+  const schema=/** @type {Item[]} */(dataset.fields);
+  const options=schema.filter(f=>f.type==="number"&&!f.keyPart);
+  /** @param {Item} query */
+  async function find(query){
+    const data=await post("find-rows",{...query,dataset:ctx.id});
+    const rows=/** @type {Item[]} */ (data.rows.slice(0,100));
+    const key=query.key||options[0]?.key;
+    /** @param {Item} row */
+    const labels=row=>schema.filter(f=>f.type!=="number").map(f=>row.payload[f.key]?.Text??"—").join(" / ");
+    ctx.show(html`${heading("Review "+dataset?.name,html`<a href=${path+"health"}>Back to health</a>`)}
+      <form class="panel work-fields" @submit=${submit(ctx,find)}>
+      ${field("Date in UTC","date",query.date||"","date",false)}
+      ${field("Exact dimension value","term",query.term||"","text",false)}
+      ${field("Batch ID","batch",query.batch||"","text",false)}
+      ${select("Measure","key",options.map(f=>[f.key,f.name]),key)}
+      <button>Find rows</button></form>
+      ${!key?"No editable measures.":html`<form class="panel work-form" @submit=${submit(ctx,async values=>{
+        const changed=rows.filter(r=>values[r.id]!==r.payload[key]?.Text&&values[r.id]!=="");
+        if(!changed.length)throw Error("Edit a value first.");
+        const changes=changed.map(r=>({id:r.id,revision:r.revision,value:values[r.id]}));
+        const dlg=/** @type {HTMLDialogElement} */(document.getElementById("correction-review"));
+
+        render(html`<h2>Review ${changes.length} changes</h2>
+          ${table(["Observed","Dimensions","Before","After"],changed.map(r=>[date(r.observed_at),labels(r),
+            r.payload[key]?.Text??"—",values[r.id]]))}
+          <ul>${dependencies(ctx.id)}</ul>
+          <div class="row"><button @click=${()=>dlg.close()}>Back</button>
+          <button class="primary" @click=${()=>ctx.run(async()=>{
+            dlg.close();
+            await post("correct",{dataset:ctx.id,stamp:data.stamp,field:key,changes,reason:values.reason});
+            ctx.guard(()=>true);ctx.go("health");
+          })}>Apply correction</button></div>`,dlg);
+        dlg.showModal();
+      })} @input=${()=>ctx.guard(()=>confirm("Discard these edits?"))}>
+      <small>${rows.length} shown · ${data.rows.length>100?"Narrow your search for more rows.":"Edits apply together."}</small>
+      ${table(["Observed","Dimensions","Current","New value"],rows.map(r=>[date(r.observed_at),labels(r),
+        r.payload[key]?.Text??"—",field("Value for "+labels(r),r.id,r.payload[key]?.Text??"","text",false)]))}
+      ${field("Correction reason","reason")}
+      <div class="row"><button class="primary">Review correction</button>
+      <a href=${path+"health"}>Cancel</a></div></form><dialog id="correction-review"></dialog>`}`);
+  }
+  await find({});
+}

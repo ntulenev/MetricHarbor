@@ -66,6 +66,8 @@ public sealed class Workspace : IWorkspace
                 rows = rows.Select(r => new { at = r.ObservedAt, key = r.RowKey, data = r.Values })
             });
         }
+        if (action == "correct")
+            payload = await NormalizeCorrectionAsync(project, payload);
         var user = new UserId(Guid.Parse(scope.Actor));
         var result = await _store.ExecuteAsync(project, user, action, request, payload);
         if (action is "cutover" or "rollback" && request is { } key &&
@@ -76,6 +78,49 @@ public sealed class Workspace : IWorkspace
         }
         return result;
     }, false, token);
+
+    private async Task<string> NormalizeCorrectionAsync(ProjectId project, string payload)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var body = document.RootElement;
+        try
+        {
+            var id = new DatasetId(body.GetProperty("dataset").GetGuid());
+            var schema = await _data.GetAsync(project, id);
+            var code = body.GetProperty("field").GetString();
+            var field = schema.Fields.SingleOrDefault(f => f.Key.Value == code && !f.KeyPart &&
+                f.Type == "number") ?? throw new Rejection("invalid_field");
+            var list = body.GetProperty("changes");
+            const int MAX_CHANGES = 100;
+            if (list.GetArrayLength() is < 1 or > MAX_CHANGES)
+                throw new Rejection("invalid_request");
+            var changes = list.EnumerateArray().Select(c =>
+            {
+                if (c.GetProperty("value").GetString() is not { } raw ||
+                    !FieldValue.TryNumber(raw, out var number))
+                    throw new Rejection("invalid_field_type");
+                var value = FieldValue.Number(number).Text;
+                if (!field.Allows(value))
+                    throw new Rejection("not_allowed");
+                var row = new RowId(c.GetProperty("id").GetGuid());
+                return new { id = row.Value, revision = c.GetProperty("revision").GetInt64(), value };
+            }).ToArray();
+            if (changes.DistinctBy(c => c.id).Count() != changes.Length)
+                throw new Rejection("duplicate_key");
+            return JsonSerializer.Serialize(new
+            {
+                dataset = id.Value,
+                field = code,
+                changes,
+                stamp = body.GetProperty("stamp"),
+                reason = body.GetProperty("reason").GetString()
+            });
+        }
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new Rejection("invalid_request");
+        }
+    }
 
     private readonly ISourceSwitcher _switcher;
     private readonly IDataStore _data;
