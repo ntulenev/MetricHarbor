@@ -38,7 +38,14 @@ available under **View values**, including groups outside the current view.
 Short line names appear at the series ends when there is room. For crowded charts, the key
 sits above the plotting area. Hover a key to highlight its series. Select it to toggle the
 series or hold Shift while selecting to isolate it. Shift-select again to restore the group.
-Browse sets of four series, step through long category lists or zoom in on dense time ranges.
+Browse sets of four series. To compare groups from different sets, open **Series**,
+search for names, check two to four groups and choose **Compare selected**. Use
+**Browse groups** to return to the original set. The choices apply to this view.
+
+On narrow charts the range indicator shows which dates are visible. Dense bar charts
+open with a shorter range to leave room for the patterns shown in the key. Use the
+arrows to move between ranges, **+** and **−** to zoom, or **All** for the overview
+(up to 4,000 buckets at a time). The values table still includes the whole result.
 An ungrouped measure uses its unit on the axis. A single categorical bar series labels its
 categories directly.
 

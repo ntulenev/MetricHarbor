@@ -62,6 +62,20 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
       await key.getByRole("button",{name:"Next groups"}).click();
       await expect(key).toContainText("5–6 of 6");
       await expect(key.getByRole("button",{name:"F",exact:true})).toBeVisible();
+      await button("Series").click();
+      const picker=page.getByRole("dialog",{name:"Visible series"});
+      await picker.getByRole("checkbox",{name:"A",exact:true}).check();
+      await picker.getByRole("searchbox").fill("f");
+      await picker.getByRole("checkbox",{name:"F",exact:true}).check();
+      await picker.getByRole("button",{name:"Compare selected"}).click();
+      const comparison=page.locator(".widget-body").filter({hasText:"Browse groups"});
+      await comparison.locator(".plot").press("Home");
+      await expect(comparison.locator(".reading-label")).toHaveText(["A","F"]);
+      await expect(comparison.locator(".reading-line strong")).toHaveText(["1 orders","6 orders"]);
+      await comparison.getByRole("button",{name:"F",exact:true}).click();
+      await comparison.locator(".plot").press("Home");
+      await expect(comparison.locator(".reading-label")).toHaveText(["A"]);
+      await button("Browse groups").click();
       await key.getByRole("button",{name:"Previous groups"}).click();
     }
     await page.getByLabel("From",{exact:true}).fill("2027-12-01");

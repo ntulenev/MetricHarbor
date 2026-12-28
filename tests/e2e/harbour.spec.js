@@ -159,6 +159,14 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     page.on("request",r=>{if(r.url().includes("/preview?"))previews.push(r.url())});
     await button("Preview as viewer").click();
     await expect(line.locator(".bar-key")).toHaveCount(2);
+    await expect(line.locator("pattern")).toHaveCount(1);
+    await expect(line.locator('[data-trace="1"] > path')).toHaveAttribute("fill",/^url\(#harbor-bars-/);
+    await page.setViewportSize({width:390,height:844});
+    await expect(line.getByRole("button",{name:"Next range"})).toBeEnabled();
+    await line.getByRole("button",{name:"Next range"}).click();
+    await line.getByRole("button",{name:"All",exact:true}).click();
+    await expect(line.getByRole("button",{name:"Next range"})).toBeDisabled();
+    await page.setViewportSize({width:1680,height:900});
     expect(previews).toHaveLength(1);
     expect(previews[0]).toContain("/pages/");
     await expect(page.locator(".published-grid").first()).toBeVisible();

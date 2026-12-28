@@ -7,6 +7,8 @@ import {isolatedPoint} from "./chart-style.js";
  * calendar:Intl.DateTimeFormat}} Frame */
 
 const compact=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
+let nextChart=0;
+const strokes=["","M-1 1L1 -1M0 6L6 0M5 7L7 5","M0 3H6","M-1 5L1 7M0 0L6 6M5 -1L7 1"];
 const patterns=["none","8 4","2 4","8 3 2 3"];
 const symbols=["M-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0",
   "M0 -4L4 0 0 4 -4 0Z","M-3 -3H3V3H-3Z","M0 -4L4 3H-4Z"];
@@ -22,6 +24,7 @@ function tick(value){
 export function timeline(node){
   let width=0,height=0,left=0,right=0,bottom=0,pitch=0,first=0;
   const top=30;
+  const prefix="harbor-bars-"+(++nextChart)+"-";
   /** @type {Frame|undefined} */
   let frame;
   /** @type {number|undefined} */
@@ -87,7 +90,7 @@ export function timeline(node){
       const end=data.at(-1);
       return svg`<g data-trace=${slot}>
         <path d=${path} stroke=${bar?"none":color} stroke-width="2.5" stroke-linejoin="round"
-          stroke-dasharray=${patterns[slot]} fill=${bar?color:"none"}/>
+          stroke-dasharray=${patterns[slot]} fill=${!bar?"none":slot?"url(#"+prefix+slot+")":color}/>
         ${markers}
         ${inline&&end!=null?svg`<text class="endpoint" x=${right+9} y=${y(end)+4}>${name}</text>`:""}
       </g>`;
@@ -95,6 +98,11 @@ export function timeline(node){
     const indices=labelIndices(Math.max(0,span-(bar?pitch:0)),count,126);
     const titleLimit=Math.max(4,Math.floor((width-20)/8));
     render(html`<svg class="timeline" width="100%" height="100%" aria-hidden="true">
+      ${bar?svg`<defs>${traces.filter(t=>t.slot).map(({color,slot})=>svg`
+        <pattern id=${prefix+slot} width="6" height="6" patternUnits="userSpaceOnUse">
+          <rect width="6" height="6" fill=${color}/>
+          <path d=${strokes[slot]} stroke="var(--panel)" stroke-width="1.25"/>
+        </pattern>`)}</defs>`:""}
       <text x="8" y="13">${unit.length>titleLimit?unit.slice(0,titleLimit-1)+"…":unit}</text>
       ${axis.ticks.map((value,i)=>svg`
         <line x1=${left} x2=${right} y1=${y(value)} y2=${y(value)}
