@@ -266,6 +266,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     function drawChart(){
       if(!node||signal.aborted)return;
       clear();
+      // Automatic ranges follow the last observed bucket only when the current window is empty.
+      // Keep user navigation and zero measurements intact, including after a redraw.
+      if(automatic&&!category&&size<allLabels.length&&
+        !series.some(s=>!hidden.has(s.name)&&s.data.some(value=>value!=null))){
+        const activeGroups=(compared??groups.slice(offset,offset+groupLimit)).filter(s=>!hidden.has(s.name));
+        const latest=Math.max(-1,...activeGroups.map(s=>"lastObservation" in s?s.lastObservation():-1));
+        if(latest>=0){
+          start=Math.floor(latest/size)*size;
+          labels=allLabels.slice(start,start+size);
+          series=visibleSeries();
+        }
+      }
       inline=direct();
       menu.hidden=groups.length<2;
       const theme = getComputedStyle(node),
@@ -284,7 +296,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         render(html`
           <button aria-label="Previous range" ?disabled=${start===0}
             @click=${()=>range(start-size,size)}>‹</button>
-          <span aria-live="polite">${start+1}–${start+labels.length} of ${allLabels.length}</span>
+          <span aria-live="polite">${start+1}–${start+labels.length} of ${allLabels.length}
+            ${category?"":html`<span class="window-dates">${periodLabel(labels[0],data)}
+              → ${periodLabel(labels[labels.length-1],data)}</span>`}</span>
           <button aria-label="Next range" ?disabled=${start+size>=allLabels.length}
             @click=${()=>range(start+size,size)}>›</button>
           ${category?"":html`

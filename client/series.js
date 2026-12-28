@@ -46,6 +46,11 @@ export function chartData(result, widget) {
       type: widget.type,
       /** @param {string[]} window */
       forLabels(window) { return window.map(label=>values.get(label)?.value??null); },
+      lastObservation() {
+        let last="";
+        for(const [date,point] of values)if(point.value!=null&&date>last)last=date;
+        return labels.lastIndexOf(last);
+      },
       get data() { return this.forLabels(labels); },
     })),
   };
