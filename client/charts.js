@@ -1,3 +1,4 @@
+import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import * as echarts from "echarts/core";
 import { BarChart, LineChart } from "echarts/charts";
@@ -18,6 +19,22 @@ echarts.use([
   SVGRenderer,
 ]);
 /** @import {Item,Context} from './ui.js' */
+const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
+/** @type {Map<string,Intl.DateTimeFormat>} */
+const calendars=new Map();
+/** @param {Item} data */
+function dateLabels(data){
+  const key=data.interval+"-"+(data.from.slice(0,4)!==data.to.slice(0,4));
+  let calendar=calendars.get(key);
+  if(!calendar){
+    calendar=new Intl.DateTimeFormat("en",{
+      month: "short", day: data.interval === "month" ? undefined : "numeric", timeZone: "UTC",
+      year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "2-digit" : undefined,
+    });
+    calendars.set(key,calendar);
+  }
+  return calendar;
+}
 /** @param {Item} widget */
 export function widgetColor(widget) {
   return widget.color || getComputedStyle(document.documentElement)
@@ -69,8 +86,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                 : "No observations in this period"}
             </p>`
           : chart
-            ? html`<div class="chart-key" hidden></div>
-                <div class="plot" role="img" aria-label=${w.title + " (" + data.unit + ")"}></div>
+            ? html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
+                <div class="chart-key" role="group" aria-label="Series" hidden></div>
+                <div class="plot" role="group" tabindex="0"
+                  aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."}></div>
+                <output class="chart-reading" aria-live="polite" hidden></output>
                 <details @toggle=${(/** @type {Event} */ event) => {
                   const panel = /** @type {HTMLDetailsElement} */ (event.currentTarget);
                   const slot = panel.querySelector(".values");
@@ -81,7 +101,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                   <div class="values"></div>
                 </details>`
             : w.type === "kpi"
-              ? html`<div class="kpi">
+              ? html`<div class="kpi" title=${String(points[0].exactValue??points[0].value??"No value")+" "+data.unit}>
                   ${format(points[0].exactValue ?? points[0].value, data.precision)}
                   <span>${data.unit}</span>
                 </div>`
@@ -95,37 +115,81 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       target.querySelector(".plot")
     );
     if (!node) return;
-    const { labels, series: groups } = chartData(data, w);
+    const { labels:allLabels, series: groups } = chartData(data, w);
     const exact = new Map(points.map(p => [
       JSON.stringify([w.groupBy ? groupLabel(p.group) : data.unit, p.date || ""]),
       p.exactValue ?? p.value,
     ]));
+    const category=data.interval==="total";
+    const categoryLimit=()=>Math.max(3,Math.floor((node.clientWidth-70)/86));
+    let start=0;
+    let size=category?Math.min(allLabels.length,categoryLimit()):allLabels.length;
+    let labels=allLabels.slice(start,start+size);
     const groupLimit = 4;
     let offset = 0;
-    let series = groups.slice(0,groupLimit);
-    const dayLabel = new Intl.DateTimeFormat("en", {
-      month: "short", day: data.interval === "month" ? undefined : "numeric", timeZone: "UTC",
-    year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "2-digit" : undefined,
-    });
+    const visibleSeries=()=>groups.slice(offset,offset+groupLimit)
+      .map(s=>({...s,data:s.data.slice(start,start+size)}));
+    let series = visibleSeries();
+    const dayLabel = dateLabels(data);
     const graph = echarts.init(node, null, { renderer: "svg" });
     const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
+    const ranges = /** @type {HTMLElement} */ (target.querySelector(".chart-range"));
+    /** @type {Set<string>} */
     const hidden = new Set();
+    /** @type {string[]} */
+    let palette=[];
+    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
     const direct = () => groups.length <= groupLimit && w.type === "line" && !hidden.size &&
       canLabelLines(series, node.clientWidth, target.clientHeight);
     let inline = direct();
-    const drawChart = () => {
+    /** @param {number} first @param {number} count */
+    function range(first,count){
+      size=Math.min(allLabels.length,count);
+      start=Math.min(Math.max(0,first),allLabels.length-size);
+      labels=allLabels.slice(start,start+size);
+      series=visibleSeries();
+      inline=direct();
+      drawChart();
+    }
+    /** @param {number} i @param {boolean} on */
+    function emphasize(i,on){
+      if(series[i]&&!hidden.has(series[i].name))
+        graph.dispatchAction({type:on?"highlight":"downplay",seriesIndex:i});
+    }
+    function drawChart(){
+      if(!node||signal.aborted)return;
+      clear();
       const theme = getComputedStyle(node),
         ink = theme.getPropertyValue("--muted");
-      const palette = [widgetColor(w), ...["--chart-coral", "--chart-violet", "--chart-gold"]
-        .map((key) => theme.getPropertyValue(key).trim())];
+      const colors=["--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar"];
+      palette=[...new Set([widgetColor(w),...colors.map(key=>theme.getPropertyValue(key).trim())])];
+      ranges.hidden=category?size===allLabels.length:allLabels.length<=30;
+      if(!ranges.hidden){
+        render(html`
+          <button aria-label="Previous range" ?disabled=${start===0}
+            @click=${()=>range(start-size,size)}>‹</button>
+          <span aria-live="polite">${start+1}–${start+size} of ${allLabels.length}</span>
+          <button aria-label="Next range" ?disabled=${start+size>=allLabels.length}
+            @click=${()=>range(start+size,size)}>›</button>
+          ${category?"":html`
+            <button aria-label="Zoom in" ?disabled=${size<=7}
+              @click=${()=>range(start,Math.max(7,Math.ceil(size/2)))}>+</button>
+            <button aria-label="Zoom out" ?disabled=${size===allLabels.length}
+              @click=${()=>range(start,size*2)}>−</button>
+            <button ?disabled=${size===allLabels.length}
+              @click=${()=>range(0,allLabels.length)}>All</button>`}`,ranges);
+      }
       // The key has its own layout box. It cannot cover a tick or a data point.
-      keyRow.hidden = inline || groups.length === 1;
-      if (!keyRow.hidden) {
+      keyRow.hidden = inline || (groups.length === 1 && (!w.groupBy||category));
+      if(!keyRow.hidden&&groups.length===1){
+        render(html`<span class="line-key" style=${"color:"+palette[0]}></span>
+          <strong>${series[0].name}</strong>`,keyRow);
+      }else if (!keyRow.hidden) {
         /** @param {number} delta */
         function groupPage(delta) {
           offset += delta;
           hidden.clear();
-          series = groups.slice(offset,offset+groupLimit);
+          series = visibleSeries();
           drawChart();
         }
         render(html`${groups.length > groupLimit ? html`
@@ -136,8 +200,16 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             @click=${()=>groupPage(groupLimit)}>›</button>` : ""}
           ${series.map((s, i) => html`
           <button type="button" aria-pressed=${!hidden.has(s.name)}
-            @click=${() => {
-              if (hidden.has(s.name)) hidden.delete(s.name);
+            title=${s.name+" · Select to toggle. Shift + select to isolate."}
+            @pointerenter=${()=>emphasize(i,true)} @pointerleave=${()=>emphasize(i,false)}
+            @focus=${()=>emphasize(i,true)} @blur=${()=>emphasize(i,false)}
+            @click=${(/** @type {MouseEvent} */ event) => {
+              if(event.shiftKey){
+                const isolated=hidden.size===series.length-1&&!hidden.has(s.name);
+                hidden.clear();
+                if(!isolated)series.filter(x=>x!==s).forEach(x=>hidden.add(x.name));
+              }
+              else if (hidden.has(s.name)) hidden.delete(s.name);
               else if (hidden.size < series.length - 1) hidden.add(s.name);
               else hidden.clear();
               drawChart();
@@ -152,7 +224,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         textStyle: { fontFamily: "system-ui", color: ink },
         grid: { left: 12, right: inline ? 100 : 27, top: 32, bottom: 6, containLabel: true },
         tooltip: {
-          trigger: "axis", renderMode: "richText", confine: true,
+          trigger: "axis", triggerOn:"none", showContent:false, confine:true,
+          axisPointer: {type:w.type==="bar"?"shadow":"line",snap:true,
+            lineStyle:{color:ink,type:"dashed"},shadowStyle:{color:palette[0],opacity:.12}},
           backgroundColor: theme.getPropertyValue("--panel"),
           borderColor: theme.getPropertyValue("--line"),
           textStyle: { color: theme.getPropertyValue("--ink") },
@@ -170,7 +244,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             color: ink,
             margin: 15,
             overflow: "truncate",
-            width: data.interval === "hour" ? 120 : 84,
+            width: category?Math.max(32,Math.min(96,(node.clientWidth-65)/labels.length-8)):data.interval === "hour"?120:84,
             hideOverlap: true,
             formatter: (/** @type {string} */ label) =>
               data.interval !== "total" && /^\d{4}-\d{2}-\d{2}$/.test(label)
@@ -182,17 +256,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           type: "value",
           name: data.unit,
           nameTextStyle: { color: ink, align: "left", width: Math.max(100, node.clientWidth - 80), overflow: "truncate" },
-          axisLabel: { color: ink },
+          axisLabel: { color: ink, hideOverlap:true, formatter:(/** @type {number} */ value)=>
+            Math.abs(value)>=100000?compactTick.format(value):String(value) },
           splitLine: { lineStyle: { color: theme.getPropertyValue("--line") } },
         },
         series: series.map((s, i) => ({
           ...s,
-          tooltip: {
-            valueFormatter: (/** @type {unknown} */ value, /** @type {number} */ index) => {
-              const key = data.interval === "total" ? [labels[index], ""] : [s.name, labels[index]];
-              return format(exact.get(JSON.stringify(key)) ?? value, data.precision);
-            },
-          },
+          emphasis: {focus:"series",scale:1.6},
+          showSymbol: labels.length<=Math.max(15,node.clientWidth/10),
           barMaxWidth: 56,
           symbol: ["circle", "diamond", "rect", "triangle"][i % 4],
           symbolSize: 7,
@@ -212,7 +283,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const observer = new ResizeObserver(() => {
       if (graph.getWidth() !== node.clientWidth || graph.getHeight() !== node.clientHeight)
         graph.resize();
-      if (direct() !== inline) {
+      if(category&&size!==Math.min(categoryLimit(),allLabels.length)){
+        range(start,categoryLimit());
+      }else if (direct() !== inline) {
         inline = direct();
         drawChart();
       }

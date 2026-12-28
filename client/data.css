@@ -15,7 +15,7 @@
 .receipt-status {
   white-space: nowrap;
 }
-output {
+output:not([hidden]) {
   display: block;
 }
 details {

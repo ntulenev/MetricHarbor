@@ -1,0 +1,82 @@
+import {html,render} from "./ui.js";
+import {format} from "./series.js";
+/** @import {Item} from "./ui.js" */
+
+/** @param {HTMLElement} node @param {import("echarts/core").ECharts} graph
+ * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[]}} state
+ * @param {Item} data @param {Map<string,any>} exact @param {AbortSignal} signal */
+export function reader(node,graph,state,data,exact,signal){
+  const output=/** @type {HTMLElement} */(node.nextElementSibling);
+  let index=-1;
+  let pinned=false;
+  /** @param {number} position */
+  function inspect(position){
+    const {series,labels,hidden,palette}=state();
+    const next=Math.max(0,Math.min(labels.length-1,Math.round(position)));
+    if(!Number.isFinite(next)||!labels.length)return;
+    if(next===index&&!output.hidden)return;
+    index=next;
+    const label=labels[index];
+    const x=Number(graph.convertToPixel({xAxisIndex:0},index));
+    const total=data.interval==="total";
+    const column=total?label:label+" · "+data.timeZone;
+    const visible=series.map((s,i)=>({s,i})).filter(({s})=>!hidden.has(s.name));
+    graph.dispatchAction({type:"showTip",seriesIndex:visible[0]?.i??0,dataIndex:index});
+    render(html`<b>${column}</b>
+      ${visible.map(({s,i})=>{
+        const key=total?[label,""]:[s.name,label];
+        const value=exact.get(JSON.stringify(key))??s.data[index];
+        return html`<span class="reading-line">
+          <span class="reading-label"><i style=${"background:"+palette[i]}></i>${s.name}</span>
+          <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
+        </span>`;
+      })}`,output);
+    output.hidden=false;
+    const top=node.offsetTop+4;
+    output.style.top=Math.max(0,Math.min(top,(node.parentElement?.clientHeight??node.clientHeight)-output.offsetHeight))+"px";
+    // Keep endpoint labels and the inspected bucket clear when the available width permits.
+    const inset=4;
+    const reserve=node.previousElementSibling?.hasAttribute("hidden")&&series.length>1?100:0;
+    const right=node.clientWidth-output.offsetWidth-inset;
+    const left=x>output.offsetWidth+12?inset:right-reserve>x+8?right-reserve:right;
+    output.style.left=Math.max(inset,left)+"px";
+  }
+  function clear(){
+    pinned=false;
+    index=-1;
+    output.hidden=true;
+    graph.dispatchAction({type:"hideTip"});
+  }
+  /** @param {PointerEvent|MouseEvent} e */
+  function point(e){
+    const {left,top}=node.getBoundingClientRect();
+    const coords=[e.clientX-left,e.clientY-top];
+    if(!graph.containPixel({gridIndex:0},coords))return -1;
+    return Number(graph.convertFromPixel({xAxisIndex:0},coords[0]));
+  }
+  node.addEventListener("pointermove",e=>{
+    if(pinned||e.pointerType==="touch")return;
+    const pos=point(e);
+    if(pos<0)clear();else inspect(pos);
+  },{signal});
+  node.addEventListener("pointerleave",()=>{if(!pinned)clear();},{signal});
+  node.addEventListener("click",e=>{
+    const pos=point(e);
+    if(pos<0||(pinned&&Math.round(pos)===index)){clear();return;}
+    pinned=true;
+    inspect(pos);
+  },{signal});
+  node.addEventListener("blur",clear,{signal});
+  node.addEventListener("focus",()=>{if(node.matches(":focus-visible"))inspect(0);},{signal});
+  node.addEventListener("keydown",event=>{
+    const end=state().labels.length-1;
+    const next=event.key==="ArrowRight"?index+1:event.key==="ArrowLeft"?index-1:
+      event.key==="Home"?0:event.key==="End"?end:null;
+    if(event.key==="Escape"){clear();return;}
+    if(next===null)return;
+    event.preventDefault();
+    pinned=true;
+    inspect(next);
+  },{signal});
+  return clear;
+}
