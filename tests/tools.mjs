@@ -27,7 +27,7 @@ export async function checkTools({
     );
   }
   const writer = await grant("loader", "writer");
-  await grant("analyst", "viewer");
+  const analyst = await grant("analyst", "viewer");
   const clients = [];
   async function connect(resource, sub) {
     const client = new Client({ name: "synthetic-check", version: "0.1.0" });
@@ -339,13 +339,18 @@ export async function checkTools({
       },
       403,
     );
-    await api(p + "/integrations/" + writer.id + "/revoke", {}, 200, "POST", 1);
+    await grant("independent", "viewer");
+    const independent = await connect("client", "independent");
+    await api(p + "/workspace/revoke-selected/" + randomUUID(), {
+      grants:[writer,analyst].map(g=>({id:g.id,revision:g.revision}))
+    }, 200, "POST");
     assert.equal(
       (await call(admin, "upsert_rows", { ...batch, batchId: randomUUID() }))
         .isError,
       true,
     );
-    assert.equal((await read(q)).points[0].value, 20);
+    assert.ok((await call(reader,"query_metric",q)).isError);
+    assert.equal((await call(independent,"query_metric",q)).structuredContent.points[0].value,20);
     console.log(
       "SDK discovery, schemas, reads, upsert, isolation, audience and revocation passed",
     );

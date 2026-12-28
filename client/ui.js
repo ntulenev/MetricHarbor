@@ -109,7 +109,15 @@ export const submit = (ctx, fn) => (/** @type {SubmitEvent} */ e) => {
   );
 };
 /** @param {string} iso */
-export const date = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
+export const date = (iso) => iso ? new Date(iso).toLocaleString(undefined,{
+  timeZone:zone,timeZoneName:"short"
+}) : "—";
+let zone="UTC";
+/** @param {string} [value] */
+export function projectZone(value="UTC"){
+  try {zone=new Intl.DateTimeFormat("en",{timeZone:value}).resolvedOptions().timeZone;}
+  catch {zone="UTC";}
+}
 /** @param {Api} api @param {string} path @returns {Promise<Item[]>} */
 export async function all(api, path) {
   const items = [];

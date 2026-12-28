@@ -36,6 +36,13 @@ namespace MetricHarbor.Models;
 /// <param name="Landing">
 /// Preferred published page path.
 /// </param>
+/// <param name="Zone">
+/// Display time zone for project activity timestamps.
+/// </param>
+/// <param name="LandingUnavailable">
+/// Indicates that the published destination was removed.
+/// </param>
 public sealed record ProjectInfo(ProjectId Id, ProjectSlug Slug, string Name, bool Archived, long Revision,
     string? Role, System.Collections.Immutable.ImmutableArray<string> Admins, DateTime? LastImportedAt,
-    bool AnonymousViewer, ProjectId? PublicAddress, string Landing = "");
+    bool AnonymousViewer, ProjectId? PublicAddress, string Landing = "",
+    string Zone = "UTC", bool LandingUnavailable = false);

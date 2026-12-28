@@ -259,6 +259,9 @@ await isolated(async ({ origin, token, restart, sql }) => {
     1,
   );
   await api(path + "/draft", { ...design, name: "Pending" }, 200, "PUT", 3);
+  const destinations=(await api(p+"/settings")).links;
+  assert.equal(destinations.find(link=>link.path===b.id).title,design.name);
+  assert.ok(destinations.every(link=>!link.title.includes("Pending")));
   await restart();
   assert.equal((await api(path)).design.name, "Performance");
   const widgetPath =

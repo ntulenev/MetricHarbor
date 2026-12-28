@@ -30,6 +30,7 @@ export async function boards(ctx) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
     show(
       html`${heading("Dashboards")}
+        ${project.landingUnavailable?html`<p role="status">Your start page is no longer published. Choose a dashboard.</p>`:""}
       ${edit
         ? html`<form
             class="row"
@@ -506,7 +507,7 @@ export async function boards(ctx) {
         const f = metric(w)?.schema.fields.find(
           (/** @type {Item} */ f) => f.id === w.filterField,
         );
-        if (f) bindings.set(f.key, f.name);
+        if (f) bindings.set(f.id, {name:f.name, source:metric(w).schema.name||metric(w).name});
       }
     show(
       html`${heading(
@@ -568,10 +569,11 @@ export async function boards(ctx) {
             period.to,
             "date",
           )}
-          ${[...bindings].map(([key, name]) =>
+          ${[...bindings].map(([key, filter]) =>
             field(
-              name,
-              "filter." + key,
+          [...bindings.values()].filter(b=>b.name===filter.name).length>1
+            ? filter.name+" · "+filter.source : filter.name,
+          "filter." + key,
               period["filter." + key] || "",
               "text",
               false,

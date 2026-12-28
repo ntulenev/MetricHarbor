@@ -42,7 +42,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const key = (id) =>
       m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
     for (const [k, v] of filters)
-      if (k === "filter." + key(w.filterField)) params.set(k, v);
+      if (k === "filter." + w.filterField && key(w.filterField)) params.set("filter." + key(w.filterField), v);
     if (!draft) params.set("publication", String(revision));
     const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
     const data = await ctx.api(path + "?" + params, draft ? "POST" : "GET",

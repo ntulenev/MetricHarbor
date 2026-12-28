@@ -20,6 +20,7 @@ import {
   table,
   all,
   date,
+  projectZone,
 } from "./ui.js";
 /** @import {Context,Api,Item} from './ui.js' */
 /** @param {Document} doc @param {typeof fetch} request */
@@ -168,7 +169,8 @@ export async function start(doc, request) {
         : await all(api, "/projects");
       if (signal.aborted) return;
       const project = projects.find((p) => p.id === pid);
-      const role = project?.role;
+      projectZone(project?.zone);
+    const role = project?.role;
       const manage = role === "admin" || account.portal,
         edit = ["admin", "editor"].includes(role);
       const nav = publicView ? [] : [
