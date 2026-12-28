@@ -14,14 +14,17 @@ begin
       if src.result->>'sha256' is distinct from data->>'sha256' then raise exception 'checksum mismatch'; end if;
       update project_jobs set verified_at=now() where id=src.id;
     else
-      if src.verified_at is not null and not exists(select from project_jobs where project_id=j.project_id
-        and operation=src.operation and id<>src.id and verified_at is not null and stage='complete'
-        and expires_at>now()) then raise exception 'last verified point'; end if;
+      if src.stage<>'removing' or src.options->>'removal' is distinct from j.id::text then
+         raise exception 'missing expiry reservation'; end if;
       update project_jobs set stage='expired', updated_at=now() where id=src.id;
     end if;
  end if;
  update project_jobs set stage='complete', lease=null,deadline=null,progress=100,updated_at=now(),result=data,
  expires_at=case when operation in ('backup','configuration') then now()+interval '30 days' end where id=j.id;
+ if j.operation='backup' and j.options->>'scheduled'='true' then
+    insert into project_jobs(id,project_id,owner_id,operation,input_revision,options)
+    values(gen_random_uuid(),j.project_id,j.owner_id,'verify',j.input_revision,jsonb_build_object('source',j.id));
+ end if;
  insert into audit_entries(project_id,actor,action,resource,result,channel)
  values(j.project_id,j.owner_id::text,j.operation||'.complete',j.id::text,'ok','worker');
 end $$;

@@ -33,6 +33,14 @@ export async function transfer({env,full,id,owner,dir}){
       assert.equal(response.status,200);
       await call(target,"--once");
     }
+    assert.equal(sql("select migration_panel('"+project+"','"+account+"')->>'verified'"),"");
+    const local=sql("select gen_random_uuid()");
+    sql("insert into project_jobs(id,project_id,owner_id,operation,input_revision,stage,result,verified_at,expires_at) "+
+      "values('"+local+"','"+project+"','"+account+"','backup',3,'complete',jsonb_build_object('source','"+project+"'::text),now(),now()+interval '1 day')");
+    const refused=await fetch(origin+"/api/v1/projects/"+project+"/workspace/expire/"+randomUUID(),{
+      method:"POST",headers:{authorization:"Bearer "+await token("owner"),"content-type":"application/json"},
+      body:JSON.stringify({id:local})});
+    assert.equal(refused.status,409);
     const pid=sql("select project_id from projects where slug='transferred' and not anonymous_viewer");
     assert.ok(pid&&pid!==id);
     assert.equal(sql("select user_id from memberships where project_id='"+pid+"'"),account);

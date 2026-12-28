@@ -3,6 +3,7 @@ import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {readFileSync} from "node:fs";
 import {stat,rename,unlink,copyFile,constants} from "node:fs/promises";
+import {tmpdir} from "node:os";
 import {join,isAbsolute} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
@@ -56,26 +57,35 @@ async function processOne(){
   }
   const done=async report=>run(guard+sql("complete"),{...vars,
     report:Buffer.from(JSON.stringify(report)).toString("base64")});
+  const heartbeat=setInterval(()=>tick().catch(()=>{}),60000);
   try {
     await tick();
     assert.ok((await stat(dir)).isDirectory());
     if(j.operation==="backup"||j.operation==="configuration"){
       const file=archive(j.id),temp=file+"."+j.lease+".part";
+      const spool=join(process.env.HARBOR_BACKUP_SPOOL||tmpdir(),"harbor-"+j.lease+".part");
       const {child,done:finish}=connect(vars);
       child.stdin.end(guard+sql("capture"));
       try{
-        const report=await seal(child.stdout,temp,j.id,key,quota,tick);
+        const report=await seal(child.stdout,spool,j.id,key,quota,tick);
         await finish();
+        next=0;await tick();
+        await copyFile(spool,temp,constants.COPYFILE_EXCL);
         next=0;await tick();
         await rename(temp,file);
         await done(report);
       }finally{
         if(child.exitCode===null)child.kill();
+        await unlink(spool).catch(()=>{});
         await unlink(temp).catch(()=>{});
       }
     }else if(j.operation==="expire"){
-      await done({source:j.options.source});
-      await unlink(archive(j.options.source));
+      const id=j.options.source;
+      const replacement=await run(guard+"select replacement_point(j) from project_jobs j where id=((pg_temp.job()).options->>'source')::uuid;",vars);
+      const alternate=replacement?await unseal(archive(replacement),replacement,key,quota,tick):null;
+      assert.equal(await run(guard+sql("reserve-expiry"),{...vars,replacement,checksum:alternate?.sha256||""}),id);
+      await unlink(archive(id));
+      await done({source:id});
     }else{
       const id=j.options.source;
       const manifest=await unseal(archive(id),id,key,quota,async()=>tick());
@@ -102,19 +112,23 @@ async function processOne(){
     console.error("Job failed or was cancelled",j.id);
     if(process.argv.includes("--once"))process.exitCode=1;
   }
+  finally{clearInterval(heartbeat);}
   return true;
 }
 async function transfer(mode,id,project,account,destination){
   assert.match(project,/^[a-f0-9-]{36}$/);
   assert.match(account,/^[a-f0-9-]{36}$/);
   const manifest=await unseal(archive(id),id,key,quota,async()=>{});
-  await run(sql("transfer"),{project,account,job:id,full:String(manifest.full),source:manifest.source,
+  const record=outcome=>run(sql("transfer"),{outcome,project,account,job:id,full:String(manifest.full),source:manifest.source,
     incoming:String(mode==="--register"),checksum:manifest.sha256,
     report:Buffer.from(JSON.stringify(manifest)).toString("base64")});
   if(mode==="--download"){
     assert.ok(isAbsolute(destination));
-    await copyFile(archive(id),destination,constants.COPYFILE_EXCL);
+    await record("requested");
+    try{ await copyFile(archive(id),destination,constants.COPYFILE_EXCL); }
+    catch(error){await record("failed");throw error;}
   }
+  await record("ok");
   console.log("Recorded package transfer",id);
 }
 if(["--register","--download"].includes(process.argv[2]))await transfer(...process.argv.slice(2));

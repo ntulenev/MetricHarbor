@@ -31,3 +31,13 @@ The account IDs identify the locally authorized operator. The worker runs with i
 Version 2 packages require ledger 014, with an authenticated decimal, UTC and null policy plus per-field reconciliation for every full copy. Version 2 workers still accept format 1 through 2.x. Both formats store UTF-8 JSON records with ISO timestamps, distinct null and empty text values, and numeric field values encoded as invariant decimal strings. Each frame has a four-byte big-endian size, final marker, fresh 12-byte nonce, authentication tag and AES-256-GCM ciphertext. The encrypted final manifest contains format, package ID, source schema, release, cutoff, counts, frame count and SHA-256 over the records. The package includes source identifiers, schema versions, metric units and dashboard bindings. The original observation and batch identifiers remain provenance in the archive. Every restored project receives a new working identity and namespace. Full copies include all datasets. Configuration copies include the full catalog and published snapshots by default. Choose a single published dashboard to include its metric histories and their source schemas only. Restore rebinds the project preferences and clears the landing page for draft-only copies.
 
 Use `node tests/workspace.mjs` on a disposable installation to exercise the worker and error handling. Production recovery time, lost writes and backup storage cost require a measured installation drill.
+
+## Recovery controls from 2.0.1
+
+Scheduled full backups queue verification automatically. The center reports eligible local full
+copies separately from templates and imports. Alert before the last recovery window closes.
+The worker checks a verified replacement from the same origin and scope before reserving removal.
+A failed removal stays unavailable until retry. Check the physical file before reconciling an interrupted
+deletion. Monitor both storage and verification failures. Configuration templates omit the roster.
+The encrypted snapshot is first written to HARBOR_BACKUP_SPOOL (default system temporary directory).
+Provide private local space for a package per active worker and monitor abandoned .part files.

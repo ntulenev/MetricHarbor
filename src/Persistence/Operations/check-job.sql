@@ -7,7 +7,7 @@ begin
  need:=j.operation='backup';
  if j.operation in ('verify','recover','expire') then
     select * into strict src from project_jobs where id=(j.options->>'source')::uuid and project_id=j.project_id
-        and stage='complete' and operation in ('backup','configuration')
+        and (stage='complete' or (j.operation='expire' and stage='removing' and options->>'removal'=j.id::text)) and operation in ('backup','configuration')
         and (expires_at>clock_timestamp() or j.operation='expire');
     need:=src.operation='backup';
  end if;
