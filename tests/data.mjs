@@ -266,6 +266,10 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal((await api(path)).design.name, "Performance");
   const widgetPath =
     path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
+  const pagePath=path+"/pages/"+design.pages[0].id+"/series?from=2028-02-29&to=2028-03-01";
+  await api(pagePath+"&publication=1",undefined,412);
+  assert.deepEqual((await api(pagePath+"&publication=3"))[widget.id],await api(widgetPath));
+  assert.equal((await api(pagePath+"&publication=3&filter.store=north"))[widget.id].points[0].value,22);
   await api(widgetPath + "&publication=1", undefined, 412);
   assert.equal((await api(widgetPath)).points[0].value, 27);
   assert.equal(

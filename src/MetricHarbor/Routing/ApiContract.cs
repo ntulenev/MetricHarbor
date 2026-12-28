@@ -66,7 +66,7 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "integrations" or "rows" or "imports";
-        var calculation = leaf is "values" or "data" or "preview";
+        var calculation = leaf is "values" or "data" or "preview" or "series";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
@@ -122,7 +122,7 @@ internal static class ApiContract
         var code = created ? "201" : "200";
         if (responses.TryGetValue(code, out var success) && success is OpenApiResponse response)
         {
-            var schema = resource == "workspace" ? WorkspaceResponse(segments[3]) :
+            var schema = leaf == "series" ? null : resource == "workspace" ? WorkspaceResponse(segments[3]) :
                 ResultSchema(doc, resource, leaf, get, list, method);
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);

@@ -76,7 +76,7 @@ public sealed class Catalog : ICatalog
             "avg" => "avg(num)",
             "min" => "min(num)",
             "max" => "max(num)",
-            "last" => "(array_agg(num order by observed_at desc,row_key collate \"C\" desc))[1]",
+            "last" => "num",
             "prepared" => "max(num)",
             _ => throw new InvalidDataException()
         };
@@ -94,10 +94,12 @@ public sealed class Catalog : ICatalog
             At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0),
             Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}"
         }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
-        var cacheable = query.Filters.Count == 0 && query.GroupBy == null && !query.Empty;
+        var cacheable = !query.Empty;
+        var dimensions = JsonSerializer.Serialize(query.Filters.OrderBy(f => f.Key, StringComparer.Ordinal));
         var identity = $"{schema.ProjectId}/{schema.Id}/{metric.Id}/{metric.Version}";
         var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
-        var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}";
+        var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +
+            $"/{query.GroupBy?.Value}/{dimensions}";
         Series Result(System.Collections.Immutable.ImmutableArray<Point> points)
         {
             return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To,
@@ -113,6 +115,11 @@ public sealed class Catalog : ICatalog
         if (cacheable && _cache.Find(key) is { } hit)
             return Result(hit);
         const int POINT_LIMIT = 50000;
+        var select = metric.Aggregation == "last"
+            ? "select distinct on (bucket,category) bucket,category,num,1::bigint from input " +
+                "order by bucket,category,observed_at desc,row_key collate \"C\" desc"
+            : $"select bucket,category,{aggregate},count(num) from input " +
+                "group by bucket,category order by bucket,category";
         var rows = await _db.QueryAsync($"""
           with input as (select observed_at,row_key,
            case when $6='total' then null else date_trunc($6,observed_at at time zone $5) end as bucket,
@@ -124,8 +131,7 @@ public sealed class Catalog : ICatalog
             and not $10 and ($9::jsonb=jsonb_build_object() or not exists(
                 select from jsonb_each_text($9::jsonb) f
                 where payload->f.key->>'Kind'='null' or payload->f.key->>'Text' is distinct from f.value)))
-          select bucket,category,{aggregate},count(num) from input group by bucket,category order by
-          bucket,category limit {POINT_LIMIT + 1}
+          {select} limit {POINT_LIMIT + 1}
           """, r => new
         {
             Point = new Point(r.IsDBNull(0) ? null : r.GetDateTime(0).ToString(query.Interval == "hour" ?
