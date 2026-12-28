@@ -67,7 +67,27 @@ checks the network requests, label bounds, cursor visibility and exact readings 
 desktop and phone layouts. The [measurement procedure](operations.md) describes the
 synthetic dashboard workload and the required installation rehearsal.
 
+### Grouped dashboard diagnostic for rc.2
+
+The [grouped test](../tests/grouped.mjs) opens a shared dashboard in ten Chromium
+contexts, with one warm-up and 60 measured navigations. A 90-day selection has 20 sites
+and 12 regions. It verifies site and date values against the fixture, including sales
+and orders, then checks the KPI, all seven plots and network request count on each open.
+
+On a shared development machine the initial p95 was 5,682 ms to data and 8,308 ms
+to plots. After reusing the reading index and starting the renderer import earlier,
+another run measured 3,523 ms and 6,629 ms. CPU use was already 93% and 90% respectively
+before the two runs. Both missed the 2,000 ms target.
+
+A third run with 62% CPU use at the start measured **1,363 ms to data and 2,154 ms to plots**
+at p95. All 60 data reads finished within two seconds. Sixteen rendered opens exceeded
+that limit. The grouped rendering target remains open. Use an idle reference host for
+a controlled comparison. Across the three runs, the three-year daily selection returned 106,313 points
+through one rejected request and two successful four-widget requests.
+
 ## Capacity results
+
+The following results and reports are from rc.1.
 
 **All 16 conditions met the original p95 limits in the 480-open test.** The slowest
 90-day condition reached 1,331 ms against 2,000 ms. The slowest three-year condition
