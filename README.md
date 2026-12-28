@@ -17,9 +17,9 @@ patterned bars. Grouped timelines use SVG paths, draft previews keep their data
 when resized and CSV imports prepare one batch at a time. Review the
 [field label and migration preflight](docs/deployment.md) before upgrading.
 
-**2.3.0-rc.1 performance.** All 16 conditions passed both the 480-open comparison and
-the 1,440-open extended run. The latter's worst p95 was 1.216 seconds for 90 days
-and 1.207 seconds for three years. See [measurements and limitations](docs/release-2.3.md#capacity-results)
+**2.3.0-rc.3 performance.** The ten-reader grouped dashboard reached 1.38 seconds at
+p95. Two separate 1,440-open runs passed all data checks. The first met 14 of 16
+latency targets and the repeat met all 16. See [measurements and limitations](docs/release-2.3.md#capacity-results)
 and [schema 020 upgrade steps](docs/release-2.3.md#before-upgrading).
 
 **2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
@@ -262,13 +262,14 @@ Expand a section to see the full pages.
 
 Hover or tap for the values at one date. Use the arrow keys to step through periods and
 Escape to clear a reading. Select legend entries to hide or restore a series. Shift-select
-to isolate one. [Reading charts](docs/daily.md#reading-charts) covers zoom, filters and exports.
+to isolate one. To compare groups across legend pages, open **Series**, select up to
+four groups and choose **Compare selected**. [Reading charts](docs/daily.md#reading-charts) covers zoom, filters and exports.
 
 ![Daily orders with the leap-day reading pinned and both groups identified](docs/screenshots/chart-reading.png)
 
-For a single daily, weekly or monthly series the portal draws a lightweight SVG timeline.
+The portal draws daily, weekly and monthly series as SVG timelines.
 Point to a date or use the arrow keys to inspect an exact value. Missing samples break the
-line. The browser loads the full chart engine when a chart needs groups, categories or
+line. The browser loads the full chart engine when a chart needs categories or
 hourly labels. The following example uses two ungrouped charts in a synthetic workspace.
 
 ![Daily order volumes as a line and bars](docs/screenshots/timeline-light.png)

@@ -1,0 +1,24 @@
+{
+  "checkout": "e5674331c9d88af8d3e9405fba4cbe1a845e20bc",
+  "tag": "v2.3.0-rc.3",
+  "sdk": "10.0.404",
+  "node": "24.22.1",
+  "method": "Three clean cycles in one disposable checkout. Normalization covers generated Last-Modified header values only. The capacity host uses a different checkout path.",
+  "cycles": [
+    {
+      "cycle": 1,
+      "sha256": "526c8759492120634ac77252ce789a51d00c3899be8e06ca554a4e10ea482ccb",
+      "comparisonSha256": "b01a2fd8dd99a28efc08e96f2d5f9a204dc678ca577222c00833301267e765f4"
+    },
+    {
+      "cycle": 2,
+      "sha256": "ed2764099eef6ae36160403fb12fb19d558565bb6da39864b371ff0a1a653e02",
+      "comparisonSha256": "b01a2fd8dd99a28efc08e96f2d5f9a204dc678ca577222c00833301267e765f4"
+    },
+    {
+      "cycle": 3,
+      "sha256": "dd9e5d98369657c5f1d4d3919ca580bcf1a79825e250dbfb74de041b9a6c4b3d",
+      "comparisonSha256": "b01a2fd8dd99a28efc08e96f2d5f9a204dc678ca577222c00833301267e765f4"
+    }
+  ]
+}

@@ -88,4 +88,12 @@ docker build -t "metricharbor:$version" .
 node build/cluster.mjs
 ```
 
+For a Windows installation using the Chocolatey kubernetes-cli package, set the
+forwarding process to the executable inside the package before running the script.
+
+```powershell
+$binary = Join-Path $env:ChocolateyInstall 'lib/kubernetes-cli/tools/kubernetes/client/bin/kubectl.exe'
+$env:KUBECTL = (Resolve-Path -LiteralPath $binary).Path
+```
+
 The script creates a temporary kubeconfig and cluster, exercises Production mode with a disposable HTTPS issuer, checks permissions and durable keys, and performs an upgrade and same-schema rollback. The fixture identity image stays separate from the deployment. This test uses port forwarding on loopback ports 15443 and 15444. External ingress and the installation's chosen provider require separate verification.

@@ -1,7 +1,7 @@
 # MetricHarbor 2.3.0-rc.3
 
 This candidate targets the dashboard latency misses in [2.2.0](release-2.2.md#capacity-and-recovery).
-The capacity tables below describe rc.1. Rerun the release workload against the exact
+The [capacity results](#capacity-results) cover rc.3 and rc.1. Rerun the workload against the exact
 published directory before using those figures to size a new deployment.
 
 ## Changes in rc.3
@@ -69,10 +69,9 @@ The normal permission, publication and freshness checks still apply.
 A direct dashboard link requests account, project, publication and metric metadata in
 parallel. After publication is known the first series request can start. Its key includes
 the page, period, filters, revision and window. Each navigation discards the previous work.
-Single-series daily, weekly and monthly lines and bars use a small SVG renderer. Missing
-observations break lines. Hover, touch and keyboard use the same value reader as the
-grouped charts. The portal loads the fingerprinted chart engine for grouped, hourly and
-category views. Deploy all assets together, including `chart-engine.js`.
+Daily, weekly and monthly lines and bars use the same SVG renderer for single and
+grouped series. Missing observations break lines. Hover, touch and keyboard use the same
+value reader. The portal loads the fingerprinted chart engine for hourly and category views. Deploy all assets together, including `chart-engine.js`.
 
 ## Verification
 
@@ -82,6 +81,60 @@ aggregations of raw observations. The [browser test](../tests/e2e/timeline.spec.
 checks the network requests, label bounds, cursor visibility and exact readings in
 desktop and phone layouts. The [measurement procedure](operations.md) describes the
 synthetic dashboard workload and the required installation rehearsal.
+
+### Release checks for rc.3
+
+Three clean cycles at commit `e567433` each passed 53 .NET tests, 36 client tests,
+12 browser tests and four browser tests against the published distribution. They also
+passed integration, migration, demo and recovery checks. The [build digests](builds-2.3.0-rc.3.json)
+match after normalizing generated Last-Modified headers. The raw hashes include those
+timestamps. The capacity reports contain the full 67-file manifest for their own build.
+
+The release tests use synthetic projects and disposable PostgreSQL databases.
+The command-line and Visual Studio MSBuild controls passed. They include intentional
+build failures for missing documentation, logger and configuration rules.
+All 15 migration entry points from 005 through 019 passed. Recovery into a separate
+PostgreSQL instance excluded changes made after the dump. A restored installation
+refused the prior anonymous link and service credential. Format 1 packages from
+v1.3.0 restored, and the v2.0.0, v2.1.0 and v2.2.0 binary upgrade and rollback
+rehearsals passed.
+
+Both Linux images built locally. The Helm chart passed lint and rendering. A disposable
+Kubernetes 1.34 cluster passed the chart test, production-mode HTTPS sign-in with
+a fixture identity provider, an upgrade, persistent-key checks and a same-schema
+rollback. The Windows launcher left port forwards open during rollout. The test
+continued after those isolated forwarding processes were closed. Use the actual
+[kubectl executable](deployment.md) for subsequent runs. These results exclude
+external ingress and a production identity provider.
+
+The [gallery](../README.md#portal-screenshots) includes 36 regenerated screenshots.
+The capture checks visited 33 states in both themes at widths from 360 to 1,680 pixels.
+The browser suite separately tested chart labels, exact readings, keyboard and touch,
+and compared a draft preview with the publication in a separate viewer session.
+
+### Grouped dashboard diagnostic for rc.3
+
+The [local measurements](grouped-2.3.0-rc.3.json) use a single shared host for the database,
+server and browser contexts. There were six measured rounds after warm-up.
+
+| Readers | Opens | Data p95 | Plots p95 | Plots over 2 s |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 before renderer change | 60 | 1,160 ms | 1,692 ms | — |
+| 10 after renderer change | 60 | 835 ms | 976 ms | 0 |
+| 25 after renderer change | 150 | 2,449 ms | 2,639 ms | 42 |
+| 50 after renderer change | 300 | 38,442 ms | 38,839 ms | 296 |
+| 10 after catalog paging | 60 | 991 ms | 1,071 ms | 0 |
+| 10 on published rc.3 | 60 | 1,245 ms | 1,381 ms | 0 |
+
+All opens returned the expected total and seven plots. The 25- and 50-reader runs
+exceeded the 10-reader objective. Measure on dedicated hardware with separate
+browsers before making a capacity commitment. The final row includes the bar patterns and comparison controls.
+The other rows were collected during development.
+
+For 100,000 synthetic CSV rows, incremental retained heap and array buffers after
+validation fell from 14.83 MB to 0.60 MB in separate Node processes. This excludes
+the parsed source, temporary allocations and upload buffers. It measures retained
+memory after garbage collection.
 
 ### Grouped dashboard diagnostic for rc.2
 
@@ -97,13 +150,71 @@ before the two runs. Both missed the 2,000 ms target.
 
 A third run with 62% CPU use at the start measured **1,363 ms to data and 2,154 ms to plots**
 at p95. All 60 data reads finished within two seconds. Sixteen rendered opens exceeded
-that limit. The grouped rendering target remains open. Use an idle reference host for
+that limit. This rc.2 run missed the rendering target. Use an idle reference host for
 a controlled comparison. Across the three runs, the three-year daily selection returned 106,313 points
 through one rejected request and two successful four-widget requests.
 
 ## Capacity results
 
-The following results and reports are from rc.1.
+### Two runs on rc.3
+
+The [first run](capacity-2.3.0-rc.3-extended.json) passed **14 of 16** latency checks.
+The [repeat](capacity-2.3.0-rc.3-repeat.json) passed **16 of 16** using the same published
+files, seed, thresholds and concurrency. The randomized execution order changed.
+All 2,880 opens passed the KPI and chart bucket checks. Each condition had 90 opens
+in three trials of 30, using ten local Chromium contexts. The first open and warm-up
+are excluded. The p95 limits are 2,000 ms for 90 days and 5,000 ms for three years.
+
+| Application cache | Period | Concurrent work | First p95 (ms) | Repeat p95 (ms) |
+| --- | --- | --- | ---: | ---: |
+| Off | 90 days | idle | 1760 | 1351 |
+| Off | 90 days | imports | 1402 | 865 |
+| Off | 90 days | backup | 2726 | 967 |
+| Off | 90 days | both | 1682 | 1121 |
+| Off | 3 years | idle | 2501 | 916 |
+| Off | 3 years | imports | 2616 | 1048 |
+| Off | 3 years | backup | 2504 | 1002 |
+| Off | 3 years | both | 1869 | 1479 |
+| On | 90 days | idle | 1136 | 744 |
+| On | 90 days | imports | 3208 | 834 |
+| On | 90 days | backup | 944 | 815 |
+| On | 90 days | both | 880 | 933 |
+| On | 3 years | idle | 1017 | 889 |
+| On | 3 years | imports | 1212 | 948 |
+| On | 3 years | backup | 1280 | 1135 |
+| On | 3 years | both | 1339 | 996 |
+
+In both failing conditions only the first trial exceeded the limit. The individual
+trial p95s were 2,925, 1,197 and 1,392 ms during backup, and 3,474, 1,065 and 900 ms
+during imports. The first run used 91.5–98% of the shared host CPU during the timed
+conditions. The repeat used 88.8–98.3%. The result varies enough to require a
+separate browser host and repeatable resource limits before committing to a site target.
+
+The fixture loaded 3,288,000 observations through 3,300 batches at 8,181 rows per
+second. Replay reached 48,801 rows per second with no duplicates. Clean build checks
+were active during seeding. Both timed experiments ran separately from the other
+verification suites. After a historical insertion, the raw and daily ledgers each
+contained 3,288,001 observations totalling 295,781,904,001. A 36-month aggregation
+probe read 988 blocks on the raw table and 45 blocks on the daily table in each run.
+
+All 16 backup jobs completed. In each run, 720 opens overlapped an active backup
+worker. Of 360 opens scheduled alongside both imports and backups, 335 in the first
+run and 302 in the repeat overlapped both activities. The last package in each run
+restored 15 dashboards and an exact reading of 210 to a private project. A marker
+inserted after the snapshot was visible only on the source.
+
+| Check | First | Repeat |
+| --- | ---: | ---: |
+| Verify package | 53.87 s | 83.37 s |
+| Restore and reopen | 56.42 s | 65.48 s |
+| Source batches after cutoff | 3 | 2 |
+| Peak sampled bytes | 4,696,560,162 | 4,695,683,989 |
+
+Storage samples include database, WAL, temporary files, local scratch and packages.
+Short peaks can fall between samples. These measurements exclude the dump in the
+disposable container. The post-cutoff batches include refreshes and the test marker.
+
+### Historical rc.1 results
 
 **All 16 conditions met the original p95 limits in the 480-open test.** The slowest
 90-day condition reached 1,331 ms against 2,000 ms. The slowest three-year condition
@@ -189,6 +300,6 @@ binaries each preserved the new delivery and reopened the previous database on r
 Run the [reference workload](operations.md) on dedicated resources and a separate
 browser host before committing to a site latency objective. The workload covers one
 KPI and seven timelines per dashboard. Do not extrapolate these timings to grouped
-charts, filtered workloads or mixed time zones. Check the [verification runs](https://github.com/ntulenev/MetricHarbor/actions/workflows/ci.yml)
-for the candidate tag. Record site-specific recovery objectives, reconciliation,
+charts, filtered workloads or mixed time zones. Use the [local verification procedure](implementation.md)
+while hosted workflows are disabled. Record site-specific recovery objectives, reconciliation,
 alert delivery and volume headroom independently of these synthetic restore tests.
