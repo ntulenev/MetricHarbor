@@ -82,6 +82,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const page=combined?await combined:null;
     if(signal.aborted)return;
     if(page?.failure)throw page.failure;
+    if(page?.[w.id]?.failure)throw page[w.id].failure;
     const data = page?.[w.id] ?? await ctx.api(path + "?" + params, draft ? "POST" : "GET",
       draft || undefined, draft ? revision : undefined, signal);
     if (signal.aborted) return;

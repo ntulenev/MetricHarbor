@@ -1,4 +1,4 @@
-import { pageLimit,seriesPath,defaultPeriod as initialPeriod } from "./page-query.js";
+import { pageLimit,seriesPath,readWindow,defaultPeriod as initialPeriod } from "./page-query.js";
 import { personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
@@ -774,16 +774,19 @@ export async function boards(ctx) {
       }));
     };
     const batches=new Map();
-    if(!draft&&tab){
+    if(tab){
       for(let offset=0;offset<pageWidgets.length;offset+=pageLimit){
-        const url=seriesPath(path,tab.id,period,revision,pageWidgets.length,offset);
-        const response=api(url,"GET",undefined,undefined,view.signal)
-          .catch(error=>{
-            if(error.status===412)publicationChanged();
-            if(error.status===400||error.status===422)return null;
-            return {failure:error};
-          });
-        for(const widget of pageWidgets.slice(offset,offset+pageLimit))batches.set(widget.id,response);
+        const batch=pageWidgets.slice(offset,offset+pageLimit);
+        const pageId=tab.id;
+        const response=readWindow(batch,offset,(start,count)=>{
+          const url=seriesPath(path,pageId,period,revision,pageWidgets.length,start,count,draft);
+          return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
+            .catch(error=>{
+              if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
+              throw error;
+            });
+        },widget=>metric(widget).schema.id,signalForPage);
+        for(const widget of batch)batches.set(widget.id,response);
       }
     }
     for (const s of sections) {

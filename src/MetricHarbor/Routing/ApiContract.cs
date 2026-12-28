@@ -108,8 +108,8 @@ internal static class ApiContract
                 Parameter(op, "interval", "total, hour, day, week or month.");
             }
         }
-        if (leaf == "series")
-            op.Description += " Pass start to retrieve a window of up to 16 widgets in layout order.";
+        if (leaf == "series" || leaf == "preview" && segments.Contains("pages"))
+            op.Description += " Pass start (zero-based) and count (1–16) for a window in layout order.";
         if (resource == "workspace")
         {
             var action = segments[3];

@@ -51,6 +51,12 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
         body: JSON.stringify({ name: "Unpublished draft" }),
       })
     ).json();
+    const preview="/dashboards/"+draft.id+"/pages/"+store.id+"/preview"+dates;
+    await check(api+preview,403,{
+      method:"POST",
+      headers:{Authorization:"Bearer "+await token("reader"),"Content-Type":"application/json","If-Match":'"1"'},
+      body:JSON.stringify(draft.design)
+    });
 
     const link = (name, p = page) => p.getByRole("link", { name, exact: true });
     const button = (name, p = page) =>

@@ -155,8 +155,12 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await page.locator(".widget-title").filter({hasText:"Daily orders"}).getByRole("button",{name:"Edit"}).click();
     await page.getByLabel("Widget type", {exact:true}).selectOption("bar");
     await button("Apply changes").click();
+    const previews=[];
+    page.on("request",r=>{if(r.url().includes("/preview?"))previews.push(r.url())});
     await button("Preview as viewer").click();
     await expect(line.locator(".bar-key")).toHaveCount(2);
+    expect(previews).toHaveLength(1);
+    expect(previews[0]).toContain("/pages/");
     await expect(page.locator(".published-grid").first()).toBeVisible();
     await page.getByLabel("Store", {exact:true}).fill("north");
     await button("Apply filters").click();

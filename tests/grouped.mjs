@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
+import {chromium} from "@playwright/test";
+import {isolated} from "../build/isolated.mjs";
+
+// Twenty sites, twelve regions and seven plots. A three-year selection exceeds one page response.
+const seed=readFileSync('src/Persistence/Demo/setup.sql','utf8').replaceAll('\r','')
+.replace(/with samples as \([\s\S]*?insert into observations/, "with samples as (select i, j, 8 hr, 'site-'||lpad(j::text,2,'0') category, 'region-'||(j%12)::text item, j+(i%5) qty from generate_series(0,1095) i cross join generate_series(1,20) j) insert into observations")
+.replace("date '2028-02-16' + i","date '2026-01-01' + i")
+.replace(/\(1, p.label \|\| ' delivered'[\s\S]*?\) as layout/, `(1,'Orders',volume_id,'kpi',0,0,6,3,'total',null,true),
+(2,'Orders by site',volume_id,'line',0,3,6,6,'day',p.dimension,true),
+(3,'Average by site',average_id,'bar',6,3,6,6,'day',p.dimension,true),
+(4,'Revenue by site',secondary_id,'line',0,9,6,6,'day',p.dimension,true),
+(5,'Orders by region',volume_id,'line',6,9,6,6,'day',p.detail,true),
+(6,'Average by region',average_id,'bar',0,15,6,6,'day',p.detail,true),
+(7,'Revenue by region',secondary_id,'line',6,15,6,6,'day',p.detail,true),
+(8,'Daily orders',volume_id,'line',0,21,6,6,'day',null,true)) as layout`)
+.replace("'$[0 to 4]'","'$[0 to 7]'").replace(/\),\n +\(2, gen_random_uuid\(\), p.tab.*?\n/,")\n")
+.replace("'From', '2028-02-16', 'To', '2028-03-01'","'From', '2026-01-01', 'To', '2026-04-01'");
+
+const readers=10;
+const rounds=Number(process.env.HARBOR_GROUP_ROUNDS||6);
+assert.ok(Number.isInteger(rounds)&&rounds>=1);
+const output="src/Host.Tests/bin/TestRuns/grouped";
+mkdirSync(output,{recursive:true});
+
+await isolated(async({origin,sql})=>{
+  sql(seed);
+  sql("analyze observations;analyze observation_days;");
+  const browser=await chromium.launch();
+  try{
+    const first=await browser.newPage();
+    await first.goto(origin);
+    for(const name of ["Sign in","reader","Online Store"])
+      await first.getByRole("link",{name,exact:true}).click();
+    const response=first.waitForResponse(r=>r.url().includes("/series?"));
+    await first.getByRole("link",{name:"Sales overview",exact:true}).click();
+    const series=Object.values(await (await response).json());
+    assert.equal(series.length,8);
+    const sites=series.filter(s=>s.points.length===90*20);
+    assert.equal(sites.length,3);
+    const orders=sites.find(s=>s.unit==="orders"&&s.precision===0);
+    const sales=sites.find(s=>s.unit==="credits");
+    for(const [metric,multiplier] of [[orders,()=>1],[sales,j=>32+5*j]]){
+      const samples=new Map(metric.points.map(p=>[p.date+"/"+p.group,p.value]));
+      for(let day=0;day<90;day++){
+        const date=new Date(Date.UTC(2026,0,1+day)).toISOString().slice(0,10);
+        for(let site=1;site<=20;site++)
+          assert.equal(samples.get(date+"/site-"+String(site).padStart(2,"0")),(site+day%5)*multiplier(site));
+      }
+    }
+    const ready=page=>page.waitForFunction(()=>performance.getEntriesByName("harbor-plots").length>0);
+    await ready(first);
+    const url=first.url();
+    const storageState=await first.context().storageState();
+    await first.close();
+    const pages=await Promise.all(Array.from({length:readers},()=>browser.newPage({storageState})));
+    const samples=[];
+    for(let n=0;n<=rounds;n++){
+      await Promise.all(pages.map(page=>page.goto("about:blank")));
+      const wave=await Promise.all(pages.map(async page=>{
+        await page.goto(url);
+        await ready(page);
+        const timing=await page.evaluate(()=>{
+          const requests=performance.getEntriesByType("resource").filter(e=>e.name.includes("/series?"));
+          return {
+            data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
+            plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
+            requests:requests.length,bytes:requests[0]?.transferSize,charts:document.querySelectorAll(".plot svg").length,
+            total:document.querySelector(".kpi").innerText
+          };
+        });
+        assert.equal(timing.requests,1);
+        assert.equal(timing.charts,7);
+        assert.match(timing.total,/22,500/);
+        return timing;
+      }));
+      if(n)samples.push(...wave);
+    }
+    const p95=key=>samples.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
+    const summary={readers,rounds,count:samples.length,dataP95:p95("data"),plotsP95:p95("plots")};
+    console.log(summary);
+    writeFileSync(output+"/timings.json",JSON.stringify({summary,samples},null,2));
+    const [page,...others]=pages;
+    await Promise.all(others.map(other=>other.close()));
+    const reads=[];
+    page.on("response",response=>{
+      const url=new URL(response.url());
+      if(url.pathname.endsWith("/series")||url.pathname.endsWith("/data"))
+        reads.push([response.status(),url.searchParams.get("start"),url.searchParams.get("count")]);
+    });
+    await page.getByLabel("Until (exclusive)").fill("2029-01-01");
+    await page.getByRole("button",{name:"Apply filters"}).click();
+    await page.waitForFunction(()=>document.querySelector(".kpi")?.innerText.includes("273,960"));
+    await ready(page);
+    assert.equal(await page.locator(".plot svg").count(),7);
+    assert.deepEqual(reads,[[422,null,null],[200,"0","4"],[200,"4","4"]]);
+    console.log("Three years and 106,313 points",reads);
+    assert.ok(summary.dataP95<=2000&&summary.plotsP95<=2000,"Grouped 90-day p95 exceeded 2 seconds");
+  }finally{await browser.close();}
+});
