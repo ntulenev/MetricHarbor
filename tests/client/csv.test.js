@@ -44,3 +44,13 @@ test("preserves physical line numbers and distinct microseconds across quoted fi
   assert.equal(data.errors[0].row,5);
   assert.equal(data.rows[1].observedAt,"2028-02-29T00:00:00.123002Z");
 });
+
+test("slice quoted fields and stop as soon as the remaining multipart budget runs out",()=>{
+  const text='a,b,c\r\n"","one""two","one\r\ntwo"\r\n,,""""';
+  const file=parseCsv(text,",",2);
+  assert.deepEqual(file.rows,[["",'one"two',"one\r\ntwo"],["","",'"']]);
+  assert.deepEqual(file.lines,[2,4]);
+  assert.throws(()=>parseCsv(text,",",1),/combined file limit/);
+  assert.throws(()=>parseCsv("a\nb\n",",",0),/combined file limit/);
+  assert.throws(()=>parseCsv('a\n"b"extra',","),/Unexpected quote/);
+});

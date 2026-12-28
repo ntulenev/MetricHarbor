@@ -1,33 +1,50 @@
 /** @import {Item} from "./ui.js" */
-/** @param {string} text @param {string} delimiter */
-export function parseCsv(text,delimiter){
+/** @param {string} text @param {string} delimiter @param {number} [remaining] */
+export function parseCsv(text,delimiter,remaining=Infinity){
   if(![",",";","\t"].includes(delimiter))throw Error("Choose a supported delimiter.");
   text=text.replace(/^\uFEFF/,"");
   /** @type {string[][]} */
   const rows=[];
   const lines=[1];
   let line=1;
-  let row=[],value="",quoted=false,closed=false;
+  /** @type {string[]} */
+  let row=[];
+  let start=0,quoted=false,closed=false,escaped=false;
+  // Retain a slice of each field instead of a chain of intermediate strings per character.
+  /** @param {number} end */
+  function field(end){
+    const value=text.slice(start,closed?end-1:end);
+    row.push(escaped?value.replaceAll('""','"'):value);
+    closed=false;
+    escaped=false;
+  }
+  function finish(){
+    if(rows.length>remaining)throw Error("The combined file limit is 600,000 rows.");
+    rows.push(row);
+    row=[];
+  }
   for(let i=0;i<text.length;i++){
     const c=text[i];
     if(c==="\n"||c==="\r"&&text[i+1]!=="\n")line++;
     if(quoted){
-      if(c!=='"')value+=c;
-      else if(text[i+1]==='"'){value+='"';i++;}
+      if(c!=='"')continue;
+      if(text[i+1]==='"'){escaped=true;i++;}
       else {quoted=false;closed=true;}
     }else if(c===delimiter||c==="\n"||c==="\r"){
-      row.push(value);value="";closed=false;
+      field(i);
       if(c!==delimiter){
         if(c==="\r"&&text[i+1]==="\n"){i++;line++;}
         lines.push(line);
-        rows.push(row);row=[];
+        finish();
       }
-    }else if(c==='"'&&!value&&!closed)quoted=true;
-    else if(c==='"'||closed)throw Error("Unexpected quote in row "+(rows.length+1));
-    else value+=c;
+      start=i+1;
+    }else if(c==='"'&&i===start&&!closed){
+      quoted=true;
+      start++;
+    }else if(c==='"'||closed)throw Error("Unexpected quote in row "+(rows.length+1));
   }
   if(quoted)throw Error("Missing closing quote.");
-  if(row.length||value||closed)rows.push([...row,value]);
+  if(row.length||start<text.length||closed){field(text.length);finish();}
   const headers=rows.shift()||[];
   if(!headers.length||headers.some(h=>!h.trim())||new Set(headers).size!==headers.length)
     throw Error("Provide a distinct non-empty heading for each column.");

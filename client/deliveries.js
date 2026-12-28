@@ -220,11 +220,10 @@ export async function deliveries(ctx) {
       let count=0;
       for(const f of files){
         const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
-        const part=parseCsv(text,values.delimiter);
+        const part=parseCsv(text,values.delimiter,maxRows-count);
         if(parts.length&&JSON.stringify(parts[0].headers)!==JSON.stringify(part.headers))
           throw Error("All parts need identical headings in the same order.");
         count+=part.rows.length;
-        if(count>maxRows)throw Error("The combined file limit is 600,000 rows.");
         parts.push({...part,lines:part.lines.map(i=>files.length===1?i:f.name+" · "+i)});
       }
       if(source){
