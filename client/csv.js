@@ -61,7 +61,8 @@ export function mapDelivery(file,schema,options){
   const indices=[options.time,...schema.fields.map((/** @type {Item} */ f)=>options["col-"+f.id])];
   const mapped=indices.filter(s=>s!==""&&s!==undefined);
   if(new Set(mapped).size!==mapped.length)throw Error("Map each column only once.");
-  const seen=new Set(),rows=[],errors=[];
+  if(options.time==="")throw Error("Choose the observation timestamp column.");
+  const seen=new Set(),rows=[],errors=[],lines=[];
   for(const [index,values] of file.rows.entries()){
     let field="observedAt";
     try{
@@ -84,10 +85,10 @@ export function mapDelivery(file,schema,options){
       const key=JSON.stringify(identity);
       if(seen.has(key))throw Error("Duplicate source key.");
       seen.add(key);
-      rows.push(row);
+      rows.push(row);lines.push(index+2);
     }catch(e){errors.push({row:index+2,field,error:e instanceof Error?e.message:"Invalid value."});}
   }
-  return {rows,errors};
+  return {rows,errors,lines};
 }
 
 /** @param {string} text */

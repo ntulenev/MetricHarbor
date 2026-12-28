@@ -3,6 +3,8 @@ select (pg_temp.job()).project_id as pid, (pg_temp.job()).operation='backup' as 
 select coalesce((pg_temp.job()).options->>'dashboard','') as only_board \gset
 set local time zone 'UTC';
 select jsonb_build_object('type','project','value',jsonb_build_object(
+ 'sources',(select jsonb_object_agg(id,source_state(project_id,id)) from datasets
+     where project_id=:'pid' and :'full_copy'::boolean),
  'format',2,'preferences',preferences-'request','source',project_id,'name',name,'slug',slug,'revision',revision,'cutoff',transaction_timestamp(),
  'schema',(select max(version) from schema_history),'full',:'full_copy'::boolean,
  'release',:'release','audit',(select max(id) from audit_entries where project_id=:'pid'),

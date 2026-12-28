@@ -49,7 +49,17 @@ public sealed class SourceSwitcher : ISourceSwitcher
                 m.FreshnessHours));
         var next = await _catalog.ListAsync(project, false);
         var drafts = await _boards.ListAsync(project, false);
-        foreach (var board in await _boards.ListAsync(project, true))
+        var live = await _boards.ListAsync(project, true);
+        bool UsesSource(Widget widget) => all.Any(m => m.Id == widget.MetricId &&
+            m.Version == widget.MetricVersion && m.Schema.Id == pair.Previous);
+        foreach (var draft in drafts.Where(d => d.Widgets.Any(UsesSource)))
+        {
+            if (!live.Any(b => b.Id == draft.Id && b.Revision == draft.Revision))
+                throw new Rejection("stale_revision");
+            if (draft.Widgets.Any(w => UsesSource(w) && !changes.ContainsKey(w.MetricId)))
+                throw new Rejection("dependency");
+        }
+        foreach (var board in live)
         {
             if (!board.Widgets.Any(w => changes.ContainsKey(w.MetricId)))
                 continue;
