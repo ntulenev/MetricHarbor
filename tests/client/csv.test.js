@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseCsv,mapDelivery,identity,csvText} from "../../client/csv.js";
+
+const schema={fields:[
+  {id:"a",key:"store",keyPart:true,type:"text",required:true},
+  {id:"b",key:"amount",type:"number",required:true},
+  {id:"c",key:"region",type:"text"}
+]};
+const mapping={time:"0","col-a":"1","col-b":"2","col-c":"3",decimal:",",format:"iso",nullText:"NULL"};
+const header="instant;store;amount;region\r\n";
+test("file mapping preserves leading zeroes, quoted separators, null, empty and DST offsets",()=>{
+  const text=header+'2028-10-29T02:30:00+02:00;001;-1,25;"Bay; B"\n'+
+    '2028-10-29T02:30:00+01:00;001;2,25;NULL\n2028-10-29T03:30:00+01:00;002;1;';
+  const {rows,errors}=mapDelivery(parseCsv(text,";"),schema,mapping);
+  assert.deepEqual(errors,[]);
+  assert.equal(rows[0].store,"001");
+  assert.equal(rows[0].amount,-1.25);
+  assert.equal(rows[0].region,"Bay; B");
+  assert.notEqual(rows[1].observedAt,rows[0].observedAt);
+  assert.equal(rows[1].region,undefined);
+  assert.equal(rows[2].region,"");
+});
+test("reject ambiguous dates, duplicate keys and malformed headings before staging",async()=>{
+  const row='2028-02-29T00:00:00Z;001;2,5;A\n';
+  const file=parseCsv(header+row+row+row.replace("Z","")+row.replace("02-29","02-30"),";");
+  assert.deepEqual(mapDelivery(file,schema,mapping).errors.map(e=>e.row),[3,4,5]);
+  assert.throws(()=>parseCsv("a,a\n1,2",","));
+  assert.throws(()=>parseCsv('a,b\n"oops',","));
+  assert.equal(await identity(row),await identity(row));
+  assert.equal(csvText([["=formula", " x", -2]]),'"\'=formula"," x","-2"');
+});
