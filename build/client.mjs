@@ -1,5 +1,6 @@
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 const outdir = "src/MetricHarbor/obj/browser";
 await mkdir(outdir, { recursive: true });
 await build({
@@ -10,4 +11,9 @@ await build({
   minify: true,
   legalComments: "inline",
 });
-await copyFile("client/index.html", outdir + "/index.html");
+let html=await readFile("client/index.html","utf8");
+for(const asset of ["app.js","app.css"]){
+  const hash=createHash("sha256").update(await readFile(outdir+"/"+asset)).digest("hex");
+  html=html.replaceAll("/"+asset,'/'+asset+'?v='+hash);
+}
+await writeFile(outdir+"/index.html",html);

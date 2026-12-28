@@ -1,6 +1,7 @@
 import {randomBytes,randomUUID} from "node:crypto";
 import {resolve} from "node:path";
 import {mkdirSync} from "node:fs";
+import {stat,readdir} from "node:fs/promises";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -32,6 +33,30 @@ export async function measure({
   // Start the queue and wait for the lease before timing clients. Synchronous docker
   // sampling during a wave would otherwise inflate the browser measurements.
   let drill;
+  const peak={samples:0};
+  let sampling=false;
+  async function sampleStorage(){
+    if(sampling)return;
+    sampling=true;
+    try{
+      const {stdout}=await promisify(execFile)("docker",["exec",container,"psql","-U","postgres","-XAt","-c",
+        `select pg_database_size(current_database()),(select sum(pg_indexes_size(relid)) from pg_stat_user_tables),
+          (select sum(size) from pg_ls_waldir()),(select coalesce(sum(size),0) from pg_ls_tmpdir()),
+          (select count(*) from pg_stat_activity where wait_event_type='Lock')`],{windowsHide:true});
+      const [db,indexes,wal,temp,blocked]=stdout.trim().split("|").map(Number);
+      let scratch=0,packages=0;
+      for(const path of await readdir(output,{recursive:true})){
+        const item=await stat(resolve(output,path)).catch(()=>null);
+        if(!item?.isFile())continue;
+        if(path.endsWith(".mhb"))packages+=item.size;
+        else scratch+=item.size;
+      }
+      const values={db,indexes,wal,temp,blocked,scratch,packages,combined:db+wal+temp+scratch+packages};
+      for(const [key,value] of Object.entries(values))peak[key]=Math.max(peak[key]||0,value);
+      peak.samples++;
+    }catch{peak.failed=(peak.failed||0)+1;}
+    finally{sampling=false;}
+  }
   async function snapshot(sample,project){
     const owner=sql("select id from users where portal");
     await api(project.p+"/workspace/grant-backup/"+randomUUID(),{id:owner});
@@ -130,7 +155,10 @@ export async function measure({
     from observations where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
     and observed_at>='2026-01-01' and observed_at<'2029-01-01' group by 1`);
   record("plan", JSON.parse(plan)[0]);
-  const browser = await chromium.launch();
+  const remote=process.env.HARBOR_BROWSER_ENDPOINT;
+  const browser=remote?await chromium.connect(remote):await chromium.launch();
+  if(remote&&!process.env.HARBOR_BROWSER_ORIGIN)throw Error("Supply a browser-visible isolated origin.");
+  const browserOrigin=process.env.HARBOR_BROWSER_ORIGIN||origin;
   const screen = await browser.newPage({
     viewport: { width: 1440, height: 960 },
   });
@@ -139,14 +167,20 @@ export async function measure({
   if (fullBrowser)
     for (let n = 1; n < projects.length; n++)
       screens.push(await browser.newPage({viewport:{width:1440,height:960}}));
-  record("clients", { browsers:screens.length, api:projects.length-screens.length });
+  record("clients", { browsers:screens.length, api:projects.length-screens.length,remote:!!remote });
+  for(const client of screens)await client.addInitScript(()=>{
+    window.harborLongTasks=[];
+    new PerformanceObserver(list=>{
+      for(const entry of list.getEntries())window.harborLongTasks.push(Math.round(entry.duration));
+    }).observe({type:"longtask",buffered:true});
+  });
   const login = async (target=screen) => {
-    await target.goto(origin);
+    await target.goto(browserOrigin);
     await target.getByRole("link", { name: "Sign in" }).click();
     await target.getByRole("link", { name: "reader", exact: true }).click();
     await target.getByRole("link", { name: "Group 0", exact: true }).waitFor();
   };
-  const path = (p, b) => origin + "/#" + p.id + "/overview/" + b.id;
+  const path = (p, b) => browserOrigin + "/#" + p.id + "/overview/" + b.id;
   const read = (path) => api(path, null, null, "GET", true);
   const daily = async (p, n, expected) => {
     const range = { from: date(n), to: date(n + 1) };
@@ -236,16 +270,25 @@ export async function measure({
     async function open(p, i, render, index) {
       const screen = screens[fullBrowser ? index : 0];
       const b = p.boards[i];
-      const begin = ticks();
+      let begin = ticks();
+      let timing;
       const total = i === 0 ? 18900 : 230160;
       if (render) {
         await screen.goto("about:blank");
+        begin=ticks();
         await screen.goto(path(p, b));
         await screen.waitForFunction(
           () =>
             document.querySelectorAll(".plot svg").length === 7 &&
-            !!document.querySelector(".kpi"),
+            !!document.querySelector(".kpi")&&performance.getEntriesByName("harbor-plots").length>0,
         );
+        timing=await screen.evaluate(()=>({
+          data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
+          plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
+          longTasks:window.harborLongTasks,heap:performance.memory?.usedJSHeapSize,
+          paint:performance.getEntriesByName("first-contentful-paint")[0]?.startTime
+        }));
+        assert.ok(timing.plots>=timing.data);
         assert.ok(
           (await screen.locator(".kpi").innerText()).includes(
             total.toLocaleString("en-US"),
@@ -276,14 +319,16 @@ export async function measure({
           );
         bytes += JSON.stringify(data).length;
       }
-      const elapsed=Math.round(ticks()-begin);
+      const harnessMs=Math.round(ticks()-begin);
+      const elapsed=timing?.plots??harnessMs;
       if(render)checks.push(async()=>{
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
           return {count:tables.length,requests:performance.getEntriesByType("resource")
             .filter(r=>r.name.includes("/api/")).map(r=>[new URL(r.name).pathname.split("/").pop(),
-              Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize])};
+              Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,
+              Object.fromEntries(r.serverTiming.map(t=>[t.name,t.description||t.duration]))])};
         });
         assert.equal(check.count,7);
         await screen.waitForFunction(()=>document.querySelectorAll(".widget-body .values table").length===7);
@@ -291,7 +336,7 @@ export async function measure({
           tables.map(t=>[...t.querySelectorAll("tbody tr")].reduce((n,r)=>
             n+Number(r.lastElementChild.textContent.trim().replaceAll(",","")),0)));
         assert.deepEqual(sums,Array(7).fill(total));
-        navigation.push({elapsed,requests:check.requests});
+        navigation.push({elapsed,harnessMs,...timing,requests:check.requests});
       });
       return elapsed;
     }
@@ -307,7 +352,21 @@ export async function measure({
       latency.push(ticks() - t);
     }
     record("loopback", quantiles(latency));
-    for (const cold of [true, false]) {
+    const shuffle=items=>{
+      for(let n=items.length-1;n>0;n--){
+        const pick=Math.floor(Math.random()*(n+1));
+        [items[n],items[pick]]=[items[pick],items[n]];
+      }
+      return items;
+    };
+    const modes=shuffle([true,false]);
+    const workloads=process.env.HARBOR_BACKUP_WAVE==="1"?["idle","imports","backup","both"]:["idle","imports"];
+    const scenarios=shuffle([0,1].flatMap(i=>workloads.map(load=>[i,load])));
+    record("schedule",{modes,scenarios,attempts,repetitions});
+    await sampleStorage();
+    const monitor=setInterval(sampleStorage,5000);
+    try{
+    for (const cold of modes) {
       env.Database__CacheSeries = String(!cold);
       const pid = await restart();
       await Promise.all(screens.map(login));
@@ -331,17 +390,17 @@ export async function measure({
               "--maxHistograms",
               "100",
               "--counters",
-              "MetricHarbor,System.Runtime[dotnet.process.cpu.time,dotnet.process.memory.working_set]",
+              "MetricHarbor,System.Runtime[dotnet.process.cpu.time,dotnet.process.memory.working_set,dotnet.gc.collections,dotnet.gc.heap.total_allocated]",
             ],
             { windowsHide: true },
           ).catch((error) => error)
         : null;
-      for (const i of [0, 1])
-        for (const concurrent of [false, true]) {
+      for (const [i,load] of scenarios) {
+          const concurrent=load==="both"||load==="imports";
           const key = [
             cold ? "uncached" : "warm",
             i ? "threeYears" : "ninetyDays",
-            concurrent ? "imports" : "idle",
+            load,
           ].join("-");
           const wal=()=>sql("select pg_current_wal_insert_lsn()");
           const initial=wal();
@@ -364,7 +423,7 @@ export async function measure({
               await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
           }
-          const snapshotting=concurrent&&process.env.HARBOR_BACKUP_WAVE==="1"
+          const snapshotting=load==="both"||load==="backup"
             ? await snapshot(key,projects[0]) : null;
           const importing = concurrent ? writer() : Promise.resolve();
           try {
@@ -375,7 +434,8 @@ export async function measure({
                   open(p,i,fullBrowser || n===attempt%projects.length,n)));
                 const failed = results.filter(r=>r.status==="rejected");
                 if(failed.length){
-                  record(key,{errors:failed.length,completed:page.length,rep,attempt});
+                  record(key,{errors:failed.length,completed:page.length,rep,attempt,
+                  failures:failed.map(f=>f.reason?.name||"request"),requests:navigation});
                   throw failed[0].reason;
                 }
                 await validateWave();
@@ -414,6 +474,12 @@ export async function measure({
     });
     assert.equal(sql(ledger), "3288001|34524001");
     if(drill)await drill();
+    }finally{
+      clearInterval(monitor);
+      while(sampling)await sleep(50);
+      await sampleStorage();
+      record("storageHighWater",peak);
+    }
     for (const sample of samples) {
       const limit = sample.key.includes("ninety") ? 2000 : 5000;
       assert.ok(sample.pages.p95 <= limit, sample.key + " page p95");

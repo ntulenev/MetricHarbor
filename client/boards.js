@@ -736,6 +736,19 @@ export async function boards(ctx) {
         </div>`,
     );
     const pageWidgets=sections.flatMap(s=>s.widgets);
+    performance.clearMarks("harbor-data");
+    performance.clearMarks("harbor-plots");
+    let received=0,painted=0;
+    const signalForPage=view.signal;
+    const receivedData=()=>{
+      if(++received===pageWidgets.length&&!signalForPage.aborted)performance.mark("harbor-data");
+    };
+    const plotted=()=>{
+      if(++painted!==pageWidgets.length||signalForPage.aborted)return;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!signalForPage.aborted)performance.mark("harbor-plots");
+      }));
+    };
     const query=new URLSearchParams({from:period.from,to:period.to,publication:String(revision)});
     for(const [key,value] of Object.entries(period))
       if(key.startsWith("filter.")&&value)query.set(key,value);
@@ -815,7 +828,7 @@ export async function boards(ctx) {
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
               (/** @type {Item} */ s)=>s.widgets.some((/** @type {Item} */ item)=>
-                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, batches.get(w.id)??null),
+                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, batches.get(w.id)??null,receivedData).then(plotted),
         );
       }
       if (draft && !stacked) {

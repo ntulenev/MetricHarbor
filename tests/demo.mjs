@@ -149,7 +149,10 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     (await (await fetch(origin + "/version")).json()).tag,
     versionTag,
   );
-  assert.match(await (await fetch(origin + "/")).text(), /app.js/);
+  const html=await (await fetch(origin + "/")).text();
+  const versioned=html.match(/\/app\.js\?v=[0-9a-f]{64}/)?.[0];
+  assert.ok(versioned);
+  assert.match((await fetch(origin+versioned)).headers.get("cache-control"),/immutable/);
   assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
   assert.equal(projects.length, 2);

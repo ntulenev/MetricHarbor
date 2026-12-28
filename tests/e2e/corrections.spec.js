@@ -73,6 +73,35 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
     await button("All").click();
     await expect(button("Previous range")).toBeDisabled();
     await page.unrouteAll({behavior:'wait'});
+    await page.route(widgets, async route=>{
+      const response=await route.fetch();
+      const json=await response.json();
+      for(const chart of Object.values(json)){
+        if(chart.interval!=="day"||!chart.points[0]?.group)continue;
+        chart.from="2020-01-01";
+        chart.to="2023-01-01";
+        const days=Array.from({length:1096},(_,n)=>new Date(Date.UTC(2020,0,n+1)).toISOString().slice(0,10));
+        chart.points=Array.from({length:21920},(_,i)=>({
+          date:days[Math.floor(i/20)],group:"Channel "+(i%20),value:i,exactValue:String(i)
+        }));
+      }
+      await route.fulfill({response,json});
+    });
+    await page.reload();
+    const dense=page.locator(".widget-body").filter({hasText:"of 20"});
+    await expect(dense.locator(".plot svg")).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(1);
+    const summary=dense.locator("summary");
+    for(let n=0;n<2;n++){
+      await summary.press("Enter");
+      await expect(dense.locator("tbody tr")).toHaveCount(100);
+      await dense.getByRole("button",{name:"Last",exact:true}).click();
+      await expect(dense.locator("tbody tr")).toHaveCount(20);
+      await expect(dense.locator("tbody tr").last()).toContainText("21,919");
+      await summary.press("Enter");
+      await expect(dense.locator("table")).toHaveCount(0);
+    }
+    await page.unrouteAll({behavior:'wait'});
     await page.setViewportSize({width:1440,height:900});
     await link("Metrics").click();
     await button("Preview").first().click();

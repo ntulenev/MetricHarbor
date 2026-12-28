@@ -67,7 +67,7 @@ export function widgetColor(widget) {
 }
 
 /** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics @param {Promise<Item|null>|null} combined */
-export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined) {
+export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined, receivedData=()=>{}) {
   try {
     render(html`<p>Loading…</p>`, target);
     const filters = Object.entries(period).filter(
@@ -95,6 +95,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
+    receivedData();
     const pageSize=100;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {

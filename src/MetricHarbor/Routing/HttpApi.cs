@@ -137,6 +137,17 @@ internal static class HttpApi
         var route = (c.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmapped";
         var trace = Activity.Current?.TraceId.ToString() ?? c.TraceIdentifier;
         c.Response.Headers["X-Trace-Id"] = trace;
+        if (c.Request.Path.StartsWithSegments("/api/v1"))
+        {
+            c.Response.OnStarting(() =>
+            {
+                var ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                var count = Operations.CommandCount();
+                c.Response.Headers["Server-Timing"] = FormattableString.Invariant(
+                    $"app;dur={ms:F1}, sql;desc=\"{count}\"");
+                return Task.CompletedTask;
+            });
+        }
         try
         {
             await next(c);

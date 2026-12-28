@@ -60,7 +60,7 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   assert.equal((await send("begin-migration",manifest)).id,job);
   assert.ok(!(await send("migration-panel")).jobs.some(j=>j.options.chunks));
   await send("takeover",{job},412);
-  sql("update project_jobs set owner_id=(select id from users where not portal limit 1) where id='"+job+"'");
+  sql("update project_jobs set owner_id=(select id from users where subject='reader' limit 1) where id='"+job+"'");
   await send("takeover",{job},403,"reader");
   assert.ok((await send("migration-panel")).jobs.find(j=>j.id===job).takeover);
   await send("takeover",{job});

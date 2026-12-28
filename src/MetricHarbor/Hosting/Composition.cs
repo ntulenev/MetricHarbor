@@ -122,7 +122,20 @@ internal static class Composition
             return;
         }
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = file =>
+            {
+                var request = file.Context.Request;
+                const int DIGEST_LENGTH = 64;
+                if (request.Path.Value is "/app.css" or "/app.js" &&
+                    request.Query["v"].ToString() is { Length: DIGEST_LENGTH } digest &&
+                    digest.All(char.IsAsciiHexDigitLower))
+                    file.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+                else
+                    file.Context.Response.Headers.CacheControl = "no-cache";
+            }
+        });
         app.MapGet("/health/live", () => Results.Ok());
         app.MapGet("/health/ready", async (CancellationToken token) =>
             await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() :

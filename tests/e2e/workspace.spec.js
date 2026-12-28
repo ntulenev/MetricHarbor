@@ -56,7 +56,18 @@ test("manage a delivery, inspect health and recover a publication without publis
       await lost;
       await expect(page.getByRole("alert").first()).toBeVisible();
     }
+    const final=Promise.withResolvers();
+    const resume=Promise.withResolvers();
+    await page.route("**/stage/*",async route=>{
+      const response=await route.fetch();
+      final.resolve();
+      await resume.promise;
+      await route.fulfill({response});
+    },{times:1});
     await button("Stage rows").click();
+    await final.promise;
+    await button("Pause after chunk").click();
+    resume.resolve();
     await expect(button("Apply validated rows")).toHaveCount(1);
     expect(sql("select count(*) from project_jobs where operation='file'")).toBe("1");
     page.once("dialog",dialog=>dialog.accept());

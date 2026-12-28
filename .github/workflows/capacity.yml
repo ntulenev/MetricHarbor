@@ -5,7 +5,7 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -16,19 +16,23 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: dotnet build src/MetricHarbor
+      - run: dotnet publish src/MetricHarbor -c Release
+      - run: echo "HARBOR_DLL=src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll" >> "$GITHUB_ENV"
       - run: npx playwright install --with-deps chromium --only-shell
       - run: node build/capacity.mjs --seed
-      - name: Run three ten-browser waves with concurrent imports and backup
+      - name: Run separate idle, import, backup and combined waves
         run: node build/capacity.mjs --reuse
         env:
-          HARBOR_ROUNDS: '1'
+          HARBOR_ROUNDS: '3'
           HARBOR_REPEATS: '3'
           HARBOR_BROWSER_WAVE: '1'
           HARBOR_BACKUP_WAVE: '1'
       - if: always()
+        run: node build/reference-summary.mjs > src/Host.Tests/bin/TestRuns/capacity-1.1/summary.json
+      - if: always()
         uses: actions/upload-artifact@v6
         with:
           name: synthetic-measurements
-          path: src/Host.Tests/bin/TestRuns/capacity-1.1/report.json
+          path: src/Host.Tests/bin/TestRuns/capacity-1.1/*.json
+          if-no-files-found: error
           retention-days: 3
