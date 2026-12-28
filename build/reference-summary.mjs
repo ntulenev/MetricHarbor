@@ -17,7 +17,7 @@ const result = {
   firstPageAfterRestartMs: run.firstPageAfterRestartMs,
   restore: { verifyMs, usableMs, batchesAfterCutoff },
   conditions: {}, storageHighWater:run.storageHighWater, schedule:run.schedule,
-  build:run.build, clients:run.clients,
+  build:run.build, seedBuild:run.seedBuild, clients:run.clients,
 };
 
 function p95(values) {
@@ -48,17 +48,17 @@ for (const mode of ["uncached", "warm"]) {
         seriesRequestP95Ms: p95(phases.map(p => p.duration)),
         remainderP95Ms: p95(phases.map(p => p.remainder)),
         walBytes: sample.walBytes,
-      ...(run.schedule?{dataReadyP95Ms:p95(sample.requests.map(p=>p.data)),
+        ...(run.schedule?{dataReadyP95Ms:p95(sample.requests.map(p=>p.data)),
         harnessP95Ms:p95(sample.requests.map(p=>p.harnessMs)),
         longTasks:sample.requests.flatMap(p=>p.longTasks).length,
         raw:sample.requests.map(({elapsed,data,harnessMs,requests})=>[data,elapsed,harnessMs,
           ...requests.find(r=>r[0]==="series").slice(1)])}:{}),
       };
       if(sample.uploads)entry.uploadMs=sample.uploads;
-    if (load === "both"||load==="backup"||!run.schedule&&load==="imports") {
+      if (load === "both"||load==="backup"||!run.schedule&&load==="imports") {
         const backup = run[key + "-backup"];
         assert.equal(backup.stage, "complete");
-          entry.backup = {
+        entry.backup = {
           bytes: Number(backup.bytes), queueMs: Math.round(backup.queueMs),
           elapsedMs: Math.round(backup.elapsedMs), overlap: backup.overlap,
         };

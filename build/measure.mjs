@@ -168,6 +168,7 @@ export async function measure({
     for (let n = 1; n < projects.length; n++)
       screens.push(await browser.newPage({viewport:{width:1440,height:960}}));
   record("clients", { browsers:screens.length, api:projects.length-screens.length,remote:!!remote });
+  for(const client of screens)client.setDefaultTimeout(120000);
   for(const client of screens)await client.addInitScript(()=>{
     window.harborLongTasks=[];
     new PerformanceObserver(list=>{
@@ -360,6 +361,7 @@ export async function measure({
       return items;
     };
     const modes=shuffle([true,false]);
+    // Record execution order alongside every trial for repeatable analysis.
     const workloads=process.env.HARBOR_BACKUP_WAVE==="1"?["idle","imports","backup","both"]:["idle","imports"];
     const scenarios=shuffle([0,1].flatMap(i=>workloads.map(load=>[i,load])));
     record("schedule",{modes,scenarios,attempts,repetitions});
