@@ -119,6 +119,15 @@ public sealed class Registry : IRegistry
         await _db.ExecuteAsync("delete from memberships where project_id=$1", id);
         foreach (var m in state.Members)
             await _db.ExecuteAsync("insert into memberships values($1,$2,$3)", id, m.UserId.Value, m.Role);
+        await _db.ExecuteAsync("""
+            delete from backup_operators b where b.project_id=$1 and not exists(
+                select from memberships m where m.project_id=b.project_id and m.user_id=b.user_id
+                and m.role='admin')
+            """, id);
+        await _db.ExecuteAsync("""
+            delete from backup_schedules s where s.project_id=$1 and not exists(
+                select from backup_operators b where b.project_id=s.project_id and b.user_id=s.owner_id)
+            """, id);
         if (state.Archived)
             await _db.ExecuteAsync("update integration_grants set revoked=true,revision=revision+1 where " +
                 "project_id=$1 and not revoked", id);

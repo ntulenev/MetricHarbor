@@ -6,8 +6,8 @@ with due as (
  and not exists(select from project_jobs j where j.project_id=s.project_id and j.stage in ('working','queued'))
  returning *
 )
-insert into project_jobs(id,project_id,owner_id,operation,input_revision)
-select gen_random_uuid(),project_id,owner_id,'backup',revision from due join projects using(project_id);
+insert into project_jobs(id,project_id,owner_id,operation,input_revision,options)
+select gen_random_uuid(),project_id,owner_id,'backup',revision,'{"scheduled":true}' from due join projects using(project_id);
 with pick as (
  select id from project_jobs where operation in ('backup','configuration','verify','recover','expire')
  and (stage='queued' or (stage='working' and deadline<now()))

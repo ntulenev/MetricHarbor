@@ -6,8 +6,8 @@ select jsonb_build_object('type','project','value',jsonb_build_object(
  'format',2,'preferences',preferences-'request','source',project_id,'name',name,'slug',slug,'revision',revision,'cutoff',transaction_timestamp(),
  'schema',(select max(version) from schema_history),'full',:'full_copy'::boolean,
  'release',:'release','audit',(select max(id) from audit_entries where project_id=:'pid'),
- 'members',(select jsonb_agg(jsonb_build_object('role',role,'name',u.name))
-  from memberships m join users u on u.id=m.user_id where project_id=:'pid')
+ 'members',case when :'full_copy'::boolean then (select jsonb_agg(jsonb_build_object('role',role,'name',u.name))
+  from memberships m join users u on u.id=m.user_id where project_id=:'pid') else '[]'::jsonb end
  )) from projects where project_id=:'pid';
 select jsonb_build_object('type','datasets','value',to_jsonb(x)) from datasets x
  where x.project_id=:'pid' and (:'only_board'='' or x.id in (select dataset_id from metric_versions where project_id=:'pid' and metric_id in (select w.metric_id from widget_metrics w join dashboards b

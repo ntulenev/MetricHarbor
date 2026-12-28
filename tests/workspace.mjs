@@ -100,7 +100,9 @@ await isolated(async ({origin,token,sql,container,restart})=>{
     const values=await api("/metrics/volume/values?from=2028-02-29&to=2028-03-01");
     assert.equal(values.points[0].exactValue,"25");
   }
-  const skeleton=(await copy(structure,"structure")).result.project;
+  const structureCopy=await copy(structure,"structure");
+  assert.deepEqual(structureCopy.result.proposedMembers,[]);
+  const skeleton=structureCopy.result.project;
   assert.equal(sql("select count(*) from observations where project_id='"+skeleton+"'"),"0");
   assert.equal(sql("select count(*) from dashboards where project_id='"+skeleton+"' and published is null"),"1");
   const count=sql("select count(*) from projects");
@@ -109,5 +111,15 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.equal(sql("select count(*) from projects"),count);
   console.log("Independent restore, fresh identities, exact values and failed promotion rollback passed");
   await transfer({env,full,id,owner,dir});
+  await send("schedule",{days:1});
+  sql("update backup_schedules set due=now()");
+  await run();
+  assert.equal((await send("backups")).jobs[0].operation,"verify");
+  await run();
+  const secondPoint=(await send("backups")).jobs.find(j=>j.operation==="backup");
+  assert.ok(secondPoint.verified_at);
+  await send("schedule",{days:0});
+  await job("expire",{id:secondPoint.id});
+  await send("expire",{id:full.id},409);
   await migrateSource({id,send,origin,token,sql,backup:full.id,restart});
 });

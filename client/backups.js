@@ -29,6 +29,7 @@ export async function backups(ctx){
       return button("Retry","retry",ref);
     if(!["backup","configuration"].includes(job.operation)||job.stage!=="complete")return "";
     if(!state.canBackup&&job.operation==="backup")return "Backup permission required";
+    if(!job.eligible)return "Recovery window closed";
     return html`<div class="row">${button("Verify","verify",ref)}
       ${job.verified_at?html`<button @click=${()=>restore(job)}>Restore a copy</button>`:""}
       ${button("Expire","expire",ref,"Permanently remove this package from backup storage?")}</div>`;
@@ -52,15 +53,16 @@ export async function backups(ctx){
   let timer=0;
   function draw(){
     const jobs=/** @type {any[]} */(state.jobs);
-    const latest=jobs.find(j=>j.verified_at&&j.stage==="complete");
-    const restored=jobs.find(j=>j.stage==="complete"&&j.operation==="recover");
+    const latest=state.latest;
+    const restored=state.restored;
     const busy=jobs.some(j=>["queued","working"].includes(j.stage));
     const manage=ctx.me.portal&&!ctx.project.archived;
     ctx.show(html`${heading("Backup center")}
       <div class="panel work-grid">
-        <div><small>Last verified package</small><h2>${date(latest?.verified_at)}</h2>
-          ${latest?html`<span>${Math.floor((Date.now()-Date.parse(latest.result.cutoff))/3600000)} hours old</span>`:""}</div>
-        <div><small>Last private restore</small><h2>${date(restored?.updated_at)}</h2></div>
+        <div><small>Verified local full backup</small><h2>${date(latest?.verified_at)}</h2>
+          ${latest?html`<span>${Math.floor((Date.now()-Date.parse(latest.result.cutoff))/3600000)} hours old · Until ${date(latest.expires_at)}</span>`:
+      html`<strong role="alert">No usable verified full backup</strong>`}</div>
+        <div><small>Last private restore</small><h2>${date(restored)}</h2></div>
         <div><small>Next scheduled backup</small><h2>${date(state.schedule?.due)}</h2></div>
       </div>
       ${ctx.project.archived?"This project is archived.":html`

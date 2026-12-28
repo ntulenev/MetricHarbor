@@ -14,7 +14,7 @@ select id as package_id from project_jobs where id=:'job' and project_id=:'proje
 \endif
 insert into audit_entries(project_id,actor,action,resource,result,channel)
 values(:'project',:'account',case when :'incoming'::boolean then 'backup.register' else 'backup.download' end,
- :'job','ok','worker');
+ :'job',:'outcome','worker');
 \else
 do $$ begin raise exception 'forbidden'; end $$;
 \endif
