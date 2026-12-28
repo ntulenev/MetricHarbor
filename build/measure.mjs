@@ -132,7 +132,10 @@ export async function measure({
     return async()=>{
       const result=await completion;
       if(result instanceof Error)throw result;
-      const capture=JSON.parse(result.stdout.trim().split("\n").at(-1));
+      // The worker writes a final human-readable status after the machine-readable timing.
+      const timings=result.stdout.split(/\r?\n/).filter(line=>line.startsWith('{"captureStarted":'));
+      assert.equal(timings.length,1,"Expected a single measured backup capture");
+      const capture=JSON.parse(timings[0]);
       assert.ok(capture.captureEnded>capture.captureStarted);
       intervals.push({start:capture.captureStarted-performance.timeOrigin,
         end:capture.captureEnded-performance.timeOrigin,project:project.index});
