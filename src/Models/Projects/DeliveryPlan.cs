@@ -38,7 +38,7 @@ public sealed record DeliveryPlan(DatasetId Target, int Schema, DatasetId? Sourc
     /// </summary>
     public void Validate()
     {
-        const int MAX_ROWS = 100_000;
+        const int MAX_ROWS = 600_000;
         const int DIGEST_LENGTH = 64;
         if (Count is < 1 or > MAX_ROWS || Chunks.IsDefaultOrEmpty || Chunks.Length > Count ||
             Chunks.Any(c => c.Length != DIGEST_LENGTH || !c.All(char.IsAsciiHexDigitLower)))

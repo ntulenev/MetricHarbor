@@ -18,6 +18,9 @@ export async function daily({send,sql,read,id,source}){
   assert.equal(sql("select count(*) from missed_deliveries where project_id='"+id+"'"),"1");
   const {rows,stamp}=await send("find-rows",{dataset,date:"2028-02-29",term:"north"});
   assert.equal(rows.length,2);
+  const next=await send("find-rows",{dataset,date:"2028-02-29",term:"north",dimension:"store",cursor:rows[0].id});
+  assert.deepEqual(next.rows,[rows[1]]);
+  await send("find-rows",{dataset,cursor:randomUUID()},412);
   const changes=rows.map(r=>({id:r.id,revision:r.revision,value:String(+r.payload.count.Text+1)}));
   const correction={dataset,field:"count",reason:"Updated counts",stamp,changes};
   await send("correct",{...correction,changes:[changes[0],{...changes[1],revision:78}]},412);

@@ -4,11 +4,11 @@ import {download,identity,parseCsv,mapDelivery} from "./csv.js";
 
 /** @param {Context} ctx */
 export async function deliveries(ctx) {
-  const panel=await ctx.api("/workspace/migration-panel");
+  let panel=await ctx.api("/workspace/migration-panel");
   const datasets=(await all(ctx.api,"/datasets")).filter(s=>!s.archived);
   const admin=ctx.project.role==="admin";
   const active=!ctx.project.archived;
-  const jobs=/** @type {Item[]} */(panel.jobs);
+  let jobs=/** @type {Item[]} */(panel.jobs);
   const choices=datasets.map(d=>[d.id,d.name+" · v"+d.version]);
   /** @param {string} command @param {Item} values @param {string} [key] */
   const post=(command,values,key=crypto.randomUUID().toString())=>
@@ -22,7 +22,8 @@ export async function deliveries(ctx) {
       if(action==="abandon"&&!confirm("Close this review? The replacement stays separate for inspection. Start again with a new empty dataset."))return;
         if(action==="cancel-upload"&&!confirm("Discard the staged rows? Existing data stays in place."))return;
       if(action==="apply-file"&&!confirm("Apply all validated rows to the selected destination?"))return;
-      await post(action,{job:job.id});ctx.refresh();
+      if(action==="takeover"&&!confirm("Take responsibility for this migration? This action is recorded."))return;
+      await post(action,{job:job.id},action==="apply-file"?await identity(job.id+"/apply"):undefined);ctx.refresh();
     })}>${label}</button>`;
   }
   /** @param {Item} job */
@@ -33,7 +34,7 @@ export async function deliveries(ctx) {
       <h2>${target?.name||"Retired destination"}</h2></div>
       <progress max="100" value=${job.progress} aria-label="Upload progress"></progress>
       <span>${job.progress}% · ${job.options.count} rows · ${job.result.loaded??job.options.count} processed</span>
-      ${active?html`<div class="row">
+      ${job.takeover&&active? action(job,"takeover","Take over migration"):active?html`<div class="row">
         ${job.stage==="staging"?action(job,"pause-upload","Pause"):""}
         ${job.stage==="paused"?action(job,"resume-upload","Resume"):""}
         ${["staging","paused","ready"].includes(job.stage)?action(job,"cancel-upload","Cancel upload"):""}
@@ -63,7 +64,7 @@ export async function deliveries(ctx) {
       <p>${ctx.project.anonymousViewer?"Includes public dashboards.":"Private project."}
         Pause writers before backup and keep them paused through reversal tests. Scoped integrations need new grants after the switch. New grants end automatic rollback. All matching published dashboards and latest metrics will move together.
         New data, permission changes and open drafts can block the switch.</p>
-      ${admin&&active&&(reverse||!blocked)?html`<form class="work-form" @submit=${submit(ctx,async values=>{
+      ${admin&&!job.takeover&&active&&(reverse||!blocked)?html`<form class="work-form" @submit=${submit(ctx,async values=>{
         if(!confirm(reverse?"Return all affected publications to their original source?":
           "Publish the replacement for every affected dashboard?"))return;
         await post(reverse?"rollback":"cutover",{job:job.id,reason:values.reason});
@@ -71,9 +72,8 @@ export async function deliveries(ctx) {
       })}>${field("Reason and expected differences","reason")}
       <button class="primary">${reverse?"Return to original source":"Switch publications"}</button></form>`:""}`;
   }
-  /** @param {Item} schema @param {string} source @param {string} text @param {string} delimiter */
-  function mapping(schema,source,text,delimiter,previous=/** @type {Item|undefined} */(undefined)){
-    const file=parseCsv(text,delimiter);
+  /** @param {Item} schema @param {string} source @param {{headers:string[],rows:string[][],lines:(string|number)[]}} file */
+  function mapping(schema,source,file,previous=/** @type {Item|undefined} */(undefined)){
     const saved=previous??panel.templates.find((/** @type {Item} */ t)=>t.dataset_id===schema.id&&t.schema_version===schema.version)?.settings;
     const columns=file.headers.map((v,i)=>[String(i),v]);
     const choice=(/** @type {string} */ name,/** @type {string} */ code)=>{
@@ -87,7 +87,7 @@ export async function deliveries(ctx) {
         const mapped=mapDelivery(file,schema,d);
         const settings=Object.fromEntries(Object.entries(d).map(([k,v])=>[k,k==="time"||k.startsWith("col-")?
           v===""?"":file.headers[Number(v)]:v]));
-        await preview(schema,source,mapped,settings,()=>mapping(schema,source,text,delimiter,settings));
+        await preview(schema,source,mapped,settings,()=>mapping(schema,source,file,settings));
       })}>
         <div class="work-fields">
         ${select("Observation timestamp","time",[["","Choose timestamp"],...columns],choice("time","observedAt"))}
@@ -105,13 +105,18 @@ export async function deliveries(ctx) {
     const target=schema.id,base={target,schema:schema.version};
     const totals={inserted:0,changed:0,unchanged:0};
     const errors=mapped.errors;
-    const batchSize=250;
+    const batchSize=1000;
+    let cancelled=false;
+    const progress=document.createElement("output");
+    progress.setAttribute("aria-live","polite");
+    ctx.show(html`${heading("Validate delivery")}<div class="panel work-form">${progress}
+      <button @click=${()=>{cancelled=true;back();}}>Cancel validation</button></div>`);
     /** @type {Item[]} */
     const chunks=[];
     /** @type {string[]} */
     const hashes=[];
     let stamp;
-    const file=await identity(JSON.stringify([base,source,mapped.rows]));
+    progress.textContent="Validating "+mapped.rows.length+" rows…";
     for(let start=0;start<mapped.rows.length;){
       const at=start;
       let rows=mapped.rows.slice(start,start+batchSize);
@@ -121,40 +126,41 @@ export async function deliveries(ctx) {
       start+=rows.length;
       const data={...base,rows};
       chunks.push(data);
-      try{
-        const result=await post("inspect",data);
-        if(stamp&&JSON.stringify(stamp)!==JSON.stringify(result.stamp))throw Error("Destination changed. Validate again.");
-        stamp=result.stamp;
-        hashes.push(result.chunk);
-        totals.inserted+=result.inserted;
-        totals.changed+=result.changed;
-        totals.unchanged+=result.unchanged;
-      }catch(e){
-        const err=/** @type {Item} */(e);
-        if(!err.detail?.row)throw e;
-        let offset=0;
-        while(err.detail?.row){
-          const index=offset+err.detail.row-1;
-          errors.push({row:mapped.lines[at+index],field:err.detail.field||"File",error:err.message});
-          offset=index+1;
-          if(offset>=rows.length)break;
-          try{await post("inspect",{...base,rows:rows.slice(offset)});break;}
-          catch(next){if(!next||typeof next!=="object"||!("detail" in next))throw next;
-            Object.assign(err,next);if(!err.detail?.row)throw next;}
-        }
+      if(cancelled||ctx.signal.aborted)return;
+      const result=await post("inspect",{...data,collect:true});
+      if(cancelled||ctx.signal.aborted)return;
+      progress.textContent=start+" of "+mapped.rows.length+" rows checked";
+      if(result.errors){
+        for(const issue of result.errors)
+          errors.push({row:mapped.lines[at+issue.row-1],field:issue.field||"File",error:issue.code.replaceAll("_"," ")});
+        continue;
       }
+      if(stamp&&JSON.stringify(stamp)!==JSON.stringify(result.stamp))throw Error("Destination changed. Validate again.");
+      stamp=result.stamp;
+      hashes.push(result.chunk);
+      totals.inserted+=result.inserted;
+      totals.changed+=result.changed;
+      totals.unchanged+=result.unchanged;
     }
     const currentStamp=stamp;
-    const previous=jobs.find(j=>j.options.file===file&&j.stage==="staging");
+    const file=await identity(JSON.stringify([base,source,hashes]));
+    if(cancelled||ctx.signal.aborted)return;
+    const previous=jobs.find(j=>!j.takeover&&j.options.file===file&&j.stage==="staging");
+    const beginKey=crypto.randomUUID();
+    let jobId=previous?.id,position=Number(previous?.result.position??0);
     async function stage(){
-      const job=previous?.id||(await post(source?"begin-migration":"begin-file",
-        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.rows.length,file,chunks:hashes})).id;
+      paused=false;
+      const job=jobId??=(await post(source?"begin-migration":"begin-file",
+        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.rows.length,file,chunks:hashes},beginKey)).id;
       for(const [index,chunk] of chunks.entries()){
+        if(ctx.signal.aborted)return;
+        if(index<position)continue;
         const key=await identity(job+"/"+index);
         const result=await post("stage",{...chunk,job},key);
+        position=index+1;
         const progress=document.getElementById("file-progress");
         if(progress)progress.textContent=result.loaded+" rows staged";
-        if(paused){await post("pause-upload",{job});break;}
+        if(paused&&result.loaded<mapped.rows.length){await post("pause-upload",{job});break;}
       }
       ctx.guard(()=>true);ctx.refresh();
     }
@@ -183,47 +189,90 @@ export async function deliveries(ctx) {
   }
   const pageSize=25;
   let dependenciesPage=0,jobsPage=0;
-  /** @param {number} total @param {number} page @param {(n:number)=>void} change */
+  /** @param {boolean} total @param {number} page @param {(n:number)=>void} change */
   function paging(total,page,change){
-    if(total<=pageSize)return "";
-    return html`<div class="row"><button ?disabled=${!page}
-      @click=${()=>{change(page-1);draw();}}>Previous</button>
-      <span aria-live="polite">${page*pageSize+1}–${Math.min((page+1)*pageSize,total)} of ${total}</span>
-      <button ?disabled=${(page+1)*pageSize>=total}
-        @click=${()=>{change(page+1);draw();}}>Next</button></div>`;
+    if(!page&&!total)return "";
+    /** @param {number} next */
+    const open=next=>ctx.run(async()=>{
+      const old=page;
+      change(next);
+      try{
+        panel=await ctx.api("/workspace/migration-panel?offset="+jobsPage*pageSize+"&impact="+dependenciesPage*pageSize);
+        jobs=panel.jobs;
+        draw();
+      }catch(error){change(old);throw error;}
+    });
+    return html`<div class="row"><button ?disabled=${!page} @click=${()=>open(page-1)}>Previous</button>
+      <span aria-live="polite">Page ${page+1}</span>
+      <button ?disabled=${!total} @click=${()=>open(page+1)}>Next</button></div>`;
   }
+  const maxRows=600000,partBytes=16*1024*1024,totalBytes=6*partBytes;
   const draw=()=>ctx.show(html`${heading("Imports and migration")}
     ${!active?"Archived project":!choices.length?html`<a href=${"#"+ctx.project.id+"/datasets"}>Create a dataset first</a>`:
     html`<form class="panel work-form" @submit=${submit(ctx,async (values,form)=>{
       const source=values.source||"";
       if(source===values.target)throw Error("Choose a separate destination.");
       if(source&&!panel.verified)throw Error("Create and verify a full backup first.");
-      const f=/** @type {HTMLInputElement} */(form.elements.namedItem("delivery")).files?.[0];
-      if(!f||f.size>16*1024*1024)throw Error("Choose a UTF-8 CSV file of up to 16 MiB.");
-      const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
-      mapping(datasets.find(d=>d.id===values.target)||{},source,text,values.delimiter);
+      const files=Array.from(/** @type {HTMLInputElement} */(form.elements.namedItem("delivery")).files||[]);
+      if(!files.length||files.some(f=>f.size>partBytes)||files.reduce((n,f)=>n+f.size,0)>totalBytes)
+        throw Error("Choose CSV parts up to 16 MiB each and 96 MiB in total.");
+      const parts=[];
+      let count=0;
+      for(const f of files){
+        const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
+        const part=parseCsv(text,values.delimiter);
+        if(parts.length&&JSON.stringify(parts[0].headers)!==JSON.stringify(part.headers))
+          throw Error("All parts need identical headings in the same order.");
+        count+=part.rows.length;
+        if(count>maxRows)throw Error("The combined file limit is 600,000 rows.");
+        parts.push({...part,lines:part.lines.map(i=>files.length===1?i:f.name+" · "+i)});
+      }
+      if(source){
+        const size=await ctx.api("/workspace/migration-panel?dataset="+source);
+        if(size.sourceRows!==count)throw Error("Supply all "+size.sourceRows+" source rows in these files.");
+      }
+      mapping(datasets.find(d=>d.id===values.target)||{},source,{
+        headers:parts[0].headers,rows:parts.flatMap(p=>p.rows),lines:parts.flatMap(p=>p.lines)
+      });
     })}>
     <h2>Load a UTF-8 CSV file</h2>
-    <div class="work-fields">
-    ${admin?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
+    <p>Up to 600,000 rows · 16 MiB per file · 96 MiB total. Select all CSV parts with identical headings together.</p>
+      <div class="work-fields" @change=${(/** @type {Event} */ event)=>{
+        const select=event.target;
+        if(!(select instanceof HTMLSelectElement)||select.name!=="source")return;
+        const id=select.value;
+        const size=document.getElementById("source-size");
+        if(!size)return;
+        size.textContent=id?"Counting source rows…":"";
+        if(id)ctx.run(async()=>{
+          const info=await ctx.api("/workspace/migration-panel?dataset="+id);
+          if(select.value===id)size.textContent=info.sourceRows.toLocaleString()+" source rows · "+
+            (info.sourceRows>maxRows?"Over the migration limit":"Within the row limit");
+        });
+      }}>
+        ${admin?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
     ${select("Destination dataset","target",choices)}
     ${select("Delimiter","delimiter",[[",","Comma"],[";","Semicolon"],["\t","Tab"]])}
-    <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" required></label></div>
+    <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" multiple required></label></div>
+      <output id="source-size" aria-live="polite"></output>
     <small>Migration needs an empty dataset with no consumers and a verified full backup. Active writer grants · ${panel.writers}</small>
     <div class="row"><button class="primary">Map columns</button>
       ${admin?html`<a href=${"#"+ctx.project.id+"/backups"}>${panel.verified?"View verified backup":"Set up a backup"}</a>`:""}</div>
     </form>`}
     <details class="panel"><summary>Source impact · drafts, publications and retained history</summary>
-      ${paging(panel.impact.length,dependenciesPage,n=>dependenciesPage=n)}
-      ${table(["Dataset","Metric","Dashboard","Use"],panel.impact
-        .slice(dependenciesPage*pageSize,(dependenciesPage+1)*pageSize).map((/** @type {Item} */ r)=>[
+      ${paging(panel.moreImpact||panel.grants.length>pageSize,dependenciesPage,n=>dependenciesPage=n)}
+      ${table(["Dataset","Metric","Dashboard","Page / widget","Use"],panel.impact
+        .map((/** @type {Item} */ r)=>[
         datasets.find(d=>d.id===r.dataset_id)?.name||"Retired",r.code+" v"+r.version+" · "+r.unit,
         !r.dashboard?"—":r.draft||r.published?html`<a href=${"#"+ctx.project.id+
           (r.draft?"/design/":"/overview/")+r.dashboard}>${r.name} · r${r.revision}</a>`:r.name+" · r"+r.revision,
+        r.widget?r.page+" / "+r.widget:"—",
         r.draft&&r.published?"Published and draft":r.draft?"Draft":r.published?"Published":"History"
       ]))}
+      ${admin&&panel.grants.length?table(["Active integration","Profile","Scope"],panel.grants.slice(0,pageSize)
+        .map((/** @type {Item} */ g)=>[g.subject,g.profile,g.dataset_id?datasets.find(d=>d.id===g.dataset_id)?.name||g.dataset_id:"Project"] )):""}
     </details>
-    <h2>Deliveries and checkpoints</h2>${paging(jobs.length,jobsPage,n=>jobsPage=n)}
-    ${jobs.length?jobs.slice(jobsPage*pageSize,(jobsPage+1)*pageSize).map(summary):"No file deliveries yet."}`);
+    <h2>Deliveries and checkpoints</h2>${paging(panel.more,jobsPage,n=>jobsPage=n)}
+    ${jobs.length?jobs.map(summary):"No file deliveries yet."}`);
   draw();
 }

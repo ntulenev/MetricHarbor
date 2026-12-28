@@ -35,3 +35,12 @@ test("signed decimals round trip while formulas remain text",()=>{
   const text=csvText([["-0.010","-1+2","001",'a"b',""]]);
   assert.match(text,/^"-0\.010","'-1\+2","001","a""b",""$/);
 });
+
+test("preserves physical line numbers and distinct microseconds across quoted fields",()=>{
+  const text=header+'2028-02-29T00:00:00.123001Z;001;2;"a\nb"\r\n'+
+    '2028-02-29T00:00:00.123002Z;001;2;b\nwrong;001;2;b';
+  const data=mapDelivery(parseCsv(text,";"),schema,mapping);
+  assert.deepEqual(data.lines,[2,4]);
+  assert.equal(data.errors[0].row,5);
+  assert.equal(data.rows[1].observedAt,"2028-02-29T00:00:00.123002Z");
+});

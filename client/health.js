@@ -5,7 +5,7 @@ import {html,render,field,heading,select,submit,table,all,date} from "./ui.js";
 export async function health(ctx){
   const admin=ctx.project.role==="admin", active=!ctx.project.archived;
   const [report,impact,sets,review]=await Promise.all([
-    ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"),all(ctx.api,"/datasets"),
+    ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"+(ctx.id?"?dataset="+ctx.id:"")),all(ctx.api,"/datasets"),
     admin?ctx.api("/workspace/access-review"):null
   ]);
   const path="#"+ctx.project.id+"/";
@@ -34,6 +34,7 @@ export async function health(ctx){
         <ul>${alarms.map(r=>html`<li><a href=${path+"datasets/"+d.id+"/"+r.batch_id}>
           ${date(r.at)} · ${r.status} · ${r.rejected} rejected</a></li>`)}</ul></details>`:""}
       ${links.length?html`<details><summary>Affected dashboards</summary><ul>${links}</ul></details>`:""}
+      ${impact.moreImpact?html`<a href=${path+"deliveries"}>See all source impact pages</a>`:""}
       ${admin&&active?html`<details><summary>Delivery settings</summary>
         <form class="row" @submit=${submit(ctx,async values=>{
           await post("expect",{dataset:d.id,...values});ctx.refresh();
@@ -67,13 +68,21 @@ export async function health(ctx){
   let page=0;
   const dataset=sets.find(d=>d.id===ctx.id&&!d.archived);
   if(!dataset||!active){
+    /** @param {number} next */
+    const history=next=>ctx.run(async()=>{
+      const data=await ctx.api("/workspace/health?offset="+next*25);
+      report.changes=data.changes;
+      report.more=data.more;
+      page=next;
+      show();
+    });
     const show=()=>ctx.show(html`${heading("Project health")}
       ${report.datasets.length?report.datasets.map(status):html`<p>No active datasets.</p>`}
       <section class="panel work-form"><h2>Correction history</h2><div class="row">
-        <button ?disabled=${!page} @click=${()=>{page--;show();}}>Newer</button>
-        <span>Page ${page+1}</span><button ?disabled=${report.changes.length<=(page+1)*25}
-          @click=${()=>{page++;show();}}>Older</button></div>
-      ${table(["Changed","Dataset","Field","Reason","Action"],report.changes.slice(page*25,(page+1)*25).map((/** @type {Item} */ c)=>[
+        <button ?disabled=${!page} @click=${()=>history(page-1)}>Newer</button>
+        <span>Page ${page+1}</span><button ?disabled=${!report.more}
+          @click=${()=>history(page+1)}>Older</button></div>
+      ${table(["Changed","Dataset","Field","Reason","Action"],report.changes.map((/** @type {Item} */ c)=>[
         date(c.at),sets.find(d=>d.id===c.dataset_id)?.name,c.field,c.reason,c.reversed_at?"Reversed":!active?"—":
         html`<button @click=${()=>ctx.run(async()=>{
           const reason=prompt("Restore all previous values from this batch? Enter a reason to confirm.");
@@ -87,6 +96,8 @@ export async function health(ctx){
   const schema=/** @type {Item[]} */(dataset.fields);
   const options=schema.filter(f=>f.type==="number"&&!f.keyPart);
   let dirty=false, search=0;
+  /** @type {(string|undefined)[]} */
+  let cursors=[];
   /** @param {Item} query */
   async function find(query){
     if(dirty&&!confirm("Discard unsaved edits on this page?"))return;
@@ -98,9 +109,11 @@ export async function health(ctx){
     // Remove the previous form, including its live input properties, before rebinding row IDs.
     ctx.show(html`<p>Loading observations…</p>`);
     /** @param {number} offset */
-    const go=offset=>ctx.run(()=>find({...query,offset}));
+    const go=offset=>ctx.run(()=>find({...query,offset,cursor:cursors[offset/100]}));
     const offset=Number(query.offset||0);
+    if(!offset)cursors=[];
     const rows=/** @type {Item[]} */ (data.rows.slice(0,100));
+    cursors[offset/100+1]=rows.at(-1)?.id;
     const key=query.key||options[0]?.key;
     /** @param {Item} row */
     const labels=row=>schema.filter(f=>f.type!=="number"||f.keyPart).map(f=>row.payload[f.key]?.Text??"—").join(" / ");
@@ -123,6 +136,7 @@ export async function health(ctx){
           ${table(["Observed","Dimensions","Before","After"],changed.map(r=>[date(r.observed_at),labels(r),
             r.payload[key]?.Text??"—",values[r.id]]))}
           <ul>${dependencies(ctx.id)}</ul>
+        ${impact.moreImpact?html`<p>More bindings in Imports and migration. Review all pages before applying.</p>`:""}
           <div class="row"><button @click=${()=>dlg.close()}>Back</button>
           <button class="primary" @click=${()=>ctx.run(async()=>{
             dlg.close();

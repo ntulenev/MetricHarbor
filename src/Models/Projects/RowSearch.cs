@@ -24,5 +24,8 @@ namespace MetricHarbor.Models;
 /// <param name="Offset">
 /// First record to show.
 /// </param>
+/// <param name="Cursor">
+/// Last observation of the preceding page, retaining full timestamp precision.
+/// </param>
 public sealed record RowSearch(DatasetId Dataset, string? Date, BatchId? Batch, RowId? Row,
-    string? Term, string? Dimension, int Offset) : WorkspaceInput;
+    string? Term, string? Dimension, int Offset, RowId? Cursor = null) : WorkspaceInput;

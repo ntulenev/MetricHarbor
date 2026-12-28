@@ -292,7 +292,7 @@ internal static class ApiContract
                 ("file", Text(), false),
                 ("chunks", ArrayOf(Text()), true)),
             "pause-upload" or "resume-upload" or "cancel-upload" or "apply-file" or
-                "compare" or "abandon" => RequiredFields(
+                "compare" or "abandon" or "takeover" => RequiredFields(
                 ("job", Text("uuid"), true)),
             "cutover" or "rollback" => RequiredFields(
                 ("job", Text("uuid"), true),
@@ -330,7 +330,7 @@ internal static class ApiContract
             "configuration" or "backup" or "cancel" or "verify" or "retry" or
                 "expire" or "recover" or "expect" or "template" or "begin-file" or
                 "begin-migration" or "pause-upload" or "resume-upload" or
-                "cancel-upload" or "abandon" or "cutover" or "rollback" => RequiredFields(
+                "cancel-upload" or "abandon" or "cutover" or "rollback" or "takeover" => RequiredFields(
                 ("id", Text("uuid"), true)),
             "schedule" => RequiredFields(
                 ("days", Integer(), true)),

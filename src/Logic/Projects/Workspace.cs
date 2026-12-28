@@ -55,7 +55,10 @@ public sealed class Workspace : IWorkspace
             var schema = await _data.GetAsync(project, chunk.Target);
             if (schema.Archived)
                 throw new Rejection("archived");
-            var rows = chunk.Batch.Validate(schema);
+            List<DeliveryIssue>? issues = chunk.Collect && action == "inspect" ? [] : null;
+            var rows = chunk.Batch.Validate(schema, issues);
+            if (issues is { Count: > 0 })
+                return new DeliveryIssues([.. issues]);
             command = command with
             {
                 Input = new DeliveryRows(chunk.Target, chunk.Job, schema.Version, rows)

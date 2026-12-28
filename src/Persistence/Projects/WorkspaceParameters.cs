@@ -28,7 +28,7 @@ internal static class WorkspaceParameters
         object data = input switch
         {
             null => new { },
-            PanelPage o => new { o.Offset, o.Impact },
+            PanelPage o => new { o.Offset, o.Impact, dataset = o.Dataset?.Value },
             BackupOperator o => new { id = o.Id.Value },
             BackupOrder o => new { id = o.Id.Value, o.Slug, o.Name },
             BackupSchedule o => new { o.Days },
@@ -43,6 +43,7 @@ internal static class WorkspaceParameters
                 o.Date,
                 batch = o.Batch?.Value,
                 row = o.Row?.Value,
+                cursor = o.Cursor?.Value,
                 o.Term,
                 o.Dimension,
                 o.Offset

@@ -25,7 +25,14 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   const packet={...base,rows};
   const before=sql("select count(*) from import_batches");
   await send("inspect",{...packet,rows:[rows[0],rows[0]]},409);
+  const invalid=await send("inspect",{...packet,collect:true,
+    rows:Array.from({length:1000},()=>({...rows[0],channel:null}))});
+  assert.deepEqual(invalid.errors.map(e=>e.row),Array.from({length:1000},(_,i)=>i+1));
+  assert.ok(invalid.errors.every(e=>e.field==="channel"&&e.code==="required_field"));
   const preview=await send("inspect",packet);
+  const impact=await send("migration-panel?dataset="+source.id);
+  assert.equal(impact.sourceRows,42);
+  assert.ok(impact.impact.some(w=>w.page==="Overview"&&w.widget==="Daily orders"&&w.published));
   assert.equal(preview.inserted,42);
   assert.equal(sql("select count(*) from import_batches"),before);
   const chunks=await Promise.all([rows.slice(0,2),rows.slice(2)].map(async part=>
@@ -48,7 +55,16 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   sql("update datasets set last_changed_at=now() where id='"+other.id+"'");
   await send("compare",{job:refused},412);
   await send("abandon",{job:refused});
-  const {id:job}=await send("begin-migration",start);
+  const manifest={...start,file:randomUUID()};
+  const {id:job}=await send("begin-migration",manifest);
+  assert.equal((await send("begin-migration",manifest)).id,job);
+  assert.ok(!(await send("migration-panel")).jobs.some(j=>j.options.chunks));
+  await send("takeover",{job},412);
+  sql("update project_jobs set owner_id=(select id from users where not portal limit 1) where id='"+job+"'");
+  await send("takeover",{job},403,"reader");
+  assert.ok((await send("migration-panel")).jobs.find(j=>j.id===job).takeover);
+  await send("takeover",{job});
+  assert.equal(sql("select count(*) from audit_entries where action='takeover' and resource='"+job+"'"),"1");
   await send("stage",{...packet,job,rows:rows.slice(2)},409);
   const key=randomUUID();
   await send("stage",{...packet,job,rows:rows.slice(0,2)},200,"owner",key);
@@ -60,7 +76,10 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   await send("stage",{...packet,job,rows:[{...rows[2],channel:null}]},422);
   assert.equal(sql("select count(*) from observations where dataset_id='"+target.id+"'"),"0");
   await send("stage",{...packet,job,rows:rows.slice(2)});
-  await send("apply-file",{job});
+  const applyKey=randomUUID();
+  const receipt=await send("apply-file",{job},200,"owner",applyKey);
+  assert.deepEqual(await send("apply-file",{job},200,"owner",applyKey),receipt);
+  assert.equal(sql("select count(*) from staged_observations where job_id='"+job+"'"),"0");
   const compare=await send("compare",{job});
   assert.equal(compare.source.rows,42);
   assert.equal(compare.target.rows,42);

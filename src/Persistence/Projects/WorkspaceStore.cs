@@ -24,19 +24,59 @@ public sealed class WorkspaceStore : IWorkspaceStore
     /// <inheritdoc/>
     public async Task<IWorkspaceResult> ExecuteAsync(ProjectId project, UserId user, WorkspaceCommand command)
     {
+        if (command.Input is BackupOrder order && command.Request is { } retry)
+        {
+            var packages = await _db.QueryAsync("""
+                select operation,stage,owner_id=$2,coalesce(expires_at>now(),false),verified_at is not null,
+                    backup_access($1,$2,operation='backup' or exists(select from project_jobs source
+                    where source.id=(j.options->>'source')::uuid and source.operation='backup'))
+                from project_jobs j where project_id=$1 and id=$3
+                and not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
+                for update
+                """, r => new RecoveryState(r.GetString(0), r.GetString(1), r.GetBoolean(2),
+                    r.GetBoolean(3), r.GetBoolean(4), r.GetBoolean(5)), project.Value, user.Value,
+                order.Id.Value, retry.Value);
+            packages.SingleOrDefault()?.Demand(command.Action);
+        }
+        var job = command.Input switch
+        {
+            JobTransition transition => transition.Job,
+            DeliveryRows rows => rows.Job,
+            _ => null
+        };
+        if (job != null && command.Request is { } request)
+        {
+            var states = await _db.QueryAsync("""
+                select stage,operation='migration',owner_id=$2,coalesce(result->>'differences'='0',false)
+                from project_jobs where project_id=$1 and id=$3 and operation in ('file','migration')
+                and not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
+                for update
+                """, r => new DeliveryState(r.GetString(0), r.GetBoolean(1), r.GetBoolean(2),
+                    r.GetBoolean(3)), project.Value, user.Value, job.Value, request.Value);
+            states.SingleOrDefault()?.Demand(command.Action);
+        }
         var payload = WorkspaceParameters.Encode(command.Input);
         try
         {
             var query = command.Action switch
             {
+                "migration-panel" => "select migration_page($1,$2,$3::jsonb)::text",
+                "health" => "select health_page($1,($3::jsonb->>'offset')::int,$2)::text",
                 "backups" => "select backup_page($1,$2,($3::jsonb->>'offset')::int)::text",
                 _ => "select workspace_run($1,$2,$3,$4::uuid,$5::jsonb)::text"
             };
-            object?[] parameters = command.Input is PanelPage && command.Action == "backups"
+            object?[] parameters = command.Input is PanelPage &&
+                command.Action is "backups" or "migration-panel" or "health"
                 ? [project.Value, user.Value, payload]
                 : [project.Value, user.Value, command.Action, command.Request?.Value, payload];
             var results = await _db.QueryAsync(query, r => r.GetString(0), parameters);
-            return new WorkspaceProjection(results.Single());
+            var projection = new WorkspaceProjection(results.Single());
+            if (projection.Columns.Count == 1 && projection.Identity is { } id &&
+                command.Action is "begin-file" or "begin-migration" or "abandon" or "takeover" or
+                    "pause-upload" or "resume-upload" or "cancel-upload" or "cutover" or "rollback" or
+                    "backup" or "verify" or "recover" or "expire" or "cancel" or "retry")
+                return new JobReceipt(id);
+            return projection;
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.RaiseException &&
             e.MessageText is "forbidden" or "invalid_request" or "stale_revision" or "not_found"
@@ -73,7 +113,8 @@ public sealed class WorkspaceStore : IWorkspaceStore
     /// <inheritdoc/>
     public Task CheckpointAsync(ProjectId project, WorkspaceId request, UserId user) =>
         _db.ExecuteAsync("""
-            update project_jobs j set options=jsonb_set(options,'{consumers}',consumer_state($1))
+            update project_jobs j set options=jsonb_set(options,'{consumers}',migration_state($1,
+                (j.options->>'source')::uuid,(j.options->>'target')::uuid))
             from migration_switches s where s.project_id=$1 and s.request_id=$2 and s.user_id=$3
             and j.project_id=s.project_id and j.id=s.job_id
             """, project.Value, request.Value, user.Value);

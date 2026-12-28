@@ -62,7 +62,7 @@ async function exerciseContract(api,origin,token) {
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
   const actions=Object.keys(api.paths).filter(path=>path.startsWith(root+"/workspace/"));
-  assert.equal(actions.length,34);
+  assert.equal(actions.length,35);
   const correct=api.paths[root+"/workspace/correct/{request}"].post;
   const request=correct.requestBody.content["application/json"].schema;
   assert.ok(request.required.includes("changes"));
