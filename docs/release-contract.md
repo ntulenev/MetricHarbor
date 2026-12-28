@@ -12,7 +12,15 @@ One ASP.NET Core replica with durable key storage, a production OIDC issuer and 
 | Schema changes | No | Yes | No | No | No | No |
 | Read and edit raw rows, publish dashboards | No | Yes | Yes | No | No | No |
 | Import and validate | No | Yes | Yes | No | Scoped | No |
+| Edit project settings, request a rename, review or revoke multiple grants | No | Yes | No | No | No | No |
+| Health, correction batches, history and staged CSV delivery | No | Yes | Yes | No | No | No |
+| Switch or reverse a published source after comparison | No | Yes | No | No | No | No |
+| Copy configuration to private drafts | No | Yes | No | No | No | No |
+| Full project backup, schedule or private data recovery | No | Separate permission | No | No | No | No |
+| Download displayed widget values | No | Yes | Yes | Yes | No | Shared only |
 | Published values | No | Yes | Yes | Yes | No | Shared only |
+
+A portal administrator assigns backup permission to an active project administrator. The Backup center requires a project role. Installation-wide restore and archive transfer are operator procedures. Exports in the chart details include only the data returned for that widget. A service identity cannot use the browser workspace routes.
 
 A portal administrator may designate an active replacement other than themselves. Routine changes require local authority. Project creation explicitly assigns its first admin. Blocking keeps at least one active administrator even in archives. Dual roles keep their local rights. Service viewers see only entire dashboards covered by their grants. Writers read their own batch receipts only. Revocation takes effect on the next request.
 
