@@ -14,7 +14,7 @@ export function reader(node,graph,state,data,exact,signal){
     const {series,labels,hidden,palette}=state();
     const next=Math.max(0,Math.min(labels.length-1,Math.round(position)));
     if(!Number.isFinite(next)||!labels.length)return;
-    if(next===index&&!output.hidden)return;
+    if(next===index&&!output.hidden&&(!pinned||output.classList.contains("docked")))return;
     index=next;
     const label=labels[index];
     const x=Number(graph.convertToPixel({xAxisIndex:0},index));
@@ -31,8 +31,9 @@ export function reader(node,graph,state,data,exact,signal){
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
         </span>`;
       })}`,output);
-    output.classList.remove("docked");
+    output.classList.toggle("docked",pinned);
     output.hidden=false;
+    if(pinned)return;
     if(output.offsetWidth>node.clientWidth*0.52){
       output.classList.add("docked");
       return;

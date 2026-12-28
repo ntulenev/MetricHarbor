@@ -365,7 +365,23 @@
 .series-choice button:first-child { overflow-wrap:anywhere; text-align:left; }
 .series-choice [aria-pressed=false] { text-decoration:line-through; color:var(--muted); }
 .category-index:not([hidden]) { display:grid; gap:3px; font-size:13px; overflow-wrap:anywhere; }
-.chart-reading.docked:not([hidden]) { position:static; flex:none; width:100%; box-shadow:none; }
+.series-options[hidden] { display:none; }
+.chart-reading.docked:not([hidden]) {
+  position:static;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 18px;
+  flex:none;
+  width:100%;
+  max-width:100%;
+  box-shadow:none;
+  padding:7px 10px;
+}
+.chart-reading.docked .reading-line { gap:8px; }
+@media (min-width:760px) {
+  .chart-reading.docked:not([hidden]) { margin-inline-start:44px; width:calc(100% - 44px); }
+}
 .table-navigation { font-size:13px; gap:6px; }
 .table-navigation button { min-height:30px; padding:4px 8px; }
 .table-values,.values { min-width:0; }
