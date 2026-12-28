@@ -29,7 +29,7 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
     await page.goto(direct.replace(/[^/]+$/,crypto.randomUUID()));
     await expect(page.getByRole("heading",{name:"Page unavailable"})).toBeVisible();
     let stale = true;
-    const widgets = "**/widgets/*/data?*";
+    const widgets = "**/pages/*/series?*";
     await page.route(widgets, async route=>{
       if(!stale) return route.continue();
       stale = false;
@@ -44,9 +44,10 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
     await page.route(widgets, async route=>{
       const response = await route.fetch();
       const json = await response.json();
-      if(json.interval==="day" && json.points[0]?.group){
-        json.points = ["A","B","C","D","E","F"].map((group,i)=>({
-          group,date:json.from,value:i+1,exactValue:String(i+1),
+      for(const chart of Object.values(json)){
+        if(chart.interval!=="day"||!chart.points[0]?.group)continue;
+        chart.points = ["A","B","C","D","E","F"].map((group,i)=>({
+          group,date:chart.from,value:i+1,exactValue:String(i+1),
         }));
       }
       await route.fulfill({response,json});

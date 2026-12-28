@@ -723,7 +723,10 @@ export async function boards(ctx) {
     const scoped=Object.keys(period).some(k=>k.startsWith("filter.")&&period[k]);
     const combined=!draft&&!scoped&&tab&&count>=5&&count<=16
       ? api(path+"/pages/"+tab.id+"/series?"+query,"GET",undefined,undefined,view.signal)
-          .catch(()=>null)
+          .catch(error=>{
+            if(error.status===412)publicationChanged();
+            return null;
+          })
       : null;
     for (const s of sections) {
       const node = document.getElementById("grid-" + s.id);

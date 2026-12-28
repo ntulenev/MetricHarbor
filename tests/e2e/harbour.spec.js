@@ -91,6 +91,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await expect(page.getByRole("cell", { name: "Hills", exact: true }).last()).toBeVisible();
 
     await button("Edit dashboard").click();
+    await expect(button("Preview as viewer")).toBeVisible();
     await button("Overview").click();
     await button("Edit").first().click();
     await button("Display").click();

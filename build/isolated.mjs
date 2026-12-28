@@ -122,7 +122,10 @@ export async function isolated(run, prepare) {
           )
         ).json()
       ).access_token;
-    await run({ origin, issuer, token, restart, sql, container, env, dll });
+    const stop=async()=>{
+      if(host.exitCode===null){host.kill();await once(host,"exit");}
+    };
+    await run({ origin, issuer, token, restart, sql, container, env, dll, stop });
   } finally {
     for (const child of children) if (child.exitCode === null) child.kill();
     if (container) docker("rm", "-fv", container);

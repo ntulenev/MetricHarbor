@@ -58,6 +58,8 @@ export async function backups(ctx){
     const busy=jobs.some(j=>["queued","working"].includes(j.stage));
     const manage=ctx.me.portal&&!ctx.project.archived;
     ctx.show(html`${heading("Backup center")}
+      ${latest&&Date.parse(latest.expires_at)-Date.now()<=7*86400000?
+        html`<p role="alert">The latest verified full backup expires within seven days. Create and verify a new backup.</p>`:""}
       <div class="panel work-grid">
         <div><small>Verified local full backup</small><h2>${date(latest?.verified_at)}</h2>
           ${latest?html`<span>${Math.floor((Date.now()-Date.parse(latest.result.cutoff))/3600000)} hours old · Until ${date(latest.expires_at)}</span>`:

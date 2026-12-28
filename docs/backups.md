@@ -37,7 +37,7 @@ Use `node tests/workspace.mjs` on a disposable installation to exercise the work
 Scheduled full backups queue verification automatically. The center reports eligible local full
 copies separately from templates and imports. Alert before the last recovery window closes.
 The worker checks a verified replacement from the same origin and scope before reserving removal.
-A failed removal stays unavailable until retry. Check the physical file before reconciling an interrupted
-deletion. Monitor both storage and verification failures. Configuration templates omit the roster.
+A failed removal stays unavailable until retry. Retry rechecks storage and reconciles an interrupted
+deletion only after prior evidence that the file existed. An initially missing file fails. Monitor both storage and verification failures. Configuration templates omit the roster.
 The encrypted snapshot is first written to HARBOR_BACKUP_SPOOL (default system temporary directory).
 Provide private local space for a package per active worker and monitor abandoned .part files.

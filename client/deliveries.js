@@ -72,9 +72,9 @@ export async function deliveries(ctx) {
       <button class="primary">${reverse?"Return to original source":"Switch publications"}</button></form>`:""}`;
   }
   /** @param {Item} schema @param {string} source @param {string} text @param {string} delimiter */
-  function mapping(schema,source,text,delimiter){
+  function mapping(schema,source,text,delimiter,previous=/** @type {Item|undefined} */(undefined)){
     const file=parseCsv(text,delimiter);
-    const saved=panel.templates.find((/** @type {Item} */ t)=>t.dataset_id===schema.id&&t.schema_version===schema.version)?.settings;
+    const saved=previous??panel.templates.find((/** @type {Item} */ t)=>t.dataset_id===schema.id&&t.schema_version===schema.version)?.settings;
     const columns=file.headers.map((v,i)=>[String(i),v]);
     const choice=(/** @type {string} */ name,/** @type {string} */ code)=>{
       const index=file.headers.indexOf(saved?.[name]??code);return index>=0?String(index):"";
@@ -87,7 +87,7 @@ export async function deliveries(ctx) {
         const mapped=mapDelivery(file,schema,d);
         const settings=Object.fromEntries(Object.entries(d).map(([k,v])=>[k,k==="time"||k.startsWith("col-")?
           v===""?"":file.headers[Number(v)]:v]));
-        await preview(schema,source,mapped,settings,()=>mapping(schema,source,text,delimiter));
+        await preview(schema,source,mapped,settings,()=>mapping(schema,source,text,delimiter,settings));
       })}>
         <div class="work-fields">
         ${select("Observation timestamp","time",[["","Choose timestamp"],...columns],choice("time","observedAt"))}
@@ -181,7 +181,18 @@ export async function deliveries(ctx) {
         <output id="file-progress" aria-live="polite"></output></div>`}
       <div class="row"><button @click=${back}>Back</button><button @click=${ctx.refresh}>Cancel</button></div>`);
   }
-  ctx.show(html`${heading("Imports and migration")}
+  const pageSize=25;
+  let dependenciesPage=0,jobsPage=0;
+  /** @param {number} total @param {number} page @param {(n:number)=>void} change */
+  function paging(total,page,change){
+    if(total<=pageSize)return "";
+    return html`<div class="row"><button ?disabled=${!page}
+      @click=${()=>{change(page-1);draw();}}>Previous</button>
+      <span aria-live="polite">${page*pageSize+1}–${Math.min((page+1)*pageSize,total)} of ${total}</span>
+      <button ?disabled=${(page+1)*pageSize>=total}
+        @click=${()=>{change(page+1);draw();}}>Next</button></div>`;
+  }
+  const draw=()=>ctx.show(html`${heading("Imports and migration")}
     ${!active?"Archived project":!choices.length?html`<a href=${"#"+ctx.project.id+"/datasets"}>Create a dataset first</a>`:
     html`<form class="panel work-form" @submit=${submit(ctx,async (values,form)=>{
       const source=values.source||"";
@@ -203,11 +214,16 @@ export async function deliveries(ctx) {
       ${admin?html`<a href=${"#"+ctx.project.id+"/backups"}>${panel.verified?"View verified backup":"Set up a backup"}</a>`:""}</div>
     </form>`}
     <details class="panel"><summary>Source impact · drafts, publications and retained history</summary>
-      ${table(["Dataset","Metric","Dashboard","Use"],panel.impact.map((/** @type {Item} */ r)=>[
+      ${paging(panel.impact.length,dependenciesPage,n=>dependenciesPage=n)}
+      ${table(["Dataset","Metric","Dashboard","Use"],panel.impact
+        .slice(dependenciesPage*pageSize,(dependenciesPage+1)*pageSize).map((/** @type {Item} */ r)=>[
         datasets.find(d=>d.id===r.dataset_id)?.name||"Retired",r.code+" v"+r.version+" · "+r.unit,
-        r.dashboard?html`<a href=${"#"+ctx.project.id+(r.draft?"/design/":"/overview/")+r.dashboard}>${r.name}</a>`:"—",
+        !r.dashboard?"—":r.draft||r.published?html`<a href=${"#"+ctx.project.id+
+          (r.draft?"/design/":"/overview/")+r.dashboard}>${r.name} · r${r.revision}</a>`:r.name+" · r"+r.revision,
         r.draft&&r.published?"Published and draft":r.draft?"Draft":r.published?"Published":"History"
       ]))}
     </details>
-    <h2>Deliveries and checkpoints</h2>${jobs.length?jobs.map(summary):"No file deliveries yet."}`);
+    <h2>Deliveries and checkpoints</h2>${paging(jobs.length,jobsPage,n=>jobsPage=n)}
+    ${jobs.length?jobs.slice(jobsPage*pageSize,(jobsPage+1)*pageSize).map(summary):"No file deliveries yet."}`);
+  draw();
 }

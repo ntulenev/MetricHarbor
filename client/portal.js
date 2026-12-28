@@ -125,6 +125,8 @@ export async function start(doc, request) {
     mayLeave = () => true;
     lastRoute = location.hash;
     controller.abort();
+    const previous=doc.getElementById("content");
+    if(previous)render(html`<p role="status">Loading…</p>`,previous);
     controller = new AbortController();
     const { signal } = controller;
     const [pid = "", page = "overview", id = "", sub = ""] = location.hash
@@ -170,7 +172,7 @@ export async function start(doc, request) {
       if (signal.aborted) return;
       const project = projects.find((p) => p.id === pid);
       projectZone(project?.zone);
-    const role = project?.role;
+      const role = project?.role;
       const manage = role === "admin" || account.portal,
         edit = ["admin", "editor"].includes(role);
       const nav = publicView ? [] : [

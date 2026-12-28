@@ -15,7 +15,7 @@ test("review settings against a competing change and preserve project links", as
     const workspace=page.url();
     await link("Project settings").click();
     await field("Project name").fill("Retail");
-    await field("Reporting time zone").fill("Europe/Oslo");
+    await field("Display time zone").fill("Europe/Oslo");
     await button("Review changes").click();
     sql("update projects set name='Market',revision=revision+1 where slug='online-store'");
     await button("Save settings").click();
@@ -55,7 +55,7 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("Review observations").click();
     await page.getByLabel("Date in UTC").fill("2028-02-29");
     await button("Find rows").click();
-    await expect(page.getByText(/3 shown/)).toBeVisible();
+    await expect(page.getByText(/^3 shown/)).toBeVisible();
     await page.getByLabel("Value for south / Hills").fill("7");
     await page.getByLabel("Correction reason").fill("Synthetic count");
     await button("Review correction").click();
@@ -75,7 +75,11 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("About Orders delivered").click();
     const file=page.waitForEvent("download");
     await button("Download values").click();
-    expect((await file).suggestedFilename()).toBe("metric-values.csv");
+    const downloaded=await file;
+    expect(downloaded.suggestedFilename()).toBe("metric-values.csv");
+    const csv=readFileSync(await downloaded.path(),"utf8");
+    expect(csv).toContain('"Page filters","Local filters","Effective filters","Conflict"');
+    expect(csv).toContain('"27"');
     await button("Close").click();
     await button("Edit dashboard").click();
     await button("Publication history").click();
