@@ -102,6 +102,19 @@ test("sparse bars open on data and retain an explicitly empty range",async({page
       await expect.poll(()=>paths.evaluateAll(nodes=>nodes.some(n=>!!n.getAttribute("d")))).toBe(true);
       await expect.poll(()=>card.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
     }
+    await page.emulateMedia({forcedColors:"active"});
+    for(const width of [360,768]){
+      await page.setViewportSize({width,height:844});
+      await expect.poll(()=>card.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+      const swatches=card.locator(".chart-key .bar-key");
+      await expect(swatches).toHaveCount(3);
+      await expect.poll(()=>swatches.evaluateAll(keys=>keys.every((key,index)=>{
+        const style=getComputedStyle(key);
+        return style.backgroundColor!=="rgba(0, 0, 0, 0)"&&
+          (index===0||style.backgroundImage.includes("gradient"));
+      }))).toBe(true);
+    }
+    await page.emulateMedia({forcedColors:"none"});
     const back=range.getByRole("button",{name:"Previous range"});
     for(let i=0;i<10&&await back.isEnabled();i++)await back.click();
     await expect(range).toContainText("2028-01-01");

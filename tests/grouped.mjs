@@ -59,7 +59,15 @@ await isolated(async({origin,sql})=>{
     const storageState=await first.context().storageState();
     await first.close();
     const pages=await Promise.all(Array.from({length:readers},()=>browser.newPage({storageState})));
-    for(const page of pages)page.setDefaultTimeout(120000);
+    await Promise.all(pages.map(async page=>{
+      page.setDefaultTimeout(120000);
+      await page.addInitScript(()=>{
+        window.harborTasks=[];
+        new PerformanceObserver(list=>{
+          window.harborTasks.push(...list.getEntries().map(task=>Math.round(task.duration)));
+        }).observe({type:"longtask",buffered:true});
+      });
+    }));
     const samples=[];
     for(let n=0;n<=rounds;n++){
       await Promise.all(pages.map(page=>page.goto("about:blank")));
@@ -73,6 +81,8 @@ await isolated(async({origin,sql})=>{
             plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
             requests:requests.length,bytes:requests[0]?.transferSize,charts:document.querySelectorAll(".plot svg").length,
             response:Math.round(requests[0]?.responseEnd),start:Math.round(requests[0]?.startTime),
+            longTasks:window.harborTasks,
+            series:Object.fromEntries(requests[0]?.serverTiming.map(t=>[t.name,t.description||t.duration])??[]),
             engines:performance.getEntriesByType("resource").filter(e=>e.name.includes("chart-engine.js")).length,
             total:document.querySelector(".kpi").innerText
           };
@@ -93,10 +103,17 @@ await isolated(async({origin,sql})=>{
       dataP95:p95("data"),plotsP95:p95("plots"),
       responseEndP95:p95("response"),overBudget:samples.filter(s=>s.plots>2000).length,
       remote:!!endpoint,browser:browser.version()};
-    console.log(summary);
-    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({summary,samples},null,2));
     const [page,...others]=pages;
     await Promise.all(others.map(other=>other.close()));
+    await page.reload();
+    await ready(page);
+    const recovery=await page.evaluate(()=>({
+      data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
+      plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime)
+    }));
+    assert.equal((await page.locator(".kpi").innerText()).trim().replace(/\s+/g," "),"22,500 orders");
+    console.log(summary,recovery);
+    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({summary,recovery,samples},null,2));
     const reads=[];
     page.on("response",response=>{
       const url=new URL(response.url());

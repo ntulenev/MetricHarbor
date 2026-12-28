@@ -132,7 +132,10 @@ export async function measure({
     return async()=>{
       const result=await completion;
       if(result instanceof Error)throw result;
-      const capture=JSON.parse(result.stdout.trim().split("\n").at(-1));
+      // The worker writes a final human-readable status after the machine-readable timing.
+      const timings=result.stdout.split(/\r?\n/).filter(line=>line.startsWith('{"captureStarted":'));
+      assert.equal(timings.length,1,"Expected a single measured backup capture");
+      const capture=JSON.parse(timings[0]);
       assert.ok(capture.captureEnded>capture.captureStarted);
       intervals.push({start:capture.captureStarted-performance.timeOrigin,
         end:capture.captureEnded-performance.timeOrigin,project:project.index});
@@ -372,7 +375,7 @@ export async function measure({
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
-          const versions=[...document.querySelectorAll(".widget-body > small")].map(s=>s.innerText.match(/\bv(\d+)\b/)?.[1]);
+          const versions=[...document.querySelectorAll(".widget-body > :is(details,.kpi) + small")].map(s=>s.innerText.match(/\bv(\d+)\b/)?.[1]);
           return {count:tables.length,versions,requests:performance.getEntriesByType("resource")
             .filter(r=>r.name.includes("/api/")).map(r=>[new URL(r.name).pathname.split("/").pop(),
               Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,
