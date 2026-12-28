@@ -114,3 +114,21 @@ Use a distinct bearer token per resource. Each endpoint advertises protected-res
 Pass optional filters as an object, for example `{"store":"north"}`. Client calls only see published definitions. For query_metric, optional interval, version and groupBy select grouping and definition. For upsert_rows omit mode. Tool results contain structuredContent and text. Domain refusals set isError and include a stable code, for example `{"code":"invalid_field_type","row":2,"field":"count"}`. Hidden projects and unassigned datasets return not_found. A wrong audience returns HTTP 401 before tool dispatch.
 
 In development only, create a writer grant in Integrations for a new subject such as `loader`, pick the allowed datasets and set a future expiry. Issue the matching short-lived local token with `POST http://localhost:5090/fixture?sub=loader&resource=mcp/admin` from a local script. Issue a separate viewer identity for `mcp/client`. Revoke and disable the old provider credentials when rotating. See tests/tools.mjs for a complete SDK exchange.
+
+## Project workflows in 2.0
+
+Continue to use `/api/v1/projects/{projectId}`. Use the current account and project role.
+Browser writes require the session CSRF header. The workspace commands reject service grants,
+anonymous viewers and demonstration sessions. Existing ingestion and querying contracts are unchanged.
+
+- Read `/settings` to obtain the project revision, preferences and permitted landing destinations.
+  Send a PUT with the original quoted revision in If-Match and the name, description, zone and landing.
+  A conflict returns 412. A local administrator's name proposal requires portal approval.
+- Read `/workspace/health`, `/workspace/migration-panel`, `/workspace/access-review` or
+  `/workspace/backups` for current status within a role.
+- POST a JSON object to `/workspace/{action}/{requestId}` with a fresh UUID per logical operation.
+  Reuse it for retries of the same input. Changed input under the same ID conflicts. Queries such as
+  inspect and find-rows read the current state without reserving a request.
+- [Workspace tests](../tests/workspace.mjs), [migration fixtures](../tests/migrate-source.mjs) and
+  [daily operations](../tests/daily.mjs) show the payloads and expected responses. Package bytes,
+  storage credentials and installation recovery remain outside the HTTP and MCP surfaces.

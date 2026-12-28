@@ -6,6 +6,7 @@ using MetricHarbor.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MetricHarbor.Host.Tests;
 
@@ -42,16 +43,20 @@ public sealed class HostTests
     [InlineData("Identity:Origin", "https://portal.example.invalid/path")]
     public async Task InvalidSettingsPreventStartupAsync(string key, string value)
     {
-        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        var settings = new Dictionary<string, string>
         {
-            builder.UseSetting("Identity:Issuer", "https://identity.example.invalid");
-            builder.UseSetting("Identity:Origin", "https://portal.example.invalid");
-            builder.UseSetting("Identity:Owner", "owner");
-            builder.UseSetting("Database:Connection", "Host=localhost");
-            builder.UseSetting(key, value);
-        });
-        var error = Record.Exception(() => app.CreateClient());
-        Assert.NotNull(error);
-        Assert.Contains("OptionsValidationException", error.ToString());
+            ["Identity:Issuer"] = "https://identity.example.invalid",
+            ["Identity:Origin"] = "https://portal.example.invalid",
+            ["Identity:Owner"] = "owner",
+            ["Database:Connection"] = "Host=localhost",
+            ["urls"] = "http://127.0.0.1:0"
+        };
+        settings[key] = value;
+        var arguments = settings.Select(pair => $"--{pair.Key}={pair.Value}").ToArray();
+        // Await the real startup task so a test-server wrapper cannot obscure validation failures.
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            Program.Main(arguments).WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(key.StartsWith("Identity:", StringComparison.Ordinal) ? "IdentityOptions" :
+            "DatabaseOptions", error.OptionsType.Name);
     }
 }

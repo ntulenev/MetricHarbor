@@ -189,7 +189,38 @@ Open **Audit log** to review membership, public access and grant changes. Search
 
 ## Portal screenshots
 
-These views use the fictional data from [the SQL setup](#load-the-demo-with-sql). Expand a section to see the full pages.
+### Project operations
+
+These views use the fictional data from [the SQL setup](#load-the-demo-with-sql).
+
+[Project settings](docs/daily.md) keep project addresses stable. Select a preferred dashboard and landing page,
+review a diff, then save against the revision that you opened.
+
+![Project settings and landing page](docs/screenshots/settings.png)
+
+Use the [Backup center](docs/backups.md) to create a private configuration copy, schedule full backups and verify recovery.
+
+![Backup center with scope and permissions](docs/screenshots/backups.png)
+
+Choose a destination in [Imports and migration](docs/migrations.md). The portal checks each chunk before applying a delivery.
+
+![Import workflow and source impact](docs/screenshots/imports.png)
+
+![Column mapping, time format and null policy](docs/screenshots/mapping.png)
+
+![File preview with insert and update counts](docs/screenshots/delivery-preview.png)
+
+[Project health](docs/daily.md) brings delivery times, access review and reversible corrections together.
+
+![Delivery health, corrections and member review](docs/screenshots/health.png)
+
+![Observation search and correction review](docs/screenshots/corrections.png)
+
+![Comparison before restoring a publication as a new draft](docs/screenshots/history.png)
+
+### More portal pages
+
+Expand a section to see the full pages.
 
 <details>
 <summary>Sign-in, projects and dashboard list</summary>

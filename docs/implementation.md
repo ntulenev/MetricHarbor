@@ -59,7 +59,7 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 | Numerical reference | [Data](../tests/data.mjs), [demo](../tests/demo.mjs) and the two-team browser scenario compare 25 → 27 → 25, north 20 → 22 → 20 and the original published definition against a newer draft. |
 | API and MCP | [Schema snapshots](../tests/contracts.mjs) are checked against live discovery without transient server URLs. The SDK calls all nine tools. Both the SQL and REST seeds run the illustrated access example. |
 | Designer and charts | [Portal](../tests/e2e/portal.spec.js), [harbour](../tests/e2e/harbour.spec.js), browser gallery and [client tests](../tests/client/) cover pinned previews, conflicts, keyboard actions, layout, group identity, legend and gap behavior. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 008, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 013, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
 
@@ -73,4 +73,4 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 
 ## Scope
 
-The supported profile uses one replica and persistent keys. Restarting requires sign-in. There are no built-in collection schedules, formula language, arbitrary SQL dashboards, CSV mapping, multi-replica ticket store or publication rollback UI. Treat the [measured profile](corrections.md#capacity-and-limits) as a reference environment and validate larger volumes independently.
+The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](corrections.md#capacity-and-limits) as a reference environment and validate larger volumes independently.

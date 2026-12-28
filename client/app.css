@@ -392,6 +392,10 @@ h1, h2, header b, a {
   display: none;
 }
 .quay {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
   margin: 4px -16px 0;
   background: linear-gradient(var(--nav), var(--sky) 38%, var(--haze) 68%);
 }
@@ -556,6 +560,15 @@ h1, h2, header b, a {
 }
 
 /* Keep controls reachable on short screens. */
+@media (max-height: 1000px) {
+  aside:has(nav a:nth-of-type(10)) nav a { padding-block: 9px; }
+  aside:has(nav a:nth-of-type(10)) .brand { margin-bottom: 14px; }
+}
+@media (max-height: 850px) {
+  aside:has(nav a:nth-of-type(10)) .quay { display: none; }
+}
+aside:has(nav a:nth-of-type(10)) footer { position: sticky; bottom: 0; }
+.saved-view { margin-top: 12px; align-items: center; }
 @media (max-height: 795px) {
   aside:has(nav small) {
     padding-top: 14px;
@@ -575,6 +588,62 @@ h1, h2, header b, a {
     display: none;
   }
 }
+@media (max-height: 480px) {
+  .quay {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 1150px) {
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow :is(td, th) {
+    padding-inline: 9px;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow td {
+    overflow-wrap: break-word;
+  }
+}
+@media (max-width: 720px) {
+  /* Keep the native table headers available to assistive technology. */
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow table,
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow tbody {
+    display: block;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow tr {
+    display: block;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow tr:last-child {
+    border: 0;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow td {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 0;
+    border: 0;
+    min-width: 0;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow td[data-label]:not([data-label=""])::before {
+    content: attr(data-label) / "";
+    flex: 0 0 36%;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow td[data-label=""] {
+    flex-wrap: wrap;
+  }
+  :is(#content, #content .work-form, #content .panel, #content dialog) > .overflow td:empty {
+    display: none;
+  }
+}
 .workspace-summary, .work-fields, .work-grid {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(100%, 19rem),1fr));
@@ -587,59 +656,3 @@ h1, h2, header b, a {
 .work-form h2,.workspace-summary h2 {margin:.3rem 0}
 .workspace-summary p {margin:.25rem 0 .65rem}
 .work-form .row,.work-grid .row {flex-wrap:wrap}
-@media (max-height: 480px) {
-  .quay {
-    display: none;
-  }
-}
-@media (min-width: 721px) and (max-width: 1150px) {
-  #content > .overflow :is(td, th) {
-    padding-inline: 9px;
-  }
-  #content > .overflow td {
-    overflow-wrap: break-word;
-  }
-}
-@media (max-width: 720px) {
-  /* Keep the native table headers available to assistive technology. */
-  #content > .overflow table,
-  #content > .overflow tbody {
-    display: block;
-  }
-  #content > .overflow thead {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  #content > .overflow tr {
-    display: block;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  #content > .overflow tr:last-child {
-    border: 0;
-  }
-  #content > .overflow td {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 5px 0;
-    border: 0;
-    min-width: 0;
-  }
-  #content > .overflow td[data-label]:not([data-label=""])::before {
-    content: attr(data-label) / "";
-    flex: 0 0 36%;
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  #content > .overflow td[data-label=""] {
-    flex-wrap: wrap;
-  }
-  #content > .overflow td:empty {
-    display: none;
-  }
-}
