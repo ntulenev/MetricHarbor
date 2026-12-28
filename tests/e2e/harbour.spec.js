@@ -125,10 +125,17 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await page.getByLabel("From", { exact: true }).fill("2028-02-29");
     await button("Apply filters").click();
     await expect(page.locator(".kpi").first()).toContainText("20");
+    await expect(page.locator(".widget-scope").first()).toContainText("north");
+    await expect(page.locator(".widget-scope").last()).toContainText("filter off");
     await button("Toggle theme").click();
     await button("Regions").click();
     await expect(page.getByLabel("Store", { exact: true })).toHaveValue("north");
     await expect(page.getByRole("cell", { name: "Hills" })).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator(".kpi").first()).toContainText("20");
+    await expect(page.getByLabel("Store", {exact:true})).toHaveValue("north");
+    await page.goForward();
+    await expect(page.getByLabel("Store", {exact:true})).toHaveValue("north");
     await button("Reset filters").click();
     await expect(page.getByRole("cell", { name: "Hills", exact: true }).last()).toBeVisible();
 
@@ -150,6 +157,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await button("Apply changes").click();
     await button("Preview as viewer").click();
     await expect(line.locator(".bar-key")).toHaveCount(2);
+    await expect(page.locator(".published-grid").first()).toBeVisible();
     await page.getByLabel("Store", {exact:true}).fill("north");
     await button("Apply filters").click();
     await expect(line.locator(".chart-key")).toHaveText("north");

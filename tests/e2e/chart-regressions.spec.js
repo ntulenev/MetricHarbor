@@ -1,0 +1,80 @@
+import {test,expect} from "@playwright/test";
+import {readFileSync} from "node:fs";
+import {isolated} from "../../build/isolated.mjs";
+
+const seed=readFileSync("src/Persistence/Demo/setup.sql","utf8");
+async function open(page,origin){
+  await page.goto(origin);
+  for(const name of ["Sign in","owner","Online Store","Sales overview"])
+    await page.getByRole("link",{name,exact:true}).click();
+}
+
+test("isolated grouped observations have painted markers and readable strokes in both themes",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed.replace("date '2028-02-16' + i +","date '2028-02-16' + i*7 +")
+      .replace("'To', '2028-03-01'","'To', '2028-05-21'")
+      .replace("'Interval', bucket,","'Interval', bucket, 'Color', case when pos = 4 then '#fcfdff' end,"));
+    await open(page,origin);
+    const plot=page.locator(".plot").first();
+    for(const width of [1440,390]){
+      if(width===390)await page.getByRole("button",{name:"Toggle theme"}).click();
+      await page.setViewportSize({width,height:900});
+      await expect.poll(()=>plot.locator("svg path").evaluateAll(paths=>paths.filter(path=>{
+        const box=path.getBoundingClientRect();
+        return path.hasAttribute("transform")&&getComputedStyle(path).fill!=="none"&&box.width>4&&box.height>4;
+      }).length)).toBeGreaterThanOrEqual(28);
+      const stroke=await plot.locator('path[stroke-width="2.5"]').first().getAttribute("stroke");
+      expect(stroke.toLowerCase()).not.toBe(width===1440?"#fcfdff":"#142740");
+      await plot.press("Home");
+      await expect(page.locator(".chart-reading").first()).toContainText("9 orders");
+      await plot.press("Escape");
+    }
+  });
+});
+
+test("wide names keep a complete key and a chart engine outage preserves values",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed.replaceAll("'north'","'WWWWWWWWW1'").replaceAll("'south'","'WWWWWWWWW2'"));
+    await open(page,origin);
+    const key=page.locator(".chart-key").first();
+    await expect(key).toBeVisible();
+    for(const n of [1,2])await expect(key).toContainText("WWWWWWWWW"+n);
+    await page.route("**/chart-engine.js*",route=>route.abort());
+    await page.reload();
+    await expect(page.getByText("Chart unavailable.",{exact:false}).first()).toBeVisible();
+    await page.getByText("View values",{exact:true}).first().click();
+    await expect(page.locator(".values table").first()).toContainText("WWWWWWWWW2");
+    await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-degraded").length)).toBe(1);
+    expect(await page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(0);
+  });
+});
+
+test("the last range contains only remaining days and missing amounts keep their table",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed);
+    let missing=false;
+    await page.route("**/pages/*/series?*",async route=>{
+      const response=await route.fetch();
+      const json=await response.json();
+      for(const chart of Object.values(json)){
+        if(chart.interval!=="day")continue;
+        chart.from=new Date(Date.parse(chart.to)-4018*86400000).toISOString().slice(0,10);
+        if(missing)for(const point of chart.points)point.exactValue=point.value=null;
+      }
+      await route.fulfill({response,json});
+    });
+    await open(page,origin);
+    const range=page.getByRole("group",{name:"Visible range"}).first();
+    await expect(range).toContainText("1–4000 of 4018");
+    await expect(page.getByText("No values in this window.",{exact:false})).toBeVisible();
+    await page.getByRole("button",{name:"Next range"}).click();
+    await expect(range).toContainText("4001–4018 of 4018");
+    await page.getByRole("button",{name:"Previous range"}).click();
+    await expect(range).toContainText("1–4000 of 4018");
+    missing=true;
+    await page.reload();
+    await expect(page.getByText("No numeric values",{exact:false})).toBeVisible();
+    await page.getByText("View values",{exact:true}).first().click();
+    await expect(page.locator(".values table").first()).toContainText("No value");
+  });
+});

@@ -296,6 +296,9 @@ export async function start(doc, request) {
           const pending=early.get(path);
           if(pending&&(!args.length||args[0]==="GET")){
             early.delete(path);
+            const view=args[3];
+            if(view?.aborted)pending.cancel();
+            else view?.addEventListener("abort",pending.cancel,{once:true});
             return pending;
           }
           return api((project ? "/projects/" + pid : "") + path, ...args);

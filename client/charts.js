@@ -1,7 +1,8 @@
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
-import { chartData, format, canLabelLines, groupLabel } from "./series.js";
+import { chartData, format, canLabelLines, groupLabel, periodLabel } from "./series.js";
+import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
@@ -14,7 +15,7 @@ function dateLabels(data){
   if(!calendar){
     calendar=new Intl.DateTimeFormat("en",{
       month: "short", day: data.interval === "month" ? undefined : "numeric", timeZone: "UTC",
-      year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "2-digit" : undefined,
+      year: data.interval === "month" || data.from.slice(0,4) !== data.to.slice(0,4) ? "numeric" : undefined,
     });
     calendars.set(key,calendar);
   }
@@ -46,10 +47,16 @@ function categoryTicks(labels, width) {
 }
 
 /** @param {Item} widget */
-export function widgetColor(widget) {
-  return widget.color || getComputedStyle(document.documentElement)
-    .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
+function chartPalette(widget) {
+  const theme=getComputedStyle(document.documentElement);
+  const first=widget.type==="bar"?"--chart-bar":"--chart-line";
+  const colors=[first,"--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar","--chart-teal"];
+  return paletteFor(theme.getPropertyValue("--panel").trim(),
+    [widget.color||"",...colors.map(key=>theme.getPropertyValue(key).trim())]);
 }
+
+/** @param {Item} widget */
+export function widgetColor(widget) { return chartPalette(widget)[0]; }
 
 /** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics @param {Promise<Item|null>|null} combined */
 export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined, receivedData=()=>{}) {
@@ -99,7 +106,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
         ${table(["Period", "Group", data.unit], subset.map((p) => [
-          p.date || "Total",w.groupBy ? groupLabel(p.group) : "All",
+          periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
           format(p.exactValue ?? p.value, data.precision)
         ]))}`,slot);
     }
@@ -146,10 +153,17 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       target.querySelector(".plot")
     );
     if (!node) return;
+    if(points.every(p=>p.value==null)){
+      node.replaceWith(Object.assign(document.createElement("p"),{
+        textContent:"No numeric values in this period. View values for the recorded dates and groups."
+      }));
+      return;
+    }
     const model = (() => {
       try { return chartData(data,w); }
       catch(error) {
         node.removeAttribute("tabindex");
+        target.dataset.degraded="true";
         node.textContent="Chart range too large. Shorten the range or select a coarser interval. All returned values are below.";
         return null;
       }
@@ -169,7 +183,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const groupLimit = 4;
     let offset = 0;
     const visibleSeries=()=>groups.slice(offset,offset+groupLimit)
-      .map(s=>({name:s.name,type:s.type,data:s.data.slice(start,start+size)}));
+      .map(s=>({name:s.name,type:s.type,data:"forLabels" in s?s.forLabels(labels):s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
     const simple=!category&&!w.groupBy&&groups.length===1&&data.interval!=="hour";
@@ -202,13 +216,19 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         <button @click=${()=>{hidden.clear();drawChart();choices();}}>Show all</button>`,dialog);
     }
     menu.addEventListener("click",()=>{choices();dialog.showModal();},{signal});
-    const direct = () => groups.length <= groupLimit && w.type === "line" && !hidden.size &&
-      canLabelLines(series, node.clientWidth, target.clientHeight);
+    const measure=document.createElement("canvas").getContext("2d");
+    if(measure)measure.font="600 13px system-ui";
+    const direct = () => !!measure && groups.length <= groupLimit && w.type === "line" && !hidden.size &&
+      canLabelLines(series, node.clientWidth, target.clientHeight, name=>measure.measureText(name).width);
+    const hint=document.createElement("small");
+    hint.setAttribute("role","status");
+    keyRow.before(hint);
     let inline = direct();
     /** @param {number} first @param {number} count */
     function range(first,count){
       size=Math.min(allLabels.length,count,windowLimit);
-      start=Math.min(Math.max(0,first),allLabels.length-size);
+      start=Math.min(Math.max(0,first),allLabels.length-1);
+      start=Math.floor(start/size)*size;
       labels=allLabels.slice(start,start+size);
       series=visibleSeries();
       inline=direct();
@@ -226,14 +246,21 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       menu.hidden=series.length<2;
       const theme = getComputedStyle(node),
         ink = theme.getPropertyValue("--muted");
-      const colors=["--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar"];
-      palette=[...new Set([widgetColor(w),...colors.map(key=>theme.getPropertyValue(key).trim())])];
+      palette=chartPalette(w);
+      const active=series.filter(s=>!hidden.has(s.name));
+      const hasValues=active.some(s=>s.data.some(value=>value!=null));
+      const allZero=hasValues&&active.every(s=>s.data.every(value=>value==null||value===0));
+      const dense=labels.length>Math.max(15,node.clientWidth/10);
+      hint.textContent=!hasValues?"No values in this window. Change the range or series.":
+        allZero?"All visible measurements are zero.":
+        dense&&w.type==="bar"?"Zoom in to separate individual bars.":"";
+      hint.hidden=!hint.textContent;
       ranges.hidden=category?size===allLabels.length:allLabels.length<=30;
       if(!ranges.hidden){
         render(html`
           <button aria-label="Previous range" ?disabled=${start===0}
             @click=${()=>range(start-size,size)}>‹</button>
-          <span aria-live="polite">${start+1}–${start+size} of ${allLabels.length}</span>
+          <span aria-live="polite">${start+1}–${start+labels.length} of ${allLabels.length}</span>
           <button aria-label="Next range" ?disabled=${start+size>=allLabels.length}
             @click=${()=>range(start+size,size)}>›</button>
           ${category?"":html`
@@ -241,7 +268,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               @click=${()=>range(start,Math.max(7,Math.ceil(size/2)))}>+</button>
             <button aria-label="Zoom out" ?disabled=${size===Math.min(allLabels.length,windowLimit)}
               @click=${()=>range(start,size*2)}>−</button>
-            <button ?disabled=${size===Math.min(allLabels.length,windowLimit)}
+            <button ?disabled=${!start&&size===Math.min(allLabels.length,windowLimit)}
               @click=${()=>range(0,allLabels.length)}>${allLabels.length>windowLimit?'4,000 buckets':'All'}</button>`}`,ranges);
       }
       // The key has its own layout box. It cannot cover a tick or a data point.
@@ -280,7 +307,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               drawChart();
             }}>
             <span class=${w.type === "bar" ? "bar-key" : "line-key"}
-              style=${"color:" + palette[i % palette.length] + (w.type === "line" ? ";border-top-style:"+["solid","dashed","dotted"][i%3] : "")}></span>${s.name}
+              data-series=${i} style=${"color:"+palette[i]}></span>${s.name}
           </button>`)}`, keyRow);
       }
       if("paint" in graph){
@@ -340,12 +367,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         series: series.map((s, i) => ({
           ...s,
           emphasis: {focus:"series",scale:1.6},
-          showSymbol: labels.length<=Math.max(15,node.clientWidth/10),
+          showSymbol: !dense || s.data.some((_,index)=>isolatedPoint(s.data,index)),
+          showAllSymbol: true,
           barMaxWidth: 56,
           symbol: ["circle", "diamond", "rect", "triangle"][i % 4],
-          symbolSize: 7,
+          symbolSize: dense ? (/** @type {unknown} */ _, /** @type {Item} */ point)=>
+            isolatedPoint(s.data,point.dataIndex)?7:0 : 7,
           itemStyle: { color: palette[i % palette.length], borderRadius: [3, 3, 0, 0] },
-          lineStyle: { width: 2.5, type: ["solid", "dashed", "dotted"][i % 3] },
+          lineStyle: { width: 2.5, type: ["solid", "dashed", "dotted", [8,3,2,3]][i] },
           endLabel: {
             show: inline,
             formatter: () => String(s.name),
@@ -384,8 +413,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       publicationChanged();
       return;
     }
-    if (!signal.aborted)
-      render(
+    if(signal.aborted)return;
+    target.dataset.degraded="true";
+    const plot=target.querySelector(".plot");
+    if(plot){
+      const message=document.createElement("p");
+      render(html`Chart unavailable. View the values below.
+        ${draft?"Save changes before reloading.":html`<button
+          @click=${()=>location.reload()}>Reload dashboard</button>`}`,message);
+      plot.replaceWith(message);
+      return;
+    }
+    render(
         html`<p>
           ${e instanceof Error && e.message === "too many points" ? "Too many points. Use a shorter range or limit the groups." : e instanceof Error && e.message === "stale revision" ? html`Publication changed. <button @click=${ctx.refresh}>Reload dashboard</button>` : e instanceof Error ? e.message : "Unable to load this widget"}
         </p>`,

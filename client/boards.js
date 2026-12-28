@@ -100,7 +100,6 @@ export async function boards(ctx) {
     view = new AbortController();
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
-  if (history.state?.reloadPeriod) history.replaceState(null, "", location.href);
   function defaultPeriod() {
     return initialPeriod(design);
   }
@@ -136,7 +135,7 @@ export async function boards(ctx) {
   function switchPage(p) {
     if (!draft) {
       if (tab === p) return;
-      history.pushState(null, "", "#" + project.id + "/overview/" + id + "/" + p.id);
+      history.pushState({reloadPeriod:period}, "", "#" + project.id + "/overview/" + id + "/" + p.id);
     }
     tab = p;
     section = p.sections[0];
@@ -200,11 +199,19 @@ export async function boards(ctx) {
     );
     /** @param {Item[]} list */
     const names = (list) => list.map((p) => p.name).join(", ") || "None";
+    /** @param {Item} design */
+    const defaults=design=>{
+      const start=design.pages.find((/** @type {Item} */ p)=>p.id===design.start)??design.pages[0];
+      return "Start page — "+(start?.name||"None")+"\nDefault period — "+
+        (design.from?design.from+" until "+design.to+" (exclusive)":"Rolling 30 days")+
+        "\nPage order — "+names(design.pages);
+    };
     if (
       confirm(
         (project.anonymousViewer
           ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
-          : "Publish to project members?") + "\nAdded — " +
+           : "Publish to project members?") + "\n"+defaults(design)+
+           (live&&defaults(live.design)!==defaults(design)?"\nPreviously\n"+defaults(live.design):"")+"\nAdded — " +
           names(added) +
           "\nChanged — " +
           names(modified) +
@@ -257,7 +264,7 @@ export async function boards(ctx) {
   /** @param {Item} w */
   function inspector(w) {
     const m = metric(w);
-    const shownColor = widgetColor(w);
+    const shownColor = w.color || widgetColor(w);
     /** @type {Item[]} */
     const dims = m.schema.fields.filter((/** @type {Item} */ f) =>
       m.dimensions.includes(f.key),
@@ -416,6 +423,8 @@ export async function boards(ctx) {
                   shownColor,
                   "color",
                 )}
+                ${w.color&&w.color.toLowerCase()!==widgetColor(w).toLowerCase()
+                  ?html`<small>Using ${widgetColor(w)} for contrast in this theme.</small>`:""}
                 <div class="row">
                   ${["x", "y", "width", "height"].map((k) =>
                     field(k, k, w.layout[k], "number"),
@@ -506,9 +515,10 @@ export async function boards(ctx) {
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
+    if(!draft)history.replaceState({reloadPeriod:period},"",location.href);
     const reader = preview ? {...ctx, project:{...project,role:"viewer"},me:{...ctx.me,preview:true}} : ctx;
     document.body.classList.toggle("viewer-preview",preview);
-    const stacked = (draft && media.matches) || (editing && compactDesigner.matches) ||
+    const stacked = (editing && (media.matches || compactDesigner.matches)) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
     const filtered = period.from !== defaults.from || period.to !== defaults.to ||
@@ -523,6 +533,20 @@ export async function boards(ctx) {
         );
         if (f) bindings.set(f.id, {name:f.name, source:metric(w).schema.name||metric(w).name});
       }
+    /** @param {Item} widget */
+    function scope(widget){
+      const labels=[];
+      for(const [id,field] of bindings){
+        const value=period["filter."+id];
+        if(value)labels.push(field.name+(widget.filterField===id?" = "+value:" filter off"));
+      }
+      if(widget.localField){
+        const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
+        labels.push("Local "+(field?.name||"filter")+" = "+widget.localValue);
+      }
+      if(widget.from)labels.push("Fixed "+widget.from+" until "+widget.to+" (exclusive)");
+      return labels.join(" · ");
+    }
     show(
       html`${heading(
           design.name,
@@ -736,6 +760,7 @@ export async function boards(ctx) {
     const pageWidgets=sections.flatMap(s=>s.widgets);
     performance.clearMarks("harbor-data");
     performance.clearMarks("harbor-plots");
+    performance.clearMarks("harbor-degraded");
     let received=0,painted=0;
     const signalForPage=view.signal;
     const receivedData=()=>{
@@ -744,7 +769,8 @@ export async function boards(ctx) {
     const plotted=()=>{
       if(++painted!==pageWidgets.length||signalForPage.aborted)return;
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
-        if(!signalForPage.aborted)performance.mark("harbor-plots");
+        if(!signalForPage.aborted)
+          performance.mark(document.querySelector(".widget-body[data-degraded]")?"harbor-degraded":"harbor-plots");
       }));
     };
     const batches=new Map();
@@ -764,15 +790,16 @@ export async function boards(ctx) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;
       node.replaceChildren();
-      node.className = !draft&&!stacked ? "published-grid" : "grid-stack" + (stacked ? " mobile" : "");
+      node.className = !editing&&!stacked ? "published-grid" : "grid-stack" + (stacked ? " mobile" : "");
       node.removeAttribute("style");
       const widgets = [...s.widgets].sort(
         (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
       );
       for (const w of widgets) {
         const item = document.createElement("div");
-        item.className = stacked||!draft ? "" : "grid-stack-item";
-        if(!draft&&!stacked){
+        item.className = stacked||!editing ? "" : "grid-stack-item";
+        const context=scope(w);
+        if(!editing&&!stacked){
           const {x,y,width,height}=w.layout;
           item.style.gridColumn=(x+1)+" / span "+width;
           item.style.gridRow=(y+1)+" / span "+height;
@@ -794,8 +821,7 @@ export async function boards(ctx) {
           >
             <div class="widget-title">
 
-              ${w.title}
-              ${w.from ? html`<small>${w.from} – ${w.to}</small>` : ""}
+              <span>${w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
               ${editing
                 ? html`<button
                     @click=${() => {
@@ -825,7 +851,7 @@ export async function boards(ctx) {
                 item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, batches.get(w.id)??null,receivedData).then(plotted),
         );
       }
-      if (draft && !stacked) {
+      if (editing && !stacked) {
         const grid = GridStack.init(
           {
             column: 12,
@@ -847,6 +873,12 @@ export async function boards(ctx) {
               for (const n of nodes) {
                 const w = widgets.find((w) => w.id === n.id);
                 if (w) w.layout = { x: n.x, y: n.y, width: n.w, height: n.h };
+                if(w&&w===selected&&mode==="Display"){
+                  for(const key of ["x","y","width","height"]){
+                    const input=document.querySelector(".inspector input[name="+key+"]");
+                    if(input instanceof HTMLInputElement)input.value=String(w.layout[key]);
+                  }
+                }
               }
               dirty = true; recovery.remember(design,revision);
               document.querySelector(".status")?.classList.add("moved");
