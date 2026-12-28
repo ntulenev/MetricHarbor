@@ -117,7 +117,7 @@ public sealed class DirectoryService : IDirectoryService
         await _registry.SaveAsync(updated);
         await _registry.AuditAsync(project, s.Actor, user != null ? "role." + (role ?? "remove") :
             archived == null ? "rename" : archived.Value ? "archive" : "restore", user?.ToString() ??
-            project.ToString(), "ok", actor.Channel);
+            (name == null ? project.ToString() : $"{p.Name} → {updated.Name}"), "ok", actor.Channel);
         return updated;
     }, false, token);
 
@@ -179,6 +179,31 @@ public sealed class DirectoryService : IDirectoryService
             throw new Rejection("invalid_request");
         return await _registry.HistoryAsync(project, cursor, limit, search, from, to);
     }, false, token);
+    /// <inheritdoc/>
+    public Task<ProjectSettings> SettingsAsync(Actor actor, ProjectId project, ProjectPreferences? value,
+        long expected, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await _access.EnterAsync(actor, project, value != null, true);
+        scope.Demand("portal admin");
+        var current = scope.Project;
+        var settings = await _registry.SettingsAsync(current);
+        if (value == null)
+            return settings;
+        value.Validate(settings.Links.Select(l => l.Path));
+        var request = scope.Role == "portal" ? null : value.Name == current.Name
+            ? settings.Request : Label.Require(value.Name);
+        var name = scope.Role == "portal" ? value.Name : current.Name;
+        if (current.Archived)
+            throw new Rejection("archived");
+        var updated = current.Configure(name, false, expected);
+        await _registry.SaveAsync(updated);
+        await _registry.SaveSettingsAsync(project, value, request);
+        var change = $"{current.Name} → {request ?? updated.Name}";
+        await _registry.AuditAsync(project, scope.Actor, request == null ? "settings" : "rename.request",
+            change, "ok", actor.Channel);
+        return await _registry.SettingsAsync(updated);
+    }, false, token);
+
     private async Task ActiveAsync(UserId user)
     {
         if (!(await _registry.UsersAsync()).Any(a => a.Id == user && !a.Blocked))

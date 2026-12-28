@@ -251,4 +251,28 @@ public interface IDirectoryService
     Task<AuditEntry[]> AuditAsync(Actor actor, ProjectId project, CancellationToken token, int cursor = 0,
         int limit = 50, string search = "",
         DateOnly? from = null, DateOnly? to = null);
+
+    /// <summary>
+    /// Reads settings or submits a revision-checked preference change.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project being configured.
+    /// </param>
+    /// <param name="value">
+    /// New choices or null to read.
+    /// </param>
+    /// <param name="expected">
+    /// Project revision for writes.
+    /// </param>
+    /// <param name="token">
+    /// Client cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Latest preferences, pending name and targets.
+    /// </returns>
+    Task<ProjectSettings> SettingsAsync(Actor actor, ProjectId project, ProjectPreferences? value,
+        long expected, CancellationToken token);
 }

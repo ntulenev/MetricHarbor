@@ -231,6 +231,18 @@ internal static class HttpApi
                 throw new Rejection("not_found");
             return c.Reply(p, p.Revision);
         });
+        g.MapGet("/settings", async (Guid projectId, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
+        {
+            var result = await d.SettingsAsync(c.Caller(), new(projectId), null, 0, t);
+            return c.Reply(result, result.Revision);
+        }).Produces<ProjectSettings>();
+        g.MapPut("/settings", async (Guid projectId, ProjectPreferences input, HttpContext c,
+            IDirectoryService d, CancellationToken t) =>
+        {
+            var result = await d.SettingsAsync(c.Caller(), new(projectId), input, c.Expected(), t);
+            return c.Reply(result, result.Revision);
+        }).Produces<ProjectSettings>();
         g.MapGet("/users", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             UserId? lookup = c.Request.Query.TryGetValue("id", out var value)
