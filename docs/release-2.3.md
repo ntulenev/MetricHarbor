@@ -1,7 +1,29 @@
-# MetricHarbor 2.3.0-rc.1
+# MetricHarbor 2.3.0-rc.2
 
 This candidate targets the dashboard latency misses in [2.2.0](release-2.2.md#capacity-and-recovery).
-Check the measurements below before sizing a deployment.
+The capacity tables below describe rc.1. Rerun the release workload against the exact
+published directory before using those figures to size a new deployment.
+
+## Changes in rc.2
+
+- Sparse grouped lines keep isolated observations. The key stays visible if measured
+  names cannot fit at the endpoints. Low-contrast colours have a theme fallback.
+  Readers and tables show partial calendar periods. Missing numeric results, zeros and empty
+  chart windows have separate messages. View values remains available if the chart engine fails.
+- Browser history keeps dates and filters. Card titles show filter scope. Viewer preview uses
+  the published grid, and the publication dialog includes page order and default dates.
+- Draft previews and publication checks share batched reads. Oversized published reads split
+  into smaller windows. A detected timestamp change across a split prompts a refresh.
+  Separate HTTP requests still use independent database snapshots.
+- CSV parsing and mapping yield to browser input. Cancellation before validation sends no rows.
+  CSV and manual entry share the decimal precision and scale rules.
+- Field labels use the dataset validation rule before saving. Run the
+  [read-only preflight](../src/Persistence/Operations/check-field-labels.sql) before upgrading.
+  The [deployment guide](deployment.md) covers existing labels and migration timeouts.
+  A local rehearsal from schema 019 with 3,288,000 synthetic observations completed in
+  80.8 seconds and produced 493,200 summaries. Allow time for the size and load of your installation.
+- The server checks digests before marking assets immutable. The
+  [candidate checks](implementation.md) compare published files across clean builds.
 
 ## Before upgrading
 

@@ -1,6 +1,6 @@
 # Release verification
 
-The release uses schema version 020. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests the portal and browser assets, and records the assembly hash and per-project disk use. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release uses schema version 020. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. The manifest digest must agree across the three builds. Keep the console log with the commit and runtime versions. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 

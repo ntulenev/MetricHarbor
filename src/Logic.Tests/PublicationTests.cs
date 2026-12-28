@@ -51,8 +51,10 @@ public sealed class PublicationTests
             });
         var service = new Boards(work.Object, access.Object, store.Object, catalog.Object,
             Mock.Of<IRegistry>(), clock.Object);
-        Task<Dashboard> PublishAsync() =>
-            service.SaveAsync(actor, project.Id, draft.Id, null, draft.Revision, CancellationToken.None);
+        Task<Dashboard> PublishAsync()
+        {
+            return service.SaveAsync(actor, project.Id, draft.Id, null, draft.Revision, CancellationToken.None);
+        }
         if (accepted)
         {
             Assert.Equal(DateTime.UnixEpoch, (await PublishAsync()).PublishedAt);
