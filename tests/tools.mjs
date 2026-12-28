@@ -1,3 +1,4 @@
+import { oversizedRequest } from "./limits.mjs";
 import { contracts } from "./contracts.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -315,20 +316,21 @@ export async function checkTools({
         arguments: { projectId: project.id, ...base },
       },
     });
-    const post = async (size) =>
-      fetch(origin + "/mcp/admin", {
-        method: "POST",
-        headers: {
-          authorization: "Bearer " + (await token("loader", "mcp/admin")),
-          accept: "application/json, text/event-stream",
-          "content-type": "application/json",
-        },
-        body: envelope.padEnd(size, " "),
-      });
-    const exact = await post(2097152);
+    const headersForPost = {
+      authorization: "Bearer " + (await token("loader", "mcp/admin")),
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    };
+    const exactBody = envelope.padEnd(2097152, " ");
+    const exact = await fetch(origin + "/mcp/admin", {
+      method: "POST",
+      headers: headersForPost,
+      body: exactBody,
+    });
     assert.equal(exact.status, 200);
     assert.ok((await exact.text()).includes(dataset.id));
-    assert.equal((await post(2097153)).status, 413);
+    const oversized = await oversizedRequest(origin + "/mcp/admin", headersForPost, exactBody + " ");
+    assert.equal(oversized.status, 413);
     await api(
       p + "/integrations",
       {

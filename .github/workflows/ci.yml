@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: ignore
       - run: dotnet publish src/MetricHarbor -c Release --no-restore
       - run: node tests/upgrade.mjs && node tests/recovery.mjs
-      - run: node tests/legacy.mjs && node tests/predecessor.mjs
+      - run: node tests/legacy.mjs && node tests/predecessor.mjs v2.0.0 && node tests/predecessor.mjs v2.1.0
       - run: node tests/demo.mjs
         env:
           HARBOR_DLL: src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll

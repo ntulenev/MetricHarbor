@@ -1,4 +1,4 @@
-import { request } from "node:http";
+import { oversizedRequest } from "./limits.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
@@ -71,25 +71,10 @@ export async function importChecks({ api, sql, origin, bearer, p, metric }) {
     });
   const empty = batch([{ observedAt: "2026-01-01T12:00:00Z", count: null }]);
   const padded = JSON.stringify(empty).padEnd(2097152, " ");
-  // Ask the server for permission before transmitting a body larger than its limit.
-  // Sending the entire body while Kestrel closes the connection races the 413 on Windows.
-  const refused = await new Promise((resolve,reject) => {
-    const req = request(origin + "/api/v1" + url, {
-      method:"POST",
-      headers:{authorization:"Bearer "+bearer, "content-type":"application/json",
-        expect:"100-continue", "content-length":Buffer.byteLength(padded)+1},
-    }, response => {
-      let text = "";
-      response.setEncoding("utf8");
-      response.on("data", chunk=>text+=chunk);
-      response.on("end",()=>resolve({status:response.statusCode, data:JSON.parse(text)}));
-    });
-    req.on("error",reject);
-    req.on("continue",()=>req.end(padded+" "));
-    req.flushHeaders();
-  });
-  assert.equal(refused.status,413);
-  assert.equal(refused.data.code,"too_large");
+  const refused = await oversizedRequest(origin + "/api/v1" + url,
+    {authorization: "Bearer " + bearer}, padded + " ");
+  assert.equal(refused.status, 413);
+  assert.equal(JSON.parse(refused.text).code, "too_large");
   const bounded = await raw(padded);
   assert.equal(bounded.status,200);
   assert.equal((await bounded.json()).status,"accepted");
