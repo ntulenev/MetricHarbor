@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {paletteFor,isolatedPoint} from "../../client/chart-style.js";
-import {periodLabel,canLabelLines} from "../../client/series.js";
+import {periodLabel,canLabelLines,chartData} from "../../client/series.js";
+
+test("the plotted number and exact reader share a sparse index without rounding the original decimal",()=>{
+  const source={from:"2028-03-01",to:"2028-03-03",interval:"day",unit:"orders",
+    points:[{date:"2028-03-01",group:"North",value:2,exactValue:"1.999999999999999999"}]};
+  const widget={type:"line",groupBy:"store"};
+  const view=chartData(source,widget);
+  assert.deepEqual(view.series[0].data,[2,null]);
+  assert.equal(view.exact("North","2028-03-01"),"1.999999999999999999");
+  assert.equal(view.exact("South","2028-03-01"),undefined);
+  const categories=chartData({...source,points:[{group:"North",value:4,exactValue:"4.0"}]},widget);
+  assert.equal(categories.exact("North",""),"4.0");
+});
 
 test("invisible custom colours and nearly identical adjacent series fall back to theme colours",()=>{
   assert.deepEqual(paletteFor("#fcfdff",["#FCFDFF","#24629e","#24639f","#c65a33"]),["#24629e","#c65a33"]);

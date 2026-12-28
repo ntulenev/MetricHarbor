@@ -4,7 +4,7 @@ import {format,periodLabel} from "./series.js";
 
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
  * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[]}} state
- * @param {Item} data @param {Map<string,any>} exact @param {AbortSignal} signal */
+ * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal */
 export function reader(node,graph,state,data,exact,signal){
   const output=/** @type {HTMLElement} */(node.nextElementSibling);
   let index=-1;
@@ -24,8 +24,7 @@ export function reader(node,graph,state,data,exact,signal){
     graph.dispatchAction({type:"showTip",seriesIndex:visible[0]?.i??0,dataIndex:index});
     render(html`<b>${column}</b>
       ${visible.map(({s,i})=>{
-        const key=total?[label,""]:[s.name,label];
-        const value=exact.get(JSON.stringify(key))??s.data[index];
+        const value=(total?exact(label,""):exact(s.name,label))??s.data[index];
         return html`<span class="reading-line">
           <span class="reading-label"><i style=${"background:"+palette[i]}></i>${s.name}</span>
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
