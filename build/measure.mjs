@@ -181,7 +181,7 @@ export async function measure({
       await Promise.all([
         screen.waitForResponse(
           (r) =>
-            r.url().includes(g.boards[0].widgets[0].id + "/data?") &&
+            (r.url().includes("/series?") || r.url().includes(g.boards[0].widgets[0].id + "/data?")) &&
             r.url().includes("from=" + date(n)),
         ),
         screen.getByRole("button", { name: "Apply filters" }).click(),
@@ -276,9 +276,27 @@ export async function measure({
           );
         bytes += JSON.stringify(data).length;
       }
-      return Math.round(ticks() - begin);
+      const elapsed=Math.round(ticks()-begin);
+      if(render){
+        const check=await screen.evaluate(()=>{
+          const tables=[...document.querySelectorAll(".widget-body details")];
+          tables.forEach(d=>d.open=true);
+          return {count:tables.length,requests:performance.getEntriesByType("resource")
+            .filter(r=>r.name.includes("/api/")).map(r=>[new URL(r.name).pathname.split("/").pop(),
+              Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize])};
+        });
+        assert.equal(check.count,7);
+        await screen.waitForFunction(()=>document.querySelectorAll(".widget-body .values table").length===7);
+        const sums=await screen.locator(".widget-body .values table").evaluateAll(tables=>
+          tables.map(t=>[...t.querySelectorAll("tbody tr")].reduce((n,r)=>
+            n+Number(r.lastElementChild.textContent.trim().replaceAll(",","")),0)));
+        assert.deepEqual(sums,Array(7).fill(total));
+        navigation.push({elapsed,requests:check.requests});
+      }
+      return elapsed;
     }
     const latency = [];
+    const navigation=[];
     for (let i = 0; i < 20; i++) {
       const t = ticks();
       await fetch(origin + "/health/live");
@@ -320,7 +338,9 @@ export async function measure({
             i ? "threeYears" : "ninetyDays",
             concurrent ? "imports" : "idle",
           ].join("-");
-          const page = [],
+          const wal=()=>sql("select pg_current_wal_insert_lsn()");
+        const initial=wal();
+        const page = [],
             paint = [],
             writes = [],
             runs = [];
@@ -364,6 +384,8 @@ export async function measure({
             if(snapshotting)await snapshotting();
           }
           const stats = {
+            walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
+            requests:navigation.splice(0),
             pages: quantiles(page),
             paint: quantiles(paint),
             runs,

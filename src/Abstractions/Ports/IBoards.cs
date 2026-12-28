@@ -93,4 +93,34 @@ public interface IBoards
     /// </returns>
     Task<Series> WidgetAsync(Actor actor, ProjectId project, DashboardId dashboard, WidgetId widget,
         MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null);
+
+    /// <summary>
+    /// Reads the published widgets and their pinned metrics under one project lock.
+    /// </summary>
+    /// <param name="actor">
+    /// Verified caller.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dashboard">
+    /// Dashboard identity.
+    /// </param>
+    /// <param name="page">
+    /// Published page identifier.
+    /// </param>
+    /// <param name="query">
+    /// Validated query parameters.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <param name="revision">
+    /// Expected publication revision.
+    /// </param>
+    /// <returns>
+    /// A snapshot of series keyed by widget identity.
+    /// </returns>
+    Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
+        PageId page, MetricQuery query, CancellationToken token, long revision);
 }

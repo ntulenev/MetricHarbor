@@ -1,0 +1,34 @@
+name: Reference workload
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: dotnet build src/MetricHarbor
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: node build/capacity.mjs --seed
+      - name: Run three ten-browser waves with concurrent imports and backup
+        run: node build/capacity.mjs --reuse
+        env:
+          HARBOR_ROUNDS: '1'
+          HARBOR_REPEATS: '3'
+          HARBOR_BROWSER_WAVE: '1'
+          HARBOR_BACKUP_WAVE: '1'
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: synthetic-measurements
+          path: src/Host.Tests/bin/TestRuns/capacity-1.1/report.json
+          retention-days: 3

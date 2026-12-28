@@ -59,7 +59,10 @@ public sealed class GrantStore : IGrantStore
 
     /// <inheritdoc/>
     public Task TouchAsync(IntegrationGrant grant)
-    => _db.ExecuteAsync("update integration_grants set last_used=now() where project_id=$1 and id=$2",
+    => _db.ExecuteAsync("""
+            update integration_grants set last_used=now() where project_id=$1 and id=$2
+            and (last_used is null or last_used<now()-interval '1 minute')
+            """,
         grant.ProjectId.Value, grant.Id.Value);
 
     private readonly ISql _db;

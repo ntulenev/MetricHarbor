@@ -32,3 +32,20 @@ Set `HARBOR_BACKUP_WAVE=1` alongside `HARBOR_BROWSER_WAVE=1` to queue a full pro
 For additional measurements, set HARBOR_COUNTERS to the path of a local dotnet-counters executable before the reuse run. The runner captures 30 seconds from each new host using the MetricHarbor and System.Runtime meters. Find disabled.csv and warm.csv beside the report. Compare time intervals with activity, as a quiet interval has no latency distribution.
 
 Cache entries store only unfiltered, ungrouped points. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The per-process limit is 512 series of at most 400 points each. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.
+
+## Measuring published pages
+
+GET `/api/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series` takes
+`from`, `to` and `publication`. It returns series by widget ID under one project
+lock and one publication check, up to 16 widgets and 100,000 points. The portal uses
+this on larger pages without page filters. It can still read widgets independently
+to isolate failures. A grant's last-use timestamp has one-minute resolution. Grant
+scope and revocation are checked on each request.
+
+The manual Reference workload workflow seeds 3,288,000 synthetic observations, then
+runs three waves of ten browsers per condition. It checks all eight sums, records
+resource timing, WAL volume and upload latency, and retains the JSON report for
+three days. Value inspection happens after the render timer stops. Keep the 2 s
+and 5 s targets. CI runners share resources and cannot establish capacity for a
+specific installation. Repeat from an independent generator on representative
+hosts before committing to a throughput or latency objective.

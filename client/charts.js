@@ -24,8 +24,8 @@ export function widgetColor(widget) {
     .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
 }
 
-/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics */
-export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics) {
+/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics @param {Promise<Item|null>|null} combined */
+export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined) {
   try {
     render(html`<p>Loading…</p>`, target);
     const filters = Object.entries(period).filter(
@@ -45,7 +45,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if (k === "filter." + w.filterField && key(w.filterField)) params.set("filter." + key(w.filterField), v);
     if (!draft) params.set("publication", String(revision));
     const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
-    const data = await ctx.api(path + "?" + params, draft ? "POST" : "GET",
+    const page=combined?await combined:null;
+    if(signal.aborted)return;
+    const data = page?.[w.id] ?? await ctx.api(path + "?" + params, draft ? "POST" : "GET",
       draft || undefined, draft ? revision : undefined, signal);
     if (signal.aborted) return;
     /** @type {Item[]} */

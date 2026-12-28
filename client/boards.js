@@ -79,13 +79,12 @@ export async function boards(ctx) {
   }
   const path = "/dashboards/" + id,
     live = published.find((b) => b.id === id);
-  const board = await api(path + (draft ? "/draft" : ""));
+  const [board,metrics] = await Promise.all([api(path + (draft ? "/draft" : "")),all(api, "/metrics")]);
   /** @type {Item} */
   const design = structuredClone(board.design);
   const recovery=archive(ctx,board);
   /** @type {Item[]} */
   const pages = design.pages;
-  const metrics = await all(api, "/metrics");
   if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
     show(html`${heading("Page unavailable")}
       <p role="alert">This page is no longer available in this dashboard.</p>
@@ -719,6 +718,13 @@ export async function boards(ctx) {
             : ""}
         </div>`,
     );
+    const count=sections.reduce((n,s)=>n+s.widgets.length,0);
+    const query=new URLSearchParams({from:period.from,to:period.to,publication:String(revision)});
+    const scoped=Object.keys(period).some(k=>k.startsWith("filter.")&&period[k]);
+    const combined=!draft&&!scoped&&tab&&count>=5&&count<=16
+      ? api(path+"/pages/"+tab.id+"/series?"+query,"GET",undefined,undefined,view.signal)
+          .catch(()=>null)
+      : null;
     for (const s of sections) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;
@@ -772,7 +778,7 @@ export async function boards(ctx) {
         );
         const requestSignal = view.signal;
         queueMicrotask(() =>
-          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged, metrics),
+          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged, metrics, combined),
         );
       }
       if (!stacked) {

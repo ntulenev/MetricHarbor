@@ -119,6 +119,44 @@ public sealed class Boards : IBoards
         };
     }, false, token);
 
+    /// <inheritdoc/>
+    public Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
+        PageId page, MetricQuery query, CancellationToken token, long revision) => _work.RunAsync(async () =>
+    {
+        const int WIDGET_LIMIT = 16;
+        const int POINT_LIMIT = 100_000;
+        var scope = await _access.EnterAsync(actor, project, false, false);
+        scope.Demand("admin editor viewer");
+        var board = (await _store.ListAsync(scope.Project.Id, true, dashboard)).SingleOrDefault()
+            ?? throw new Rejection("not_found");
+        Revision.Check(revision, board.Revision);
+        var metrics = await _catalog.ListAsync(scope.Project.Id, true, dashboard);
+        if (!scope.CanView(board, metrics))
+            throw new Rejection("not_found");
+        var selected = board.Design.Pages.SingleOrDefault(p => p.Id == page)
+            ?? throw new Rejection("not_found");
+        var widgets = selected.Sections.SelectMany(s => s.Widgets).ToArray();
+        if (widgets.Length > WIDGET_LIMIT)
+            throw new Rejection("too_many_points");
+        var result = new Dictionary<string, Series>(StringComparer.Ordinal);
+        var now = _clock.Now;
+        var remaining = POINT_LIMIT;
+        foreach (var widget in widgets)
+        {
+            var metric = metrics.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
+            scope.Demand("admin editor viewer", metric.Schema.Id);
+            var series = await _catalog.QueryAsync(metric, widget.Bind(metric, query), now);
+            remaining -= series.Points.Length;
+            if (remaining < 0)
+                throw new Rejection("too_many_points");
+            result.Add(widget.Id.ToString(), series with
+            {
+                Link = scope.LinkTo(dashboard) + "/" + page
+            });
+        }
+        return result;
+    }, false, token);
+
     private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
     {
         const int DEFAULT_DAYS = 30;

@@ -150,7 +150,8 @@ internal static class Composition
                 {
                     if (!System.Text.RegularExpressions.Regex.IsMatch(path.Value ?? "",
                        @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metrics(/[a-z0-9_]+(/values)?)?|" +
-                        @"dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data)?)?))?)?)$") ||
+                        @"dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data|" +
+                        @"/pages/[0-9a-f-]+/series)?)?))?)?)$") ||
                        context.Request.Query.ContainsKey("draft"))
                         throw new Rejection("forbidden");
                     context.User = new System.Security.Claims.ClaimsPrincipal(

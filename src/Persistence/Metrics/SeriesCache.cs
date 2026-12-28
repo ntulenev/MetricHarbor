@@ -37,7 +37,7 @@ public sealed class SeriesCache : ISeriesCache
     public void Remember(string key, ImmutableArray<Point> points)
     {
         const int MAXIMUM_ENTRIES = 512;
-        const int MAXIMUM_POINTS = 400;
+        const int MAXIMUM_POINTS = 1200;
         if (!_enabled || points.Length > MAXIMUM_POINTS)
             return;
         lock (_entries)
