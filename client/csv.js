@@ -102,7 +102,7 @@ export async function identity(text){
 export function csvText(records){
   return records.map(row=>row.map(cell=>{
     let text=String(cell??"");
-    if(typeof cell==="string"&&/^[\s\u0000-\u001f]*[=+@-]/.test(text))text="'"+text;
+    if(typeof cell==="string"&&!/^-\d+(?:\.\d+)?$/.test(text)&&/^[\s\u0000-\u001f]*[=+@-]/.test(text))text="'"+text;
     return '"'+text.replaceAll('"','""')+'"';
   }).join(",")).join("\r\n");
 }

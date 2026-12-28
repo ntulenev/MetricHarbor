@@ -37,6 +37,23 @@ export async function daily({send,sql,read,id,source}){
   assert.equal(sql("select definition#>>'{Fields,0,Name}' from datasets where id='"+dataset+"'"),"Location");
   sql("insert into integration_grants(project_id,id,subject,profile,expires,author) select '"+id+
     "',gen_random_uuid(),'sample-'||i,'viewer',now()+interval '1 day','"+owner+"' from generate_series(1,2) i");
+  // A newer optional measure can be added to a historical row and undone independently.
+  sql(`update datasets set definition=definition || jsonb_build_object('Version',2,'Revision',3,
+     'Fields',(definition->'Fields') || jsonb_build_array(jsonb_build_object(
+        'Key',jsonb_build_object('Value','extra'),'Type','number','Name','Extra',
+        'Id',jsonb_build_object('Value',gen_random_uuid()),'KeyPart',false,'Required',false,
+        'Prepared',false,'Allowed','[]'::jsonb))),revision=3 where id='${dataset}';
+    insert into dataset_schemas select project_id,id,2,definition from datasets where id='${dataset}';
+    insert into schema_fields select project_id,id,2,(f#>>'{Id,Value}')::uuid,f#>>'{Key,Value}'
+      from datasets cross join jsonb_array_elements(definition->'Fields') f where id='${dataset}'`);
+  const page=await send("find-rows",{dataset,term:"north",dimension:"store",offset:1});
+  const [record]=page.rows;
+  const version=()=>sql("select schema_version,payload?'extra' from observations where id='"+record.id+"'");
+  const updated=await send("correct",{dataset,field:"extra",stamp:page.stamp,reason:"Optional measure",
+    changes:[{id:record.id,revision:record.revision,value:"-1.25"}]});
+  assert.equal(version(),"2|t");
+  await send("undo",{dataset,correction:updated.id,reason:"Restore previous schema"});
+  assert.equal(version(),"1|f");
   const {grants}=await send("access-review");
   await send("revoke-selected",{grants:[grants[0],{id:randomUUID(),revision:1}]},412);
   assert.equal((await send("access-review")).grants.some(g=>g.revoked),false);
