@@ -54,7 +54,106 @@ a deployment's latency, approved recovery objectives or successful hosted CI.
 | R1 | Verification accepts manual reruns and archives tagged Windows and Linux builds. The Linux workflow repeats the clean-checkout cycle for stable tags and candidates. Confirm successful runs on the exact tag. |
 | R2 | Installation recovery records simultaneous database and WAL use. The operator can validate site evidence independently using the rehearsal check below. |
 
+## Local verification
+
+The Windows checks used disposable databases and synthetic data. The predecessor rehearsals
+imported a new observation using each released binary, checked the total after upgrade, then
+reopened the restored database with the original binary. The rollback steps took 30.4 seconds
+from 2.0.0 and 23.5 seconds from 2.1.0. These small fixtures check compatibility only.
+
+- The 21,920-point chart probe mounted 100 rows and 414 elements on expansion. The first
+  expansion took 53 ms. Closing it left zero value rows mounted. The earlier unpaged table
+  added 87,688 elements. The browser test checks repeated opens, keyboard paging and the final row.
+- A same-project read completed in 38 ms while a separate transaction held a project row lock
+  for 1.4 seconds. This checks reader isolation under one held lock.
+- `node tests/csv-capacity.mjs` exercises six 16 MiB CSV parts with 100,000 records each.
+  Parsing and mapping retained the final microsecond, the part and line numbers and a sum of
+  750,000. Replacing per-character concatenation with field slices reduced observed process
+  peak memory from 3,250 to 749 MiB and elapsed time from 50.1 to 30.6 seconds in Node 24.
+  A repeat with default heap settings took 16.4 seconds and peaked at 835 MiB. The checks
+  exclude server validation, staging, cutover and reversal. A separate browser workflow
+  staged and applied a small delivery and recovered a draft. It passed in 48.8 seconds
+  in isolation after timing out during the parallel load test.
+- The historical lookup used a UTC day filter and the `observed_page` index. With 526,080
+  generated rows it read 10 shared blocks to return 101 matches in 1.99 ms. The next page
+  started at the expected record. The migration panel returned 25 jobs without manifests.
+
+| Generated observations | Jobs | Day lookup, ms | Migration panel, ms |
+| ---: | ---: | ---: | ---: |
+| 21,920 | 100 | 16.21 | 97.87 |
+| 109,600 | 1,000 | 0.57 | 91.45 |
+| 526,080 | 10,000 | 1.99 | 1,330.22 |
+
+These are single PostgreSQL execution times on a shared host. Cache state and competing
+work varied. Profile the 10,000-job case again before sizing a high-volume installation.
+
 ## Capacity and recovery
+
+**The local performance gate failed.** Five of sixteen conditions met the page target.
+All 480 completed opens returned the expected KPI and all seven chart sums. Each open
+used one combined series response. The final ledger contained 3,288,001 observations
+summing to 34,524,001. See the [sanitized samples and counters](capacity-2.2.0.json).
+
+The fixture has 10 projects with 15 datasets and 15 dashboards each. Seed and replay
+processed 3,288,000 observations at 6,325 and 48,979 rows per second respectively.
+The seed came from `2e2c689`. The timing run used published build `4d473e2`. Both
+report v2.2.0 and schema 019. Their assembly hashes are recorded separately. Subsequent
+changes optimize the CSV parser, record additional evidence and include worker spool
+files in future storage samples. Rerun the whole protocol on the final tag for sizing.
+
+The Windows workstation ran PostgreSQL 17.12 in Docker, the .NET host with a processor
+count of four and ten Chromium contexts on the same 12-logical-processor machine. CPU
+usage reached 100% and some functional suites ran concurrently. Each condition had a
+warm-up and three timed waves of ten opens. The randomized schedule ran cache-off first.
+Times below are in milliseconds. Each column has its own distribution. Series includes
+transport and app measures the server span for that request. The page timer ends after
+the last chart and two animation frames.
+
+| Cache | Range | Activity | Page p50 | Data p95 | Series p95 | App p95 | Page p95 | Target |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Off | 90 days | Idle | 7232 | 8734 | 4866 | 4769 | 9000 | Miss |
+| Off | 90 days | Imports | 4493 | 5115 | 1982 | 1924 | 5501 | Miss |
+| Off | 90 days | Backup | 4293 | 8819 | 3776 | 3636 | 9077 | Miss |
+| Off | 90 days | Imports + backup | 8895 | 21486 | 7880 | 2784 | 23076 | Miss |
+| Off | 3 years | Idle | 8496 | 13126 | 9467 | 9138 | 13592 | Miss |
+| Off | 3 years | Imports | 4696 | 7340 | 6015 | 5920 | 7551 | Miss |
+| Off | 3 years | Backup | 3577 | 4023 | 2744 | 2587 | 4221 | Pass |
+| Off | 3 years | Imports + backup | 13468 | 18401 | 14261 | 14164 | 19041 | Miss |
+| On | 90 days | Idle | 3196 | 3752 | 1544 | 1507 | 4137 | Miss |
+| On | 90 days | Imports | 4904 | 6547 | 3190 | 2974 | 6745 | Miss |
+| On | 90 days | Backup | 5634 | 7603 | 3931 | 3573 | 8194 | Miss |
+| On | 90 days | Imports + backup | 3397 | 4211 | 1606 | 1302 | 4502 | Miss |
+| On | 3 years | Idle | 2536 | 2922 | 1041 | 942 | 3081 | Pass |
+| On | 3 years | Imports | 1909 | 2353 | 1052 | 564 | 2561 | Pass |
+| On | 3 years | Backup | 1705 | 2278 | 951 | 896 | 2491 | Pass |
+| On | 3 years | Imports + backup | 2157 | 2972 | 1473 | 1466 | 3169 | Pass |
+
+All four cached three-year conditions met 5 seconds. Every 90-day condition missed
+2 seconds. For the uncached three-year mixed workload, server time on the data request
+alone reached 14.16 seconds at p95. The uncached 90-day mixed workload also showed
+substantial delays outside that span. Profile request scheduling, startup and database
+execution separately with an independent browser host. The short counter captures cover
+the start of each cache mode. No sample showed a blocked database session. Five-second
+sampling can miss short waits. Neither the order nor the hardware supports a causal
+estimate of cache benefit.
+
+All eight backup tasks completed with overlapping navigation. The final package held
+328,801 observations. Verification took 106.67 seconds and restoring a usable project
+took another 225.56 seconds. The check verified 15 dashboards and an exact reading of
+210. No batches were recorded after that snapshot cutoff. The largest simultaneous
+sample was 4,540,225,792 bytes across the database, WAL and monitored files. The 226
+samples excluded the worker's system temporary spool and Docker's internal dump.
+This is a lower bound. The separate installation rollback test quarantined public access
+and grants. It does not establish a site's recovery objectives.
+
+### Deployment checks
+
+The local run covered individual suites with targeted reruns. Hosted Windows and Linux
+verification, three independent clean cycles, an independent load generator, assistive
+technology testing and the site's recovery sign-off remain outstanding. Check the
+[verification runs](https://github.com/ntulenev/MetricHarbor/actions/workflows/ci.yml)
+for the exact tag. The candidate runs were blocked before runner startup by the hosting
+account's billing or spending limit.
 
 Use the [measurement protocol](operations.md). The targets remain p95 at most 2 seconds for
 90 days and 5 seconds for three years. A shared workstation cannot certify another installation.

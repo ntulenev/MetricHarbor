@@ -65,7 +65,7 @@ export async function measure({
     const {id}=await api(project.p+"/workspace/backup/"+randomUUID(),{});
     const dir=resolve(output,"archive-"+id);
     mkdirSync(dir);
-    const workerEnv={...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,
+    const workerEnv={...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,HARBOR_BACKUP_SPOOL:dir,
       HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")};
     const worker=async()=>promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once"],{
       windowsHide:true,env:workerEnv
