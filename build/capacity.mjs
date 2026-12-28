@@ -2,7 +2,7 @@
 import { createHash, randomUUID as uid } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
-import { cpus } from "node:os";
+import { cpus, totalmem, availableParallelism, platform, release } from "node:os";
 import assert from "node:assert/strict";
 import { isolated } from "./isolated.mjs";
 import {expectedLedger,quantity} from "./reference-values.mjs";
@@ -134,6 +134,12 @@ await isolated(
         postgres: sql("show server_version"),
         cpu: cpus()[0].model,
         logical: cpus().length,
+        totalMemory:totalmem(),parallelism:availableParallelism(),
+        os:platform()+" "+release(),node:process.version,
+        databaseConfig:JSON.parse(sql(`select json_object_agg(name,setting||coalesce(unit,'')) from pg_settings
+          where name in ('shared_buffers','work_mem','max_connections','effective_cache_size','max_worker_processes')`)),
+        databaseLimits:docker("exec",container,"sh","-c","cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown"),
+        volume:docker("exec",container,"stat","-f","-c","%T","/var/lib/postgresql/data"),
         schema: sql("select max(version) from schema_history"),
         runtime: execFileSync("dotnet", ["--version"], {
           encoding: "utf8",

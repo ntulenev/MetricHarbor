@@ -29,7 +29,7 @@ public sealed class Session : ISql, IWork
     {
         var begin = Stopwatch.GetTimestamp();
         await using var db = await _database.OpenAsync(token);
-        Operations.Pool.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
+        Operations.RecordDuration(Operations.Pool, Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
         var isolation = snapshot ? System.Data.IsolationLevel.RepeatableRead :
             System.Data.IsolationLevel.ReadCommitted;
         await using var tx = await db.BeginTransactionAsync(isolation, token);
@@ -41,7 +41,7 @@ public sealed class Session : ISql, IWork
             begin = Stopwatch.GetTimestamp();
             await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" :
                 "select pg_advisory_xact_lock_shared(790433)");
-            Operations.Locks.Record(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
+            Operations.RecordDuration(Operations.Locks, Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
             var result = await action();
             token.ThrowIfCancellationRequested();
             await tx.CommitAsync(token);
@@ -68,7 +68,7 @@ public sealed class Session : ISql, IWork
         var start = Stopwatch.GetTimestamp();
         await using var cmd = Command(sql, values);
         var count = await cmd.ExecuteNonQueryAsync(_token);
-        Operations.Database.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        Operations.RecordDuration(Operations.Database, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return count;
     }
 
@@ -81,7 +81,7 @@ public sealed class Session : ISql, IWork
         var result = new List<T>();
         while (await reader.ReadAsync(_token))
             result.Add(read(reader));
-        Operations.Database.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        Operations.RecordDuration(Operations.Database, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return result.ToArray();
     }
 

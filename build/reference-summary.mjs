@@ -2,7 +2,7 @@
 // Never include generated project IDs, full request paths or filesystem details.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import {expectedLedger} from "./reference-values.mjs";
+import {expectedLedger,assessment} from "./reference-values.mjs";
 import { dirname, join } from "node:path";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
@@ -17,6 +17,9 @@ if(run.fixture==="distinct-v2"){
 const { verifyMs, usableMs, batchesAfterCutoff } = run.restoreDrill;
 const result = {
   tag, schema, logicalProcessors: logical, dimensions,
+  host:Object.fromEntries(["cpu","os","node","parallelism","totalMemory","runtime","postgres","postgresImage",
+    "databaseConfig","databaseLimits","volume"].map(name=>[name,run.environment[name]])),
+  relations:{seed:run.relations,afterCorrections:run.final.relations},variety:run.variety,
   ingestRowsPerSecond: run.ingest.rowsPerSecond,
   replayRowsPerSecond: run.replay.rowsPerSecond,
   firstPageNoCacheMs: run.firstPageNoCacheMs,
@@ -74,7 +77,9 @@ for (const mode of ["uncached", "warm"]) {
       });
       const entry = {
         hostBusyPercent:sample.hostBusyPercent, overlaps:sample.overlaps,
-        limitMs, withinLimit: sample.paint.p95 <= limitMs, errors: sample.errors,
+        limitMs, errors:sample.errors,
+        ...(sample.dataReady?assessment(load,limitMs,sample.dataReady.p95,sample.paint.p95,
+          sample.errors,sample.overlaps,sample.requests.length):{withinLimit:sample.paint.p95<=limitMs}),
         pageMs: sample.paint, waveP95Ms: sample.runs.map(wave => wave.p95),
         seriesStartP95Ms: p95(phases.map(p => p.start)),
         seriesRequestP95Ms: p95(phases.map(p => p.duration)),
@@ -85,6 +90,15 @@ for (const mode of ["uncached", "warm"]) {
         longTasks:sample.requests.flatMap(p=>p.longTasks).length,
         longTaskMs:sample.requests.map(p=>p.longTasks),
         heapBytes:sample.requests.map(p=>p.heap),
+        ...(sample.dataReady?{
+          documentEndP95Ms:p95(sample.requests.map(p=>p.documentEnd)),
+          resources:sample.requests.map(p=>p.requests.map(([name,start,end])=>[
+            ["me","projects","metrics","series"].includes(name)?name:"metadata",start,end])),
+          late:sample.requests.filter(p=>p.data>limitMs||p.plots>limitMs).map(p=>({
+            data:p.data,plots:p.plots,document:p.documentEnd,series:p.requests.find(r=>r[0]==="series").slice(1),
+            longTasks:p.longTasks
+          }))
+        }:{}),
         seriesAppP95Ms:p95(sample.requests.map(p=>p.requests.find(r=>r[0]==="series")[4].app)),
         sqlCommands:sample.requests.map(p=>p.requests.reduce((sum,r)=>sum+Number(r[4].sql||0),0)),
         raw:sample.requests.map(({elapsed,data,harnessMs,requests})=>[data,elapsed,harnessMs,

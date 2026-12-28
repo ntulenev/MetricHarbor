@@ -65,6 +65,7 @@ async function processOne(){
       const file=archive(j.id),temp=file+"."+j.lease+".part";
       const spool=join(process.env.HARBOR_BACKUP_SPOOL||tmpdir(),"harbor-"+j.lease+".part");
       const {child,done:finish}=connect(vars);
+      const captureStarted=performance.timeOrigin+performance.now();
       child.stdin.end(guard+sql("capture"));
       try{
         const report=await seal(child.stdout,spool,j.id,key,quota,tick);
@@ -73,7 +74,10 @@ async function processOne(){
         await copyFile(spool,temp,constants.COPYFILE_EXCL);
         next=0;await tick();
         await rename(temp,file);
+        const captureEnded=performance.timeOrigin+performance.now();
         await done(report);
+        if(process.argv.includes("--measure")&&process.env.HARBOR_TEST_CONTAINER)
+          console.log(JSON.stringify({captureStarted,captureEnded}));
       }finally{
         if(child.exitCode===null)child.kill();
         await unlink(spool).catch(()=>{});
