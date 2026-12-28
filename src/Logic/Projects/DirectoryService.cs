@@ -187,8 +187,21 @@ public sealed class DirectoryService : IDirectoryService
         scope.Demand("portal admin");
         var current = scope.Project;
         var settings = await _registry.SettingsAsync(current);
+        var member = current.Role(new UserId(Guid.Parse(scope.Actor))) != null;
+        ProjectSettings Visible(ProjectSettings state) => member ? state : state with
+        {
+            Links = [],
+            Preferences = state.Preferences with { Landing = string.Empty }
+        };
         if (value == null)
-            return settings;
+            return Visible(settings);
+        if (!member)
+        {
+            if (!string.IsNullOrEmpty(value.Landing))
+                throw new Rejection("forbidden");
+            var path = settings.Preferences.Landing;
+            value = value with { Landing = settings.Links.Any(x => x.Path == path) ? path : string.Empty };
+        }
         value.Validate(settings.Links.Select(l => l.Path));
         var request = scope.Role == "portal" ? null : value.Name == current.Name
             ? settings.Request : Label.Require(value.Name);
@@ -201,7 +214,7 @@ public sealed class DirectoryService : IDirectoryService
         var change = $"{current.Name} → {request ?? updated.Name}";
         await _registry.AuditAsync(project, scope.Actor, request == null ? "settings" : "rename.request",
             change, "ok", actor.Channel);
-        return await _registry.SettingsAsync(updated);
+        return Visible(await _registry.SettingsAsync(updated));
     }, false, token);
 
     private async Task ActiveAsync(UserId user)

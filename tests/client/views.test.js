@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {compare,constraints} from "../../client/views.js";
-import {editorDesign,summary} from "../../client/history.js";
+import {editorDesign,summary,validDraft,differences} from "../../client/history.js";
 
 test("ratio of sums preserves zero, signed values and an undefined denominator",()=>{
   const points=[{exactValue:"-5"},{exactValue:"20"}];
@@ -17,7 +17,11 @@ test("convert retained page identifiers and layout without altering labels",()=>
   ]});
   assert.equal(design.start,design.pages[0].id);
   assert.equal(design.name,"Value");
-  assert.deepEqual(summary(design),[["Report","Daily","Sales · bar v2"]]);
+  assert.match(summary(design).at(-1)[3],/bar · metric sales v2/);
+  assert.equal(validDraft(design),false);
+  const changed=structuredClone(design);
+  changed.pages[0].sections[0].widgets[0].groupBy="category";
+  assert.equal(differences(design,changed).length,1);
 });
 
 test("exact comparisons preserve missing observations and distinguish conflicting constraints",()=>{

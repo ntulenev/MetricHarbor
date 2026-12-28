@@ -10,7 +10,7 @@ export async function settings(ctx) {
   window.addEventListener("beforeunload", e => {
     if (dirty) { e.preventDefault(); e.returnValue = true; }
   }, {signal:ctx.signal});
-  const names = {name:"Project name",description:"Description",landing:"Open project at",zone:"Reporting time zone"};
+  const names = {name:"Project name",description:"Description",landing:"Open project at",zone:"Display time zone"};
   /** @param {string} key @param {string} val */
   const display = (key,val) => key==="landing" ?
     state.links.find((/** @type {any} */ link)=> link.path===val)?.title || "Dashboard list" : val || "—";
@@ -26,14 +26,18 @@ export async function settings(ctx) {
     }
   }
   /** @param {string} iso */
-  const stamp=iso=>iso?new Date(iso).toLocaleString(undefined,{timeZone:state.preferences.zone}):"—";
+  const stamp=iso=>{
+    if(!iso)return "—";
+    try{return new Date(iso).toLocaleString(undefined,{timeZone:state.preferences.zone});}
+    catch{return new Date(iso).toISOString();}
+  };
   function draw(review=false,conflict=false){
     const changes=Object.entries(names).filter(([key])=>draft[key]!==state.preferences[key]);
     ctx.show(html`${heading("Project settings")}
       <div class="panel workspace-summary">
         <div><small>${p.archived?"Archived":p.anonymousViewer?"Public viewer enabled":"Private project"}</small>
         <h2>${state.preferences.name}</h2><p>${p.slug} · ${p.id}</p>
-        <a href=${"#"+p.id+"/overview"}>Open stable dashboard link</a></div>
+        ${p.role?html`<a href=${"#"+p.id+"/overview"}>Open stable dashboard link</a>`:""}</div>
         <div><small>Administrators</small><p>${p.admins.join(", ")}</p>
         <small>Last delivery · ${state.preferences.zone}</small><p>${stamp(p.lastImportedAt)}</p>
         <small>Last change</small><p>${stamp(state.changed)}</p></div>
@@ -61,8 +65,8 @@ export async function settings(ctx) {
             }}>Use requested name</button>`:""}</p>`:""}
           <div class="work-fields">${field(names.name,"name",draft.name)}
           ${field(names.description,"description",draft.description,"text",false)}
-          ${select(names.landing,"landing",[["","Dashboard list"],...state.links.map(
-            (/** @type {any} */ l)=>[l.path,l.title])], draft.landing)}
+          ${p.role?select(names.landing,"landing",[["","Dashboard list"],...state.links.map(
+            (/** @type {any} */ l)=>[l.path,l.title])], draft.landing):html`<input type="hidden" name="landing" value="">`}
           ${field(names.zone,"zone",draft.zone)}</div>
           <small>${ctx.me.portal?"Saving clears any pending name request.":"Name changes require portal approval."}
           Use an IANA zone such as Europe/Oslo. Dataset dates keep their original time zones.</small>

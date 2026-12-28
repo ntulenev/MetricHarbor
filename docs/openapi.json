@@ -6438,6 +6438,16 @@
             "type": "string",
             "description": "Preferred published page path.",
             "default": ""
+          },
+          "zone": {
+            "type": "string",
+            "description": "Display time zone for project activity timestamps.",
+            "default": "UTC"
+          },
+          "landingUnavailable": {
+            "type": "boolean",
+            "description": "Indicates that the published destination was removed.",
+            "default": false
           }
         },
         "description": "Project metadata visible to a member or portal operator."

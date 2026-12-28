@@ -61,13 +61,25 @@ public sealed class Registry : IRegistry
         array(select u.name from memberships a join users u on a.user_id=u.id where
         a.project_id=p.project_id and a.role='admin' order by
         u.name),last_imported_at,p.anonymous_viewer,case when m.role='admin' then p.public_address end,
-              coalesce(p.preferences->>'landing','')
+              case when dest.valid then p.preferences->>'landing' else '' end,
+            coalesce(p.preferences->>'zone','UTC'),
+            m.role is not null and coalesce(p.preferences->>'landing','')<>'' and not dest.valid
         from projects p left join memberships m on m.project_id=p.project_id and m.user_id=$1
+            cross join lateral (select exists(
+                select from dashboards d join dashboard_revisions r on r.project_id=d.project_id
+                and r.dashboard_id=d.id and r.revision=d.published
+                where m.role is not null and d.project_id=p.project_id
+                and d.id::text=split_part(p.preferences->>'landing','/',1)
+                and (p.preferences->>'landing'=d.id::text or exists(
+                    select from jsonb_array_elements(r.definition#>'{Design,Pages}') page
+                    where p.preferences->>'landing'=d.id::text||'/'||(page#>>'{Id,Value}')))
+            ) as valid) dest
         where $2 or m.role is not null order by p.name,p.project_id
         """, r => new ProjectInfo(new(r.GetGuid(0)), new(r.GetString(1)), r.GetString(2), r.GetBoolean(3),
             r.GetInt64(4), r.IsDBNull(5) ? null : r.GetString(5), [.. r.GetFieldValue<string[]>(6)],
             r.IsDBNull(7) ? null : r.GetDateTime(7), r.GetBoolean(8), r.IsDBNull(9) ? null :
-            new ProjectId(r.GetGuid(9)), r.GetString(10)), account.Id.Value, account.Portal);
+            new ProjectId(r.GetGuid(9)), r.GetString(10), r.GetString(11), r.GetBoolean(12)),
+            account.Id.Value, account.Portal);
 
     /// <inheritdoc/>
     public async Task<Project> LoadSharedAsync(ProjectId address)
@@ -158,9 +170,11 @@ public sealed class Registry : IRegistry
     public async Task<ProjectSettings> SettingsAsync(Project project)
     {
         var links = await _db.QueryAsync("""
-            select d.id::text, d.name from dashboards d where project_id=$1 and published is not null
+            select d.id::text, r.definition#>>'{Design,Name}' from dashboards d
+            join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
+            and r.revision=d.published where d.project_id=$1
             union all
-            select d.id::text||'/'||(p#>>'{Id,Value}'),d.name||' / '||(p->>'Name')
+            select d.id::text||'/'||(p#>>'{Id,Value}'),(r.definition#>>'{Design,Name}')||' / '||(p->>'Name')
             from dashboards d join dashboard_revisions r on r.project_id=d.project_id
               and r.dashboard_id=d.id and r.revision=d.published,
               lateral jsonb_array_elements(r.definition#>'{Design,Pages}') p

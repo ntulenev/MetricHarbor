@@ -118,6 +118,7 @@ await isolated(async ({ origin, token, sql }) => {
   assert.deepEqual(winners.map(r=>r.status).sort(),[200,412]);
   const after=await (await api("reader",meta)).json();
   assert.equal(after.request,null);
+  assert.equal((await (await api("reader","/projects")).json()).find(p=>p.id===two.id)?.zone??"UTC","Europe/Oslo");
   assert.equal(after.revision,before.revision+2);
   assert.ok(["Orders","Sales"].includes(after.preferences.name));
   assert.equal((await (await api("owner","/projects/"+one.id)).json()).name,one.name);

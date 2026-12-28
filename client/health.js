@@ -46,8 +46,8 @@ export async function health(ctx){
     return html`<section class="panel work-form"><div class="row"><h2>Access review</h2>
       <strong>${ctx.project.anonymousViewer?"Public viewer enabled":"Private project"}</strong>
       <a href=${path+"members"}>Manage roles</a></div>
-      ${table(["Member","Role","Status","Last audited action"],review.members.map((/** @type {Item} */ m)=>
-        [m.name,m.role,m.blocked?"Blocked":m.last?"Active":"No recorded activity",date(m.last)]))}
+      ${table(["Member","Role","Account","Last audited change"],review.members.map((/** @type {Item} */ m)=>
+        [m.name,m.role,m.blocked?"Blocked":"Enabled",m.last?date(m.last):"Unknown"]))}
       <h3>Service access</h3>
       <form class="work-form" @submit=${submit(ctx,async (values,form)=>{
         const ids=new FormData(form).getAll("revoke");
