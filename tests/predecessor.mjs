@@ -8,8 +8,8 @@ import {resolve,join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 
-const predecessor=process.argv[2]??"v2.1.0";
-const schema=new Map([["v2.0.0",14],["v2.1.0",17]]).get(predecessor);
+const predecessor=process.argv[2]??"v2.2.0";
+const schema=new Map([["v2.0.0",14],["v2.1.0",17],["v2.2.0",19]]).get(predecessor);
 assert.ok(schema,"Choose a supported predecessor tag");
 const root=resolve("src/Host.Tests/bin/TestRuns/previous-"+randomUUID());
 mkdirSync(root,{recursive:true});

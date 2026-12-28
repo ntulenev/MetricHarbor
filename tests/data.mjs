@@ -1,3 +1,4 @@
+import {checkDays} from "./daily-totals.mjs";
 import { correctionChecks } from "./corrections.mjs";
 import { importChecks } from "./ingestion.mjs";
 import { checkTools } from "./tools.mjs";
@@ -198,6 +199,12 @@ await isolated(async ({ origin, token, restart, sql }) => {
     const actual = (await api(original)).points[0].value;
     assert.ok(Math.abs(actual - expected) < 1e-12);
   }
+  for(const [interval,first] of [["day","2028-02-29"],["week","2028-02-28"],["month","2028-02-01"]]){
+    const result=await api(query+"&interval="+interval);
+    assert.deepEqual(result.points.map(p=>[p.date,p.value]),[[first,25]]);
+    assert.equal((await api(query.replace("volume","test_countrows")+"&interval="+interval)).points[0].value,3);
+  }
+  checkDays(sql);
   await api(query.replace("volume", "p75"), undefined, 422);
   assert.deepEqual(
     (await api(query.replace("02-29", "02-27").replace("03-01", "02-28")))
@@ -289,5 +296,8 @@ await isolated(async ({ origin, token, restart, sql }) => {
   });
   await importChecks({ api, sql, origin, bearer, p, metric });
   await correctionChecks({api, origin, project, token, sql});
+  checkDays(sql);
+  assert.equal(sql("begin; delete from observations; select count(*) from observation_days; rollback;"),"0");
+  checkDays(sql);
   console.log("Replay, rollback, correction, CRUD and restart passed");
 });

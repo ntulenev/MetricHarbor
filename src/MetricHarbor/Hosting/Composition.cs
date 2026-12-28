@@ -128,7 +128,7 @@ internal static class Composition
             {
                 var request = file.Context.Request;
                 const int DIGEST_LENGTH = 64;
-                if (request.Path.Value is "/app.css" or "/app.js" &&
+                if (request.Path.Value is "/app.css" or "/app.js" or "/chart-engine.js" &&
                     request.Query["v"].ToString() is { Length: DIGEST_LENGTH } digest &&
                     digest.All(char.IsAsciiHexDigitLower))
                     file.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";

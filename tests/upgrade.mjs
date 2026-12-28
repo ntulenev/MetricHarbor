@@ -1,3 +1,4 @@
+import {checkDays} from "./daily-totals.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -22,6 +23,7 @@ for (const version of Array.from({length:scripts.length-5},(_,i)=>i+5)) {
         version >= 6 ? project : "private",
       );
       assert.equal(sql(inventory),"84\n6\n2\n2");
+      checkDays(sql);
       const response = await fetch(origin+"/api/v1/projects/"+project+"/dashboards", {
         headers:{authorization:"Bearer "+await token("reader")},
       });
@@ -76,6 +78,7 @@ for (const version of Array.from({length:scripts.length-5},(_,i)=>i+5)) {
         windowsHide:true,
       });
       assert.equal(restored(inventory),"84\n6\n2\n2");
+      checkDays(restored);
       assert.equal(restored("select count(*) from projects where public_address is not null"),"0");
       if (version === 5) {
         sql("alter table projects add column public_address uuid");

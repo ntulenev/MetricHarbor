@@ -401,3 +401,6 @@
   .published-grid .widget-body { flex-basis:auto; }
   .published-grid .plot { flex:none; height:240px; }
 }
+
+.timeline { display:block; overflow:hidden; }
+.timeline text { font:12px system-ui; fill:var(--muted); }

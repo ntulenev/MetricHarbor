@@ -2,7 +2,7 @@ import {html,render} from "./ui.js";
 import {format} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
-/** @param {HTMLElement} node @param {import("echarts/core").ECharts} graph
+/** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
  * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[]}} state
  * @param {Item} data @param {Map<string,any>} exact @param {AbortSignal} signal */
 export function reader(node,graph,state,data,exact,signal){

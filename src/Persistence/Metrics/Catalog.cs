@@ -187,6 +187,25 @@ public sealed class Catalog : ICatalog
         }
 
         var schema = metric.Schema;
+        if (schema.TimeZone == "UTC" && query.GroupBy == null && query.Filters.Count == 0 &&
+            query.Interval != "hour" && metric.Aggregation is "sum" or "countRows")
+        {
+            var bucket = query.Interval == "total" ? "null::timestamp" :
+                $"date_trunc({Parameter(query.Interval)},day::timestamp)";
+            var countRows = metric.Aggregation == "countRows";
+            var fields = countRows ? "field=''" :
+                $"field in ('',{Parameter(metric.ValueField!.Value)})";
+            var amount = countRows ? "sum(samples)" : "sum(amount) filter (where field<>'')";
+            return $"""
+                (select {slot} as slot,{bucket} as bucket,null::text as category,
+                    {amount} as num,0::bigint as samples
+                 from observation_days where project_id={Parameter(schema.ProjectId.Value)}
+                   and dataset_id={Parameter(schema.Id.Value)} and {fields}
+                   and day>={Parameter(query.From)} and day<{Parameter(query.To)}
+                 group by bucket order by bucket limit {POINT_LIMIT + 1})
+                """;
+        }
+
         var aggregate = metric.Aggregation switch
         {
             "sum" => "sum(num)",
