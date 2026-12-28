@@ -1,3 +1,4 @@
+import {measurement} from "./measurement.js";
 /** @import {Item} from "./ui.js" */
 /** @param {string} text @param {string} delimiter @param {number} [remaining] */
 export function parseCsv(text,delimiter,remaining=Infinity){
@@ -67,10 +68,9 @@ function instant(text,format){
 function cell(text,type,decimal){
   if(type==="number"){
     const raw=decimal===","?text.replace(",","."):text;
-    if(decimal===","&&text.includes(".")||! /^-?\d+(\.\d+)?$/.test(raw)||
-       raw.replace(/^-?0*/,"").replace(".","").length>15||!Number.isFinite(Number(raw)))
-      throw Error("Use an exact number with at most 15 significant digits.");
-    return Number(raw);
+    if(decimal===","&&text.includes(".")||! /^-?\d+(\.\d+)?$/.test(raw))
+      throw Error("Use a decimal number with the selected separator.");
+    return measurement(raw);
   }
   if(type==="boolean"){
     if(!["true","false"].includes(text))throw Error("Use true or false.");

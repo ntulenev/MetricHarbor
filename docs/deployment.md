@@ -1,5 +1,19 @@
 # Host configuration
 
+Before upgrading from an earlier build, run the read-only
+[field label check](../src/Persistence/Operations/check-field-labels.sql) in the target schema.
+For each flagged field, use the project administrator's label-field workspace command with
+the reported dataset, field and current revision and a valid replacement label. Use a new
+request ID for each correction. Recheck revisions after each change and verify dataset reads.
+
+The migrator allows 600 seconds per command by default. Database__MigrationTimeoutSeconds
+accepts 1 through 86400. Choose the value from a timed restore including lock waits.
+Keep the PostgreSQL statement timeout and the maintenance window long enough for backfill.
+Helm uses migrationTimeoutSeconds and migrationDeadlineSeconds (1500 by default).
+Allow for retries and image pulls and set the Helm client timeout above the job deadline.
+Stop writers first. On cancellation verify the previous ledger and retry the transaction.
+The runtime command timeout stays independent.
+
 Use the Compose stacks only for synthetic local work. For a single-replica installation use the [Helm chart](../deploy/helm/metricharbor/values.yaml) and [operating guide](operations.md).
 
 The published application image accepts these environment settings.
@@ -32,7 +46,7 @@ Check /health/live for process health and /health/ready for PostgreSQL and schem
 ```sh
 helm lint deploy/helm/metricharbor
 helm template portal deploy/helm/metricharbor -f installation.yaml
-helm upgrade --install portal deploy/helm/metricharbor -f installation.yaml --wait --timeout 6m
+helm upgrade --install portal deploy/helm/metricharbor -f installation.yaml --wait --timeout 30m
 helm test portal
 ```
 

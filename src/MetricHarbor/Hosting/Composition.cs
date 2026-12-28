@@ -41,8 +41,9 @@ internal static class Composition
         var services = builder.Services;
         const string DATABASE_SECTION = "Database";
         services.AddOptions<DatabaseOptions>().BindConfiguration(DATABASE_SECTION)
-            .Validate(Database.IsConfigured, "Set a valid Database__Connection with a host.").ValidateOnStart(
-                );
+            .Validate(Database.IsConfigured,
+                "Check Database__Connection and Database__MigrationTimeoutSeconds (1 to 86400).")
+            .ValidateOnStart();
         services.AddSingleton<IDatabase, Database>();
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());

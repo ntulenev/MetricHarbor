@@ -10,6 +10,8 @@ identity:
   allowPublicViewing: false
 runtimeSecret: metricharbor-runtime
 migrationSecret: metricharbor-migrator
+migrationTimeoutSeconds: 600
+migrationDeadlineSeconds: 1500
 tlsSecret: metricharbor-tls
 # Optional PEM bundle for internal issuers, stored under ca.crt.
 caSecret: ""

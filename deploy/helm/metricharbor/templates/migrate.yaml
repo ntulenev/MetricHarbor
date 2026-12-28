@@ -1,6 +1,9 @@
 {{- if eq .Values.runtimeSecret .Values.migrationSecret -}}
 {{- fail "Use separate database credentials for runtime and migrations" -}}
 {{- end }}
+{{- if or (lt (int .Values.migrationTimeoutSeconds) 1) (gt (int .Values.migrationTimeoutSeconds) 86400) (le (int .Values.migrationDeadlineSeconds) (int .Values.migrationTimeoutSeconds)) }}
+{{- fail "Set a migration timeout of 1 to 86400 seconds and a longer job deadline" }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -10,7 +13,7 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 1
-  activeDeadlineSeconds: 240
+  activeDeadlineSeconds: {{ .Values.migrationDeadlineSeconds }}
   template:
     spec:
       restartPolicy: Never
@@ -25,6 +28,8 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
+            - name: Database__MigrationTimeoutSeconds
+              value: {{ .Values.migrationTimeoutSeconds | quote }}
             - name: Database__Connection
               valueFrom:
                 secretKeyRef: { name: {{ .Values.migrationSecret }}, key: connection }

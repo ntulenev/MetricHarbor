@@ -16,4 +16,11 @@ public sealed class DatabaseOptions
     /// Reuse bounded unfiltered series when their source generation has not changed.
     /// </summary>
     public bool CacheSeries { get; init; } = true;
+
+    /// <summary>
+    /// Per-command maintenance budget in seconds, independent of interactive query timeouts.
+    /// </summary>
+    public int MigrationTimeoutSeconds { get; init; } = DEFAULT_MIGRATION_SECONDS;
+
+    private const int DEFAULT_MIGRATION_SECONDS = 600;
 }

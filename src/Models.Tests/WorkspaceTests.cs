@@ -5,6 +5,18 @@ namespace MetricHarbor.Models.Tests;
 public sealed class WorkspaceTests
 {
     [Fact]
+    public void RenameMustRoundTripThroughDatasetLabels()
+    {
+        var dataset = new DatasetId(Guid.NewGuid());
+        var field = new FieldId(Guid.NewGuid());
+        var boundary = string.Concat(Enumerable.Repeat("\U0001F30A", 80));
+        Assert.Equal(boundary, new FieldRename(dataset, 1, field, boundary).Label);
+        Assert.Equal("Location", new FieldRename(dataset, 1, field, " Location ").Label);
+        foreach (var bad in new[] { boundary + "s", "\u2003", "a\0b" })
+            Assert.Throws<Rejection>(() => new FieldRename(dataset, 1, field, bad));
+    }
+
+    [Fact]
     public void ProtectMigrationCheckpoints()
     {
         var comparing = new DeliveryState("compared", true, true, true);
