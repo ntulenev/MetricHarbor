@@ -30,3 +30,8 @@ test("reject ambiguous dates, duplicate keys and malformed headings before stagi
   assert.equal(await identity(row),await identity(row));
   assert.equal(csvText([["=formula", " x", -2]]),'"\'=formula"," x","-2"');
 });
+
+test("signed decimals round trip while formulas remain text",()=>{
+  const text=csvText([["-0.010","-1+2","001",'a"b',""]]);
+  assert.match(text,/^"-0\.010","'-1\+2","001","a""b",""$/);
+});

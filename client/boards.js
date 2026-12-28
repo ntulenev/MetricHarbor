@@ -770,7 +770,7 @@ export async function boards(ctx) {
         );
         const requestSignal = view.signal;
         queueMicrotask(() =>
-          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged),
+          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged, metrics),
         );
       }
       if (!stacked) {

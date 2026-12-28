@@ -4,7 +4,7 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 16 as supported,
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 17 as supported,
        max(version)>=11 as has_jobs, max(version)>=7 as has_address, max(version)=6 as has_sharing
 from schema_history \gset
 \if :supported

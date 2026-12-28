@@ -24,8 +24,8 @@ export function widgetColor(widget) {
     .getPropertyValue(widget.type === "bar" ? "--chart-bar" : "--chart-line").trim();
 }
 
-/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged */
-export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged) {
+/** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics */
+export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics) {
   try {
     render(html`<p>Loading…</p>`, target);
     const filters = Object.entries(period).filter(
@@ -86,7 +86,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               : values()}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
-          v${data.version} ${explain(ctx,w,m,data,revision)}</small>`,
+          v${data.version} ${explain(ctx,w,m,data,revision,metrics)}</small>`,
       target,
     );
     const node = /** @type {HTMLElement|null} */ (

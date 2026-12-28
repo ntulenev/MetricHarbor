@@ -64,12 +64,16 @@ export async function health(ctx){
       <div class="row">${active&&grants.some(g=>!g.revoked)?html`<button>Revoke selected</button>`:""}
       <a href=${path+"integrations"}>Manage grants</a></div></form></section>`;
   }
+  let page=0;
   const dataset=sets.find(d=>d.id===ctx.id&&!d.archived);
   if(!dataset||!active){
-    ctx.show(html`${heading("Project health")}
+    const show=()=>ctx.show(html`${heading("Project health")}
       ${report.datasets.length?report.datasets.map(status):html`<p>No active datasets.</p>`}
-      <section class="panel work-form"><h2>Recent corrections</h2>
-      ${table(["Changed","Dataset","Field","Reason","Action"],report.changes.map((/** @type {Item} */ c)=>[
+      <section class="panel work-form"><h2>Correction history</h2><div class="row">
+        <button ?disabled=${!page} @click=${()=>{page--;show();}}>Newer</button>
+        <span>Page ${page+1}</span><button ?disabled=${report.changes.length<=(page+1)*25}
+          @click=${()=>{page++;show();}}>Older</button></div>
+      ${table(["Changed","Dataset","Field","Reason","Action"],report.changes.slice(page*25,(page+1)*25).map((/** @type {Item} */ c)=>[
         date(c.at),sets.find(d=>d.id===c.dataset_id)?.name,c.field,c.reason,c.reversed_at?"Reversed":!active?"—":
         html`<button @click=${()=>ctx.run(async()=>{
           const reason=prompt("Restore all previous values from this batch? Enter a reason to confirm.");
@@ -77,6 +81,7 @@ export async function health(ctx){
           await post("undo",{dataset:c.dataset_id,correction:c.id,reason});ctx.refresh();
         })}>Undo batch</button>`
       ]))}</section>${admin?access():""}`);
+    show();
     return;
   }
   const schema=/** @type {Item[]} */(dataset.fields);
@@ -84,15 +89,25 @@ export async function health(ctx){
   /** @param {Item} query */
   async function find(query){
     const data=await post("find-rows",{...query,dataset:ctx.id});
+    let dirty=false;
+    /** @param {number} offset */
+    const go=offset=>{
+      if(!dirty||confirm("Discard unsaved edits on this page?")){
+        ctx.guard(()=>true);ctx.run(()=>find({...query,offset}));
+      }
+    };
+    const offset=Number(query.offset||0);
     const rows=/** @type {Item[]} */ (data.rows.slice(0,100));
     const key=query.key||options[0]?.key;
     /** @param {Item} row */
-    const labels=row=>schema.filter(f=>f.type!=="number").map(f=>row.payload[f.key]?.Text??"—").join(" / ");
+    const labels=row=>schema.filter(f=>f.type!=="number"||f.keyPart).map(f=>row.payload[f.key]?.Text??"—").join(" / ");
     ctx.show(html`${heading("Review "+dataset?.name,html`<a href=${path+"health"}>Back to health</a>`)}
       <form class="panel work-fields" @submit=${submit(ctx,find)}>
       ${field("Date in UTC","date",query.date||"","date",false)}
-      ${field("Exact dimension value","term",query.term||"","text",false)}
-      ${field("Batch ID","batch",query.batch||"","text",false)}
+      ${select("Search field","dimension",[["","Any field"],...schema.map(f=>[f.key,f.name])],query.dimension)}
+        ${field("Exact dimension value","term",query.term||"","text",false)}
+      ${field("Row ID","row",query.row||"","text",false)}
+        ${field("Batch ID","batch",query.batch||"","text",false)}
       ${select("Measure","key",options.map(f=>[f.key,f.name]),key)}
       <button>Find rows</button></form>
       ${!key?"No editable measures.":html`<form class="panel work-form" @submit=${submit(ctx,async values=>{
@@ -112,8 +127,10 @@ export async function health(ctx){
             ctx.guard(()=>true);ctx.go("health");
           })}>Apply correction</button></div>`,dlg);
         dlg.showModal();
-      })} @input=${()=>ctx.guard(()=>confirm("Discard these edits?"))}>
-      <small>${rows.length} shown · ${data.rows.length>100?"Narrow your search for more rows.":"Edits apply together."}</small>
+      })} @input=${()=>{dirty=true;ctx.guard(()=>confirm("Discard these edits?"));}}>
+      <div class="row"><button type="button" ?disabled=${!offset} @click=${()=>go(offset-100)}>Previous</button>
+        <button type="button" ?disabled=${data.rows.length<=100} @click=${()=>go(offset+100)}>Next</button>
+        <small>${rows.length} shown · Page ${offset/100+1} · Edits apply together.</small></div>
       ${table(["Observed","Dimensions","Current","New value"],rows.map(r=>[date(r.observed_at),labels(r),
         r.payload[key]?.Text??"—",field("Value for "+labels(r),r.id,r.payload[key]?.Text??"","text",false)]))}
       ${field("Correction reason","reason")}

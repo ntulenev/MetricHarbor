@@ -1,4 +1,5 @@
-import {html,field} from "./ui.js";
+import {Decimal} from "decimal.js";
+import {html,field,select} from "./ui.js";
 import {download} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -44,15 +45,37 @@ export function personal(ctx){
   return {star,favorite,view,get,put};
 }
 
-/** @param {Item[]} points @param {number} denominator */
-export function compare(points,denominator){
-  const total=points.reduce((sum,p)=>sum+Number(p.exactValue??p.value),0);
-  return {total,ratio:denominator?total/denominator:null,delta:total-denominator};
+const Exact=Decimal.clone({precision:60});
+
+/** @param {Item[]} points */
+function sum(points){
+  const values=points.map(p=>p.exactValue??p.value).filter(v=>v!=null);
+  return values.length ? values.reduce((n,x)=>n.plus(x),new Exact(0)) : null;
 }
 
-/** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision */
-export function explain(ctx,w,m,data,revision){
-  const filters=Object.entries(data.filters||{}).map(([k,v])=>k+" = "+String(v)).join(", ")||"All";
+/** @param {Item[]} points @param {number|string|Item[]} denominator @param {string} [threshold] */
+export function compare(points,denominator,threshold){
+  const value=sum(points);
+  const base=Array.isArray(denominator)?sum(denominator):new Exact(denominator);
+  const quotient=value&&base&&!base.isZero()?value.div(base):null;
+  return {total:value?.toFixed()??null,ratio:quotient?.toDecimalPlaces(12).toFixed()??null,
+    percent:quotient?.times(100).toFixed(2)??null,
+    delta:value&&base?value.minus(base).toFixed():null,
+    met:value&&threshold?value.gte(threshold):null};
+}
+
+/** @param {Item} data */
+export function constraints(data){
+  /** @param {Item} values */
+  const label=values=>Object.entries(values||{}).map(([k,v])=>k+" = "+JSON.stringify(v)).join(", ")||"All";
+  return "Page · "+label(data.pageFilters)+" | Widget · "+label(data.localFilters)+
+    " | Result · "+(data.emptyIntersection?"No intersection":label(data.filters));
+}
+
+/** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision @param {Item[]} metrics */
+export function explain(ctx,w,m,data,revision,metrics){
+  const filters=constraints(data);
+  const candidates=metrics.filter(x=>x.aggregation==="sum"&&x.schema?.timeZone===m.schema?.timeZone);
   const key="note/"+ctx.id+"/"+w.id+"/"+w.metricVersion;
   const store=personal(ctx);
   const note=store.get(key);
@@ -62,9 +85,11 @@ export function explain(ctx,w,m,data,revision){
   const source=m.schema?.name;
   function csv(){
     download("metric-values.csv",[
-      ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters",
+      ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
         "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change"],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
+        JSON.stringify(data.pageFilters||{}),JSON.stringify(data.localFilters||{}),
+        JSON.stringify(data.filters||{}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt])
     ]);
@@ -74,13 +99,31 @@ export function explain(ctx,w,m,data,revision){
     e.preventDefault();
     const form=/** @type {HTMLFormElement} */(e.currentTarget);
     const values=Object.fromEntries(new FormData(form));
-    const {ratio,delta,total}=compare(points,Number(values.baseline));
-    const threshold=Number(values.threshold);
     const out=form.querySelector("output");
-    if(out)out.value="Sum "+total.toLocaleString()+" · Change "+delta.toLocaleString()+
-      " · Ratio "+(ratio===null?"Undefined":ratio.toLocaleString())+
-      (values.threshold?(total>=threshold?" · Threshold met":" · Below threshold"):"");
-    store.put(key,{note:values.note,baseline:values.baseline,threshold:values.threshold});
+    if(!out)return;
+    const selected=candidates.find(x=>x.id+"/"+x.version===values.reference);
+    out.value="Calculating…";
+    ctx.run(async()=>{
+      try{
+        let base=String(values.baseline);
+        if(!selected&&!base)throw Error("Choose a metric or enter a reference sum.");
+        if(selected){
+          const q=new URLSearchParams({from:data.from,to:data.to,version:selected.version,interval:"total"});
+          const filter=String(values.dimension||"").trim();
+          if(filter){
+            const pos=filter.indexOf("=");
+            if(pos<1)throw Error("Enter a field=value filter.");
+            q.set("filter."+filter.slice(0,pos),filter.slice(pos+1));
+          }
+          base=(await ctx.api("/metrics/"+selected.key+"/values?"+q)).points;
+        }
+        const {ratio,percent,delta,total,met}=compare(points,base,String(values.threshold));
+        out.value=total===null?"No observed values":"Sum "+total+" · Change "+(delta??"Undefined")+
+          " · Ratio "+(ratio===null?"Undefined":ratio+" ("+percent+"%)")+
+          (met===null?"":met?" · Threshold met":" · Below threshold");
+        store.put(key,values);
+      }catch(error){out.value="Cannot compare";throw error;}
+    });
   }
   return html`<button class="metric-info" aria-label=${"About "+w.title}
     @click=${(/** @type {MouseEvent} */ event)=>{
@@ -101,7 +144,10 @@ export function explain(ctx,w,m,data,revision){
       <form class="work-form" @submit=${calculate}>
         <small>Compare the sum of all returned groups to a reference sum. Results are rounded for display.
           This note and reference are stored in this browser.</small>
-        ${field("Reference sum","baseline",note?.baseline??"","number")}
+        ${select("Compare with","reference",[["","Manual reference"],...candidates.map(x=>
+          [x.id+"/"+x.version,x.name+" v"+x.version+" · "+x.unit])],note?.reference)}
+        ${field("Reference sum","baseline",note?.baseline??"","number",false)}
+        ${field("Reference metric filter · field=value","dimension",note?.dimension||"","text",false)}
         ${field("Threshold","threshold",note?.threshold??"","number",false)}
         ${field("Private note","note",note?.note||"","text",false)}
         <button>Compare and save</button><output aria-live="polite"></output>

@@ -16,6 +16,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "decimal.js": "^10.6.0",
     "echarts": "^6.1.0",
     "gridstack": "^14.1.1",
     "jose": "^6.3.1",
