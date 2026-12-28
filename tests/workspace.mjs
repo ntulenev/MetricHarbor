@@ -1,3 +1,4 @@
+import {checkDays} from "./daily-totals.mjs";
 import {transfer} from "./transfer.mjs";
 import {migrateSource} from "./migrate-source.mjs";
 import {promisify} from "node:util";
@@ -151,4 +152,5 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.ok(page.jobs.some(j=>j.id===full.id));
   assert.ok((await send("backups?offset=50")).more);
   await send("cancel",{id:pending.id});
+  checkDays(sql);
 });

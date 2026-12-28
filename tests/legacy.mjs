@@ -28,7 +28,7 @@ return id}
 const full=run(scratch,"backup")
 const config=run(scratch,"configuration")
 const migrations="src/Persistence/Migrations/"
-sql(readdirSync(migrations).filter(f=>f.endsWith(".sql")).sort().slice(11).map((f,i)=>readFileSync(migrations+f,"utf8")+"\ninsert into schema_history values("+(i+12)+");").join("\n"))
+sql("begin;\n"+readdirSync(migrations).filter(f=>f.endsWith(".sql")).sort().slice(11).map((f,i)=>readFileSync(migrations+f,"utf8")+"\ninsert into schema_history values("+(i+12)+");").join("\n")+"\ncommit;")
 console.log('upgraded to',sql("select max(version) from schema_history"))
 for(const [id,slug] of [[full,'full-copy'],[config,'config-copy']]){
 run(process.cwd(),'verify',{id})

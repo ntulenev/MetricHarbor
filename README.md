@@ -10,9 +10,14 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-[2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+[2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
-**Capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
+**2.3.0-rc.1 performance.** All 16 conditions passed both the 480-open comparison and
+the 1,440-open extended run. The latter's worst p95 was 1.216 seconds for 90 days
+and 1.207 seconds for three years. See [measurements and limitations](docs/release-2.3.md#capacity-results)
+and [schema 020 upgrade steps](docs/release-2.3.md#before-upgrading).
+
+**2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
 conditions met the latency targets. Review the [p95 results](docs/release-2.2.md#capacity-and-recovery)
 before sizing an installation.
 
@@ -37,7 +42,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 019. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 020. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -255,6 +260,20 @@ Escape to clear a reading. Select legend entries to hide or restore a series. Sh
 to isolate one. [Reading charts](docs/daily.md#reading-charts) covers zoom, filters and exports.
 
 ![Daily orders with the leap-day reading pinned and both groups identified](docs/screenshots/chart-reading.png)
+
+For a single daily, weekly or monthly series the portal draws a lightweight SVG timeline.
+Point to a date or use the arrow keys to inspect an exact value. Missing samples break the
+line. The browser loads the full chart engine when a chart needs groups, categories or
+hourly labels. The following example uses two ungrouped charts in a synthetic workspace.
+
+![Daily order volumes as a line and bars](docs/screenshots/timeline-light.png)
+
+<details>
+<summary>Phone layout in night mode</summary>
+
+<img src="docs/screenshots/timeline-dark.png" width="390" alt="Night mode with two stacked timelines">
+
+</details>
 
 **Sales overview** shows 20 orders after applying the leap-day and north store filters. The unlinked chart still shows both stores.
 

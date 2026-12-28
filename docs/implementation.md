@@ -1,6 +1,6 @@
 # Release verification
 
-The release uses schema version 019. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests the portal and browser assets, and records the assembly hash and per-project disk use. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release uses schema version 020. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests the portal and browser assets, and records the assembly hash and per-project disk use. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 
@@ -20,10 +20,11 @@ node tests/data.mjs
 node tests/demo.mjs
 node tests/upgrade.mjs
 node tests/recovery.mjs
-# Requires local tags v1.3.0, v2.0.0 and v2.1.0
+# Requires local tags v1.3.0, v2.0.0, v2.1.0 and v2.2.0
 node tests/legacy.mjs
 node tests/predecessor.mjs v2.0.0
 node tests/predecessor.mjs v2.1.0
+node tests/predecessor.mjs v2.2.0
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -39,7 +40,7 @@ Test-Standards clones the committed HEAD, checks clean CLI and available Visual 
 
 ## Portal checks
 
-The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
+The timeline test checks the first and last readings, label bounds, request count and deferred chart engine. The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
 
 The public viewer test opens an isolated visitor session, checks dashboard filters and metric previews, and verifies that the public route rejects private projects, drafts, raw data, administration and writes. It also checks stale settings, revocation after a restart and private restoration after archiving.
 
@@ -65,8 +66,8 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 | Designer and charts | [Portal](../tests/e2e/portal.spec.js), [harbour](../tests/e2e/harbour.spec.js), browser gallery and [client tests](../tests/client/) cover pinned previews, conflicts, keyboard actions, layout, group identity, legend and gap behavior. |
 | Complex charts | [Touch](../tests/e2e/touch.spec.js) checks long category labels, signed readings, pinning and the complete table. [Group browsing](../tests/e2e/corrections.spec.js) checks over four series and zoom and verifies recovery after a publication changes. |
 | Workspace | [Browser workflows](../tests/e2e/workspace.spec.js) exercise settings conflicts, delivery review, health and draft restoration. [Workspace tests](../tests/workspace.mjs) cover backup policy, interrupted operations and [source reconciliation](../tests/migrate-source.mjs). |
-| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0 and v2.1.0 and restores the original database and executable. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 018, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0 and v2.2.0 and restores the original database and executable. |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 019, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
 

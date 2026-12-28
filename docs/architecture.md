@@ -14,11 +14,23 @@ One .NET 10 host serves local browser assets, REST and two stateless Streamable 
 
 ## Commands
 
-Each request opens a pooled connection inside the use case. Operations acquire a shared transaction advisory lock, then a project row lock. Global account changes acquire the exclusive advisory lock and visit projects in ID order. This favors predictable behavior during simultaneous role changes over maximum write throughput. Project writes take an exclusive row lock. Reads take a shared one. Within a project a long import can delay a reader. Benchmark that tradeoff before increasing the batch limit.
+Each request opens a pooled connection inside the use case. Operations acquire a shared transaction advisory lock, then a project row lock. Global account changes acquire the exclusive advisory lock and visit projects in ID order. This favors predictable behavior during simultaneous role changes over maximum write throughput. Project writes take an exclusive row lock. Interactive dashboard reads use a repeatable-read snapshot. Service access retains grant checks.
 
 Membership changes construct a new roster before touching storage. Blocking an administrator removes that assignment only when a replacement remains. Archiving revokes grants permanently and disables anonymous viewing. Restoration requires explicit new grants and a new decision about public access. Domain refusals carry a stable code and optional input position. The application stores rejected delivery receipts without partially applying the submitted observations. An exception during a database operation rolls back the transaction.
 
 ## Data
+
+Schema 020 derives exact UTC day counts and numeric sums from observation statement
+transition tables. The empty field code holds the row count. The other entries count and
+sum non-null numeric samples. A day with observations but no amount still appears with
+a missing sum. An update contributes the new values and removes the previous values
+inside the same transaction. Restoring a project inserts its observations and rebuilds
+the derived rows. Full database dumps include the derived table.
+
+The query adapter uses these totals for unfiltered, ungrouped UTC sum and row count
+queries at day, week, month or total granularity. Other shapes use raw observations.
+Both paths check publication, metric and dataset authorization before the query.
+Turning off the in-process series cache leaves the database aggregates in place.
 
 Project IDs participate in composite keys throughout the schema. Observation time is a relational UTC instant. A dimension tuple uses type and length framing in schema order. Additional fields are stored as typed JSONB values. The SQL aggregation adapter selects from a closed list of functions. It binds field names as values and computes calendar boundaries in the dataset zone. Number formatting takes place only in the browser.
 

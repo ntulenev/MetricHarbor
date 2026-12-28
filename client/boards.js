@@ -1,3 +1,4 @@
+import { pageLimit,seriesPath,defaultPeriod as initialPeriod } from "./page-query.js";
 import { personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
@@ -16,9 +17,6 @@ import {
 import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
 const uid = () => crypto.randomUUID();
-/** @param {number} offset */
-const day = (offset) =>
-  new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 /** @param {Context} ctx */
 export async function boards(ctx) {
   const { api, project, id, page, show, run, go, signal } = ctx;
@@ -104,7 +102,7 @@ export async function boards(ctx) {
   let period = history.state?.reloadPeriod || defaultPeriod();
   if (history.state?.reloadPeriod) history.replaceState(null, "", location.href);
   function defaultPeriod() {
-    return { from: design.from || day(-29), to: design.to || day(1) };
+    return initialPeriod(design);
   }
   /** @param {Item} w */
   const minimum=(w)=>w.type==="kpi"?{width:3,height:3}:{width:4,height:5};
@@ -749,14 +747,10 @@ export async function boards(ctx) {
         if(!signalForPage.aborted)performance.mark("harbor-plots");
       }));
     };
-    const query=new URLSearchParams({from:period.from,to:period.to,publication:String(revision)});
-    for(const [key,value] of Object.entries(period))
-      if(key.startsWith("filter.")&&value)query.set(key,value);
-    const pageLimit=16;
     const batches=new Map();
     if(!draft&&tab){
       for(let offset=0;offset<pageWidgets.length;offset+=pageLimit){
-        const url=path+"/pages/"+tab.id+"/series?"+query+(pageWidgets.length>pageLimit?"&start="+offset:"");
+        const url=seriesPath(path,tab.id,period,revision,pageWidgets.length,offset);
         const response=api(url,"GET",undefined,undefined,view.signal)
           .catch(error=>{
             if(error.status===412)publicationChanged();

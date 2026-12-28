@@ -1,5 +1,6 @@
 import {randomBytes,randomUUID} from "node:crypto";
 import {resolve} from "node:path";
+import {cpus} from "node:os";
 import {mkdirSync} from "node:fs";
 import {stat,readdir} from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -7,6 +8,23 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
+
+// Host-wide counters include competing work. Snapshot around the measured waves,
+// excluding the warm-up and any wait for a backup after the last validation.
+function hostTime(){
+  let busy=0,idle=0;
+  for(const {times} of cpus()){
+    busy+=times.user+times.nice+times.sys+times.irq;
+    idle+=times.idle;
+  }
+  return {busy,idle};
+}
+
+function busyPercent(before,after){
+  const busy=after.busy-before.busy;
+  const total=busy+after.idle-before.idle;
+  return total>0?Math.round(busy*1000/total)/10:null;
+}
 
 export async function measure({
   container,
@@ -155,6 +173,23 @@ export async function measure({
     from observations where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
     and observed_at>='2026-01-01' and observed_at<'2029-01-01' group by 1`);
   record("plan", JSON.parse(plan)[0]);
+  // Compare the same UTC month buckets on raw and materialized inputs. Keep the
+  // plan probes outside timed navigation, and check the whole ledger again after writes.
+  const dailyPlan=JSON.parse(sql(`explain (analyze,buffers,format json)
+    select date_trunc('month',day::timestamp),sum(amount) filter (where field<>'')
+    from observation_days where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
+    and field in ('','count') and day>='2026-01-01' and day<'2029-01-01' group by 1`))[0];
+  const planStats=plan=>({
+    executionMs:plan["Execution Time"],
+    blocks:plan.Plan["Shared Hit Blocks"]+plan.Plan["Shared Read Blocks"],
+    months:plan.Plan["Actual Rows"]
+  });
+  const dailyLedger=`select sum(samples) filter(where field=''),
+    sum(amount) filter(where field='count') from observation_days`;
+  assert.equal(sql(dailyLedger),"3288000|34524000");
+  assert.equal(planStats(dailyPlan).months,36);
+  record("monthlyAggregation",{raw:planStats(JSON.parse(plan)[0]),daily:planStats(dailyPlan),
+    bytes:Number(sql("select pg_total_relation_size('observation_days')"))});
   const remote=process.env.HARBOR_BROWSER_ENDPOINT;
   const browser=remote?await chromium.connect(remote):await chromium.launch();
   if(remote&&!process.env.HARBOR_BROWSER_ORIGIN)throw Error("Supply a browser-visible isolated origin.");
@@ -428,6 +463,8 @@ export async function measure({
           const snapshotting=load==="both"||load==="backup"
             ? await snapshot(key,projects[0]) : null;
           const importing = concurrent ? writer() : Promise.resolve();
+          const before=hostTime();
+          let hostBusyPercent;
           try {
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
@@ -449,11 +486,13 @@ export async function measure({
               runs.push(quantiles(page.slice(start)));
             }
           } finally {
+            hostBusyPercent=busyPercent(before,hostTime());
             done = true;
             await importing;
             if(snapshotting)await snapshotting();
           }
           const stats = {
+            hostBusyPercent,
             walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
             pages: quantiles(page),
             paint: quantiles(paint),
@@ -475,6 +514,7 @@ export async function measure({
       relations: size(),
     });
     assert.equal(sql(ledger), "3288001|34524001");
+    assert.equal(sql(dailyLedger), "3288001|34524001");
     if(drill)await drill();
     }finally{
       clearInterval(monitor);

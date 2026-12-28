@@ -1,3 +1,4 @@
+import { preload } from "./page-query.js";
 import { health } from "./health.js";
 import { deliveries } from "./deliveries.js";
 import { backups } from "./backups.js";
@@ -81,6 +82,14 @@ export async function start(doc, request) {
   let me;
   const sessionRequest=publicView?null:api("/me");
   sessionRequest?.catch(()=>{});
+  const initialRoute=location.hash;
+  let opening=preload(api,initialRoute,controller.signal,history.state?.reloadPeriod);
+  function projectsForRoute(){
+    const pid=location.hash.slice(1).split("/")[0];
+    return publicView?api("/projects/"+pid).then(project=>[project]):all(api,"/projects");
+  }
+  const initialProjects=opening.size?projectsForRoute():null;
+  initialProjects?.catch(()=>{});
   const tag=await version;
   try {
     if (publicView) {
@@ -127,10 +136,11 @@ export async function start(doc, request) {
     }
     mayLeave = () => true;
     lastRoute = location.hash;
-    controller.abort();
+    const first=opening.size>0&&initialRoute===lastRoute;
+    if(!first)controller.abort();
     const previous=doc.getElementById("content");
     if(previous)render(html`<p role="status">Loading…</p>`,previous);
-    controller = new AbortController();
+    if(!first)controller = new AbortController();
     const { signal } = controller;
     const [pid = "", page = "overview", id = "", sub = ""] = location.hash
       .slice(1)
@@ -169,19 +179,9 @@ export async function start(doc, request) {
     }
     try {
       if (publicView && !/^[0-9a-f-]{36}$/i.test(pid)) throw { status: 404 };
-      // Scope speculative GETs to this navigation. The API authorizes each request.
-      /** @type {Map<string,Promise<any>>} */
-      const early=new Map();
-      if(page==="overview"&&[pid,id].every(v=>/^[0-9a-f-]{36}$/i.test(v))){
-        for(const key of ["/dashboards/"+id,"/metrics?dashboard="+id+"&limit=200&cursor=0"]){
-          const pending=api("/projects/"+pid+key);
-          pending.catch(()=>{});
-          early.set(key,pending);
-        }
-      }
-      const projects = publicView
-        ? [await api("/projects/" + pid)]
-        : await all(api, "/projects");
+      const early=first?opening:preload(api,lastRoute,signal,history.state?.reloadPeriod);
+      opening=new Map();
+      const projects=await (first&&initialProjects||projectsForRoute());
       if (signal.aborted) return;
       const project = projects.find((p) => p.id === pid);
       projectZone(project?.zone);
@@ -294,7 +294,10 @@ export async function start(doc, request) {
         },
         api: (path, ...args) => {
           const pending=early.get(path);
-          if(pending&&!args.length){early.delete(path);return pending;}
+          if(pending&&(!args.length||args[0]==="GET")){
+            early.delete(path);
+            return pending;
+          }
           return api((project ? "/projects/" + pid : "") + path, ...args);
         },
         error,

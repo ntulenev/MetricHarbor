@@ -1,23 +1,8 @@
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
-import * as echarts from "echarts/core";
-import { BarChart, LineChart } from "echarts/charts";
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { timeline } from "./timeline.js";
 import { chartData, format, canLabelLines, groupLabel } from "./series.js";
 import { html, render, table, date } from "./ui.js";
-echarts.use([
-  BarChart,
-  LineChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  SVGRenderer,
-]);
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
 /** @type {Map<string,Intl.DateTimeFormat>} */
@@ -96,6 +81,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     /** @type {Item[]} */
     const points = data.points;
     receivedData();
+    // Let every subscriber to this response record arrival before rendering any plot.
+    await Promise.resolve();
+    if(signal.aborted)return;
     const pageSize=100;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {
@@ -184,7 +172,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       .map(s=>({name:s.name,type:s.type,data:s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
-    const graph = echarts.init(node, null, { renderer: "svg" });
+    const simple=!category&&!w.groupBy&&groups.length===1&&data.interval!=="hour";
+    const engine=simple?null:await import("./chart-engine.js");
+    if(signal.aborted)return;
+    const graph=engine?engine.initialize(node):timeline(node);
     const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
     const ranges = /** @type {HTMLElement} */ (target.querySelector(".chart-range"));
     /** @type {Set<string>} */
@@ -291,6 +282,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             <span class=${w.type === "bar" ? "bar-key" : "line-key"}
               style=${"color:" + palette[i % palette.length] + (w.type === "line" ? ";border-top-style:"+["solid","dashed","dotted"][i%3] : "")}></span>${s.name}
           </button>`)}`, keyRow);
+      }
+      if("paint" in graph){
+        graph.paint({values:series[0].data,labels,color:palette[0],calendar:dayLabel,
+          unit:data.unit,bar:w.type==="bar"});
+        return;
       }
       const tickWidth = category ? Math.max(24, Math.min(96, (node.clientWidth - 96) / labels.length - 10))
         : data.interval === "hour" ? 120 : 84;
