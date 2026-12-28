@@ -38,7 +38,9 @@ export function chartData(result, widget) {
     series: [...groups].map(([name, values]) => ({
       name,
       type: widget.type,
-      get data() { return labels.map((label) => values.get(label) ?? null); },
+      /** @param {string[]} window */
+      forLabels(window) { return window.map(label=>values.get(label)??null); },
+      get data() { return this.forLabels(labels); },
     })),
   };
 }
@@ -87,8 +89,9 @@ export function format(value,precision){
  * @param {{ name: string, data: (number|null)[] }[]} series
  * @param {number} width
  * @param {number} height
+ * @param {(text:string)=>number} [measure]
  */
-export function canLabelLines(series, width, height) {
+export function canLabelLines(series, width, height, measure) {
   const minimumWidth = 440;
   const labelHeight = 22;
   const axesAndFooter = 120;
@@ -100,7 +103,7 @@ export function canLabelLines(series, width, height) {
     high = 0;
   for (const { name, data } of series) {
     const end = data.at(-1);
-    if (!name || name.length > 10 || end == null || data.length < 2)
+    if (!name || name.length > 10 || (measure && measure(name)>84) || end == null || data.length < 2)
       return false;
     ends.push(end);
     for (const value of data) {
@@ -121,4 +124,17 @@ export function canLabelLines(series, width, height) {
           (end - ends[i]) * (height - axesAndFooter) >= labelHeight * range,
       )
   );
+}
+
+/** @param {string} label @param {Item} data */
+export function periodLabel(label,data){
+  if(!label||!["week","month"].includes(data.interval))return label||"Total";
+  const next=new Date(label);
+  if(data.interval==="week")next.setUTCDate(next.getUTCDate()+7);
+  else next.setUTCMonth(next.getUTCMonth()+1);
+  const end=next.toISOString().slice(0,10);
+  const from=label<data.from?data.from:label;
+  const to=end>data.to?data.to:end;
+  const last=new Date(Date.parse(to)-86400000).toISOString().slice(0,10);
+  return from+" – "+last+(from!==label||to!==end?" (partial)":"");
 }

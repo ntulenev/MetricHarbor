@@ -25,12 +25,14 @@ export function seriesPath(path,page,period,revision,count,offset) {
  */
 export function preload(api,route,signal,period){
   const [pid,page,id,sub]=route.slice(1).split("/");
-  /** @type {Map<string,Promise<any>>} */
+  /** @type {Map<string,Promise<any> & {cancel:()=>void}>} */
   const early=new Map();
   if(page!=="overview"||![pid,id].every(v=>v&&/^[0-9a-f-]{36}$/i.test(v)))return early;
   /** @param {string} path */
   function start(path){
-    const value=api("/projects/"+pid+path,"GET",undefined,undefined,signal);
+    const controller=new AbortController();
+    const request=api("/projects/"+pid+path,"GET",undefined,undefined,AbortSignal.any([signal,controller.signal]));
+    const value=Object.assign(request,{cancel:()=>controller.abort()});
     value.catch(()=>{});
     early.set(path,value);
     return value;

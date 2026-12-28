@@ -1,5 +1,5 @@
 import {html,render} from "./ui.js";
-import {format} from "./series.js";
+import {format,periodLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
@@ -19,7 +19,7 @@ export function reader(node,graph,state,data,exact,signal){
     const label=labels[index];
     const x=Number(graph.convertToPixel({xAxisIndex:0},index));
     const total=data.interval==="total";
-    const column=total?label:label+" · "+data.timeZone;
+    const column=total?label:periodLabel(label,data)+" · "+data.timeZone;
     const visible=series.map((s,i)=>({s,i})).filter(({s})=>!hidden.has(s.name));
     graph.dispatchAction({type:"showTip",seriesIndex:visible[0]?.i??0,dataIndex:index});
     render(html`<b>${column}</b>
