@@ -19,8 +19,12 @@ public interface IWork
     /// <param name="token">
     /// Request lifetime.
     /// </param>
+    /// <param name="snapshot">
+    /// Use one consistent read snapshot without holding a project row lock.
+    /// </param>
     /// <returns>
     /// Committed result.
     /// </returns>
-    Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token);
+    Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token,
+        bool snapshot = false);
 }

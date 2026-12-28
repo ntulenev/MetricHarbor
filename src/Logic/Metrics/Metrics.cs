@@ -47,12 +47,12 @@ public sealed class Metrics : IMetrics
 
     /// <inheritdoc/>
     public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
-        CancellationToken token)
+        CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null)
     => _work.RunAsync(async () =>
     {
-        var (scope, metrics) = await VisibleAsync(actor, project);
+        var (scope, metrics) = await VisibleAsync(actor, project, dashboard, offset, limit);
         return (metrics, scope.Role != "viewer" && actor.Channel != "client");
-    }, false, token);
+    }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
     public Task<MetricDefinition> SaveAsync(Actor actor, ProjectId project, Calculation input, long expected,
@@ -86,7 +86,7 @@ public sealed class Metrics : IMetrics
             input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
             input.Dimensions, 1, input.FreshnessHours);
         return await _catalog.QueryAsync(metric, query, _clock.Now);
-    }, false, token);
+    }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
     public Task<Series> QueryAsync(Actor actor, ProjectId project, MetricKey key, int? version,
@@ -106,15 +106,16 @@ public sealed class Metrics : IMetrics
         {
             Link = board == null ? null : scope.LinkTo(board.Id)
         };
-    }, false, token);
-    private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor, ProjectId project)
+    }, false, token, snapshot: !actor.Service);
+    private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
+        ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null)
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand("admin editor viewer");
         var published = scope.Role == "viewer" || actor.Channel == "client";
-        var catalog = await _catalog.ListAsync(scope.Project.Id, published);
-        return (scope, catalog.Where(m => scope.Allowed == null ||
-            scope.Allowed.Value.Contains(m.Schema.Id)).ToArray());
+        var catalog = await _catalog.ListAsync(scope.Project.Id, published || dashboard != null,
+            dashboard, offset, limit, scope.Allowed);
+        return (scope, catalog);
     }
     private readonly IBoardStore _boards;
     private readonly IWork _work;

@@ -1,5 +1,5 @@
 import {Decimal} from "decimal.js";
-import {html,field,select} from "./ui.js";
+import {html,field,select,all} from "./ui.js";
 import {download} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -134,6 +134,25 @@ export function explain(ctx,w,m,data,revision,metrics){
       const trigger=/** @type {HTMLButtonElement} */(event.currentTarget);
       const dialog=/** @type {HTMLDialogElement} */(trigger.nextElementSibling);
       dialog.showModal();
+      const list=dialog.querySelector('select[name="reference"]');
+      if(list instanceof HTMLSelectElement&&!ctx.me.preview&&!list.dataset.loaded){
+        list.dataset.loaded="pending";
+        ctx.run(async()=>{
+          try{
+            const catalog=await all(ctx.api,"/metrics");
+            if(ctx.signal.aborted||!list.isConnected)return;
+            for(const x of catalog){
+              if(x.aggregation!=="sum"||x.unit!==data.unit||x.schema?.timeZone!==m.schema?.timeZone||
+                candidates.some(c=>c.id===x.id&&c.version===x.version))continue;
+              candidates.push(x);
+              const value=x.id+"/"+x.version;
+              list.add(new Option(x.name+" v"+x.version+" · "+x.unit,value));
+              if(!list.value&&value===note?.reference)list.value=value;
+            }
+            list.dataset.loaded="yes";
+          }catch(error){delete list.dataset.loaded;throw error;}
+        });
+      }
     }}>Details</button>
     <dialog class="explain" aria-label=${w.title}>
     <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>

@@ -95,7 +95,7 @@ public interface IBoards
         MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null);
 
     /// <summary>
-    /// Reads the published widgets and their pinned metrics under one project lock.
+    /// Reads authorized widgets and their pinned metrics under one reporting snapshot.
     /// </summary>
     /// <param name="actor">
     /// Verified caller.
@@ -118,9 +118,12 @@ public interface IBoards
     /// <param name="revision">
     /// Expected publication revision.
     /// </param>
+    /// <param name="start">
+    /// Optional first widget for pages wider than the batch limit.
+    /// </param>
     /// <returns>
     /// A snapshot of series keyed by widget identity.
     /// </returns>
     Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision);
+        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null);
 }

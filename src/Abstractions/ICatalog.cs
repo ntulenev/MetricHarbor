@@ -22,10 +22,20 @@ public interface ICatalog
     /// <param name="dashboard">
     /// Optional dashboard for targeted published reads.
     /// </param>
+    /// <param name="offset">
+    /// Rows already consumed after permission filtering.
+    /// </param>
+    /// <param name="limit">
+    /// Optional maximum number of definitions.
+    /// </param>
+    /// <param name="allowed">
+    /// Restricted grant scope or all accessible datasets.
+    /// </param>
     /// <returns>
     /// Versioned catalog.
     /// </returns>
-    Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null);
+    Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
+        int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null);
 
     /// <summary>
     /// Appends a definition after checking the current version.
@@ -54,4 +64,18 @@ public interface ICatalog
     /// Unrounded result.
     /// </returns>
     Task<Series> QueryAsync(MetricDefinition metric, MetricQuery query, DateTime now);
+
+    /// <summary>
+    /// Evaluates a bounded set of authorized widget queries in one reporting snapshot.
+    /// </summary>
+    /// <param name="readings">
+    /// Validated bindings from a single published page, in display order.
+    /// </param>
+    /// <param name="now">
+    /// Shared freshness timestamp.
+    /// </param>
+    /// <returns>
+    /// Series in request order, without dashboard links.
+    /// </returns>
+    Task<Series[]> ReadPageAsync((MetricDefinition Metric, MetricQuery Query)[] readings, DateTime now);
 }

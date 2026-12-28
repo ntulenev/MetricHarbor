@@ -38,20 +38,22 @@ internal static class PublicRoutes
             (await boards.ListAsync(Actor.Visitor, new(projectId), false, token, new(id)))
                 .SingleOrDefault() ?? throw new Rejection("not_found"));
         group.MapGet("/dashboards/{id:guid}/pages/{page:guid}/series",
-            (Guid projectId, Guid id, Guid page, long publication, HttpContext c, IBoards boards,
+            (Guid projectId, Guid id, Guid page, long publication, int? start, HttpContext c, IBoards boards,
                 CancellationToken token) =>
                 boards.PageAsync(Actor.Visitor, new(projectId), new(id), new(page),
-                    MetricRoutes.Query(c.Request.Query), token, publication));
+                    MetricRoutes.Query(c.Request.Query), token, publication, start));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/data",
             (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards boards,
                 CancellationToken token) =>
                 boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
                     MetricRoutes.Query(c.Request.Query), token, publication));
-        group.MapGet("/metrics", async (Guid projectId, HttpContext c, IMetrics metrics,
+        group.MapGet("/metrics", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics metrics,
             CancellationToken token) =>
         {
-            var published = await metrics.ListAsync(Actor.Visitor, new(projectId), token);
-            return c.Page(published.Items.Select(metric => MetricRoutes.Published(metric, true)));
+            var (offset, limit) = c.Window();
+            var published = await metrics.ListAsync(Actor.Visitor, new(projectId), token,
+                dashboard is { } id ? new(id) : null, offset, limit);
+            return published.Items.Select(metric => MetricRoutes.Published(metric, true));
         });
         group.MapGet("/metrics/{key}/values",
             (Guid projectId, string key, int? version, HttpContext c, IMetrics metrics,

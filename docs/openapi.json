@@ -7057,6 +7057,14 @@
             }
           },
           {
+            "name": "dashboard",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Zero-based offset, default 0.",
@@ -8245,6 +8253,18 @@
             }
           },
           {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
             "name": "from",
             "in": "query",
             "description": "First included day.",
@@ -9055,6 +9075,18 @@
               ],
               "format": "int64"
             }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -9144,6 +9176,14 @@
             "name": "projectId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dashboard",
+            "in": "query",
             "schema": {
               "type": "string",
               "format": "uuid"

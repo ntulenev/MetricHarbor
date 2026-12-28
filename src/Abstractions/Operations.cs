@@ -54,6 +54,11 @@ public static class Operations
         "ms");
 
     /// <summary>
+    /// Counts aggregate cache outcomes without exposing project or filter values.
+    /// </summary>
+    public static Counter<long> SeriesCache { get; } = Instruments.CreateCounter<long>("harbor.series.cache");
+
+    /// <summary>
     /// Counts tool outcomes independently of the transport status.
     /// </summary>
     public static Counter<long> ToolCalls { get; } = Instruments.CreateCounter<long>("harbor.tools");

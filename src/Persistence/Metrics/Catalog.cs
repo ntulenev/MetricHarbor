@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 
@@ -28,7 +29,7 @@ public sealed class Catalog : ICatalog
 
     /// <inheritdoc/>
     public Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard =
-        null)
+        null, int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null)
     => _db.QueryAsync("""
         select v.definition,v.metric_id,v.version,v.dataset_id,v.schema_version,m.code
         from metric_versions v join metrics m on m.project_id=v.project_id and m.id=v.metric_id
@@ -37,7 +38,8 @@ public sealed class Catalog : ICatalog
          and d.published=w.revision
          where w.project_id=v.project_id and w.metric_id=v.metric_id and w.version=v.version and ($3::uuid
          is null or w.dashboard_id=$3)))
-        order by m.code,v.version desc
+        and ($4::uuid[] is null or v.dataset_id=any($4::uuid[]))
+          order by m.code,v.version desc offset $5 limit $6::int
         """, r =>
         {
             var metric = Read(r.GetString(0));
@@ -46,7 +48,8 @@ public sealed class Catalog : ICatalog
                 metric.Schema.Version != r.GetInt32(4) || metric.Key.Value != r.GetString(5))
                 throw new InvalidDataException("Metric snapshot does not match its stored version.");
             return metric;
-        }, project.Value, published, dashboard?.Value);
+        }, project.Value, published, dashboard?.Value, allowed?.Select(id => id.Value).ToArray(),
+                offset, limit);
 
     /// <inheritdoc/>
     public async Task SaveAsync(MetricDefinition metric)
@@ -68,7 +71,122 @@ public sealed class Catalog : ICatalog
     /// <inheritdoc/>
     public async Task<Series> QueryAsync(MetricDefinition metric, MetricQuery query, DateTime now)
     {
-        metric.Check(query);
+        var series = await ReadPageAsync([(metric, query)], now);
+        var project = metric.Schema.ProjectId;
+        var destinations = await _db.QueryAsync("""
+            select w.dashboard_id from widget_metrics w join dashboards d
+            on w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=d.published
+            where w.project_id=$1 and w.metric_id=$2 and w.version=$3 order by w.dashboard_id limit 1
+            """, r => new DashboardId(r.GetGuid(0)), project.Value, metric.Id.Value, metric.Version);
+        return series[0] with
+        {
+            Link = destinations.Length == 0 ? null : $"/#{project}/overview/{destinations[0]}"
+        };
+    }
+
+    /// <inheritdoc/>
+    public async Task<Series[]> ReadPageAsync((MetricDefinition Metric, MetricQuery Query)[] readings,
+        DateTime now)
+    {
+        if (readings.Length == 0)
+            return [];
+        var project = readings[0].Metric.Schema.ProjectId;
+        var ids = readings.Select(pair => pair.Metric.Schema.Id.Value).Distinct().ToArray();
+        var datasets = (await _db.QueryAsync("""
+            select id,xmin::text,last_imported_at,last_changed_at from datasets
+            where project_id=$1 and id=any($2)
+            """, r => new
+        {
+            Id = new DatasetId(r.GetGuid(0)),
+            Generation = r.GetString(1),
+            At = r.IsDBNull(2) ? (DateTime?)null : r.GetDateTime(2),
+            Changed = r.IsDBNull(3) ? (DateTime?)null : r.GetDateTime(3)
+        }, project.Value, ids)).ToDictionary(d => d.Id);
+        var arguments = new List<object?>();
+        var clauses = new List<string>();
+        var points = new Dictionary<string, ImmutableArray<Point>>();
+        var pending = new Dictionary<string, int>();
+        var keys = new List<string>();
+        foreach (var (metric, query) in readings)
+        {
+            metric.Check(query);
+            var schema = metric.Schema;
+            if (schema.ProjectId != project || !datasets.TryGetValue(schema.Id, out var info))
+                throw new Rejection("not_found");
+            var dimensions = JsonSerializer.Serialize(query.Filters.OrderBy(f => f.Key,
+                StringComparer.Ordinal));
+            var identity = $"{project}/{schema.Id}/{metric.Id}/{metric.Version}";
+            var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
+            var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +
+                $"/{query.GroupBy?.Value}/{query.Empty}/{dimensions}";
+            keys.Add(key);
+            if (points.ContainsKey(key) || pending.ContainsKey(key))
+                continue;
+            if (query.Empty)
+                points[key] = [];
+            else if (_cache.Find(key) is { } hit)
+                points[key] = hit;
+            else
+            {
+                pending.Add(key, clauses.Count);
+                clauses.Add(Aggregate(metric, query, clauses.Count, arguments));
+            }
+        }
+        if (clauses.Count > 0)
+        {
+            const string JOIN = "\nunion all\n";
+            var sql = "select * from (" + string.Join(JOIN, clauses) +
+                $") grouped order by slot,bucket,category limit {PAGE_LIMIT + 1}";
+            var rows = await _db.QueryAsync(sql, r => new
+            {
+                Slot = r.GetInt32(0),
+                Date = r.IsDBNull(1) ? (DateTime?)null : r.GetDateTime(1),
+                Group = r.IsDBNull(2) ? null : r.GetString(2),
+                Amount = r.IsDBNull(3) ? (decimal?)null : r.GetDecimal(3),
+                Count = r.GetInt64(4)
+            }, [.. arguments]);
+            if (rows.Length > PAGE_LIMIT)
+                throw new Rejection("too_many_points");
+            var bySlot = rows.ToLookup(row => row.Slot);
+            foreach (var (key, slot) in pending)
+            {
+                var (metric, query) = readings[keys.IndexOf(key)];
+                var records = bySlot[slot];
+                if (records.Count() > POINT_LIMIT)
+                    throw new Rejection("too_many_points");
+                if (metric.Aggregation == "prepared" && records.Any(row => row.Count != 1))
+                    throw new Rejection("incompatible_grain");
+                var pattern = query.Interval == "hour" ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd";
+                points[key] = [.. records.Select(row => new Point(
+                    row.Date?.ToString(pattern, CultureInfo.InvariantCulture), row.Group, row.Amount))];
+                _cache.Remember(key, points[key]);
+            }
+        }
+        return readings.Select((binding, index) =>
+        {
+            var (metric, query) = binding;
+            var info = datasets[metric.Schema.Id];
+            if (info.At.HasValue)
+                Operations.Freshness.Record((now - info.At.Value).TotalSeconds);
+            var stale = metric.FreshnessHours is int hours &&
+                (info.At == null || (now - info.At)?.TotalHours > hours);
+            return new Series(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From,
+                query.To, metric.Schema.TimeZone, query.Interval, query.Filters, points[keys[index]],
+                info.At, stale, null, query.Empty, query.PageFilters, query.LocalFilters,
+                info.Changed ?? info.At);
+        }).ToArray();
+    }
+
+    private static string Aggregate(MetricDefinition metric, MetricQuery query, int slot,
+        List<object?> arguments)
+    {
+        string Parameter(object value)
+        {
+            arguments.Add(value);
+            return "$" + arguments.Count.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var schema = metric.Schema;
         var aggregate = metric.Aggregation switch
         {
             "sum" => "sum(num)",
@@ -80,77 +198,36 @@ public sealed class Catalog : ICatalog
             "prepared" => "max(num)",
             _ => throw new InvalidDataException()
         };
-        var schema = metric.Schema;
-        var info = (await _db.QueryAsync("""
-          select last_imported_at,(select w.dashboard_id from widget_metrics w join dashboards d
-           on w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=d.published
-            where w.project_id=$1 and w.metric_id=$3 and w.version=$4 order by w.dashboard_id limit 1),
-            xmin::text,last_changed_at
-          from datasets where project_id=$1 and id=$2
-          """, r => new
-        {
-            Changed = r.IsDBNull(3) ? (DateTime?)null : r.GetDateTime(3),
-            Generation = r.GetString(2),
-            At = r.IsDBNull(0) ? (DateTime?)null : r.GetDateTime(0),
-            Link = r.IsDBNull(1) ? null : $"/#{schema.ProjectId}/overview/{r.GetGuid(1)}"
-        }, schema.ProjectId.Value, schema.Id.Value, metric.Id.Value, metric.Version)).Single();
-        var cacheable = !query.Empty;
-        var dimensions = JsonSerializer.Serialize(query.Filters.OrderBy(f => f.Key, StringComparer.Ordinal));
-        var identity = $"{schema.ProjectId}/{schema.Id}/{metric.Id}/{metric.Version}";
-        var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
-        var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +
-            $"/{query.GroupBy?.Value}/{dimensions}";
-        Series Result(System.Collections.Immutable.ImmutableArray<Point> points)
-        {
-            return new(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From, query.To,
-                schema.TimeZone,
-                query.Interval, query.Filters, points, info.At,
-                metric.FreshnessHours is int hours && (info.At == null ||
-                    (now - info.At)?.TotalHours > hours),
-                info.Link, query.Empty, query.PageFilters, query.LocalFilters, info.Changed ?? info.At);
-        }
-
-        if (info.At.HasValue)
-            Operations.Freshness.Record((now - info.At.Value).TotalSeconds);
-        if (cacheable && _cache.Find(key) is { } hit)
-            return Result(hit);
-        const int POINT_LIMIT = 50000;
         var select = metric.Aggregation == "last"
             ? "select distinct on (bucket,category) bucket,category,num,1::bigint from input " +
                 "order by bucket,category,observed_at desc,row_key collate \"C\" desc"
             : $"select bucket,category,{aggregate},count(num) from input " +
                 "group by bucket,category order by bucket,category";
-        var rows = await _db.QueryAsync($"""
-          with input as (select observed_at,row_key,
-           case when $6='total' then null else date_trunc($6,observed_at at time zone $5) end as bucket,
-            case when payload->$7::text->>'Kind'<>'null' then payload->$7::text->>'Text' end as category,
-           case when payload->$8::text->>'Kind'='number' then (payload->$8::text->>'Text')::numeric end as num
-          from observations o where project_id=$1 and dataset_id=$2 and
-           observed_at>=($3::date::timestamp at time zone $5) and observed_at<($4::date::timestamp at time
-           zone $5)
-            and not $10 and ($9::jsonb=jsonb_build_object() or not exists(
-                select from jsonb_each_text($9::jsonb) f
-                where payload->f.key->>'Kind'='null' or payload->f.key->>'Text' is distinct from f.value)))
-          {select} limit {POINT_LIMIT + 1}
-          """, r => new
-        {
-            Point = new Point(r.IsDBNull(0) ? null : r.GetDateTime(0).ToString(query.Interval == "hour" ?
-                "yyyy-MM-dd HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
-             r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetDecimal(2)),
-            Count = r.GetInt64(3)
-        },
-          schema.ProjectId.Value, schema.Id.Value, query.From, query.To, schema.TimeZone, query.Interval,
-              query.GroupBy?.Value ?? "", metric.ValueField?.Value ?? "",
-              JsonSerializer.Serialize(query.Filters), query.Empty);
-        if (rows.Length > POINT_LIMIT)
-            throw new Rejection("too_many_points");
-        if (metric.Aggregation == "prepared" && rows.Any(r => r.Count != 1))
-            throw new Rejection("incompatible_grain");
-        var result = Result([.. rows.Select(r => r.Point)]);
-        if (cacheable)
-            _cache.Remember(key, result.Points);
-        return result;
+        var zone = Parameter(schema.TimeZone);
+        var interval = Parameter(query.Interval);
+        var group = Parameter(query.GroupBy?.Value ?? "");
+        var measure = Parameter(metric.ValueField?.Value ?? "");
+        var predicate = query.Filters.Count == 0 ? "" : $"""
+            and not exists(select from jsonb_each_text({Parameter(JsonSerializer.Serialize(query.Filters))}
+                ::jsonb) f where payload->f.key->>'Kind'='null'
+                or payload->f.key->>'Text' is distinct from f.value)
+            """;
+        return $"""
+            (with input as (select observed_at,row_key,
+             case when {interval}='total' then null
+               else date_trunc({interval},observed_at at time zone {zone}) end as bucket,
+             case when payload->{group}::text->>'Kind'<>'null'
+               then payload->{group}::text->>'Text' end as category,
+             case when payload->{measure}::text->>'Kind'='number'
+               then (payload->{measure}::text->>'Text')::numeric end as num
+             from observations where project_id={Parameter(schema.ProjectId.Value)}
+               and dataset_id={Parameter(schema.Id.Value)}
+               and observed_at>=({Parameter(query.From)}::date::timestamp at time zone {zone})
+               and observed_at<({Parameter(query.To)}::date::timestamp at time zone {zone}) {predicate})
+             select {slot} as slot, grouped.* from ({select} limit {POINT_LIMIT + 1}) grouped)
+            """;
     }
+
     private static MetricDefinition Read(string json)
     {
         try
@@ -159,6 +236,8 @@ public sealed class Catalog : ICatalog
         }
         catch (Rejection e) { throw new InvalidDataException("Invalid stored metric.", e); }
     }
+    private const int POINT_LIMIT = 50_000;
+    private const int PAGE_LIMIT = 100_000;
     private readonly ISeriesCache _cache;
     private readonly ISql _db;
 }
