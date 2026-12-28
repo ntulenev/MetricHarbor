@@ -4,7 +4,7 @@ The release uses schema version 020. A release candidate runs three clean-checko
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
-The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release tag is the prefix v followed by the Version property in src/Directory.Build.props. Hosted workflows are disabled while the repository is private. Verify releases locally.
 
 ## Repeat from a checkout
 
@@ -109,3 +109,19 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 ## Scope
 
 The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](release-2.2.md#capacity-and-recovery) as a reference environment and validate larger volumes independently.
+
+## Local release checklist
+
+1. Run `node build/check-release.mjs` to check the application and chart versions.
+   Run the candidate cycles from committed source. Preserve raw and normalized manifests.
+   The demo checks the version endpoint and the portal browser test checks the displayed tag.
+2. Run the analyzer controls and predecessor checks separately. After building, run
+   `node tests/query-cost.mjs` for direct, pinned and grant-scoped reads with 121
+   versions, 50 revoked grants and concurrent validation and imports. Compare multiple
+   samples on equivalent equipment. These timings are diagnostic.
+3. Record the grouped results, the baseline and its separate activity coverage, the
+   complete installation restore, and the upgrade and rollback checks. Keep deployment
+   sign-off separate from the local candidate. See [operations](operations.md).
+4. After the approved merge, clean generated files, tag the exact main commit and
+   run `node build/check-release.mjs --tagged`. Verify the remote branch and peeled
+   tag after pushing. Do not start hosted workflows while disabled.
