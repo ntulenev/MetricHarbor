@@ -12,6 +12,11 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
+**2.3.0-rc.1 performance.** All 16 conditions passed both the 480-open comparison and
+the 1,440-open extended run. The latter's worst p95 was 1.216 seconds for 90 days
+and 1.207 seconds for three years. See [measurements and limitations](docs/release-2.3.md#capacity-results)
+and [schema 020 upgrade steps](docs/release-2.3.md#before-upgrading).
+
 **2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
 conditions met the latency targets. Review the [p95 results](docs/release-2.2.md#capacity-and-recovery)
 before sizing an installation.
