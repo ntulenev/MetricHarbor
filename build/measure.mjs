@@ -277,7 +277,7 @@ export async function measure({
         bytes += JSON.stringify(data).length;
       }
       const elapsed=Math.round(ticks()-begin);
-      if(render){
+      if(render)checks.push(async()=>{
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
@@ -292,11 +292,15 @@ export async function measure({
             n+Number(r.lastElementChild.textContent.trim().replaceAll(",","")),0)));
         assert.deepEqual(sums,Array(7).fill(total));
         navigation.push({elapsed,requests:check.requests});
-      }
+      });
       return elapsed;
     }
     const latency = [];
     const navigation=[];
+    // Validate only after all browsers finish timing. A fast browser must not render
+    // hundreds of table cells while its peers are still trying to draw the charts.
+    const checks=[];
+    const validateWave=async()=>Promise.all(checks.splice(0).map(check=>check()));
     for (let i = 0; i < 20; i++) {
       const t = ticks();
       await fetch(origin + "/health/live");
@@ -308,6 +312,7 @@ export async function measure({
       const pid = await restart();
       await Promise.all(screens.map(login));
       const first = await open(projects[0],0,true,0);
+      await validateWave();
       record(cold ? "firstPageNoCacheMs" : "firstPageAfterRestartMs",first);
       const counters = process.env.HARBOR_COUNTERS;
       const capture = counters
@@ -339,12 +344,14 @@ export async function measure({
             concurrent ? "imports" : "idle",
           ].join("-");
           const wal=()=>sql("select pg_current_wal_insert_lsn()");
-        const initial=wal();
-        const page = [],
+          const initial=wal();
+          const page = [],
             paint = [],
             writes = [],
             runs = [];
           await Promise.all(projects.map((p,n)=>open(p,i,fullBrowser || n===0,n)));
+          await validateWave();
+          navigation.length=0;
           bytes = 0;
           let done = false;
           async function writer() {
@@ -371,6 +378,7 @@ export async function measure({
                   record(key,{errors:failed.length,completed:page.length,rep,attempt});
                   throw failed[0].reason;
                 }
+                await validateWave();
                 const times = results.map(r=>r.value);
                 page.push(...times);
                 if (fullBrowser) paint.push(...times);
@@ -385,13 +393,13 @@ export async function measure({
           }
           const stats = {
             walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
-            requests:navigation.splice(0),
             pages: quantiles(page),
             paint: quantiles(paint),
             runs,
             errors: 0,
             bodyBytes: fullBrowser ? null : bytes / (page.length - paint.length),
             uploads: writes.length ? quantiles(writes) : null,
+            requests:navigation.splice(0),
           };
           samples.push({ key, ...stats });
           record(key, stats);

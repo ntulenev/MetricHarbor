@@ -69,14 +69,20 @@ function calendar(from, to, interval) {
   }
   return labels;
 }
+/** @type {Map<number,Intl.NumberFormat>} */
+const formats=new Map();
 /** @param {number|`${number}`|null} value @param {number} precision */
-export const format = (value, precision) =>
-  value == null
-    ? "No value"
-    : new Intl.NumberFormat("en-US", {
-        minimumFractionDigits: precision,
-        maximumFractionDigits: precision,
-      }).format(value);
+export function format(value,precision){
+  if(value==null)return "No value";
+  let formatter=formats.get(precision);
+  if(!formatter){
+    formatter=new Intl.NumberFormat("en-US",{
+      minimumFractionDigits:precision, maximumFractionDigits:precision
+    });
+    formats.set(precision,formatter);
+  }
+  return formatter.format(value);
+}
 
 /**
  * Reserve a right margin for short labels only when all lines end in the

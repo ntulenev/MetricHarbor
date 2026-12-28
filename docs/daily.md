@@ -27,3 +27,22 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
   points only. Import as text to keep exact decimal strings and quoted spreadsheet-safe values.
   For additive metrics compare the sum of the displayed groups with a supplied reference sum and threshold.
   The personal comparison is rounded for display and never changes the reported observations.
+
+## Reading charts
+
+Move the pointer over a line or bar to compare values in the same period. Select a point to
+keep the reading open and select it again to dismiss. With the chart focused, use Left and Right,
+Home, End and Escape. Missing data is labelled separately from zero. The full table remains
+available under **View values**, including groups outside the current view.
+
+Short line names appear at the series ends when there is room. For crowded charts, the key
+sits above the plotting area. Hover a key to highlight its series. Select it to toggle the
+series or hold Shift while selecting to isolate it. Shift-select again to restore the group.
+Browse sets of four series, step through long category lists or zoom in on dense time ranges.
+An ungrouped measure uses its unit on the axis. A single categorical bar series labels its
+categories directly.
+
+**Details** lists the page and local filters, shows their intersection and offers CSV export.
+When comparing sums, choose a manual reference or a sum metric in the same time zone.
+A reference metric uses the displayed dates and its own optional dimension filter. A missing
+sum stays missing and division by zero is undefined.

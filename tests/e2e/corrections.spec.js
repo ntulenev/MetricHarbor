@@ -64,6 +64,14 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
       await expect(key.getByRole("button",{name:"F",exact:true})).toBeVisible();
       await key.getByRole("button",{name:"Previous groups"}).click();
     }
+    await page.getByLabel("From",{exact:true}).fill("2027-12-01");
+    await button("Apply filters").click();
+    await button("Zoom in").click();
+    await expect(button("Next range")).toBeEnabled();
+    await button("Next range").click();
+    await expect(button("Previous range")).toBeEnabled();
+    await button("All").click();
+    await expect(button("Previous range")).toBeDisabled();
     await page.unrouteAll({behavior:'wait'});
     await page.setViewportSize({width:1440,height:900});
     await link("Metrics").click();
