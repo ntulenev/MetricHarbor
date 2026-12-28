@@ -132,6 +132,8 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     }
     const series=await (await check(origin+resource+"?"+search,200)).json();
     expect(series[widget].points[0].value).toBe(25);
+    expect(series[widget].sourceToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(series[widget].generation).toMatch(/^[a-f0-9]{64}$/);
     const data = shared + dashboard + "/widgets/" + widget + "/data" + dates;
     await check(data + "&publication=" + dashboards[0].revision, 412);
     expect((await (await check(data, 200)).json()).points[0].value).toBe(25);

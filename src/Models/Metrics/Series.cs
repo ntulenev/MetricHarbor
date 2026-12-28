@@ -56,12 +56,19 @@ namespace MetricHarbor.Models;
 /// <param name="LastChangedAt">
 /// Most recent dataset mutation, including manual corrections.
 /// </param>
+/// <param name="Generation">
+/// Dataset change token for comparing series within a single page load.
+/// </param>
+/// <param name="SourceToken">
+/// Opaque identity for correlating readings without exposing a private dataset identifier.
+/// </param>
 public sealed record Series(
     MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To,
     string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
     ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link,
     bool EmptyIntersection = false, ImmutableDictionary<string, string>? PageFilters = null,
-    ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null)
+    ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null,
+    string? Generation = null, string? SourceToken = null)
 {
     /// <summary>
     /// Maximum combined readings in a single dashboard response.

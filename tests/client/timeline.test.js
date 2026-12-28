@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scale,labelIndices } from "../../client/timeline-scale.js";
-import { preload,seriesPath,readWindow } from "../../client/page-query.js";
+import { preload,seriesPath,readWindow,readPage } from "../../client/page-query.js";
 
 test("timelines preserve sign, gaps, negative zero and fractional and large domains",()=>{
   for(const values of [[null,null],[0,-0],[-2,7],[-13,-1],[0.001,0.0012],[1e-12,9e-12],[-9e14,3e12]]){
@@ -78,4 +78,56 @@ test("invalid queries do not fan out and a superseded page cancels its early rea
   [...early.values()].at(-1).cancel();
   assert.equal(pending.aborted,true);
   assert.equal(signal.aborted,false);
+});
+
+test("initial and split windows share one dataset generation, retry once and never mix",async()=>{
+  for(const length of [16,17,33]){
+    const widgets=Array.from({length},(_,id)=>({id}));
+    const calls=[];
+    let changing=false;
+    const controller=new AbortController();
+    const request=async(start,count)=>{
+      calls.push(start);
+      const pass=calls.filter(x=>x===0).length;
+      return Object.fromEntries(widgets.slice(start,start+(count??16)).map(w=>
+        [w.id,{generation:start||pass>1&&!changing?"b":"a",lastChangedAt:"same"}]));
+    };
+    const read=()=>readPage(widgets,request,()=>"source",controller.signal);
+    const ok=await read();
+    expectSingle(ok);
+    function expectSingle(page){
+      assert.equal(new Set(Object.values(page).map(w=>w.generation)).size,1);
+      assert.equal(Object.keys(page).length,length);
+    }
+    assert.equal(calls.length,length===16?1:2*Math.ceil(length/16));
+    if(length===16)continue;
+    changing=true;
+    calls.length=0;
+    assert.match((await read()).failure.message,/changed/);
+    assert.equal(calls.length,2*Math.ceil(length/16));
+    const distinct=await readPage(widgets,request,w=>w.id<16?"a":"b",controller.signal);
+    assert.equal(Object.keys(distinct).length,length);
+    controller.abort();
+    assert.deepEqual(await read(),{});
+  }
+});
+
+test("incompatible grain is isolated, global failures end the page and splits are bounded",async()=>{
+  const widgets=Array.from({length:16},(_,id)=>({id}));
+  const signal=new AbortController().signal;
+  let calls=0;
+  const result=await readPage(widgets,async(start,count)=>{
+    calls++;
+    if(start===0)throw {status:422,code:"incompatible_grain"};
+    return Object.fromEntries(widgets.slice(start,start+count).map(w=>[w.id,{points:[42]}]));
+  },()=>"x",signal);
+  assert.equal(calls,9);
+  assert.equal(result[0].failure.code,"incompatible_grain");
+  assert.deepEqual(result[1].points,[42]);
+  const failure={status:403};
+  const page=await readPage([...widgets,{id:16}],async(start)=>{
+    if(start)throw failure;
+    return result;
+  },()=>"x",signal);
+  assert.equal(page.failure,failure);
 });

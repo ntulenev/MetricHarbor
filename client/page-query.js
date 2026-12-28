@@ -23,7 +23,7 @@ export function seriesPath(path,page,period,revision,count,offset,limit,preview=
 }
 
 /**
- * Split only oversized batches. A refusal for one half must not hide a successful sibling.
+ * Only split refusals local to a reading. The 16-widget ceiling bounds each tree to 31 calls.
  * @param {Item[]} widgets @param {number} offset
  * @param {(start:number,count?:number)=>Promise<Item>} request
  * @param {(widget:Item)=>string} dataset @param {AbortSignal} signal
@@ -36,26 +36,57 @@ export async function readWindow(widgets,offset,request,dataset,signal){
       return await request(offset+index,size===widgets.length?undefined:size);
     }catch(error){
       const failure=/** @type {Item} */(error);
-      if(failure.status===422&&failure.code==="too_many_points"&&size>1){
+      if(failure.status!==422)return {failure};
+      if(["too_many_points","incompatible_grain"].includes(failure.code)&&size>1){
         const half=Math.floor(size/2);
         const left=await read(index,half);
+        if(left.failure||signal.aborted)return left;
         return {...left,...await read(index+half,size-half)};
       }
       return Object.fromEntries(widgets.slice(index,index+size).map(w=>[w.id,{failure}]));
     }
   }
-  const data=await read(0,widgets.length);
+  return consistent(widgets,await read(0,widgets.length),dataset);
+}
+
+/** @param {Item[]} widgets @param {Item} data @param {(w:Item)=>string} dataset */
+function consistent(widgets,data,dataset){
+  if(data.failure)return data;
   const stamps=new Map();
   for(const w of widgets){
     const series=data[w.id];
     if(!series||series.failure)continue;
-    const id=dataset(w);
-    const stamp=series.lastChangedAt??series.lastImportedAt;
+    const id=series.sourceToken??dataset(w)??w.metricId;
+    const stamp=series.generation??series.lastChangedAt??series.lastImportedAt;
     if(id&&stamps.has(id)&&stamps.get(id)!==stamp)
-      return {failure:new Error("Data changed while loading. Refresh the dashboard.")};
+      return {changed:true,failure:new Error("Data changed while loading.")};
     stamps.set(id,stamp);
   }
   return data;
+}
+
+/**
+ * Hold results until all windows agree. A retry consumes fresh reads after prefetch.
+ * @param {Item[]} widgets @param {(start:number,count?:number)=>Promise<Item>} request
+ * @param {(widget:Item)=>string} dataset @param {AbortSignal} signal
+ * @returns {Promise<Item>}
+ */
+export async function readPage(widgets,request,dataset,signal){
+  async function attempt(){
+    if(signal.aborted)return {};
+    const windows=[];
+    for(let start=0;start<widgets.length;start+=pageLimit){
+      windows.push(readWindow(widgets.slice(start,start+pageLimit),start,request,dataset,signal));
+    }
+    const parts=await Promise.all(windows);
+    if(signal.aborted)return {};
+    const failure=parts.find(part=>part.failure&&!part.changed)??parts.find(part=>part.changed);
+    if(failure)return failure;
+    if(parts.length===1)return parts[0];
+    return consistent(widgets,Object.assign({},...parts),dataset);
+  }
+  const first=await attempt();
+  return first.changed?attempt():first;
 }
 
 /**
