@@ -118,7 +118,7 @@ export async function isolated(run, prepare) {
         await (
           await fetch(
             issuer + "/fixture?" + new URLSearchParams({ sub, resource }),
-            { method: "POST" },
+            { method: "POST", headers: { connection: "close" } },
           )
         ).json()
       ).access_token;

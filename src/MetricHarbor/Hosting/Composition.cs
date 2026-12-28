@@ -46,6 +46,7 @@ internal static class Composition
         services.AddSingleton<IDatabase, Database>();
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());
+        services.AddScoped<ISourceSwitcher, SourceSwitcher>();
         services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         services.AddScoped<IWorkspace, Workspace>();
         services.AddScoped<IRegistry, Registry>();

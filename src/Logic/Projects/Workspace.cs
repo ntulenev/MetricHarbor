@@ -26,12 +26,17 @@ public sealed class Workspace : IWorkspace
     /// <param name="data">
     /// Source schemas used to validate staged observations.
     /// </param>
-    public Workspace(IWork work, IAccess access, IWorkspaceStore store, IDataStore data)
+    /// <param name="switcher">
+    /// Coordinates publication changes with the project job.
+    /// </param>
+    public Workspace(IWork work, IAccess access, IWorkspaceStore store, IDataStore data,
+        ISourceSwitcher switcher)
     {
         _work = work;
         _access = access;
         _store = store;
         _data = data;
+        _switcher = switcher;
     }
 
     /// <inheritdoc/>
@@ -61,9 +66,18 @@ public sealed class Workspace : IWorkspace
                 rows = rows.Select(r => new { at = r.ObservedAt, key = r.RowKey, data = r.Values })
             });
         }
-        return await _store.ExecuteAsync(project, new(Guid.Parse(scope.Actor)), action, request, payload);
+        var user = new UserId(Guid.Parse(scope.Actor));
+        var result = await _store.ExecuteAsync(project, user, action, request, payload);
+        if (action is "cutover" or "rollback" && request is { } key &&
+            await _store.BeginSwitchAsync(project, key, user) is { } pair)
+        {
+            await _switcher.SwitchAsync(project, pair);
+            await _store.CheckpointAsync(project, key, user);
+        }
+        return result;
     }, false, token);
 
+    private readonly ISourceSwitcher _switcher;
     private readonly IDataStore _data;
     private readonly IWork _work;
     private readonly IAccess _access;

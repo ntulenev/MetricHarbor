@@ -38,11 +38,39 @@ public sealed class WorkspaceStore : IWorkspaceStore
         {
             throw new Rejection(e.MessageText);
         }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            throw new Rejection("batch_conflict");
+        }
         catch (PostgresException e) when (e.SqlState.StartsWith("22", StringComparison.Ordinal))
         {
             throw new Rejection("invalid_request");
         }
     }
+
+    /// <inheritdoc/>
+    public async Task<SourcePair?> BeginSwitchAsync(ProjectId project, Guid request, UserId user)
+    {
+        var pairs = await _db.QueryAsync("""
+            with claim as (
+              insert into migration_switches(project_id,request_id,user_id,job_id)
+              select project_id,id,user_id,(receipt->>'id')::uuid from project_requests
+              where project_id=$1 and id=$2 and user_id=$3 on conflict do nothing returning job_id
+            )
+            select (options->>'source')::uuid,(options->>'target')::uuid,stage='live'
+            from project_jobs join claim on job_id=id where project_id=$1
+            """, r => new SourcePair(new(r.GetGuid(r.GetBoolean(2) ? 0 : 1)),
+            new(r.GetGuid(r.GetBoolean(2) ? 1 : 0))), project.Value, request, user.Value);
+        return pairs.SingleOrDefault();
+    }
+
+    /// <inheritdoc/>
+    public Task CheckpointAsync(ProjectId project, Guid request, UserId user) =>
+        _db.ExecuteAsync("""
+            update project_jobs j set options=jsonb_set(options,'{consumers}',consumer_state($1))
+            from migration_switches s where s.project_id=$1 and s.request_id=$2 and s.user_id=$3
+            and j.project_id=s.project_id and j.id=s.job_id
+            """, project.Value, request, user.Value);
 
     private readonly ISql _db;
 }

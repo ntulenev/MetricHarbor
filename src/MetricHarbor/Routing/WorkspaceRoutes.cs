@@ -32,9 +32,11 @@ internal static class WorkspaceRoutes
             DeliveryChunk? chunk = null;
             if (action is "inspect" or "stage")
             {
-                if (!input.TryGetProperty("target", out var target) || target.ValueKind != JsonValueKind.String ||
+                if (!input.TryGetProperty("target", out var target) ||
+                    target.ValueKind != JsonValueKind.String ||
                     !target.TryGetGuid(out var id) ||
-                    !input.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number ||
+                    !input.TryGetProperty("schema", out var schema) ||
+                    schema.ValueKind != JsonValueKind.Number ||
                     !schema.TryGetInt32(out var version) ||
                     !input.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
                     throw new Rejection("invalid_request");
