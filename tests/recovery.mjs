@@ -106,6 +106,15 @@ await isolated(async ({ origin, sql, token, restart, container, env }) => {
       "src/Persistence/Recovery/quarantine.sql",
       "utf8",
     );
+    const quarantineCopy=()=>restore("\\set restored_database restored\n"+quarantine);
+    const current=Number(restore("select max(version) from schema_history"));
+    assert.equal(current,19);
+    restore("delete from schema_history where version=3");
+    assert.throws(quarantineCopy,/division by zero/);
+    restore("insert into schema_history values(3),("+(current+1)+")");
+    assert.throws(quarantineCopy,/division by zero/);
+    restore("delete from schema_history where version="+(current+1));
+    assert.equal(restore(inventory),state);
     restore("\\set restored_database restored\n" + quarantine);
     assert.equal(
       restore("select count(*) from audit_entries where actor='recovery'"),

@@ -164,6 +164,7 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await button("Preview as viewer").click();
     await button("Back to designer").waitFor();
     await capture("preview", 1440, 980);
+    await button("Back to designer").click();
 
     await link("Datasets").click();
     await link("Orders").waitFor();

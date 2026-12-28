@@ -8,8 +8,11 @@ change the key, create a separate empty dataset first and add the new key fields
 
 1. Inspect the error report and insert, update and unchanged counts. Validation reads the target without
    reserving a receipt. A saved mapping applies to the signed-in user and that schema version only.
-2. Stage up to 100,000 rows and 16 MiB per file. Pause between chunks or reopen the page and submit
-   the same file with the same mapping to resume. Cancel to remove staged rows before applying.
+2. Select all parts together in order, with identical headers. Each part can be up to 16 MiB,
+   with 96 MiB and 600,000 records across all parts. Selecting a source shows its row count before
+   backup. Use explicit offsets and up to six fractional digits. Check validation progress or cancel.
+   To resume, reopen the page and submit the same parts with the same mapping. After a response
+   is lost, retry the same action. Cancel removes staged rows before applying.
 3. Review the destination. Applying a delivery writes one receipt and commits the rows together.
    A changed destination invalidates the plan. Start again with a fresh preview.
 4. For a migration, use a project administrator, a verified full recovery point and a replacement
@@ -38,3 +41,16 @@ redistribution and changes to calendar boundaries require a separately reviewed 
 Abandon closes a stale comparison while retaining its destination for inspection. Use a new empty
 dataset to start again. Keep existing writer traffic paused until rollback checks complete. Issue
 new scoped grants explicitly after acceptance. Changing access ends the reversal window.
+
+
+## Ownership and impact
+
+Review the dashboard revision, page, widget and retained version in Source impact. The grant list
+includes project-wide and dataset scopes. When an owner is blocked or loses the administrator role,
+a current administrator can choose **Take over migration**. The audit entry identifies the new actor
+and job. This keeps the original source and destination stamps and backup checks. If either side
+has moved, close the review and reconcile changes in a new empty destination.
+
+Large imports are staged in chunks. Apply and Compare are atomic operations. Allow disk space
+for staged data, indexes, WAL and a verified recovery point. The row and byte ceilings are
+input limits. Validate the maintenance window and client memory with representative files.

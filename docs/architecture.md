@@ -30,8 +30,7 @@ The browser uses checked ES modules, Lit templates with escaped text, ECharts an
 
 ## Project operations
 
-The authenticated workspace routes enter the same transaction and project lock as the ordinary
-commands. The domain role check excludes anonymous, demonstration and service scopes. An operation
+Authenticated workspace writes hold the same project lock as ordinary commands. Interactive read-only queries use a repeatable-read snapshot. Service access still locks the relevant grant. Supply a new request to observe a later revocation. The domain validates recovery and delivery transitions against locked job facts before the final SQL checks. The domain role check excludes anonymous, demonstration and service scopes. An operation
 is identified by project, user and request UUID. The request fingerprint and result commit together.
 A different payload under that key is a conflict. An inspection reads the current state without
 creating a receipt. A staged delivery uses a stable chunk identity and a separate staging table.

@@ -2,11 +2,12 @@
 // Never include generated project IDs, full request paths or filesystem details.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
 const run = JSON.parse(readFileSync(input, "utf8"));
 const { tag, dimensions, logical, schema } = run.environment;
-assert.equal(tag, run.measuredTag, "Seed and measurement builds must match");
+assert.equal(tag, run.measuredTag, "Seed and measurement versions must match");
 assert.equal(run.final.ledger, "3288001|34524001");
 const { verifyMs, usableMs, batchesAfterCutoff } = run.restoreDrill;
 const result = {
@@ -17,8 +18,31 @@ const result = {
   firstPageAfterRestartMs: run.firstPageAfterRestartMs,
   restore: { verifyMs, usableMs, batchesAfterCutoff },
   conditions: {}, storageHighWater:run.storageHighWater, schedule:run.schedule,
-  build:run.build, clients:run.clients,
+  build:run.build, seedBuild:run.seedBuild, clients:run.clients,
+  counters:process.argv.includes("--counters") ? {
+    uncached:counterSamples("disabled.csv"), warm:counterSamples("warm.csv")
+  } : undefined,
 };
+
+// Keep only known numeric series. Never copy timestamps, command text or route labels.
+function counterSamples(file) {
+  const values = {};
+  const data = readFileSync(join(dirname(input),file),"utf8").trim().split(/\r?\n/);
+  for (const line of data.slice(1)) {
+    const [,provider,name,,raw] = line.split(",");
+    const value = Number(raw);
+    if (!raw || !Number.isFinite(value)) continue;
+    if (provider === "System.Runtime" &&
+        /^dotnet\.(process\.(cpu\.time|memory\.working_set)|gc\.(collections|heap\.total_allocated)) /.test(name) ||
+        provider === "MetricHarbor" &&
+        (/^harbor\.(locks|database|pool) \(ms\)\[Percentile=95\]$/.test(name) ||
+         /^harbor\.series\.cache \(Count \/ 1 sec\)\[outcome=[a-z]+\]$/.test(name))) {
+      (values[name] ??= []).push(value);
+    }
+  }
+  assert.ok(values["dotnet.process.memory.working_set (By)"]?.length, file);
+  return values;
+}
 
 function p95(values) {
   assert.ok(values.every(value => Number.isFinite(value) && value >= 0));
@@ -48,17 +72,21 @@ for (const mode of ["uncached", "warm"]) {
         seriesRequestP95Ms: p95(phases.map(p => p.duration)),
         remainderP95Ms: p95(phases.map(p => p.remainder)),
         walBytes: sample.walBytes,
-      ...(run.schedule?{dataReadyP95Ms:p95(sample.requests.map(p=>p.data)),
+        ...(run.schedule?{dataReadyP95Ms:p95(sample.requests.map(p=>p.data)),
         harnessP95Ms:p95(sample.requests.map(p=>p.harnessMs)),
         longTasks:sample.requests.flatMap(p=>p.longTasks).length,
+        longTaskMs:sample.requests.map(p=>p.longTasks),
+        heapBytes:sample.requests.map(p=>p.heap),
+        seriesAppP95Ms:p95(sample.requests.map(p=>p.requests.find(r=>r[0]==="series")[4].app)),
+        sqlCommands:sample.requests.map(p=>p.requests.reduce((sum,r)=>sum+Number(r[4].sql||0),0)),
         raw:sample.requests.map(({elapsed,data,harnessMs,requests})=>[data,elapsed,harnessMs,
           ...requests.find(r=>r[0]==="series").slice(1)])}:{}),
       };
       if(sample.uploads)entry.uploadMs=sample.uploads;
-    if (load === "both"||load==="backup"||!run.schedule&&load==="imports") {
+      if (load === "both"||load==="backup"||!run.schedule&&load==="imports") {
         const backup = run[key + "-backup"];
         assert.equal(backup.stage, "complete");
-          entry.backup = {
+        entry.backup = {
           bytes: Number(backup.bytes), queueMs: Math.round(backup.queueMs),
           elapsedMs: Math.round(backup.elapsedMs), overlap: backup.overlap,
         };

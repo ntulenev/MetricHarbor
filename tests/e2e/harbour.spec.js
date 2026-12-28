@@ -58,6 +58,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await link("Online Store").click();
     await link("Sales overview").click();
     await expect(revenue).toContainText("12,365");
+    await expect(page.locator(".series-options:visible")).toHaveCount(1);
     const initialReads=reads.length;
     for (const theme of ["dark", "light"]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -79,6 +80,10 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
       await plot.press("End");
       await expect(readout).toContainText("2028-02-29");
       await expect(readout).toContainText("20 orders");
+      await expect.poll(async()=>{
+        const chart=await plot.boundingBox(),box=await readout.boundingBox();
+        return !!box&&box.y>=chart.y+chart.height;
+      }).toBe(true);
       const scale = await plot.locator("svg text").filter({hasText:/^25$/}).boundingBox();
       expect((await readout.boundingBox()).x).toBeGreaterThan(scale.x + scale.width);
       await plot.press("ArrowLeft");

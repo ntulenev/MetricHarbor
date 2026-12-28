@@ -10,7 +10,11 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-[2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+[2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+
+**Capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
+conditions met the latency targets. Review the [p95 results](docs/release-2.2.md#capacity-and-recovery)
+before sizing an installation.
 
 The release targets PostgreSQL 17 and a single web replica. The running version appears on the sign-in page, in the navigation and at `/version`. Run the migration job before serving traffic. New projects are private. The Helm chart disables anonymous viewing installation-wide unless explicitly enabled.
 
@@ -37,7 +41,7 @@ docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /t
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
-The two setup methods use the same short, daily portfolio. The store example groups orders by store and region. To chart weekly releases, choose the releases metric and set **Interval → week**. To model sales channels, define a text dimension for channel in a new dataset and include it in the orders metric. The independent browser setup uses different first administrators and exercises moving a widget between pages. For dense charts, use the arrows above the plot to compare four series at a time. **View values** retains every group.
+The two setup methods use the same short, daily portfolio. The store example groups orders by store and region. To chart weekly releases, choose the releases metric and set **Interval → week**. To model sales channels, define a text dimension for channel in a new dataset and include it in the orders metric. The independent browser setup uses different first administrators and exercises moving a widget between pages. For dense charts, use the arrows above the plot to compare four series at a time. **Series** lets you hide, isolate or restore a series even with direct labels. Use the arrow keys to inspect readings, Home and End to jump, and Escape to clear a pin. **View values** pages through every group in sets of 100. Download the full result from Details.
 
 ### Load the demo through REST
 

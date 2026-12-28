@@ -27,23 +27,27 @@ Build Release first. Set HARBOR_DLL to the Release MetricHarbor.dll and run `nod
 
 Each group of ten page opens includes one Chromium page with charts and nine API clients fetching the published snapshot and eight widget responses. Projects rotate through the browser. Eight independent datasets supply one KPI and seven charts. The first open is excluded. Compare application aggregation caching disabled and enabled, with PostgreSQL and OS caches available in both cases. This isolates application-cache misses from disk startup. A concurrent writer targets one project per second, rotating projects and refreshing twenty rows. Three runs of ten waves produce 300 page samples per condition. A failed request fails the run. Both the combined page p95 and the browser subset p95 must stay within two seconds for 90 days and five seconds for three years. The report includes request percentiles, browser completion, relation sizes, temp and WAL readings, a representative PostgreSQL plan and correction checks. Storage samples are snapshots. Use a volume monitor to capture high-water marks.
 
-Set `HARBOR_BACKUP_WAVE=1` alongside `HARBOR_BROWSER_WAVE=1` to queue a full project export during each concurrent writer condition. The harness creates a temporary key per run. It records queue time, package size, overlap with the browser wave, and before and after storage readings. After the last wave, it verifies the last package and restores it privately. Time to a usable copy includes checking the dashboard list and an exact REST value. The report counts accepted batches after the snapshot cutoff separately from the copy duration. These batches can include idempotent data refreshes. They are not a count of lost observations.
+Set `HARBOR_BACKUP_WAVE=1` alongside `HARBOR_BROWSER_WAVE=1` to run separate idle, imports, backup and combined workloads in randomized order. The harness creates a temporary key per run. It records queue time, package size, overlap with the browser wave, and before and after storage readings. After the last wave, it verifies the last package and restores it privately. A five-second sampler tracks database, index, temporary file, WAL, scratch and package bytes as well as waiting sessions. These are sampled peaks and can miss short spikes. Index bytes are already included in database size. Time to a usable copy includes checking the dashboard list and an exact REST value. The report counts accepted batches after the snapshot cutoff separately from the copy duration. These batches can include idempotent data refreshes. They are not a count of lost observations.
 
 For additional measurements, set HARBOR_COUNTERS to the path of a local dotnet-counters executable before the reuse run. The runner captures 30 seconds from each new host using the MetricHarbor and System.Runtime meters. Find disabled.csv and warm.csv beside the report. Compare time intervals with activity, as a quiet interval has no latency distribution.
+To include the two 30-second counter files in the summary, pass the report path followed
+by `--counters`. Use the files from the same run. The pool, lock and database series
+contain per-interval p95 values. Counter samples do not span every scenario. The per-open
+SQL totals count commands reported by API responses and exclude static assets.
 
-Cache entries identify the metric version, dataset, dates, interval, grouping field and ordered dimension filters. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The per-process limit is 512 series of at most 1,200 points each. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.
+Cache entries identify the metric version, dataset, dates, interval, grouping field and ordered dimension filters. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The process keeps at most 512 series with up to 25,000 points each and shared ceilings of 200,000 points and 2,000,000 label characters. Monitor hits, misses, exclusions, duplicates and evictions through harbor.series.cache. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.
 
 ## Measuring published pages
 
 GET `/api/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series` takes
-`from`, `to` and `publication`. It returns series by widget ID under one project
-lock and one publication check, up to 16 widgets and 100,000 points. The portal uses
-this on larger pages without page filters. It can still read widgets independently
+`from`, `to` and `publication`. It returns series by widget ID in a consistent snapshot
+with one publication check, up to 16 widgets and 100,000 points per request. The portal sends
+linked filters with the request and splits larger pages by widget position. It can still read widgets independently
 to isolate failures. A grant's last-use timestamp has one-minute resolution. Grant
 scope and revocation are checked on each request.
 
 The manual Reference workload workflow seeds 3,288,000 synthetic observations, then
-runs three waves of ten browsers per condition. It checks all eight sums, records
+runs three repetitions of three ten-browser waves per condition. It checks all eight sums, records
 resource timing, WAL volume and upload latency, and retains the JSON report for
 three days. Value inspection happens after the render timer stops. Keep the 2 s
 and 5 s targets. CI runners share resources and cannot establish capacity for a
@@ -56,3 +60,15 @@ For the three-wave ten-browser profile with backups, run
 request counts and backup completion. A failed latency assertion still leaves the
 measurements available for review. Each `withinLimit` result uses the original page
 threshold. The summary omits generated identifiers, request paths and disk names.
+
+The browser records `harbor-data` after the last widget receives its data and `harbor-plots`
+after two animation frames following render. Both use the current document's time origin.
+The harness separately records automation elapsed time, long tasks and the series request's
+server timing. The summary records each raw sample in the order data-ready, usable plots, harness,
+series start, series end, bytes and server timing. Latencies are milliseconds.
+
+For separate browser hardware, use a trusted isolated Playwright server accessible at
+`HARBOR_BROWSER_ENDPOINT` with `HARBOR_BROWSER_ORIGIN` set to the forwarded test origin.
+Forward the disposable local portal and identity endpoints preserving their loopback URLs.
+Keep the test network isolated. Record OS, CPU and memory limits and available storage with
+the report. Run long enough to cover the intended writer cadence and at least one full backup.

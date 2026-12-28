@@ -8,6 +8,9 @@ import {resolve,join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 
+const predecessor=process.argv[2]??"v2.1.0";
+const schema=new Map([["v2.0.0",14],["v2.1.0",17]]).get(predecessor);
+assert.ok(schema,"Choose a supported predecessor tag");
 const root=resolve("src/Host.Tests/bin/TestRuns/previous-"+randomUUID());
 mkdirSync(root,{recursive:true});
 const run=(tool,args,opts={})=>execFileSync(tool,args,{windowsHide:true,...opts});
@@ -43,7 +46,7 @@ async function verify(env){
   assert.equal(+(await request(env,scope)).points[0].exactValue,32);
 }
 try{
-  const blob=run("git",["archive","--format=tar","v2.0.0"],{maxBuffer:128*1024*1024});
+  const blob=run("git",["archive","--format=tar",predecessor],{maxBuffer:128*1024*1024});
   run("tar",["-x","-C",root,"-f","-"],{input:blob});
   // Use npm's own CLI so Windows and Linux run exactly the same install command.
   const npm=process.platform==="win32"?join(process.execPath,"..","node_modules/npm/bin/npm-cli.js"):null;
@@ -58,7 +61,7 @@ try{
     sql("\\connect restored\n\\set restored_database restored\n"+
       readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
     assert.equal(sql("\\connect restored\nselect count(*) from integration_grants where not revoked;"+
-      "select count(*) from projects where anonymous_viewer;select max(version) from schema_history"),"0\n0\n14");
+      "select count(*) from projects where anonymous_viewer;select max(version) from schema_history"),"0\n0\n"+schema);
     const frozen={...env,Database__Connection:env.Database__Connection.replace("Database=postgres","Database=restored"),
       ASPNETCORE_URLS:env.Identity__Origin};
     // Start the restored binary on its original port only after the current host stops.
@@ -81,7 +84,7 @@ try{
       "select '"+project+"',gen_random_uuid(),'fixture','viewer',now()+interval '1 day',id from users where portal;");
     run("docker",["exec",container,"pg_dump","-U","postgres","-Fc","-f","/tmp/before.dump","postgres"]);
   });
-  console.log("Rehearsal complete",Math.round(performance.now()-start),"ms");
+  console.log(predecessor,"rehearsal complete",Math.round(performance.now()-start),"ms");
 }finally{
   rmSync(root,{recursive:true,force:true});
 }

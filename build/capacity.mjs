@@ -14,7 +14,9 @@ const report = reuse
   : {};
 // Never combine an interrupted run with percentiles from an earlier host.
 if (reuse) {
+  report.seedBuild??=report.build;
   const seed = new Set([
+    "seedBuild",
     "environment", "createMs", "ingest", "relations", "replay", "backupMs",
   ]);
   for (const key of Object.keys(report)) if (!seed.has(key)) delete report[key];

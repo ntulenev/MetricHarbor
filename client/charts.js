@@ -364,7 +364,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const observer = new ResizeObserver(() => {
       const changedWidth = graph.getWidth() !== node.clientWidth;
       if (changedWidth || graph.getHeight() !== node.clientHeight) {
-        clear();
+        if(changedWidth||!target.querySelector(".chart-reading.docked:not([hidden])"))clear();
         graph.resize();
       }
       if(category&&size!==Math.min(categoryLimit(),allLabels.length)){

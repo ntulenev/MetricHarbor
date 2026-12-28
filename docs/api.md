@@ -144,9 +144,9 @@ A service token, demo account or anonymous address cannot enter these operations
 | Action | Roles | Parameters (optional marked ?) | Result |
 | --- | --- | --- | --- |
 | GET access-review | admin | — | members:list grants:list |
-| GET health | admin editor | — | datasets:list owners:list changes:list |
+| GET health | admin editor | offset?:int | datasets:list owners:list changes:list more:bool |
 | GET backups | admin portal | — | jobs:list operators:ids canBackup:bool schedule:optional latest:optional restored:time |
-| GET migration-panel | admin editor | — | jobs:list templates:list writers:int verified:maybeId impact:list |
+| GET migration-panel | admin editor | dataset?:id impact?:int offset?:int | jobs:list templates:list writers:int verified:maybeId impact:list grants:list more:bool moreImpact:bool |
 | POST grant-backup | portal | id:id | account:id |
 | POST revoke-backup | portal | id:id | account:id |
 | POST configuration | admin | dashboard?:id | id:id |
@@ -161,10 +161,10 @@ A service token, demo account or anonymous address cannot enter these operations
 | POST revoke-selected | admin | grants:grants | revoked:int |
 | POST expect | admin | dataset:id owner?:id hours:int | id:id |
 | POST label-field | admin | dataset:id field:id revision:int label:text | id:id field:id previous:text label:text |
-| POST find-rows | admin editor | dataset:id row?:id batch?:id term?:text dimension?:text date?:text offset?:int | rows:list stamp:stamp |
+| POST find-rows | admin editor | dataset:id row?:id batch?:id cursor?:id term?:text dimension?:text date?:text offset?:int | rows:list stamp:stamp |
 | POST correct | admin editor | dataset:id field:text changes:changes reason:text stamp:stamp | id:id count:int reason:text |
 | POST undo | admin editor | dataset:id correction:id reason:text | id:id count:int reason:text |
-| POST inspect | admin editor | target:id schema:int rows:list | inserted:int changed:int unchanged:int stamp:stamp chunk:text |
+| POST inspect | admin editor | target:id schema:int rows:list collect?:bool | inserted:int changed:int unchanged:int stamp:stamp chunk:text or errors:list |
 | POST stage | admin editor | target:id schema:int rows:list job:id | loaded:int |
 | POST template | admin editor | target:id schema:int mapping:object | id:id |
 | POST begin-file | admin editor | target:id schema:int count:int stamp:stamp file?:text chunks:hashes | id:id |
@@ -174,6 +174,7 @@ A service token, demo account or anonymous address cannot enter these operations
 | POST cancel-upload | admin editor | job:id | id:id |
 | POST apply-file | admin editor | job:id | id:id inserted:int changed:int |
 | POST compare | admin | job:id | source:report target:report differences:int |
+| POST takeover | admin | job:id | id:id |
 | POST abandon | admin | job:id | id:id |
 | POST cutover | admin | job:id reason:text | id:id |
 | POST rollback | admin | job:id reason:text | id:id |
@@ -183,3 +184,20 @@ A migration owner needs administration rights and a matching verified recovery p
 An unauthorized operation returns 403, missing resources 404, incompatible state or a
 different retry body 409, stale revisions 412 and invalid observation values 422. Correct
 the cause and obtain a fresh preview before resubmitting a stale request with a new UUID.
+
+## Paging and retry boundaries
+
+The public and signed-in series routes require the first included date, the first excluded date and
+the published revision. Pass `filter.<field>` once per dimension. For a page over 16 widgets, send
+`start=0`, then advance by 16 in stored section order. Request the same revision each time. Reload on
+412. For the metric list, `dashboard` restricts the result to versions referenced by that publication.
+
+Use `offset` in steps of 25 for delivery and correction history and 50 for recovery history.
+The latter also pins active operations and the latest verified package. Use `impact` independently
+for 25 bindings and 25 integration scopes. A 26th integration is the next-page signal. Only admins
+receive integration names. For row search, send the last displayed row ID as `cursor`. Row 101 is
+a continuation hint. UTC dates use a half-open interval.
+
+Inspect accepts 1–1,000 records. Set `collect` to true for one issue per invalid record in a single
+reply, indexed from one within the request. The default retains first-error HTTP responses. The maximum
+file plan is 600,000 rows. Requests still have a 2 MiB limit. Only durable commands reserve retry IDs.
