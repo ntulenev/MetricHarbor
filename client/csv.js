@@ -128,13 +128,40 @@ export function mapDeliveryAsync(file,schema,options,signal,progress){
   return runSlices(mappingSteps(file,schema,options),signal,progress);
 }
 
-/** @param {{headers:string[],rows:string[][],lines?:(string|number)[]}} file @param {Item} schema @param {Item} options */
-function* mappingSteps(file,schema,options){
+/**
+ * Validate keys across the entire file once. Retain source positions so a preview or
+ * retry only materializes the batch currently being sent to the server.
+ * @param {Parameters<typeof mapDelivery>[0]} file @param {Item} schema @param {Item} options
+ * @param {AbortSignal} signal @param {(position:number)=>void} progress
+ */
+export async function planDelivery(file,schema,options,signal,progress){
+  const positions=new Uint32Array(file.rows.length);
+  const checked=await runSlices(mappingSteps(file,schema,options,positions),signal,progress);
+  if(!checked)return null;
+  const count=checked.count;
+  return {
+    count,errors:checked.errors,
+    /** @param {number} at */
+    line(at){return file.lines?.[positions[at]]??positions[at]+2;},
+    /** @param {number} start @param {number} length */
+    batch(start,length){
+      const rows=Array.from(positions.subarray(start,Math.min(count,start+length)),i=>file.rows[i]);
+      const result=mapDelivery({headers:file.headers,rows},schema,options);
+      if(result.errors.length)throw Error("Source changed. Validate again.");
+      return result.rows;
+    }
+  };
+}
+
+/** @param {{headers:string[],rows:string[][],lines?:(string|number)[]}} file @param {Item} schema
+ * @param {Item} options @param {Uint32Array} [positions] */
+function* mappingSteps(file,schema,options,positions){
   const indices=[options.time,...schema.fields.map((/** @type {Item} */ f)=>options["col-"+f.id])];
   const mapped=indices.filter(s=>s!==""&&s!==undefined);
   if(new Set(mapped).size!==mapped.length)throw Error("Map each column only once.");
   if(options.time==="")throw Error("Choose the observation timestamp column.");
   const seen=new Set(),rows=[],errors=[],lines=[];
+  let count=0;
   const checkEvery=256;
   for(const [index,values] of file.rows.entries()){
     if(index&&index%checkEvery===0)yield index;
@@ -160,10 +187,12 @@ function* mappingSteps(file,schema,options){
       const key=JSON.stringify(identity);
       if(seen.has(key))throw Error("Duplicate source key.");
       seen.add(key);
-      rows.push(row);lines.push(line);
+      if(positions)positions[count]=index;
+      else {rows.push(row);lines.push(line);}
+      count++;
     }catch(e){errors.push({row:line,field,error:e instanceof Error?e.message:"Invalid value."});}
   }
-  return {rows,errors,lines};
+  return {rows,errors,lines,count};
 }
 
 /** @param {string} text */

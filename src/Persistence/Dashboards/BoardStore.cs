@@ -22,12 +22,13 @@ public sealed class BoardStore : IBoardStore
     }
 
     /// <inheritdoc/>
-    public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null)
+    public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
+        int offset = 0, int? limit = null)
     => _db.QueryAsync("""
         select r.definition,r.dashboard_id,r.revision
         from dashboards d join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
         and r.revision=case when $2 then d.published else d.draft end
-        where d.project_id=$1 and ($3::uuid is null or d.id=$3) order by d.id
+        where d.project_id=$1 and ($3::uuid is null or d.id=$3) order by d.id offset $4 limit $5::int
         """, r =>
         {
             var board = Read(r.GetString(0));
@@ -35,7 +36,7 @@ public sealed class BoardStore : IBoardStore
                 board.Revision != r.GetInt64(2) || published && board.PublishedAt == null)
                 throw new InvalidDataException("Dashboard snapshot does not match its stored revision.");
             return board;
-        }, project.Value, published, dashboard?.Value);
+        }, project.Value, published, dashboard?.Value, offset, limit);
 
     /// <inheritdoc/>
     public async Task SaveAsync(Dashboard state)

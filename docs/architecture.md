@@ -38,7 +38,7 @@ Anonymous viewing is a project setting guarded by the same revision and row lock
 
 Immutable dashboard revisions reference exact metric versions. The current draft and publication pointers move together on publish. Subsequent edits move only the draft pointer. Widget dependencies are materialized in the same transaction. The published calculation remains fixed while its observations remain live. A service viewer with restricted datasets sees only whole dashboards whose widgets all fall within the grant.
 
-The browser uses checked ES modules, Lit templates with escaped text, ECharts and GridStack. The host builds four files under obj and copies them into wwwroot. The entry page index.html references app.css and app.js. Grouped and hourly plots load chart-engine.js on demand. Only URLs with the matching build digest receive immutable caching. Each deployment starts the host with its own immutable output directory. At narrow widths the grid renders in vertical reading order without mutating saved positions.
+The browser uses checked ES modules, Lit templates with escaped text, ECharts and GridStack. The host builds four files under obj and copies them into wwwroot. The entry page index.html references app.css and app.js. Daily, weekly and monthly charts draw one SVG trace per visible series, including grouped data. Category totals and hourly plots load chart-engine.js on demand. Only URLs with the matching build digest receive immutable caching. Each deployment starts the host with its own immutable output directory. At narrow widths the grid renders in vertical reading order without mutating saved positions.
 
 ## Project operations
 

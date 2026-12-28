@@ -19,10 +19,17 @@ public interface IIntegrations
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Integration bindings.
     /// </returns>
-    Task<IntegrationGrant[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
+    Task<IntegrationGrant[]> ListAsync(Actor actor, ProjectId project, CancellationToken token,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Issues a scoped grant or revokes the existing binding.

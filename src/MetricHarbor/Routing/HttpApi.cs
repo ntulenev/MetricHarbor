@@ -228,7 +228,10 @@ internal static class HttpApi
             c.Reply(await d.BlockAsync(c.Caller(), new(id), input.Blocked ??
                 throw new Rejection("invalid_request"), c.Expected(), t), c.Expected() + 1));
         api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
-            c.Page(await d.ListAsync(c.Caller(), t)));
+        {
+            var (offset, limit) = c.Window();
+            return await d.ListAsync(c.Caller(), t, offset, limit);
+        });
         api.MapPost("/projects", async (ProjectInput input, HttpContext c, IDirectoryService d,
             CancellationToken t) =>
         {

@@ -131,12 +131,14 @@ public sealed class Dashboard
     {
         Models.Revision.Check(expected, Revision);
         var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design, draft == null ? now : null);
+        var versions = catalog.Where(m => m.Schema.ProjectId == ProjectId)
+            .ToDictionary(m => (m.Id, m.Version));
         foreach (var w in next.Widgets)
         {
             if (draft != null)
                 w.Layout.RequireReadable(w.Type);
-            var metric = catalog.SingleOrDefault(m => m.Schema.ProjectId == ProjectId && m.Id == w.MetricId &&
-                m.Version == w.MetricVersion) ?? throw new Rejection("unknown_metric");
+            if (!versions.TryGetValue((w.MetricId, w.MetricVersion), out var metric))
+                throw new Rejection("unknown_metric");
             w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,
                 ImmutableDictionary<string, string>.Empty));
         }

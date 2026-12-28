@@ -89,7 +89,7 @@ export function preload(api,route,signal,period){
     // handled by the widget after data arrival, so its values remain available.
     if(selected.sections.some((/** @type {Item} */ section)=>section.widgets.some(
       (/** @type {Item} */ widget)=>["bar","line"].includes(widget.type)&&
-        (widget.groupBy||["hour","total"].includes(widget.interval)))))
+        ["hour","total"].includes(widget.interval))))
       import("./chart-engine.js").catch(()=>{});
   }).catch(()=>{}); // The normal navigation displays errors from the same promise.
   start("/metrics?dashboard="+id+"&limit=200&cursor=0");

@@ -30,10 +30,17 @@ public interface IDirectoryService
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Visible summaries.
     /// </returns>
-    Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token);
+    Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Looks up registered users for role assignment.

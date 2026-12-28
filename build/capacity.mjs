@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import assert from "node:assert/strict";
 import { isolated } from "./isolated.mjs";
+import {expectedLedger,quantity} from "./reference-values.mjs";
 
 const output = "src/Host.Tests/bin/TestRuns/capacity-1.1";
 mkdirSync(output, { recursive: true });
@@ -54,11 +55,14 @@ const ticks = () => performance.now();
 const sleep = (n) => new Promise((resolve) => setTimeout(resolve, n));
 const batches = [];
 const projects = [];
-const rows = Array.from({ length: countDays * 20 }, (_, i) => ({
-  observedAt: date(Math.floor(i / 20)) + "T08:00:00Z",
-  lane: "lane" + (i % 20),
-  count: (i % 20) + 1,
-}));
+const rows = (project,dataset,offset,length)=>Array.from({ length }, (_, n) => {
+  const i=offset+n;
+  return {
+    observedAt: date(Math.floor(i / 20)) + "T08:00:00Z",
+    lane: "lane" + (i % 20),
+    count: quantity(project,dataset,Math.floor(i/20),i%20),
+  };
+});
 const ledger = `select count(*),sum((payload->'count'->>'Text')::numeric) from observations`;
 const sizes = `select json_agg(row_to_json(s)) from (select relname,
   pg_relation_size(relid) as heap,pg_indexes_size(relid) as indexes,
@@ -227,7 +231,7 @@ await isolated(
           to: design.to,
         });
       }
-      return { p, id: project.id, datasets, boards };
+      return { p, index, id: project.id, datasets, boards };
     };
     const upload = (g, n, batch) =>
       api(g.p + "/datasets/" + g.datasets[n] + "/imports", batch);
@@ -245,8 +249,8 @@ await isolated(
       for (const g of projects) {
         const group = [];
         for (let n = 0; n < 15; n++)
-          for (let i = 0; i < rows.length; i += 1000)
-            group.push({ g, n, data: delivery(rows.slice(i, i + 1000)) });
+          for (let i = 0; i < countDays*20; i += 1000)
+            group.push({g,n,offset:i,count:Math.min(1000,countDays*20-i),id:uid()});
         batches.push(group);
       }
       const load = async (replay) => {
@@ -254,7 +258,8 @@ await isolated(
         const times = [];
         await Promise.all(
           batches.map(async (group) => {
-            for (const { g, n, data } of group) {
+            for (const { g, n, offset, count, id } of group) {
+              const data=delivery(rows(g.index,n,offset,count),id);
               const before = ticks();
               const receipt = await upload(g, n, data);
               assert.equal(receipt.inserted, data.rows.length);
@@ -265,7 +270,7 @@ await isolated(
           }),
         );
         const ms = Math.round(ticks() - begin);
-        assert.equal(sql(ledger), "3288000|34524000");
+        assert.equal(sql(ledger),expectedLedger());
         assert.equal(sql("select count(*) from import_batches"), "3300");
         record(replay ? "replay" : "ingest", {
           ms,

@@ -32,7 +32,11 @@ internal static class PublicRoutes
             });
         group.MapGet("/dashboards", async (Guid projectId, HttpContext c, IBoards boards,
             CancellationToken token) =>
-            c.Page(await boards.ListAsync(Actor.Visitor, new(projectId), false, token)));
+        {
+            var (offset, limit) = c.Window();
+            return await boards.ListAsync(Actor.Visitor, new(projectId), false, token,
+                offset: offset, limit: limit);
+        });
         group.MapGet("/dashboards/{id:guid}", async (Guid projectId, Guid id, IBoards boards,
             CancellationToken token) =>
             (await boards.ListAsync(Actor.Visitor, new(projectId), false, token, new(id)))

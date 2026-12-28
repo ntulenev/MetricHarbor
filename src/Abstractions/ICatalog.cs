@@ -38,6 +38,17 @@ public interface ICatalog
         int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null);
 
     /// <summary>
+    /// Loads the distinct metric versions needed to validate a dashboard snapshot.
+    /// </summary>
+    /// <param name="board">
+    /// Validated layout scoped to the current project.
+    /// </param>
+    /// <returns>
+    /// Existing pinned definitions. The dashboard rejects unresolved bindings.
+    /// </returns>
+    Task<MetricDefinition[]> PinnedAsync(Dashboard board);
+
+    /// <summary>
     /// Appends a definition after checking the current version.
     /// </summary>
     /// <param name="metric">

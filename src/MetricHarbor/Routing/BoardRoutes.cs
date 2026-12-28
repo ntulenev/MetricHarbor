@@ -19,7 +19,11 @@ internal static class BoardRoutes
     {
         var g = api.MapGroup("/projects/{projectId:guid}/dashboards");
         g.MapGet("", async (Guid projectId, bool? draft, HttpContext c, IBoards b, CancellationToken t) =>
-            c.Page(await b.ListAsync(c.Caller(), new(projectId), draft == true, t)));
+        {
+            var (offset, limit) = c.Window();
+            return await b.ListAsync(c.Caller(), new(projectId), draft == true, t,
+                offset: offset, limit: limit);
+        });
         g.MapPost("", async (Guid projectId, ChangeInput input, HttpContext c, IBoards b,
             CancellationToken t) =>
         {

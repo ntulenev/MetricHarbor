@@ -40,16 +40,34 @@ public sealed class Catalog : ICatalog
          is null or w.dashboard_id=$3)))
         and ($4::uuid[] is null or v.dataset_id=any($4::uuid[]))
           order by m.code,v.version desc offset $5 limit $6::int
-        """, r =>
-        {
-            var metric = Read(r.GetString(0));
-            if (metric.Schema.ProjectId != project || metric.Id.Value != r.GetGuid(1) ||
-                metric.Version != r.GetInt32(2) || metric.Schema.Id.Value != r.GetGuid(3) ||
-                metric.Schema.Version != r.GetInt32(4) || metric.Key.Value != r.GetString(5))
-                throw new InvalidDataException("Metric snapshot does not match its stored version.");
-            return metric;
-        }, project.Value, published, dashboard?.Value, allowed?.Select(id => id.Value).ToArray(),
-                offset, limit);
+        """, r => Snapshot(r, project), project.Value, published, dashboard?.Value,
+                allowed?.Select(id => id.Value).ToArray(), offset, limit);
+
+    /// <inheritdoc/>
+    public Task<MetricDefinition[]> PinnedAsync(Dashboard board)
+    {
+        var pins = board.Widgets.Select(w => (w.MetricId, w.MetricVersion)).Distinct().ToArray();
+        if (pins.Length == 0)
+            return Task.FromResult(Array.Empty<MetricDefinition>());
+        return _db.QueryAsync("""
+            select v.definition,v.metric_id,v.version,v.dataset_id,v.schema_version,m.code
+            from unnest($2::uuid[], $3::integer[]) pin(id,version)
+            join metric_versions v on v.project_id=$1 and v.metric_id=pin.id and v.version=pin.version
+            join metrics m on m.project_id=v.project_id and m.id=v.metric_id
+            """, r => Snapshot(r, board.ProjectId), board.ProjectId.Value,
+            pins.Select(pin => pin.MetricId.Value).ToArray(),
+            pins.Select(pin => pin.MetricVersion).ToArray());
+    }
+
+    private static MetricDefinition Snapshot(Npgsql.NpgsqlDataReader row, ProjectId project)
+    {
+        var metric = Read(row.GetString(0));
+        if (metric.Schema.ProjectId != project || metric.Id.Value != row.GetGuid(1) ||
+            metric.Version != row.GetInt32(2) || metric.Schema.Id.Value != row.GetGuid(3) ||
+            metric.Schema.Version != row.GetInt32(4) || metric.Key.Value != row.GetString(5))
+            throw new InvalidDataException("Metric snapshot does not match its stored version.");
+        return metric;
+    }
 
     /// <inheritdoc/>
     public async Task SaveAsync(MetricDefinition metric)

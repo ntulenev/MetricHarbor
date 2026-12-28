@@ -35,12 +35,13 @@ internal static class MetricRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/metrics");
-        g.MapGet("", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics m,
+        g.MapGet("", async (Guid projectId, Guid? dashboard, Guid? dataset, HttpContext c, IMetrics m,
             CancellationToken t) =>
         {
             var (offset, limit) = c.Window();
             var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t,
-                dashboard is { } id ? new(id) : null, offset, limit);
+                dashboard is { } id ? new(id) : null, offset, limit,
+                dataset is { } source ? new(source) : null);
             return items.Select(item => edit ? item : Published(item));
         });
         g.MapGet("/{key}", async (Guid projectId, string key, int? version, HttpContext c, IMetrics m,

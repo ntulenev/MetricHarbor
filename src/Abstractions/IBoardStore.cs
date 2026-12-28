@@ -21,10 +21,17 @@ public interface IBoardStore
     /// <param name="dashboard">
     /// Optional dashboard for targeted published or draft reads.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Published or draft revisions.
     /// </returns>
-    Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null);
+    Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Writes a snapshot and advances the matching pointers.

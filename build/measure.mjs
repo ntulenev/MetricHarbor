@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
+import {checkReadings,reference,dayTotal,expectedLedger} from "./reference-values.mjs";
 
 // Host-wide counters include competing work. Snapshot around the measured waves,
 // excluding the warm-up and any wait for a backup after the last validation.
@@ -75,7 +76,7 @@ export async function measure({
     }catch{peak.failed=(peak.failed||0)+1;}
     finally{sampling=false;}
   }
-  async function snapshot(sample,project){
+  async function snapshot(sample,project,intervals){
     const owner=sql("select id from users where portal");
     await api(project.p+"/workspace/grant-backup/"+randomUUID(),{id:owner});
     const before=usage();
@@ -89,7 +90,11 @@ export async function measure({
       windowsHide:true,env:workerEnv
     });
     let finished=false;
-    const completion=worker().catch(e=>e).finally(()=>{finished=true});
+    const started=ticks();
+    const completion=worker().catch(e=>e).finally(()=>{
+      finished=true;
+      intervals.push({start:started,end:ticks()});
+    });
     const info=async jobId=>(await api(project.p+"/workspace/backups")).jobs.find(job=>job.id===jobId);
     for(let n=0;n<240&&!finished;n++){
       if((await info(id)).stage==="working")break;
@@ -100,6 +105,10 @@ export async function measure({
       const restore=(action)=>api(project.p+"/workspace/"+action+"/"+randomUUID(),{
         id,name:"Recovery exercise",slug:"recovery-exercise"
       });
+      const query="/metrics/events_00/values?interval=day&from="+date(1097)+"&to="+date(1098);
+      const marker={...rows(0,0,0,1)[0],observedAt:date(1097)+"T08:00:00Z",count:17};
+      assert.equal((await upload(project,0,delivery([marker]))).inserted,1);
+      assert.equal((await api(project.p+query)).points[0].exactValue,"17");
       const began=ticks();
       const verification=await restore("verify");
       await worker();
@@ -114,10 +123,12 @@ export async function measure({
       assert.equal(boards.length,15);
       const points=await api(path+"/metrics/events_00/values?from="+date(0)+"&to="+date(1));
       assert.equal(points.points[0].exactValue,"210");
+      assert.equal((await api(path+query)).points.length,0);
       const usable=ticks();
       const later=+sql("select count(*) from import_batches where project_id='"+project.id+
         "' and at>(select (result->>'cutoff')::timestamptz from project_jobs where id='"+id+"')");
-      record("restoreDrill",{verifyMs:Math.round(verified-began),usableMs:Math.round(usable-verified),
+      assert.ok(later>0);
+      record("restoreDrill",{excludedMarker:true,verifyMs:Math.round(verified-began),usableMs:Math.round(usable-verified),
         batchesAfterCutoff:later,storage:usage()});
     };
     return async()=>{
@@ -133,7 +144,7 @@ export async function measure({
     };
   }
   sql("analyze;");
-  assert.equal(sql(ledger), "3288000|34524000");
+  assert.equal(sql(ledger),expectedLedger());
   const expected = [10, 150, 150, 150, 150, 20, 3300];
   const objects = [
     "projects",
@@ -186,7 +197,7 @@ export async function measure({
   });
   const dailyLedger=`select sum(samples) filter(where field=''),
     sum(amount) filter(where field='count') from observation_days`;
-  assert.equal(sql(dailyLedger),"3288000|34524000");
+  assert.equal(sql(dailyLedger),expectedLedger());
   assert.equal(planStats(dailyPlan).months,36);
   record("monthlyAggregation",{raw:planStats(JSON.parse(plan)[0]),daily:planStats(dailyPlan),
     bytes:Number(sql("select pg_total_relation_size('observation_days')"))});
@@ -258,40 +269,40 @@ export async function measure({
       ]);
       await screen
         .locator(".kpi")
-        .filter({ hasText: String(result) })
+        .filter({ hasText: result.toLocaleString("en-US") })
         .waitFor();
     };
     for (const n of [0, 1095, 789, 363, 364, 365]) {
-      await daily(g, n, 210);
-      await ui(n, 210);
+      await daily(g, n, dayTotal(0,0,n));
+      await ui(n, dayTotal(0,0,n));
     }
-    const original = rows[364 * 20];
+    const original = rows(0,0,364*20,1)[0];
     assert.equal(
-      (await upload(g, 0, delivery([{ ...original, count: 3 }]))).updated,
+      (await upload(g, 0, delivery([{ ...original, count: original.count+2 }]))).updated,
       1,
     );
-    await daily(g, 364, 212);
-    await ui(364, 212);
+    await daily(g, 364, dayTotal(0,0,364)+2);
+    await ui(364, dayTotal(0,0,364)+2);
     for (const n of [363, 365]) {
-      await daily(g, n, 210);
-      await ui(n, 210);
+      await daily(g, n, dayTotal(0,0,n));
+      await ui(n, dayTotal(0,0,n));
     }
-    await daily(projects[1], 364, 210);
+    await daily(projects[1], 364, dayTotal(1,0,364));
     await upload(g, 0, delivery([original]));
-    await daily(g, 364, 210);
+    await daily(g, 364, dayTotal(0,0,364));
     assert.equal(
       (
         await upload(
           g,
           0,
-          delivery([{ ...original, observedAt: date(-1) + "T08:00:00Z" }]),
+          delivery([{ ...original, count:1, observedAt: date(-1) + "T08:00:00Z" }]),
         )
       ).inserted,
       1,
     );
     await daily(g, -1, 1);
     await Promise.all(
-      projects.map((p) => upload(p, 0, delivery(rows.slice(0, 100)))),
+      projects.map((p) => upload(p, 0, delivery(rows(p.index,0,0,100)))),
     );
     record("corrections", {
       browser: browser.version(),
@@ -308,7 +319,7 @@ export async function measure({
       const b = p.boards[i];
       let begin = ticks();
       let timing;
-      const total = i === 0 ? 18900 : 230160;
+      const total=reference(p.index,i,0)[0][1];
       if (render) {
         await screen.goto("about:blank");
         begin=ticks();
@@ -348,11 +359,11 @@ export async function measure({
             ),
           ),
         );
-        for (const v of data)
-          assert.equal(
-            v.points.reduce((sum, p) => sum + p.value, 0),
-            total,
-          );
+        for(const [slot,v] of data.entries()){
+          assert.equal(v.unit,"events");
+          assert.equal(v.version,1);
+          checkReadings(v.points.map(point=>[point.date||"Total",point.value]),p.index,i,slot);
+        }
         bytes += JSON.stringify(data).length;
       }
       const harnessMs=Math.round(ticks()-begin);
@@ -368,11 +379,12 @@ export async function measure({
         });
         assert.equal(check.count,7);
         await screen.waitForFunction(()=>document.querySelectorAll(".widget-body .values table").length===7);
-        const sums=await screen.locator(".widget-body .values table").evaluateAll(tables=>
-          tables.map(t=>[...t.querySelectorAll("tbody tr")].reduce((n,r)=>
-            n+Number(r.lastElementChild.textContent.trim().replaceAll(",","")),0)));
-        assert.deepEqual(sums,Array(7).fill(total));
-        navigation.push({elapsed,harnessMs,...timing,requests:check.requests});
+        const values=await screen.locator(".widget-body .values table").evaluateAll(tables=>
+          tables.map(t=>[...t.querySelectorAll("tbody tr")].map(r=>[
+            r.cells[0].textContent.trim().slice(0,10),Number(r.cells[2].textContent.trim().replaceAll(",",""))
+          ])));
+        values.forEach((v,slot)=>checkReadings(v,p.index,i,slot+1));
+        navigation.push({start:begin,end:begin+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
       });
       return elapsed;
     }
@@ -450,18 +462,20 @@ export async function measure({
           navigation.length=0;
           bytes = 0;
           let done = false;
+          const imports=[],backups=[];
           async function writer() {
             while (!done) {
               const begin = ticks();
               const p = projects[writes.length % projects.length];
-              const receipt = await upload(p, 1, delivery(rows.slice(-20)));
+              const receipt = await upload(p, 1, delivery(rows(p.index,1,1095*20,20)));
               assert.equal(receipt.updated, 20);
+              imports.push({start:begin,end:ticks()});
               writes.push(ticks() - begin);
               await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
           }
           const snapshotting=load==="both"||load==="backup"
-            ? await snapshot(key,projects[0]) : null;
+            ? await snapshot(key,projects[0],backups) : null;
           const importing = concurrent ? writer() : Promise.resolve();
           const before=hostTime();
           let hostBusyPercent;
@@ -491,8 +505,15 @@ export async function measure({
             await importing;
             if(snapshotting)await snapshotting();
           }
+          const overlaps=(nav,activity)=>activity.some(a=>nav.start<a.end&&nav.end>a.start);
           const stats = {
             hostBusyPercent,
+            activity:{imports,backupWorkers:backups},
+            overlaps:{
+              imports:navigation.filter(n=>overlaps(n,imports)).length,
+              backupWorkers:navigation.filter(n=>overlaps(n,backups)).length,
+              both:navigation.filter(n=>overlaps(n,imports)&&overlaps(n,backups)).length
+            },
             walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
             pages: quantiles(page),
             paint: quantiles(paint),
@@ -513,8 +534,8 @@ export async function measure({
       storage: usage(),
       relations: size(),
     });
-    assert.equal(sql(ledger), "3288001|34524001");
-    assert.equal(sql(dailyLedger), "3288001|34524001");
+    assert.equal(sql(ledger),expectedLedger(1));
+    assert.equal(sql(dailyLedger),expectedLedger(1));
     if(drill)await drill();
     }finally{
       clearInterval(monitor);

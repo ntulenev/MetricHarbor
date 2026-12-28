@@ -42,11 +42,12 @@ public sealed class Integrations : IIntegrations
     }
 
     /// <inheritdoc/>
-    public Task<IntegrationGrant[]> ListAsync(Actor actor, ProjectId project, CancellationToken token)
+    public Task<IntegrationGrant[]> ListAsync(Actor actor, ProjectId project, CancellationToken token,
+        int offset = 0, int? limit = null)
     => _work.RunAsync(async () =>
     {
         (await _access.EnterAsync(actor, project, false, false)).Demand("admin");
-        return await _grants.ListAsync(project);
+        return await _grants.ListAsync(project, offset, limit);
     }, false, token);
 
     /// <inheritdoc/>

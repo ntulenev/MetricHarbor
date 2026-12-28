@@ -416,3 +416,4 @@
 
 .timeline { display:block; overflow:hidden; }
 .timeline text { font:12px system-ui; fill:var(--muted); }
+.timeline .endpoint { font-size:13px; font-weight:600; fill:var(--ink); }

@@ -1,5 +1,5 @@
 import {html,field,heading,select,submit,table,all,date} from "./ui.js";
-import {download,identity,parseCsvAsync,mapDeliveryAsync} from "./csv.js";
+import {download,identity,parseCsvAsync,planDelivery} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -85,7 +85,7 @@ export async function deliveries(ctx) {
       <p>${file.rows.length} rows · ${schema.name} · schema ${schema.version} · ${schema.timeZone} · ${schema.grain}</p>
       <form class="panel work-form" @submit=${submit(ctx,async (d,form)=>{
         const work=preparation(form);
-        const mapped=await mapDeliveryAsync(file,schema,d,work.signal,
+        const mapped=await planDelivery(file,schema,d,work.signal,
           n=>work.show("Mapping "+n.toLocaleString()+" of "+file.rows.length.toLocaleString()+" rows"))
           .finally(work.done);
         if(!mapped||work.signal.aborted)return;
@@ -120,23 +120,23 @@ export async function deliveries(ctx) {
     /** @type {string[]} */
     const hashes=[];
     let stamp;
-    progress.textContent="Validating "+mapped.rows.length+" rows…";
-    for(let start=0;start<mapped.rows.length;){
+    progress.textContent="Validating "+mapped.count+" rows…";
+    for(let start=0;start<mapped.count;){
       const at=start;
-      let rows=mapped.rows.slice(start,start+batchSize);
+      let rows=mapped.batch(start,batchSize);
       const encoder=new TextEncoder();
       while(rows.length>1&&encoder.encode(JSON.stringify(rows)).length>1800000)
         rows=rows.slice(0,Math.ceil(rows.length/2));
       start+=rows.length;
       const data={...base,rows};
-      chunks.push(data);
+      chunks.push({at,length:rows.length});
       if(cancelled||ctx.signal.aborted)return;
       const result=await post("inspect",{...data,collect:true});
       if(cancelled||ctx.signal.aborted)return;
-      progress.textContent=start+" of "+mapped.rows.length+" rows checked";
+      progress.textContent=start+" of "+mapped.count+" rows checked";
       if(result.errors){
         for(const issue of result.errors)
-          errors.push({row:mapped.lines[at+issue.row-1],field:issue.field||"File",error:issue.code.replaceAll("_"," ")});
+          errors.push({row:mapped.line(at+issue.row-1),field:issue.field||"File",error:issue.code.replaceAll("_"," ")});
         continue;
       }
       if(stamp&&JSON.stringify(stamp)!==JSON.stringify(result.stamp))throw Error("Destination changed. Validate again.");
@@ -155,30 +155,30 @@ export async function deliveries(ctx) {
     async function stage(){
       paused=false;
       const job=jobId??=(await post(source?"begin-migration":"begin-file",
-        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.rows.length,file,chunks:hashes},beginKey)).id;
+        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.count,file,chunks:hashes},beginKey)).id;
       for(const [index,chunk] of chunks.entries()){
         if(ctx.signal.aborted)return;
         if(index<position)continue;
         const key=await identity(job+"/"+index);
-        const result=await post("stage",{...chunk,job},key);
+        const result=await post("stage",{...base,rows:mapped.batch(chunk.at,chunk.length),job},key);
         position=index+1;
         const progress=document.getElementById("file-progress");
         if(progress)progress.textContent=result.loaded+" rows staged";
-        if(paused&&result.loaded<mapped.rows.length){await post("pause-upload",{job});break;}
+        if(paused&&result.loaded<mapped.count){await post("pause-upload",{job});break;}
       }
       ctx.guard(()=>true);ctx.refresh();
     }
     let paused=false,started=false;
-    const safeErrors=errors.map((/** @type {Item} */ e)=>[e.row,e.field,e.error]);
+    const safeErrors=(limit=errors.length)=>errors.slice(0,limit).map((/** @type {Item} */ e)=>[e.row,e.field,e.error]);
     ctx.show(html`${heading("Review file delivery")}
-      <p>${schema.name} · ${mapped.rows.length} mapped rows · ${errors.length} validation issues</p>
+      <p>${schema.name} · ${mapped.count} mapped rows · ${errors.length} validation issues</p>
       ${errors.length?html`<div role="alert">Fix the input before staging. Check each listed row and column.</div>
-        ${table(["Row","Field","Issue"],safeErrors.slice(0,20))}
-        <button @click=${()=>download("issues.csv",[["Row","Field","Issue"],...safeErrors])}>Download issues</button>`:
+        ${table(["Row","Field","Issue"],safeErrors(20))}
+        <button @click=${()=>download("issues.csv",[["Row","Field","Issue"],...safeErrors()])}>Download issues</button>`:
         html`<div class="panel work-form"><p>${totals.inserted} new · ${totals.changed} changed · ${totals.unchanged} unchanged</p>
         <p>Matching keys update existing rows. No observations change until you apply the validated rows.</p>
         ${table(["Time",...schema.fields.map((/** @type {Item} */ f)=>f.name)],
-          mapped.rows.slice(0,5).map((/** @type {Item} */ r)=>[r.observedAt,
+          mapped.batch(0,5).map((/** @type {Item} */ r)=>[r.observedAt,
             ...schema.fields.map((/** @type {Item} */ f)=>String(r[f.key]??"Missing"))]))}
         <div class="row"><button @click=${()=>ctx.run(async()=>{
           await post("template",{...base,mapping:settings});

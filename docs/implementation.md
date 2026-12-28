@@ -49,6 +49,10 @@ It uses a disposable database with three years of observations and ten independe
 on the same published dashboard. It verifies all 1,800 site and date combinations for orders and sales,
 warms up once and measures six rounds. Both data arrival and visible plots must reach p95 within
 two seconds for 90 days. Raw samples are under `src/Host.Tests/bin/TestRuns/grouped`.
+Set HARBOR_GROUP_READERS to 25 or 50 for exploratory stress tests. Only the ten-reader
+profile enforces the two-second objective. For a separate load generator, set
+HARBOR_BROWSER_ENDPOINT to a Playwright Chromium server and HARBOR_BROWSER_ORIGIN
+to the address that server can use for the disposable host. Keep the fixture isolated.
 The three-year daily selection also checks that the original oversized read is followed by two
 four-widget requests. This diagnostic is separate from the monthly three-year capacity profile.
 

@@ -58,10 +58,17 @@ public interface IRegistry
     /// <param name="account">
     /// Authenticated account.
     /// </param>
+    /// <param name="offset">
+    /// Number of accessible records to skip in stable display order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return, or null for an unbounded internal operation.
+    /// </param>
     /// <returns>
     /// Project summaries.
     /// </returns>
-    Task<ProjectInfo[]> ListAsync(Account account);
+    Task<ProjectInfo[]> ListAsync(Account account,
+        int offset = 0, int? limit = null);
 
     /// <summary>
     /// Reads the roster under a project lock.
