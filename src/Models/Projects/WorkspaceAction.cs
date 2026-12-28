@@ -23,21 +23,77 @@ public static class WorkspaceAction
             throw new Rejection("forbidden");
         if (write && scope.Project.Archived)
             throw new Rejection("archived");
-        var roles = (action, write) switch
-        {
-            ("access-review", false) => "admin",
-            ("expect" or "revoke-selected" or "label-field", true) => "admin",
-            ("history" or "find-rows" or "correct" or "undo", true) => "admin editor",
-            ("health" or "migration-panel", false) => "admin editor",
-            ("inspect" or "stage" or "template" or "begin-file" or "apply-file" or "pause-upload"
-                or "resume-upload" or "cancel-upload", true) => "admin editor",
-            ("abandon" or "compare" or "begin-migration" or "cutover" or "rollback", true) => "admin",
-            ("backups", false) => "admin portal",
-            ("grant-backup" or "revoke-backup", true) => "portal",
-            ("configuration" or "backup" or "verify" or "recover" or "cancel" or "retry"
-                or "schedule" or "expire", true) => "admin",
-            _ => throw new Rejection("invalid_request")
-        };
-        scope.Demand(roles);
+        scope.Demand(Roles(action, write));
     }
+
+    /// <summary>
+    /// Returns permitted roles for the registered operation.
+    /// </summary>
+    /// <param name="action">
+    /// Stable v1 operation.
+    /// </param>
+    /// <param name="write">
+    /// Whether this operation accepts a request identity.
+    /// </param>
+    /// <returns>
+    /// Project roles allowed to enter this workflow.
+    /// </returns>
+    public static string Roles(string action, bool write) => (action, write) switch
+    {
+        ("access-review", false) => "admin",
+        ("health", false) => "admin editor",
+        ("backups", false) => "admin portal",
+        ("migration-panel", false) => "admin editor",
+        ("grant-backup", true) => "portal",
+        ("revoke-backup", true) => "portal",
+        ("configuration", true) => "admin",
+        ("backup", true) => "admin",
+        ("schedule", true) => "admin",
+        ("cancel", true) => "admin",
+        ("verify", true) => "admin",
+        ("retry", true) => "admin",
+        ("expire", true) => "admin",
+        ("recover", true) => "admin",
+        ("history", true) => "admin editor",
+        ("revoke-selected", true) => "admin",
+        ("expect", true) => "admin",
+        ("label-field", true) => "admin",
+        ("find-rows", true) => "admin editor",
+        ("correct", true) => "admin editor",
+        ("undo", true) => "admin editor",
+        ("inspect", true) => "admin editor",
+        ("stage", true) => "admin editor",
+        ("template", true) => "admin editor",
+        ("begin-file", true) => "admin editor",
+        ("begin-migration", true) => "admin",
+        ("pause-upload", true) => "admin editor",
+        ("resume-upload", true) => "admin editor",
+        ("cancel-upload", true) => "admin editor",
+        ("apply-file", true) => "admin editor",
+        ("compare", true) => "admin",
+        ("abandon", true) => "admin",
+        ("cutover", true) => "admin",
+        ("rollback", true) => "admin",
+        _ => throw new Rejection("invalid_request")
+    };
+
+    /// <summary>
+    /// Read-only panels exposed in this release.
+    /// </summary>
+    public static IEnumerable<string> Panels =>
+    [
+        "access-review", "health", "backups", "migration-panel"
+    ];
+
+    /// <summary>
+    /// Operations requiring a caller-supplied request identity.
+    /// </summary>
+    public static IEnumerable<string> Commands =>
+    [
+        "grant-backup", "revoke-backup", "configuration", "backup", "schedule", "cancel", "verify",
+        "retry", "expire", "recover", "history", "revoke-selected", "expect", "label-field", "find-rows",
+        "correct", "undo", "inspect", "stage", "template", "begin-file", "begin-migration",
+        "pause-upload", "resume-upload", "cancel-upload", "apply-file", "compare", "abandon", "cutover",
+        "rollback"
+    ];
 }

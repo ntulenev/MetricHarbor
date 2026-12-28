@@ -188,11 +188,18 @@ public sealed class DirectoryService : IDirectoryService
         var current = scope.Project;
         var settings = await _registry.SettingsAsync(current);
         var member = current.Role(new UserId(Guid.Parse(scope.Actor))) != null;
-        ProjectSettings Visible(ProjectSettings state) => member ? state : state with
+        ProjectSettings Visible(ProjectSettings state)
         {
-            Links = [],
-            Preferences = state.Preferences with { Landing = string.Empty }
-        };
+            return member ? state : state with
+            {
+                Links = [],
+                Preferences = state.Preferences with
+                {
+                    Landing = string.Empty
+                }
+            };
+        }
+
         if (value == null)
             return Visible(settings);
         if (!member)
@@ -200,7 +207,10 @@ public sealed class DirectoryService : IDirectoryService
             if (!string.IsNullOrEmpty(value.Landing))
                 throw new Rejection("forbidden");
             var path = settings.Preferences.Landing;
-            value = value with { Landing = settings.Links.Any(x => x.Path == path) ? path : string.Empty };
+            value = value with
+            {
+                Landing = settings.Links.Any(x => x.Path == path) ? path : string.Empty
+            };
         }
         value.Validate(settings.Links.Select(l => l.Path));
         var request = scope.Role == "portal" ? null : value.Name == current.Name

@@ -132,3 +132,54 @@ anonymous viewers and demonstration sessions. Existing ingestion and querying co
 - [Workspace tests](../tests/workspace.mjs), [migration fixtures](../tests/migrate-source.mjs) and
   [daily operations](../tests/daily.mjs) show the payloads and expected responses. Package bytes,
   storage credentials and installation recovery remain outside the HTTP and MCP surfaces.
+
+## Workspace operations
+
+The OpenAPI document describes each route under `/api/v1/projects/{projectId}/workspace/`.
+GET reads a panel. POST appends a UUID to the operation path. Reuse it with the same body after
+a timeout. History, inspection and row searches are read-only and always reflect current data.
+Supply numbers as JSON numbers. Echo review stamps and chunk digests exactly as received.
+A service token, demo account or anonymous address cannot enter these operations.
+
+| Action | Roles | Parameters (optional marked ?) | Result |
+| --- | --- | --- | --- |
+| GET access-review | admin | — | members:list grants:list |
+| GET health | admin editor | — | datasets:list owners:list changes:list |
+| GET backups | admin portal | — | jobs:list operators:ids canBackup:bool schedule:optional latest:optional restored:time |
+| GET migration-panel | admin editor | — | jobs:list templates:list writers:int verified:maybeId impact:list |
+| POST grant-backup | portal | id:id | account:id |
+| POST revoke-backup | portal | id:id | account:id |
+| POST configuration | admin | dashboard?:id | id:id |
+| POST backup | admin | — | id:id |
+| POST schedule | admin | days:int | days:int |
+| POST cancel | admin | id:id | id:id |
+| POST verify | admin | id:id | id:id |
+| POST retry | admin | id:id | id:id |
+| POST expire | admin | id:id | id:id |
+| POST recover | admin | id:id slug:text name:text | id:id |
+| POST history | admin editor | dashboard:id before?:int | items:list |
+| POST revoke-selected | admin | grants:grants | revoked:int |
+| POST expect | admin | dataset:id owner?:id hours:int | id:id |
+| POST label-field | admin | dataset:id field:id revision:int label:text | id:id field:id previous:text label:text |
+| POST find-rows | admin editor | dataset:id row?:id batch?:id term?:text dimension?:text date?:text offset?:int | rows:list stamp:stamp |
+| POST correct | admin editor | dataset:id field:text changes:changes reason:text stamp:stamp | id:id count:int reason:text |
+| POST undo | admin editor | dataset:id correction:id reason:text | id:id count:int reason:text |
+| POST inspect | admin editor | target:id schema:int rows:list | inserted:int changed:int unchanged:int stamp:stamp chunk:text |
+| POST stage | admin editor | target:id schema:int rows:list job:id | loaded:int |
+| POST template | admin editor | target:id schema:int mapping:object | id:id |
+| POST begin-file | admin editor | target:id schema:int count:int stamp:stamp file?:text chunks:hashes | id:id |
+| POST begin-migration | admin | target:id schema:int source:id backup:id count:int stamp:stamp file?:text chunks:hashes | id:id |
+| POST pause-upload | admin editor | job:id | id:id |
+| POST resume-upload | admin editor | job:id | id:id |
+| POST cancel-upload | admin editor | job:id | id:id |
+| POST apply-file | admin editor | job:id | id:id inserted:int changed:int |
+| POST compare | admin | job:id | source:report target:report differences:int |
+| POST abandon | admin | job:id | id:id |
+| POST cutover | admin | job:id reason:text | id:id |
+| POST rollback | admin | job:id reason:text | id:id |
+
+Only designated administrators may run full backups, recover their contents or schedule them.
+A migration owner needs administration rights and a matching verified recovery point.
+An unauthorized operation returns 403, missing resources 404, incompatible state or a
+different retry body 409, stale revisions 412 and invalid observation values 422. Correct
+the cause and obtain a fresh preview before resubmitting a stale request with a new UUID.

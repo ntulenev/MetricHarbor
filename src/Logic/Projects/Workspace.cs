@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -40,36 +38,47 @@ public sealed class Workspace : IWorkspace
     }
 
     /// <inheritdoc/>
-    public Task<string> RunAsync(Actor actor, ProjectId project, string action, Guid? request,
-        string payload, CancellationToken token, DeliveryChunk? chunk = null) => _work.RunAsync(async () =>
+    public Task<IWorkspaceResult> RunAsync(Actor actor, ProjectId project, WorkspaceCommand command,
+        CancellationToken token) => _work.RunAsync(async () =>
     {
+        var action = command.Action;
+        var request = command.Request?.Value;
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
         if (request == Guid.Empty)
             throw new Rejection("invalid_id");
         var manage = action is "grant-backup" or "revoke-backup";
-        var scope = await _access.EnterAsync(actor, project, request.HasValue, manage);
+        var scope = await _access.EnterAsync(actor, project, command.Writes, manage);
         WorkspaceAction.Demand(scope, action, request.HasValue);
         if (action is "inspect" or "stage")
         {
-            if (chunk == null)
+            if (command.Input is not DeliveryChunk chunk)
                 throw new Rejection("invalid_request");
             var schema = await _data.GetAsync(project, chunk.Target);
             if (schema.Archived)
                 throw new Rejection("archived");
             var rows = chunk.Batch.Validate(schema);
-            payload = JsonSerializer.Serialize(new
+            command = command with
             {
-                target = chunk.Target.Value,
-                job = chunk.Job,
-                schema = schema.Version,
-                rows = rows.Select(r => new { at = r.ObservedAt, key = r.RowKey, data = r.Values })
-            });
+                Input = new DeliveryRows(chunk.Target, chunk.Job, schema.Version, rows)
+            };
         }
-        if (action == "correct")
-            payload = await NormalizeCorrectionAsync(project, payload);
+        if (command.Input is CorrectionOrder order)
+        {
+            var schema = await _data.GetAsync(project, order.Dataset);
+            command = command with
+            {
+                Input = order.Validate(schema)
+            };
+        }
+        if (command.Input is DeliveryPlan plan)
+            plan.Validate();
+        if (command.Input is BackupSchedule { Days: < 0 or > 365 } ||
+            command.Input is DeliveryExpectation { Hours: < 0 or > 8760 } ||
+            command.Input is GrantSelection selection && selection.Grants.Length is < 1 or > 100)
+            throw new Rejection("invalid_request");
         var user = new UserId(Guid.Parse(scope.Actor));
-        var result = await _store.ExecuteAsync(project, user, action, request, payload);
+        var result = await _store.ExecuteAsync(project, user, command);
         if (action is "cutover" or "rollback" && request is { } key &&
             await _store.BeginSwitchAsync(project, key, user) is { } pair)
         {
@@ -78,54 +87,6 @@ public sealed class Workspace : IWorkspace
         }
         return result;
     }, false, token);
-
-    private async Task<string> NormalizeCorrectionAsync(ProjectId project, string payload)
-    {
-        using var document = JsonDocument.Parse(payload);
-        var body = document.RootElement;
-        try
-        {
-            var id = new DatasetId(body.GetProperty("dataset").GetGuid());
-            var schema = await _data.GetAsync(project, id);
-            var code = body.GetProperty("field").GetString();
-            var field = schema.Fields.SingleOrDefault(f => f.Key.Value == code && !f.KeyPart &&
-                f.Type == "number") ?? throw new Rejection("invalid_field");
-            var list = body.GetProperty("changes");
-            const int MAX_CHANGES = 100;
-            if (list.GetArrayLength() is < 1 or > MAX_CHANGES)
-                throw new Rejection("invalid_request");
-            var changes = list.EnumerateArray().Select(c =>
-            {
-                if (c.GetProperty("value").GetString() is not { } raw ||
-                    !FieldValue.TryNumber(raw, out var number))
-                    throw new Rejection("invalid_field_type");
-                var value = FieldValue.Number(number).Text;
-                if (!field.Allows(value))
-                    throw new Rejection("not_allowed");
-                var row = new RowId(c.GetProperty("id").GetGuid());
-                return new
-                {
-                    id = row.Value,
-                    revision = c.GetProperty("revision").GetInt64(),
-                    value
-                };
-            }).ToArray();
-            if (changes.DistinctBy(c => c.id).Count() != changes.Length)
-                throw new Rejection("duplicate_key");
-            return JsonSerializer.Serialize(new
-            {
-                dataset = id.Value,
-                field = code,
-                changes,
-                stamp = body.GetProperty("stamp"),
-                reason = body.GetProperty("reason").GetString()
-            });
-        }
-        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException or FormatException)
-        {
-            throw new Rejection("invalid_request");
-        }
-    }
 
     private readonly ISourceSwitcher _switcher;
     private readonly IDataStore _data;

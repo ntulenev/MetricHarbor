@@ -50,8 +50,11 @@ public sealed class SourceSwitcher : ISourceSwitcher
         var next = await _catalog.ListAsync(project, false);
         var drafts = await _boards.ListAsync(project, false);
         var live = await _boards.ListAsync(project, true);
-        bool UsesSource(Widget widget) => all.Any(m => m.Id == widget.MetricId &&
-            m.Version == widget.MetricVersion && m.Schema.Id == pair.Previous);
+        bool UsesSource(Widget widget)
+        {
+            return all.Any(m => m.Id == widget.MetricId &&
+                m.Version == widget.MetricVersion && m.Schema.Id == pair.Previous);
+        }
         foreach (var draft in drafts.Where(d => d.Widgets.Any(UsesSource)))
         {
             if (!live.Any(b => b.Id == draft.Id && b.Revision == draft.Revision))

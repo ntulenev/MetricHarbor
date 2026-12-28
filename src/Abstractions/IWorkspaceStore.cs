@@ -16,19 +16,13 @@ public interface IWorkspaceStore
     /// <param name="user">
     /// Local account initiating the request.
     /// </param>
-    /// <param name="action">
-    /// Requested workspace operation.
-    /// </param>
-    /// <param name="request">
-    /// Caller-supplied retry identity.
-    /// </param>
-    /// <param name="payload">
-    /// Validated operation parameters.
+    /// <param name="command">
+    /// Typed operation and caller-provided retry key.
     /// </param>
     /// <returns>
     /// Operation result with no secrets or unrequested data.
     /// </returns>
-    Task<string> ExecuteAsync(ProjectId project, UserId user, string action, Guid? request, string payload);
+    Task<IWorkspaceResult> ExecuteAsync(ProjectId project, UserId user, WorkspaceCommand command);
 
     /// <summary>
     /// Claims a source change once inside the current project transaction.
