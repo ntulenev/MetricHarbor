@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { checkDays } from "./daily-totals.mjs";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, rmSync, mkdirSync,statSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, rmSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isolated } from "../build/isolated.mjs";
 const docker = (...args) => execFileSync("docker", args, { windowsHide: true });
@@ -18,9 +19,10 @@ const inventory = [
   "dashboards",
   "dashboard_revisions",
   "observations",
+  "observation_days",
   "import_batches",
   "audit_entries",
-    "installation_audit",
+  "installation_audit",
   "widget_metrics",
 ]
   .map((t) => "select row_to_json(r)::text from " + t + " r order by 1;")
@@ -108,7 +110,9 @@ await isolated(async ({ origin, sql, token, restart, container, env }) => {
     );
     const quarantineCopy=()=>restore("\\set restored_database restored\n"+quarantine);
     const current=Number(restore("select max(version) from schema_history"));
-    assert.equal(current,19);
+    const migrations=readdirSync("src/Persistence/Migrations").filter(file=>file.endsWith(".sql"));
+    assert.equal(current,migrations.length);
+    checkDays(restore);
     restore("delete from schema_history where version=3");
     assert.throws(quarantineCopy,/division by zero/);
     restore("insert into schema_history values(3),("+(current+1)+")");

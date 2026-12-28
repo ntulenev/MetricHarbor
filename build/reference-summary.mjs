@@ -67,6 +67,7 @@ for (const mode of ["uncached", "warm"]) {
         return { start, duration: end - start, remainder: page.elapsed - end };
       });
       const entry = {
+        hostBusyPercent:sample.hostBusyPercent,
         limitMs, withinLimit: sample.paint.p95 <= limitMs, errors: sample.errors,
         pageMs: sample.paint, waveP95Ms: sample.runs.map(wave => wave.p95),
         seriesStartP95Ms: p95(phases.map(p => p.start)),

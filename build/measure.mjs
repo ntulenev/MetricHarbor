@@ -1,5 +1,6 @@
 import {randomBytes,randomUUID} from "node:crypto";
 import {resolve} from "node:path";
+import {cpus} from "node:os";
 import {mkdirSync} from "node:fs";
 import {stat,readdir} from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -7,6 +8,23 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
+
+// Host-wide counters include competing work. Snapshot around the measured waves,
+// excluding the warm-up and any wait for a backup after the last validation.
+function hostTime(){
+  let busy=0,idle=0;
+  for(const {times} of cpus()){
+    busy+=times.user+times.nice+times.sys+times.irq;
+    idle+=times.idle;
+  }
+  return {busy,idle};
+}
+
+function busyPercent(before,after){
+  const busy=after.busy-before.busy;
+  const total=busy+after.idle-before.idle;
+  return total>0?Math.round(busy*1000/total)/10:null;
+}
 
 export async function measure({
   container,
@@ -445,6 +463,8 @@ export async function measure({
           const snapshotting=load==="both"||load==="backup"
             ? await snapshot(key,projects[0]) : null;
           const importing = concurrent ? writer() : Promise.resolve();
+          const before=hostTime();
+          let hostBusyPercent;
           try {
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
@@ -466,11 +486,13 @@ export async function measure({
               runs.push(quantiles(page.slice(start)));
             }
           } finally {
+            hostBusyPercent=busyPercent(before,hostTime());
             done = true;
             await importing;
             if(snapshotting)await snapshotting();
           }
           const stats = {
+            hostBusyPercent,
             walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
             pages: quantiles(page),
             paint: quantiles(paint),
