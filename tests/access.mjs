@@ -106,6 +106,21 @@ await isolated(async ({ origin, token, sql }) => {
   assert.equal((await api("reader", store+"/audit?from=2020-01-02&to=2020-01-01")).status,400);
   assert.deepEqual(await (await api("reader",store+"/audit?to=2000-01-01")).json(),[]);
   assert.equal((await api("reader", store + "/dashboards")).status, 200);
+  const meta=store+"/settings";
+  const before=await (await api("reader",meta)).json();
+  const candidate={name:"Requests",description:"A private workspace",landing:"",zone:"Europe/Oslo"};
+  assert.equal((await api("reader",meta,"PUT",{...candidate,landing:"missing"},before.revision)).status,400);
+  const proposed=await (await api("reader",meta,"PUT",candidate,before.revision)).json();
+  assert.equal(proposed.preferences.name,before.preferences.name);
+  assert.equal(proposed.request,"Requests");
+  const winners=await Promise.all(["Orders","Sales"].map(name=>
+    api("owner",meta,"PUT",{...candidate,name},proposed.revision)));
+  assert.deepEqual(winners.map(r=>r.status).sort(),[200,412]);
+  const after=await (await api("reader",meta)).json();
+  assert.equal(after.request,null);
+  assert.equal(after.revision,before.revision+2);
+  assert.ok(["Orders","Sales"].includes(after.preferences.name));
+  assert.equal((await (await api("owner","/projects/"+one.id)).json()).name,one.name);
   const changeOwner = readFileSync("src/Persistence/Recovery/transfer-owner.sql","utf8");
   const recover = (oldId,newId) => sql("\\set current_owner "+oldId+"\n\\set next_owner "+newId+"\n"+changeOwner);
   assert.throws(()=>recover(b.id,a.id));

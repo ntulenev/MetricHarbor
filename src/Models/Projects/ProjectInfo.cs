@@ -33,6 +33,9 @@ namespace MetricHarbor.Models;
 /// <param name="PublicAddress">
 /// Current address available to a project administrator.
 /// </param>
+/// <param name="Landing">
+/// Preferred published page path.
+/// </param>
 public sealed record ProjectInfo(ProjectId Id, ProjectSlug Slug, string Name, bool Archived, long Revision,
     string? Role, System.Collections.Immutable.ImmutableArray<string> Admins, DateTime? LastImportedAt,
-    bool AnonymousViewer, ProjectId? PublicAddress);
+    bool AnonymousViewer, ProjectId? PublicAddress, string Landing = "");

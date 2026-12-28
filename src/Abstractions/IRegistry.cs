@@ -152,4 +152,32 @@ public interface IRegistry
     /// </returns>
     Task<AuditEntry[]> HistoryAsync(ProjectId project, int cursor = 0, int limit = 50, string search = "",
         DateOnly? from = null, DateOnly? to = null);
+
+    /// <summary>
+    /// Reads preferences and the current published destination list.
+    /// </summary>
+    /// <param name="project">
+    /// Locked project state.
+    /// </param>
+    /// <returns>
+    /// Current settings and revision.
+    /// </returns>
+    Task<ProjectSettings> SettingsAsync(Project project);
+
+    /// <summary>
+    /// Persists display preferences within the roster transaction.
+    /// </summary>
+    /// <param name="project">
+    /// Target project.
+    /// </param>
+    /// <param name="preferences">
+    /// Validated display choices.
+    /// </param>
+    /// <param name="request">
+    /// Pending name proposed by a project administrator.
+    /// </param>
+    /// <returns>
+    /// Completion of the settings update.
+    /// </returns>
+    Task SaveSettingsAsync(ProjectId project, ProjectPreferences preferences, string? request);
 }

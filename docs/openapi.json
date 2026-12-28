@@ -652,6 +652,169 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/settings": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/users": {
       "get": {
         "tags": [
@@ -6006,6 +6169,24 @@
         },
         "description": "Protects the membership roster and archive status of one project."
       },
+      "ProjectDestination": {
+        "required": [
+          "path",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Dashboard and optional page identifiers."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title shown to the administrator."
+          }
+        },
+        "description": "Published landing page option."
+      },
       "ProjectId": {
         "type": "string",
         "description": "Stable project identity independent of its display label.",
@@ -6087,6 +6268,11 @@
                 "$ref": "#/components/schemas/ProjectId"
               }
             ]
+          },
+          "landing": {
+            "type": "string",
+            "description": "Preferred published page path.",
+            "default": ""
           }
         },
         "description": "Project metadata visible to a member or portal operator."
@@ -6113,6 +6299,82 @@
           }
         },
         "description": "Project registration request."
+      },
+      "ProjectPreferences": {
+        "required": [
+          "name",
+          "description",
+          "landing",
+          "zone"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Proposed workspace name."
+          },
+          "description": {
+            "type": "string",
+            "description": "Workspace summary."
+          },
+          "landing": {
+            "type": "string",
+            "description": "Dashboard and optional page path."
+          },
+          "zone": {
+            "type": "string",
+            "description": "Display time zone."
+          }
+        },
+        "description": "Display choices independent of source timestamps and public addresses."
+      },
+      "ProjectSettings": {
+        "required": [
+          "revision",
+          "preferences",
+          "request",
+          "changed",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Project revision.",
+            "format": "int64"
+          },
+          "preferences": {
+            "description": "Saved choices.",
+            "$ref": "#/components/schemas/ProjectPreferences"
+          },
+          "request": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name pending approval."
+          },
+          "changed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Latest activity.",
+            "format": "date-time"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDestination"
+            },
+            "description": "Available destinations."
+          }
+        },
+        "description": "Revision-bound preferences and navigation choices."
       },
       "ProjectSlug": {
         "type": "string",

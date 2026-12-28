@@ -1,3 +1,4 @@
+import { settings } from "./settings.js";
 import { harbour } from "./harbour.js";
 import { integrations } from "./integrations.js";
 import { boards } from "./boards.js";
@@ -179,7 +180,7 @@ export async function start(doc, request) {
             ]
           : []),
         ...(edit ? [["datasets", "database", "Datasets"]] : []),
-        ...(manage ? [["members", "users", "Members"]] : []),
+        ...(manage ? [["members", "users", "Members"],["settings", "settings", "Project settings"]] : []),
         ...(role === "admin"
           ? [
               ["integrations", "plug", "Integrations"],
@@ -217,6 +218,8 @@ export async function start(doc, request) {
                 : html`<button
                     aria-label="Sign out"
                     @click=${async () => {
+                      if (!mayLeave()) return;
+                      mayLeave = () => true;
                       await api("/logout", "POST");
                       location.href = "/";
                     }}
@@ -347,7 +350,7 @@ export async function start(doc, request) {
                           href="${"#" +
                           p.id +
                           "/" +
-                          (p.role ? "overview" : "members")}"
+                          (p.role ? "overview" + (p.landing ? "/" + p.landing : "") : "members")}"
                           >${p.name}</a
                         >`,
                         p.role || "Unassigned",
@@ -355,7 +358,7 @@ export async function start(doc, request) {
                         date(p.lastImportedAt),
                         p.archived ? "Archived" : p.anonymousViewer ? "Public viewer" : "Active",
                         admin
-                          ? html`<button
+                          ? html`<div class="row"><a class="button" href=${"#"+p.id+"/settings"}>Edit</a><button
                               @click=${() =>
                                 ctx.run(async () => {
                                   if (
@@ -378,7 +381,7 @@ export async function start(doc, request) {
                                 })}
                             >
                               ${p.archived ? "Restore" : "Archive"}
-                            </button>`
+                            </button></div>`
                           : "",
                       ]),
                   )
@@ -421,6 +424,7 @@ export async function start(doc, request) {
         search();
         return;
       }
+      if (page === "settings" && manage) return await settings(ctx);
       if (page === "members" && manage) {
       const users = await all(account.portal ? api : ctx.api, "/users"),
           members = await all(ctx.api, "/members");

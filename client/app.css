@@ -575,6 +575,18 @@ h1, h2, header b, a {
     display: none;
   }
 }
+.workspace-summary, .work-fields, .work-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%, 19rem),1fr));
+  gap:1.15rem;
+  overflow-wrap:anywhere;
+}
+.work-form {display:grid;gap:1rem;min-width:0}
+.work-form input,.work-form select,.work-form textarea,.work-fields > * {width:100%;min-width:0}
+.work-form textarea {font:inherit;color:inherit;background:var(--panel);padding:.75rem;min-height:8rem;border:1px solid var(--line);border-radius:8px}
+.work-form h2,.workspace-summary h2 {margin:.3rem 0}
+.workspace-summary p {margin:.25rem 0 .65rem}
+.work-form .row,.work-grid .row {flex-wrap:wrap}
 @media (max-height: 480px) {
   .quay {
     display: none;

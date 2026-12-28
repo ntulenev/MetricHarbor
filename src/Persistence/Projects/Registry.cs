@@ -60,13 +60,14 @@ public sealed class Registry : IRegistry
         select p.project_id,slug,p.name,archived,revision,m.role,
         array(select u.name from memberships a join users u on a.user_id=u.id where
         a.project_id=p.project_id and a.role='admin' order by
-        u.name),last_imported_at,p.anonymous_viewer,case when m.role='admin' then p.public_address end
+        u.name),last_imported_at,p.anonymous_viewer,case when m.role='admin' then p.public_address end,
+              coalesce(p.preferences->>'landing','')
         from projects p left join memberships m on m.project_id=p.project_id and m.user_id=$1
         where $2 or m.role is not null order by p.name,p.project_id
         """, r => new ProjectInfo(new(r.GetGuid(0)), new(r.GetString(1)), r.GetString(2), r.GetBoolean(3),
             r.GetInt64(4), r.IsDBNull(5) ? null : r.GetString(5), [.. r.GetFieldValue<string[]>(6)],
             r.IsDBNull(7) ? null : r.GetDateTime(7), r.GetBoolean(8), r.IsDBNull(9) ? null :
-            new ProjectId(r.GetGuid(9))), account.Id.Value, account.Portal);
+            new ProjectId(r.GetGuid(9)), r.GetString(10)), account.Id.Value, account.Portal);
 
     /// <inheritdoc/>
     public async Task<Project> LoadSharedAsync(ProjectId address)
@@ -144,5 +145,35 @@ public sealed class Registry : IRegistry
             r.GetString(4), r.GetString(5)), project.Value, cursor, limit, search, from, to);
     private static Account ReadAccount(Npgsql.NpgsqlDataReader r) => new(new(r.GetGuid(0)), r.GetString(1),
         r.GetBoolean(2), r.GetBoolean(3), r.GetInt64(4));
+    /// <inheritdoc/>
+    public async Task<ProjectSettings> SettingsAsync(Project project)
+    {
+        var links = await _db.QueryAsync("""
+            select d.id::text, d.name from dashboards d where project_id=$1 and published is not null
+            union all
+            select d.id::text||'/'||(p#>>'{Id,Value}'),d.name||' / '||(p->>'Name')
+            from dashboards d join dashboard_revisions r on r.project_id=d.project_id
+              and r.dashboard_id=d.id and r.revision=d.published,
+              lateral jsonb_array_elements(r.definition#>'{Design,Pages}') p
+            where d.project_id=$1 order by 2
+            """, r => new ProjectDestination(r.GetString(0), r.GetString(1)), project.Id.Value);
+        return (await _db.QueryAsync("""
+            select coalesce(preferences->>'description',''),coalesce(preferences->>'landing',''),
+              coalesce(preferences->>'zone','UTC'),preferences->>'request',
+              greatest(settings_changed_at,(select max(at) from audit_entries where project_id=$1))
+            from projects where project_id=$1
+            """, r => new ProjectSettings(project.Revision,
+            new(project.Name, r.GetString(0), r.GetString(1), r.GetString(2)),
+            r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetDateTime(4),
+            [.. links]), project.Id.Value)).Single();
+    }
+
+    /// <inheritdoc/>
+    public Task SaveSettingsAsync(ProjectId project, ProjectPreferences preferences, string? request) =>
+        _db.ExecuteAsync("""
+            update projects set preferences=jsonb_build_object('description',$2::text,'landing',$3::text,
+              'zone',$4::text,'request',$5::text),settings_changed_at=now() where project_id=$1
+            """, project.Value, preferences.Description, preferences.Landing, preferences.Zone, request);
+
     private readonly ISql _db;
 }
