@@ -15,6 +15,7 @@ dotnet test src/MetricHarbor.slnx --no-build
 npm run typecheck
 npm run test:client
 node tests/access.mjs
+node tests/workspace.mjs
 node tests/data.mjs
 node tests/demo.mjs
 node tests/upgrade.mjs
