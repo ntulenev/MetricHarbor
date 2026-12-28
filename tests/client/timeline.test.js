@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scale,labelIndices } from "../../client/timeline-scale.js";
-import { preload,seriesPath } from "../../client/page-query.js";
+import { preload,seriesPath,readWindow } from "../../client/page-query.js";
 
 test("timelines preserve sign, gaps, negative zero and fractional and large domains",()=>{
   for(const values of [[null,null],[0,-0],[-2,7],[-13,-1],[0.001,0.0012],[1e-12,9e-12],[-9e14,3e12]]){
@@ -38,4 +38,44 @@ test("only prefetch the active publication and include the selected page, filter
   await cancelled.get(path);
   assert.equal(cancelled.size,2);
   assert.equal(preload(api,route.replace("overview","design"),controller.signal).size,0);
+});
+
+test("a size rejection splits the original page into bounded reads and detects changed data",async()=>{
+  const widgets=Array.from({length:8},(_,id)=>({id}));
+  const calls=[];
+  let changed=false;
+  const request=async(start,count)=>{
+    calls.push([start,count]);
+    if(!count)throw {status:422,code:"too_many_points"};
+    return Object.fromEntries(widgets.slice(start,start+count).map(w=>
+      [w.id,{lastChangedAt:changed&&start?"later":"now",points:[w.id]}]));
+  };
+  const signal=new AbortController().signal;
+  const data=await readWindow(widgets,0,request,()=>"source",signal);
+  assert.deepEqual(calls,[[0,undefined],[0,4],[4,4]]);
+  assert.deepEqual(widgets.map(w=>data[w.id].points[0]),widgets.map(w=>w.id));
+  changed=true;
+  assert.match((await readWindow(widgets,0,request,()=>"source",signal)).failure.message,/changed/);
+  const path=seriesPath("/dashboards/id","page",{from:"a",to:"b"},4,17,16,1,true);
+  assert.equal(path,"/dashboards/id/pages/page/preview?from=a&to=b&start=16&count=1");
+});
+
+test("invalid queries do not fan out and a superseded page cancels its early read",async()=>{
+  let calls=0;
+  const signal=new AbortController().signal;
+  const failure={status:422,code:"invalid_dimension"};
+  const result=await readWindow([{id:1},{id:2}],0,async()=>{calls++;throw failure;},()=>"source",signal);
+  assert.equal(calls,1);
+  assert.equal(result[1].failure,failure);
+  const route="#"+crypto.randomUUID()+"/overview/"+crypto.randomUUID();
+  let pending;
+  const api=async(path,_method,_body,_revision,signal)=>{
+    if(path.includes("/series?"))pending=signal;
+    return {revision:1,design:{pages:[{id:"page",sections:[{widgets:[{}]}]}]}};
+  };
+  const early=preload(api,route,signal);
+  await Promise.resolve();
+  [...early.values()].at(-1).cancel();
+  assert.equal(pending.aborted,true);
+  assert.equal(signal.aborted,false);
 });

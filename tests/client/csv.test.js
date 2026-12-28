@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseCsv,mapDelivery,identity,csvText} from "../../client/csv.js";
+import {parseCsv,mapDelivery,parseCsvAsync,mapDeliveryAsync,identity,csvText} from "../../client/csv.js";
 
 test("CSV counts significant digits independently of trailing zeros and enforces scale",()=>{
   for(const decimal of [",","."]){
@@ -19,6 +19,19 @@ const schema={fields:[
 ]};
 const mapping={time:"0","col-a":"1","col-b":"2","col-c":"3",decimal:",",format:"iso",nullText:"NULL"};
 const header="instant;store;amount;region\r\n";
+test("cooperative CSV work preserves source lines and duplicates and cancels before validation",async()=>{
+  const controller=new AbortController();
+  const rows=Array.from({length:30000},(_,i)=>'2028-02-29T00:00:00Z;'+i+';1,20;"a\nb"');
+  const text=header+rows.join("\r\n")+"\r\n"+rows[0];
+  const file=await parseCsvAsync(text,";",40000,controller.signal,()=>{});
+  assert.deepEqual(file,parseCsv(text,";"));
+  const result=await mapDeliveryAsync(file,schema,mapping,controller.signal,()=>{});
+  assert.deepEqual(result,mapDelivery(file,schema,mapping));
+  assert.equal(result.errors.at(-1).row,60002);
+  const stopped=await mapDeliveryAsync(file,schema,mapping,controller.signal,()=>controller.abort());
+  assert.equal(stopped,null);
+  assert.equal(await parseCsvAsync(text,";",40000,controller.signal,()=>{}),null);
+});
 test("file mapping preserves leading zeroes, quoted separators, null, empty and DST offsets",()=>{
   const text=header+'2028-10-29T02:30:00+02:00;001;-1,25;"Bay; B"\n'+
     '2028-10-29T02:30:00+01:00;001;2,25;NULL\n2028-10-29T03:30:00+01:00;002;1;';

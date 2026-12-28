@@ -10,12 +10,52 @@ export function defaultPeriod(design) {
 }
 
 /** @param {string} path @param {string} page @param {Item} period
- * @param {number} revision @param {number} count @param {number} offset */
-export function seriesPath(path,page,period,revision,count,offset) {
-  const query=new URLSearchParams({from:period.from,to:period.to,publication:String(revision)});
+ * @param {number} revision @param {number} count @param {number} offset
+ * @param {number} [limit] @param {boolean} [preview] */
+export function seriesPath(path,page,period,revision,count,offset,limit,preview=false) {
+  const query=new URLSearchParams({from:period.from,to:period.to});
+  if(!preview)query.set("publication",String(revision));
   for(const [key,value] of Object.entries(period))
     if(key.startsWith("filter.")&&value)query.set(key,value);
-  return path+"/pages/"+page+"/series?"+query+(count>pageLimit?"&start="+offset:"");
+  if(limit||count>pageLimit)query.set("start",String(offset));
+  if(limit)query.set("count",String(limit));
+  return path+"/pages/"+page+(preview?"/preview?":"/series?")+query;
+}
+
+/**
+ * Split only oversized batches. A refusal for one half must not hide a successful sibling.
+ * @param {Item[]} widgets @param {number} offset
+ * @param {(start:number,count?:number)=>Promise<Item>} request
+ * @param {(widget:Item)=>string} dataset @param {AbortSignal} signal
+ */
+export async function readWindow(widgets,offset,request,dataset,signal){
+  /** @param {number} index @param {number} size @returns {Promise<Item>} */
+  async function read(index,size){
+    if(signal.aborted)return {};
+    try{
+      return await request(offset+index,size===widgets.length?undefined:size);
+    }catch(error){
+      const failure=/** @type {Item} */(error);
+      if(failure.status===422&&failure.code==="too_many_points"&&size>1){
+        const half=Math.floor(size/2);
+        const left=await read(index,half);
+        return {...left,...await read(index+half,size-half)};
+      }
+      return Object.fromEntries(widgets.slice(index,index+size).map(w=>[w.id,{failure}]));
+    }
+  }
+  const data=await read(0,widgets.length);
+  const stamps=new Map();
+  for(const w of widgets){
+    const series=data[w.id];
+    if(!series||series.failure)continue;
+    const id=dataset(w);
+    const stamp=series.lastChangedAt??series.lastImportedAt;
+    if(id&&stamps.has(id)&&stamps.get(id)!==stamp)
+      return {failure:new Error("Data changed while loading. Refresh the dashboard.")};
+    stamps.set(id,stamp);
+  }
+  return data;
 }
 
 /**

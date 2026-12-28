@@ -109,7 +109,7 @@ public sealed class Boards : IBoards
         var w = board.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
-        var series = await _catalog.QueryAsync(m, w.Bind(m, query), _clock.Now);
+        var series = (await _catalog.ReadPageAsync([(m, w.Bind(m, query))], _clock.Now)).Single();
         return series with
         {
             Link = preview == null
@@ -121,30 +121,35 @@ public sealed class Boards : IBoards
 
     /// <inheritdoc/>
     public Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null)
+        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null,
+        int? count = null, Design? preview = null)
         => _work.RunAsync(async () =>
     {
-        const int WIDGET_LIMIT = 16;
         const int POINT_LIMIT = 100_000;
         var scope = await _access.EnterAsync(actor, project, false, false);
-        scope.Demand("admin editor viewer");
-        var board = (await _store.ListAsync(scope.Project.Id, true, dashboard)).SingleOrDefault()
+        scope.Demand(preview == null ? "admin editor viewer" : "admin editor");
+        var board = (await _store.ListAsync(scope.Project.Id, preview == null, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
         Revision.Check(revision, board.Revision);
-        var metrics = await _catalog.ListAsync(scope.Project.Id, true, dashboard);
+        var metrics = await _catalog.ListAsync(scope.Project.Id, preview == null,
+            preview == null ? dashboard : null);
+        var now = _clock.Now;
+        if (preview != null)
+            board = board.Advance(revision, preview, metrics, now);
         if (!scope.CanView(board, metrics))
             throw new Rejection("not_found");
         var selected = board.Design.Pages.SingleOrDefault(p => p.Id == page)
             ?? throw new Rejection("not_found");
         var widgets = selected.Sections.SelectMany(s => s.Widgets).ToArray();
-        if (start is < 0)
+        if (start is < 0 || count is < 1 or > WIDGET_LIMIT)
             throw new Rejection("invalid_request");
-        if (start is int offset)
-            widgets = widgets.Skip(offset).Take(WIDGET_LIMIT).ToArray();
+        if (start.HasValue || count.HasValue)
+            widgets = widgets.Skip(start ?? 0).Take(count ?? WIDGET_LIMIT).ToArray();
         if (widgets.Length > WIDGET_LIMIT)
             throw new Rejection("too_many_points");
         var result = new Dictionary<string, Series>(StringComparer.Ordinal);
-        var now = _clock.Now;
+        if (widgets.Length == 0)
+            return result;
         var readings = widgets.Select(widget =>
         {
             var metric = metrics.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
@@ -154,7 +159,7 @@ public sealed class Boards : IBoards
         var values = await _catalog.ReadPageAsync(readings, now);
         if (values.Sum(series => series.Points.Length) > POINT_LIMIT)
             throw new Rejection("too_many_points");
-        var link = scope.LinkTo(dashboard) + "/" + page;
+        var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
         for (var i = 0; i < widgets.Length; i++)
             result.Add(widgets[i].Id.ToString(), values[i] with
             {
@@ -170,13 +175,34 @@ public sealed class Boards : IBoards
         var range = new MetricQuery(board.Design.From ?? until.AddDays(-DEFAULT_DAYS),
             board.Design.To ?? until, "total", null,
             System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
-        foreach (var widget in board.Widgets)
+        var versions = catalog.ToDictionary(metric => (metric.Id, metric.Version));
+        foreach (var batch in board.Widgets.Chunk(WIDGET_LIMIT))
         {
-            var metric = catalog.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
-            await _catalog.QueryAsync(metric, widget.Bind(metric, range), now);
+            var bindings = batch.Select(widget =>
+            {
+                var metric = versions[(widget.MetricId, widget.MetricVersion)];
+                return (metric, widget.Bind(metric, range));
+            }).ToArray();
+            await VerifyBatchAsync(bindings, now);
         }
     }
 
+    private async Task VerifyBatchAsync((MetricDefinition Metric, MetricQuery Query)[] bindings, DateTime now)
+    {
+        try
+        {
+            await _catalog.ReadPageAsync(bindings, now);
+        }
+        catch (Rejection refusal) when (refusal.Code == "too_many_points" && bindings.Length > 1)
+        {
+            // A combined read can exceed the response budget while each widget is valid.
+            var middle = bindings.Length / 2;
+            await VerifyBatchAsync(bindings[..middle], now);
+            await VerifyBatchAsync(bindings[middle..], now);
+        }
+    }
+
+    private const int WIDGET_LIMIT = 16;
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IBoardStore _store;

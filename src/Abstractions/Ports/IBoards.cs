@@ -121,9 +121,16 @@ public interface IBoards
     /// <param name="start">
     /// Optional first widget for pages wider than the batch limit.
     /// </param>
+    /// <param name="count">
+    /// Optional maximum number of consecutive widgets in this window, from one to sixteen.
+    /// </param>
+    /// <param name="preview">
+    /// Unpublished layout supplied by an editor with the expected draft revision.
+    /// </param>
     /// <returns>
     /// A snapshot of series keyed by widget identity.
     /// </returns>
     Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null);
+        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null,
+        int? count = null, Design? preview = null);
 }

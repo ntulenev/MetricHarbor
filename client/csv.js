@@ -1,7 +1,42 @@
 import {measurement} from "./measurement.js";
 /** @import {Item} from "./ui.js" */
+/** @template T @param {Generator<number,T>} task */
+function finishNow(task){
+  let step=task.next();
+  while(!step.done)step=task.next();
+  return step.value;
+}
+
+/** @template T @param {Generator<number,T>} task @param {AbortSignal} signal
+ * @param {(position:number)=>void} progress */
+async function runSlices(task,signal,progress){
+  const sliceMs=8;
+  while(!signal.aborted){
+    const until=performance.now()+sliceMs;
+    let step;
+    do{
+      step=task.next();
+      if(step.done)return step.value;
+    }while(performance.now()<until);
+    progress(step.value);
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  return null;
+}
+
 /** @param {string} text @param {string} delimiter @param {number} [remaining] */
 export function parseCsv(text,delimiter,remaining=Infinity){
+  return finishNow(parseSteps(text,delimiter,remaining));
+}
+
+/** @param {string} text @param {string} delimiter @param {number} remaining @param {AbortSignal} signal
+ * @param {(position:number)=>void} progress */
+export function parseCsvAsync(text,delimiter,remaining,signal,progress){
+  return runSlices(parseSteps(text,delimiter,remaining),signal,progress);
+}
+
+/** @param {string} text @param {string} delimiter @param {number} remaining */
+function* parseSteps(text,delimiter,remaining){
   if(![",",";","\t"].includes(delimiter))throw Error("Choose a supported delimiter.");
   text=text.replace(/^\uFEFF/,"");
   /** @type {string[][]} */
@@ -24,7 +59,10 @@ export function parseCsv(text,delimiter,remaining=Infinity){
     rows.push(row);
     row=[];
   }
+  const checkEvery=32768;
+  let checkpoint=checkEvery;
   for(let i=0;i<text.length;i++){
+    if(i>=checkpoint){checkpoint+=checkEvery;yield i;}
     const c=text[i];
     if(c==="\n"||c==="\r"&&text[i+1]!=="\n")line++;
     if(quoted){
@@ -81,12 +119,25 @@ function cell(text,type,decimal){
 
 /** @param {{headers:string[],rows:string[][],lines?:(string|number)[]}} file @param {Item} schema @param {Item} options */
 export function mapDelivery(file,schema,options){
+  return finishNow(mappingSteps(file,schema,options));
+}
+
+/** @param {Parameters<typeof mapDelivery>[0]} file @param {Item} schema @param {Item} options
+ * @param {AbortSignal} signal @param {(position:number)=>void} progress */
+export function mapDeliveryAsync(file,schema,options,signal,progress){
+  return runSlices(mappingSteps(file,schema,options),signal,progress);
+}
+
+/** @param {{headers:string[],rows:string[][],lines?:(string|number)[]}} file @param {Item} schema @param {Item} options */
+function* mappingSteps(file,schema,options){
   const indices=[options.time,...schema.fields.map((/** @type {Item} */ f)=>options["col-"+f.id])];
   const mapped=indices.filter(s=>s!==""&&s!==undefined);
   if(new Set(mapped).size!==mapped.length)throw Error("Map each column only once.");
   if(options.time==="")throw Error("Choose the observation timestamp column.");
   const seen=new Set(),rows=[],errors=[],lines=[];
+  const checkEvery=256;
   for(const [index,values] of file.rows.entries()){
+    if(index&&index%checkEvery===0)yield index;
     const line=file.lines?.[index]??index+2;
     let field="observedAt";
     try{

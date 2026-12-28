@@ -1,5 +1,5 @@
 import {html,field,heading,select,submit,table,all,date} from "./ui.js";
-import {download,identity,parseCsv,mapDelivery} from "./csv.js";
+import {download,identity,parseCsvAsync,mapDeliveryAsync} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -83,8 +83,12 @@ export async function deliveries(ctx) {
     const back=()=>{ctx.guard(()=>true);ctx.refresh();};
     ctx.show(html`${heading("Map file columns")}
       <p>${file.rows.length} rows · ${schema.name} · schema ${schema.version} · ${schema.timeZone} · ${schema.grain}</p>
-      <form class="panel work-form" @submit=${submit(ctx,async d=>{
-        const mapped=mapDelivery(file,schema,d);
+      <form class="panel work-form" @submit=${submit(ctx,async (d,form)=>{
+        const work=preparation(form);
+        const mapped=await mapDeliveryAsync(file,schema,d,work.signal,
+          n=>work.show("Mapping "+n.toLocaleString()+" of "+file.rows.length.toLocaleString()+" rows"))
+          .finally(work.done);
+        if(!mapped||work.signal.aborted)return;
         const settings=Object.fromEntries(Object.entries(d).map(([k,v])=>[k,k==="time"||k.startsWith("col-")?
           v===""?"":file.headers[Number(v)]:v]));
         await preview(schema,source,mapped,settings,()=>mapping(schema,source,file,settings));
@@ -206,6 +210,27 @@ export async function deliveries(ctx) {
       <span aria-live="polite">Page ${page+1}</span>
       <button ?disabled=${!total} @click=${()=>open(page+1)}>Next</button></div>`;
   }
+  /** @param {HTMLFormElement} form */
+  function preparation(form){
+    const controller=new AbortController();
+    const signal=AbortSignal.any([controller.signal,ctx.signal]);
+    const panel=document.createElement("div");
+    const output=document.createElement("output");
+    const cancel=document.createElement("button");
+    cancel.type="button";
+    cancel.textContent="Cancel preparation";
+    cancel.onclick=()=>controller.abort();
+    panel.className="panel row";
+    panel.append(output,cancel);
+    form.before(panel);
+    form.hidden=true;
+    cancel.focus();
+    return {signal,show:(/** @type {string} */ message)=>output.textContent=message,done:()=>{
+      panel.remove();
+      form.hidden=false;
+      if(!ctx.signal.aborted)form.querySelector("button.primary")?.scrollIntoView({block:"nearest"});
+    }};
+  }
   const maxRows=600000,partBytes=16*1024*1024,totalBytes=6*partBytes;
   const draw=()=>ctx.show(html`${heading("Imports and migration")}
     ${!active?"Archived project":!choices.length?html`<a href=${"#"+ctx.project.id+"/datasets"}>Create a dataset first</a>`:
@@ -216,22 +241,31 @@ export async function deliveries(ctx) {
       const files=Array.from(/** @type {HTMLInputElement} */(form.elements.namedItem("delivery")).files||[]);
       if(!files.length||files.some(f=>f.size>partBytes)||files.reduce((n,f)=>n+f.size,0)>totalBytes)
         throw Error("Choose CSV parts up to 16 MiB each and 96 MiB in total.");
+      /** @type {{headers:string[],rows:string[][],lines:(number|string)[]}[]} */
       const parts=[];
       let count=0;
-      for(const f of files){
-        const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
-        const part=parseCsv(text,values.delimiter,maxRows-count);
-        if(parts.length&&JSON.stringify(parts[0].headers)!==JSON.stringify(part.headers))
-          throw Error("All parts need identical headings in the same order.");
-        count+=part.rows.length;
-        parts.push({...part,lines:part.lines.map(i=>files.length===1?i:f.name+" · "+i)});
-      }
-      if(source){
-        const size=await ctx.api("/workspace/migration-panel?dataset="+source);
-        if(size.sourceRows!==count)throw Error("Supply all "+size.sourceRows+" source rows in these files.");
-      }
+      const work=preparation(form);
+      try{
+        for(const f of files){
+          work.show("Reading "+f.name);
+          const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
+          const part=await parseCsvAsync(text,values.delimiter,maxRows-count,work.signal,
+            n=>work.show("Reading "+f.name+" · "+Math.floor(n*100/text.length)+"%"));
+          if(!part||work.signal.aborted)return;
+          if(parts.length&&JSON.stringify(parts[0].headers)!==JSON.stringify(part.headers))
+            throw Error("All parts need identical headings in the same order.");
+          count+=part.rows.length;
+          parts.push({...part,lines:files.length===1?part.lines:part.lines.map(i=>f.name+" · "+i)});
+        }
+        if(source){
+          const size=await ctx.api("/workspace/migration-panel?dataset="+source);
+          if(work.signal.aborted)return;
+          if(size.sourceRows!==count)throw Error("Supply all "+size.sourceRows+" source rows in these files.");
+        }
+      }finally{work.done();}
       mapping(datasets.find(d=>d.id===values.target)||{},source,{
-        headers:parts[0].headers,rows:parts.flatMap(p=>p.rows),lines:parts.flatMap(p=>p.lines)
+        headers:parts[0].headers,rows:parts.length===1?parts[0].rows:parts.flatMap(p=>p.rows),
+        lines:parts.length===1?parts[0].lines:parts.flatMap(p=>p.lines)
       });
     })}>
     <h2>Load a UTF-8 CSV file</h2>

@@ -253,6 +253,17 @@ await isolated(async ({ origin, token, restart, sql }) => {
     27,
   );
   await api(preview, design, 412, "POST", 2);
+  const previewPage=path+"/pages/"+design.pages[0].id+"/preview?from=2028-02-29&to=2028-03-01";
+  const second={...widget,id:randomUUID(),layout:{...widget.layout,x:6}};
+  const pair=structuredClone(design);
+  pair.pages[0].sections[0].widgets.push(second);
+  const readings=await api(previewPage,pair,200,"POST",1);
+  assert.deepEqual(readings[widget.id],readings[second.id]);
+  assert.equal(readings[widget.id].points[0].value,27);
+  assert.equal(readings[widget.id].link??null,null);
+  assert.deepEqual(Object.keys(await api(previewPage+"&start=1&count=1",pair,200,"POST",1)),[second.id]);
+  await api(previewPage,pair,412,"POST",2);
+  await api(previewPage,pair,428,"POST");
   assert.equal((await api(path + "/draft")).revision, 1);
   await api(path + "/publish", {}, 422, "POST", 1);
   await api(path + "/draft", design, 200, "PUT", 1);
@@ -275,6 +286,8 @@ await isolated(async ({ origin, token, restart, sql }) => {
     path + "/widgets/" + widget.id + "/data?from=2028-02-29&to=2028-03-01";
   const pagePath=path+"/pages/"+design.pages[0].id+"/series?from=2028-02-29&to=2028-03-01";
   await api(pagePath+"&publication=1",undefined,412);
+  for(const count of [0,17])await api(pagePath+"&publication=3&count="+count,undefined,400);
+  assert.deepEqual(await api(pagePath+"&publication=3&start=1&count=1"),{});
   assert.deepEqual((await api(pagePath+"&publication=3"))[widget.id],await api(widgetPath));
   assert.equal((await api(pagePath+"&publication=3&filter.store=north"))[widget.id].points[0].value,22);
   await api(widgetPath + "&publication=1", undefined, 412);

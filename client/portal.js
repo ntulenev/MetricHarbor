@@ -75,7 +75,7 @@ export async function start(doc, request) {
           data.code === "invalid_field_type" ? "Check the field type and the numeric precision limits." :
           data.code?.replaceAll("_", " ") || data.title || "Request failed",
         ),
-        { status: response.status, detail: data.errors?.[0] },
+        { status: response.status, code:data.code, detail: data.errors?.[0] },
       );
     return data;
   }

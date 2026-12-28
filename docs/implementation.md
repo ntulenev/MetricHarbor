@@ -40,6 +40,19 @@ Test-Standards clones the committed HEAD, checks clean CLI and available Visual 
 
 ## Portal checks
 
+Run `node tests/grouped.mjs` separately on an idle host after building the portal and installing Chromium.
+It uses a disposable database with three years of observations and ten independent browser contexts
+on the same published dashboard. It verifies all 1,800 site and date combinations for orders and sales,
+warms up once and measures six rounds. Both data arrival and visible plots must reach p95 within
+two seconds for 90 days. Raw samples are under `src/Host.Tests/bin/TestRuns/grouped`.
+The three-year daily selection also checks that the original oversized read is followed by two
+four-widget requests. This diagnostic is separate from the monthly three-year capacity profile.
+
+Published page reads support `start` and `count` (1–16). Editors can POST the draft design to
+`/api/v1/projects/{projectId}/dashboards/{id}/pages/{page}/preview` with the draft revision in
+`If-Match` and the same date and filter parameters. This evaluates the selected page without
+publishing or storing the draft. Anonymous visitors have no draft endpoint.
+
 The timeline test checks the first and last readings, label bounds, request count and deferred chart engine. The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
 
 The public viewer test opens an isolated visitor session, checks dashboard filters and metric previews, and verifies that the public route rejects private projects, drafts, raw data, administration and writes. It also checks stale settings, revocation after a restart and private restoration after archiving.
