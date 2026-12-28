@@ -106,7 +106,8 @@ internal static class ApiContract
             var schema = ResultSchema(doc, resource, leaf, get, list, method);
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
-            if (created || revision || get && !list && resource != "me" && !calculation && leaf != "{batchId}"
+            if (created || revision || get && !list && resource is not ("me" or "workspace") &&
+                !calculation && leaf != "{batchId}"
                 || get && leaf == "members")
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))

@@ -38,7 +38,7 @@ jobs:
       - run: dotnet test src/MetricHarbor.slnx --no-build
       - run: npm run typecheck
       - run: npm run test:client
-      - run: node tests/access.mjs && node tests/data.mjs && node tests/demo.mjs
+      - run: node tests/access.mjs && node tests/workspace.mjs && node tests/data.mjs && node tests/demo.mjs
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e
       - if: failure()
