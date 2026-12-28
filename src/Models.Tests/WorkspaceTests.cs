@@ -8,7 +8,7 @@ public sealed class WorkspaceTests
     public void BoundSchedulesAndBulkChangesBeforeStorage()
     {
         var request = new WorkspaceId(Guid.NewGuid());
-        var schedule = new WorkspaceCommand("schedule", request, new BackupSchedule(365));
+        var schedule = new WorkspaceCommand("schedule", request, new BackupSchedule(7));
         var target = new DatasetId(Guid.NewGuid());
         var limit = new WorkspaceCommand("expect", request, new DeliveryExpectation(target, null, 8760));
         var item = new GrantRevision(new(Guid.NewGuid()), 1);
@@ -17,7 +17,7 @@ public sealed class WorkspaceTests
         limit.Validate();
         revoke.Validate();
         Assert.Throws<Rejection>(() => (schedule with { Input = new BackupSchedule(-1) }).Validate());
-        Assert.Throws<Rejection>(() => (schedule with { Input = new BackupSchedule(366) }).Validate());
+        Assert.Throws<Rejection>(() => (schedule with { Input = new BackupSchedule(8) }).Validate());
         var late = new DeliveryExpectation(target, null, 8761);
         Assert.Throws<Rejection>(() => (limit with { Input = late }).Validate());
         Assert.Throws<Rejection>(() => (revoke with { Input = new GrantSelection([]) }).Validate());

@@ -24,8 +24,9 @@ public sealed record WorkspaceCommand(string Action, WorkspaceId? Request, Works
         const int MAX_GRANTS = 100;
         if (Input is DeliveryPlan plan)
             plan.Validate();
-        if (Input is BackupSchedule { Days: < 0 or > MAX_DAYS } ||
-            Input is DeliveryExpectation { Hours: < 0 or > MAX_HOURS } ||
+        if (Input is BackupSchedule schedule)
+            schedule.Validate();
+        if (Input is DeliveryExpectation { Hours: < 0 or > MAX_HOURS } ||
             Input is GrantSelection selection &&
             (selection.Grants.IsDefaultOrEmpty || selection.Grants.Length > MAX_GRANTS))
             throw new Rejection("invalid_request");
