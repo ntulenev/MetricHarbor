@@ -35,6 +35,28 @@ function dateLabels(data){
   }
   return calendar;
 }
+// Keep differing suffixes visible when related categories share a long prefix.
+/** @param {string[]} labels @param {number} width */
+function categoryTicks(labels, width) {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return labels;
+  context.font = "12px system-ui";
+  const room = width - 5;
+  return labels.map(label => {
+    if (context.measureText(label).width <= room) return label;
+    const chars = Array.from(label);
+    let count = Math.min(chars.length - 1, Math.floor(width / 5));
+    while (count > 0) {
+      const leading = Math.ceil(count / 2);
+      const short = chars.slice(0, leading).join("") + "…" +
+        chars.slice(chars.length - (count - leading)).join("");
+      if (context.measureText(short).width <= room) return short;
+      count--;
+    }
+    return "…";
+  });
+}
+
 /** @param {Item} widget */
 export function widgetColor(widget) {
   return widget.color || getComputedStyle(document.documentElement)
@@ -182,7 +204,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       // The key has its own layout box. It cannot cover a tick or a data point.
       keyRow.hidden = inline || (groups.length === 1 && (!w.groupBy||category));
       if(!keyRow.hidden&&groups.length===1){
-        render(html`<span class="line-key" style=${"color:"+palette[0]}></span>
+        render(html`<span class=${w.type === "bar" ? "bar-key" : "line-key"} style=${"color:"+palette[0]}></span>
           <strong>${series[0].name}</strong>`,keyRow);
       }else if (!keyRow.hidden) {
         /** @param {number} delta */
@@ -218,6 +240,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               style=${"color:" + palette[i % palette.length] + (w.type === "line" ? ";border-top-style:"+["solid","dashed","dotted"][i%3] : "")}></span>${s.name}
           </button>`)}`, keyRow);
       }
+      const tickWidth = category ? Math.max(32, Math.min(96, (node.clientWidth - 65) / labels.length - 8))
+        : data.interval === "hour" ? 120 : 84;
+      const ticks = category ? categoryTicks(labels, tickWidth) : [];
       graph.setOption({
         animation: false,
         color: palette,
@@ -244,10 +269,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             color: ink,
             margin: 15,
             overflow: "truncate",
-            width: category?Math.max(32,Math.min(96,(node.clientWidth-65)/labels.length-8)):data.interval === "hour"?120:84,
+            width: tickWidth,
             hideOverlap: true,
-            formatter: (/** @type {string} */ label) =>
-              data.interval !== "total" && /^\d{4}-\d{2}-\d{2}$/.test(label)
+            formatter: (/** @type {string} */ label, /** @type {number} */ index) =>
+              category ? ticks[index] : /^\d{4}-\d{2}-\d{2}$/.test(label)
                 ? dayLabel.format(new Date(label))
                 : label,
           },
@@ -281,11 +306,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     drawChart();
     window.addEventListener("harbor-theme", drawChart, { signal });
     const observer = new ResizeObserver(() => {
-      if (graph.getWidth() !== node.clientWidth || graph.getHeight() !== node.clientHeight)
+      const changedWidth = graph.getWidth() !== node.clientWidth;
+      if (changedWidth || graph.getHeight() !== node.clientHeight) {
+        clear();
         graph.resize();
+      }
       if(category&&size!==Math.min(categoryLimit(),allLabels.length)){
         range(start,categoryLimit());
-      }else if (direct() !== inline) {
+      }else if ((category && changedWidth) || direct() !== inline) {
         inline = direct();
         drawChart();
       }

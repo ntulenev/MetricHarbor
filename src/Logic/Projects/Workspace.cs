@@ -42,14 +42,12 @@ public sealed class Workspace : IWorkspace
         CancellationToken token) => _work.RunAsync(async () =>
     {
         var action = command.Action;
-        var request = command.Request?.Value;
+        var request = command.Request;
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
-        if (request == Guid.Empty)
-            throw new Rejection("invalid_id");
         var manage = action is "grant-backup" or "revoke-backup";
         var scope = await _access.EnterAsync(actor, project, command.Writes, manage);
-        WorkspaceAction.Demand(scope, action, request.HasValue);
+        WorkspaceAction.Demand(scope, action, request != null);
         if (action is "inspect" or "stage")
         {
             if (command.Input is not DeliveryChunk chunk)
@@ -71,12 +69,7 @@ public sealed class Workspace : IWorkspace
                 Input = order.Validate(schema)
             };
         }
-        if (command.Input is DeliveryPlan plan)
-            plan.Validate();
-        if (command.Input is BackupSchedule { Days: < 0 or > 365 } ||
-            command.Input is DeliveryExpectation { Hours: < 0 or > 8760 } ||
-            command.Input is GrantSelection selection && selection.Grants.Length is < 1 or > 100)
-            throw new Rejection("invalid_request");
+        command.Validate();
         var user = new UserId(Guid.Parse(scope.Actor));
         var result = await _store.ExecuteAsync(project, user, command);
         if (action is "cutover" or "rollback" && request is { } key &&

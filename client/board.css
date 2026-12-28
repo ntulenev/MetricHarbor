@@ -278,6 +278,7 @@
   flex: none;
   padding: 2px;
 }
+.chart-key strong { min-width: 0; overflow-wrap: anywhere; }
 .chart-key button {
   min-width: 0;
   padding: 4px 6px;

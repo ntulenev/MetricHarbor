@@ -1,0 +1,231 @@
+{
+  "tag": "v2.1.0-rc.1",
+  "schema": "17",
+  "logicalProcessors": 2,
+  "dimensions": {
+    "projects": 10,
+    "datasets": 15,
+    "days": 1096,
+    "rows": 20,
+    "widgets": 8
+  },
+  "ingestRowsPerSecond": 15542,
+  "replayRowsPerSecond": 199527,
+  "firstPageNoCacheMs": 428,
+  "firstPageAfterRestartMs": 382,
+  "restore": {
+    "verifyMs": 32675,
+    "usableMs": 32191,
+    "batchesAfterCutoff": 2
+  },
+  "conditions": {
+    "uncached-ninetyDays-idle": {
+      "limitMs": 2000,
+      "withinLimit": false,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2608,
+        "p95": 2848,
+        "p99": 2873
+      },
+      "waveP95Ms": [
+        2829,
+        2758,
+        2873
+      ],
+      "seriesStartP95Ms": 916,
+      "seriesRequestP95Ms": 490,
+      "remainderP95Ms": 1781,
+      "walBytes": 3856704
+    },
+    "uncached-ninetyDays-imports": {
+      "limitMs": 2000,
+      "withinLimit": false,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2877,
+        "p95": 4263,
+        "p99": 4399
+      },
+      "waveP95Ms": [
+        4399,
+        2991,
+        3010
+      ],
+      "seriesStartP95Ms": 1110,
+      "seriesRequestP95Ms": 535,
+      "remainderP95Ms": 2728,
+      "walBytes": 2494800,
+      "uploadMs": {
+        "n": 15,
+        "p50": 68,
+        "p95": 309,
+        "p99": 309
+      },
+      "backup": {
+        "bytes": 148389974,
+        "queueMs": 111,
+        "elapsedMs": 17768,
+        "overlap": true
+      }
+    },
+    "uncached-threeYears-idle": {
+      "limitMs": 5000,
+      "withinLimit": true,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 3863,
+        "p95": 4093,
+        "p99": 4102
+      },
+      "waveP95Ms": [
+        4022,
+        4102,
+        3908
+      ],
+      "seriesStartP95Ms": 810,
+      "seriesRequestP95Ms": 2369,
+      "remainderP95Ms": 1160,
+      "walBytes": 15032
+    },
+    "uncached-threeYears-imports": {
+      "limitMs": 5000,
+      "withinLimit": false,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 5325,
+        "p95": 5782,
+        "p99": 5793
+      },
+      "waveP95Ms": [
+        5793,
+        5384,
+        5373
+      ],
+      "seriesStartP95Ms": 1079,
+      "seriesRequestP95Ms": 3184,
+      "remainderP95Ms": 2336,
+      "walBytes": 259464,
+      "uploadMs": {
+        "n": 17,
+        "p50": 73,
+        "p95": 2776,
+        "p99": 2776
+      },
+      "backup": {
+        "bytes": 148391328,
+        "queueMs": 107,
+        "elapsedMs": 19967,
+        "overlap": true
+      }
+    },
+    "warm-ninetyDays-idle": {
+      "limitMs": 2000,
+      "withinLimit": false,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2167,
+        "p95": 2475,
+        "p99": 2486
+      },
+      "waveP95Ms": [
+        2486,
+        2305,
+        2228
+      ],
+      "seriesStartP95Ms": 687,
+      "seriesRequestP95Ms": 128,
+      "remainderP95Ms": 1740,
+      "walBytes": 13424
+    },
+    "warm-ninetyDays-imports": {
+      "limitMs": 2000,
+      "withinLimit": false,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2742,
+        "p95": 4097,
+        "p99": 4169
+      },
+      "waveP95Ms": [
+        4169,
+        2765,
+        3015
+      ],
+      "seriesStartP95Ms": 1132,
+      "seriesRequestP95Ms": 445,
+      "remainderP95Ms": 2928,
+      "walBytes": 236768,
+      "uploadMs": {
+        "n": 14,
+        "p50": 55,
+        "p95": 532,
+        "p99": 532
+      },
+      "backup": {
+        "bytes": 148392682,
+        "queueMs": 106,
+        "elapsedMs": 16861,
+        "overlap": true
+      }
+    },
+    "warm-threeYears-idle": {
+      "limitMs": 5000,
+      "withinLimit": true,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2161,
+        "p95": 2551,
+        "p99": 2629
+      },
+      "waveP95Ms": [
+        2629,
+        2214,
+        2216
+      ],
+      "seriesStartP95Ms": 707,
+      "seriesRequestP95Ms": 83,
+      "remainderP95Ms": 1929,
+      "walBytes": 13992
+    },
+    "warm-threeYears-imports": {
+      "limitMs": 5000,
+      "withinLimit": true,
+      "errors": 0,
+      "pageMs": {
+        "n": 30,
+        "p50": 2725,
+        "p95": 4097,
+        "p99": 4099
+      },
+      "waveP95Ms": [
+        4099,
+        2772,
+        2817
+      ],
+      "seriesStartP95Ms": 1098,
+      "seriesRequestP95Ms": 233,
+      "remainderP95Ms": 2880,
+      "walBytes": 195640,
+      "uploadMs": {
+        "n": 13,
+        "p50": 36,
+        "p95": 107,
+        "p99": 107
+      },
+      "backup": {
+        "bytes": 148394036,
+        "queueMs": 133,
+        "elapsedMs": 16111,
+        "overlap": true
+      }
+    }
+  }
+}

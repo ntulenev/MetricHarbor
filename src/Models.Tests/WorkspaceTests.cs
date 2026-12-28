@@ -5,6 +5,26 @@ namespace MetricHarbor.Models.Tests;
 public sealed class WorkspaceTests
 {
     [Fact]
+    public void BoundSchedulesAndBulkChangesBeforeStorage()
+    {
+        var request = new WorkspaceId(Guid.NewGuid());
+        var schedule = new WorkspaceCommand("schedule", request, new BackupSchedule(365));
+        var target = new DatasetId(Guid.NewGuid());
+        var limit = new WorkspaceCommand("expect", request, new DeliveryExpectation(target, null, 8760));
+        var item = new GrantRevision(new(Guid.NewGuid()), 1);
+        var revoke = new WorkspaceCommand("revoke-selected", request, new GrantSelection([item]));
+        schedule.Validate();
+        limit.Validate();
+        revoke.Validate();
+        Assert.Throws<Rejection>(() => (schedule with { Input = new BackupSchedule(-1) }).Validate());
+        Assert.Throws<Rejection>(() => (schedule with { Input = new BackupSchedule(366) }).Validate());
+        var late = new DeliveryExpectation(target, null, 8761);
+        Assert.Throws<Rejection>(() => (limit with { Input = late }).Validate());
+        Assert.Throws<Rejection>(() => (revoke with { Input = new GrantSelection([]) }).Validate());
+        Assert.Throws<Rejection>(() => new WorkspaceId(Guid.Empty));
+    }
+
+    [Fact]
     public void RefuseRepeatedRowsAndPreserveTheReviewedSelection()
     {
         var schema = Dataset.Define(new(Guid.NewGuid()), new("events"), "Events", "UTC", "instant",

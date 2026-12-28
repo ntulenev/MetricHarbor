@@ -39,7 +39,7 @@ public interface IWorkspaceStore
     /// <returns>
     /// The binding to change, or null on replay.
     /// </returns>
-    Task<SourcePair?> BeginSwitchAsync(ProjectId project, Guid request, UserId user);
+    Task<SourcePair?> BeginSwitchAsync(ProjectId project, WorkspaceId request, UserId user);
 
     /// <summary>
     /// Records the publication state required for a safe reversal.
@@ -56,5 +56,5 @@ public interface IWorkspaceStore
     /// <returns>
     /// Completion of the checkpoint.
     /// </returns>
-    Task CheckpointAsync(ProjectId project, Guid request, UserId user);
+    Task CheckpointAsync(ProjectId project, WorkspaceId request, UserId user);
 }
