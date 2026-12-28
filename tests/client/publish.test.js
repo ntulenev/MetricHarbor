@@ -20,5 +20,17 @@ test("the release identity covers nested browser assets and dependencies even wh
     assert.notEqual(first.sha256,second.sha256);
     writeFileSync(root+"/Logic.dll","logic 2");
     assert.notEqual(second.sha256,publishManifest(root).sha256);
+    const metadata=root+"/MetricHarbor.staticwebassets.endpoints.json";
+    const write=(time,tag)=>writeFileSync(metadata,JSON.stringify({Endpoints:[{ResponseHeaders:[
+      {Name:"Last-Modified",Value:time},{Name:"ETag",Value:tag}
+    ]}]}));
+    write(new Date(0).toUTCString(),"original");
+    const baseline=publishManifest(root);
+    write(new Date(10000).toUTCString(),"original");
+    const later=publishManifest(root);
+    assert.notEqual(baseline.sha256,later.sha256);
+    assert.equal(baseline.comparisonSha256,later.comparisonSha256);
+    write(new Date(10000).toUTCString(),"changed");
+    assert.notEqual(baseline.comparisonSha256,publishManifest(root).comparisonSha256);
   }finally{rmSync(root,{recursive:true,force:true});}
 });

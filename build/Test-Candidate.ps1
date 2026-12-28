@@ -39,7 +39,7 @@ try {
             Copy-Item -LiteralPath $output -Destination $stage -Recurse
             $env:HARBOR_DLL = (Resolve-Path (Join-Path $stage 'MetricHarbor.dll')).Path
             $manifest = node build/publish-manifest.mjs $stage
-            $identity = ($manifest | ConvertFrom-Json).sha256
+            $identity = ($manifest | ConvertFrom-Json).comparisonSha256
             Write-Output "Cycle $cycle publish manifest $manifest"
             if ($baseline -and $identity -ne $baseline) { throw 'Published file set changed between cycles' }
             $baseline = $identity
