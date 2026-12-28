@@ -22,6 +22,10 @@ public sealed record WorkspaceCommand(string Action, WorkspaceId? Request, Works
         const int MAX_DAYS = 365;
         const int MAX_HOURS = MAX_DAYS * 24;
         const int MAX_GRANTS = 100;
+        const int MAX_REASON_LENGTH = 240;
+        if (Action is "cutover" or "rollback" && (Input is not JobTransition change ||
+            string.IsNullOrWhiteSpace(change.Reason) || change.Reason.Trim().Length > MAX_REASON_LENGTH))
+            throw new Rejection("dependency");
         if (Input is DeliveryPlan plan)
             plan.Validate();
         if (Input is BackupSchedule schedule)

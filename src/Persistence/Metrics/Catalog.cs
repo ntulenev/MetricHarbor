@@ -154,7 +154,7 @@ public sealed class Catalog : ICatalog
         {
             const string JOIN = "\nunion all\n";
             var sql = "select * from (" + string.Join(JOIN, clauses) +
-                $") grouped order by slot,bucket,category limit {PAGE_LIMIT + 1}";
+                $") grouped order by slot,bucket,category limit {Series.PAGE_LIMIT + 1}";
             var rows = await _db.QueryAsync(sql, r => new
             {
                 Slot = r.GetInt32(0),
@@ -163,7 +163,7 @@ public sealed class Catalog : ICatalog
                 Amount = r.IsDBNull(3) ? (decimal?)null : r.GetDecimal(3),
                 Count = r.GetInt64(4)
             }, [.. arguments]);
-            if (rows.Length > PAGE_LIMIT)
+            if (rows.Length > Series.PAGE_LIMIT)
                 throw new Rejection("too_many_points");
             var bySlot = rows.ToLookup(row => row.Slot);
             foreach (var (key, slot) in pending)
@@ -274,7 +274,6 @@ public sealed class Catalog : ICatalog
         catch (Rejection e) { throw new InvalidDataException("Invalid stored metric.", e); }
     }
     private const int POINT_LIMIT = 50_000;
-    private const int PAGE_LIMIT = 100_000;
     private readonly ISeriesCache _cache;
     private readonly ISql _db;
 }

@@ -13,6 +13,9 @@ export async function daily({send,sql,read,id,source}){
   const report=await send("health");
   const owner=report.owners[0].id;
   const dataset=source.id;
+  await send("expect",{dataset,owner:randomUUID(),hours:1},400);
+  await send("expect",{dataset,hours:1},400);
+  await send("expect",{dataset,hours:0});
   await send("expect",{dataset,owner,hours:1});
   sql("update datasets set last_imported_at=now()-interval '2 hours' where id='"+dataset+"'");
   assert.equal((await send("health")).datasets.find(d=>d.id===dataset).overdue,true);

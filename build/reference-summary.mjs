@@ -2,13 +2,18 @@
 // Never include generated project IDs, full request paths or filesystem details.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import {expectedLedger} from "./reference-values.mjs";
 import { dirname, join } from "node:path";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
 const run = JSON.parse(readFileSync(input, "utf8"));
 const { tag, dimensions, logical, schema } = run.environment;
 assert.equal(tag, run.measuredTag, "Seed and measurement versions must match");
-assert.equal(run.final.ledger, "3288001|34524001");
+if(run.fixture==="distinct-v2"){
+  assert.equal(run.final.ledger,expectedLedger(1));
+  assert.equal(run.build.manifest.sha256,run.seedBuild.manifest.sha256,"Seed and measured artifacts differ");
+  assert.ok(run.restoreDrill.excludedMarker&&run.restoreDrill.batchesAfterCutoff>0);
+}else assert.equal(run.final.ledger,"3288001|34524001");
 const { verifyMs, usableMs, batchesAfterCutoff } = run.restoreDrill;
 const result = {
   tag, schema, logicalProcessors: logical, dimensions,
@@ -16,7 +21,8 @@ const result = {
   replayRowsPerSecond: run.replay.rowsPerSecond,
   firstPageNoCacheMs: run.firstPageNoCacheMs,
   firstPageAfterRestartMs: run.firstPageAfterRestartMs,
-  restore: { verifyMs, usableMs, batchesAfterCutoff },
+  fixture:run.fixture, ledger:run.final.ledger,
+  restore: { verifyMs, usableMs, batchesAfterCutoff, excludedMarker:run.restoreDrill.excludedMarker },
   conditions: {}, storageHighWater:run.storageHighWater, schedule:run.schedule,
   build:run.build, seedBuild:run.seedBuild, clients:run.clients,
   monthlyAggregation:run.monthlyAggregation,
@@ -67,7 +73,7 @@ for (const mode of ["uncached", "warm"]) {
         return { start, duration: end - start, remainder: page.elapsed - end };
       });
       const entry = {
-        hostBusyPercent:sample.hostBusyPercent,
+        hostBusyPercent:sample.hostBusyPercent, overlaps:sample.overlaps,
         limitMs, withinLimit: sample.paint.p95 <= limitMs, errors: sample.errors,
         pageMs: sample.paint, waveP95Ms: sample.runs.map(wave => wave.p95),
         seriesStartP95Ms: p95(phases.map(p => p.start)),

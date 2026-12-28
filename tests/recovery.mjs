@@ -3,7 +3,7 @@ import { checkDays } from "./daily-totals.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, mkdtempSync, rmSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isolated } from "../build/isolated.mjs";
+import { isolated, withDatabase } from "../build/isolated.mjs";
 const docker = (...args) => execFileSync("docker", args, { windowsHide: true });
 const inventory = [
   "schema_history",
@@ -27,7 +27,7 @@ const inventory = [
 ]
   .map((t) => "select row_to_json(r)::text from " + t + " r order by 1;")
   .join("\n");
-await isolated(async ({ origin, sql, token, restart, container, env }) => {
+await isolated(async ({ origin, sql, token, restart, container, env, issuer }) => {
   sql(readFileSync("src/Persistence/Demo/setup.sql", "utf8"));
   const owner = await token("owner"),
     service = await token("backup-reader");
@@ -81,68 +81,73 @@ await isolated(async ({ origin, sql, token, restart, container, env }) => {
       "postgres",
     );
     docker("cp", container + ":/tmp/primary.dump", file);
-    const start = Date.now();
-    const archiveBytes=statSync(file).size;
-    const disk=()=>Number(sql("select pg_database_size('postgres')+pg_database_size('restored')+"+
-      "(select sum(size) from pg_ls_waldir())"));
-    sql("create database restored");
-    docker("cp", file, container + ":/tmp/new.dump");
-    docker(
-      "exec",
-      container,
-      "pg_restore",
-      "-U",
-      "postgres",
-      "--exit-on-error",
-      "-d",
-      "restored",
-      "/tmp/new.dump",
-    );
-    const restoredDatabaseAndWal=disk();
-    const restore = (input) => sql("\\connect restored\n" + input);
-    assert.ok(
-      restore(inventory) === state,
-      "Complete restored inventory differs",
-    );
-    const quarantine = readFileSync(
-      "src/Persistence/Recovery/quarantine.sql",
-      "utf8",
-    );
-    const quarantineCopy=()=>restore("\\set restored_database restored\n"+quarantine);
-    const current=Number(restore("select max(version) from schema_history"));
-    const migrations=readdirSync("src/Persistence/Migrations").filter(file=>file.endsWith(".sql"));
-    assert.equal(current,migrations.length);
-    checkDays(restore);
-    restore("delete from schema_history where version=3");
-    assert.throws(quarantineCopy,/division by zero/);
-    restore("insert into schema_history values(3),("+(current+1)+")");
-    assert.throws(quarantineCopy,/division by zero/);
-    restore("delete from schema_history where version="+(current+1));
-    assert.equal(restore(inventory),state);
-    restore("\\set restored_database restored\n" + quarantine);
-    assert.equal(
-      restore("select count(*) from audit_entries where actor='recovery'"),
-      "2",
-    );
-    env.Database__Connection = env.Database__Connection.replace(
-      "Database=postgres",
-      "Database=restored",
-    );
-    env.Identity__AllowPublicViewing = "false";
-    await restart();
-    assert.equal((await fetch(publicUrl)).status, 404);
-    assert.equal((await request(query, service)).status, 404);
-    const signingIn=await token("owner");
-    assert.equal((await request(query, signingIn)).data.points[0].value, 25);
-    console.log("Isolated recovery bytes",{archiveBytes,restoredDatabaseAndWal,afterRestart:disk()});
-    env.Identity__AllowPublicViewing = "true";
-    await restart();
-    assert.equal((await fetch(publicUrl)).status, 404);
-    console.log(
-      "Restored inventory, independent quarantine and reference sum passed in",
-      Date.now() - start,
-      "ms",
-    );
+    // A write after the dump must be absent in an independent installation.
+    sql("update projects set anonymous_viewer=false,public_address=null where anonymous_viewer");
+    assert.notEqual(sql(inventory),state);
+    await withDatabase(issuer,async ({container:target,port,sql:targetSql})=>{
+      const start = Date.now();
+      const archiveBytes=statSync(file).size;
+      const disk=()=>Number(targetSql("select pg_database_size('postgres')+pg_database_size('restored')+"+
+        "(select sum(size) from pg_ls_waldir())"));
+      targetSql("create database restored");
+      docker("cp", file, target + ":/tmp/new.dump");
+      docker(
+        "exec",
+        target,
+        "pg_restore",
+        "-U",
+        "postgres",
+        "--exit-on-error",
+        "-d",
+        "restored",
+        "/tmp/new.dump",
+      );
+      const restoredDatabaseAndWal=disk();
+      const restore = (input) => targetSql("\\connect restored\n" + input);
+      assert.ok(
+        restore(inventory) === state,
+        "Complete restored inventory differs",
+      );
+      const quarantine = readFileSync(
+        "src/Persistence/Recovery/quarantine.sql",
+        "utf8",
+      );
+      const quarantineCopy=()=>restore("\\set restored_database restored\n"+quarantine);
+      const current=Number(restore("select max(version) from schema_history"));
+      const migrations=readdirSync("src/Persistence/Migrations").filter(file=>file.endsWith(".sql"));
+      assert.equal(current,migrations.length);
+      checkDays(restore);
+      restore("delete from schema_history where version=3");
+      assert.throws(quarantineCopy,/division by zero/);
+      restore("insert into schema_history values(3),("+(current+1)+")");
+      assert.throws(quarantineCopy,/division by zero/);
+      restore("delete from schema_history where version="+(current+1));
+      assert.equal(restore(inventory),state);
+      restore("\\set restored_database restored\n" + quarantine);
+      assert.equal(
+        restore("select count(*) from audit_entries where actor='recovery'"),
+        "2",
+      );
+      env.Database__Connection = env.Database__Connection.replace(/Port=\d+/,"Port="+port).replace(
+        "Database=postgres",
+        "Database=restored",
+      );
+      env.Identity__AllowPublicViewing = "false";
+      await restart();
+      assert.equal((await fetch(publicUrl)).status, 404);
+      assert.equal((await request(query, service)).status, 404);
+      const signingIn=await token("owner");
+      assert.equal((await request(query, signingIn)).data.points[0].value, 25);
+      console.log("Isolated recovery bytes",{archiveBytes,restoredDatabaseAndWal,afterRestart:disk()});
+      env.Identity__AllowPublicViewing = "true";
+      await restart();
+      assert.equal((await fetch(publicUrl)).status, 404);
+      console.log(
+        "Restored inventory, independent quarantine and reference sum passed in",
+        Date.now() - start,
+        "ms",
+      );
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

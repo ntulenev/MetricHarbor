@@ -93,6 +93,8 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
     assert.equal(+mcp.points[0].exactValue,n);
   };
   await read(25);
+  await send("cutover",{job,reason:" "},409);
+  await send("cutover",{job,reason:"x".repeat(241)},409);
   const reason="Checked expected variance and paused writer";
   const request=randomUUID();
   await send("cutover",{job,reason},200,"owner",request);
@@ -100,6 +102,7 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   assert.equal(sql("select max(version) from metrics where project_id='"+id+"'"),"2");
   await read(25);
   assert.equal(+(await api("/metrics/volume/values?from=2028-02-16&to=2028-03-01")).points[0].exactValue,335);
+  await send("rollback",{job,reason:""},409);
   await send("rollback",{job,reason});
   await read(25);
   assert.equal(sql("select max(version) from metrics where project_id='"+id+"'"),"3");

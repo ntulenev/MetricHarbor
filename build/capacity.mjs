@@ -17,7 +17,7 @@ const report = reuse
 if (reuse) {
   report.seedBuild??=report.build;
   const seed = new Set([
-    "seedBuild",
+    "seedBuild", "fixture",
     "environment", "createMs", "ingest", "relations", "replay", "backupMs",
   ]);
   for (const key of Object.keys(report)) if (!seed.has(key)) delete report[key];
@@ -27,6 +27,8 @@ const record = (key, result) => {
   writeFileSync(output + "/report.json", JSON.stringify(report, null, 2));
   console.log(key, JSON.stringify(result).slice(0, 320));
 };
+if(!reuse)record("fixture","distinct-v2");
+else assert.equal(report.fixture,"distinct-v2","Seed the distinct reference workload first");
 import {publishManifest} from "./publish-manifest.mjs";
 import {dirname as binaryDirectory} from "node:path";
 const binary=process.env.HARBOR_DLL||"src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";

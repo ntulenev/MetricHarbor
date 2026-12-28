@@ -63,6 +63,12 @@ publishing or storing the draft. Anonymous visitors have no draft endpoint.
 
 The timeline test checks the first and last readings, label bounds, request count and deferred chart engine. The harbour Playwright test starts from [the SQL demo](../src/Persistence/Demo/setup.sql). It measures rendered SVG label bounds, checks that the series key stays outside the plot and checks both themes at phone, tablet and desktop widths. It also checks filter reset, tab navigation, series selection, unsaved edits and the mobile menu.
 
+The upgrade test pauses an isolated schema 020 transaction after its backfill, cancels
+it before commit and checks that schema 019 and its original inventory remain intact.
+It then retries with two migrators. The installation recovery test restores the dump
+into a second PostgreSQL container and starts the portal against that copy after
+quarantining old credentials and public links.
+
 The public viewer test opens an isolated visitor session, checks dashboard filters and metric previews, and verifies that the public route rejects private projects, drafts, raw data, administration and writes. It also checks stale settings, revocation after a restart and private restoration after archiving.
 
 After building and installing Chromium, run `node build/screenshots.mjs --inspect` to regenerate the README gallery and check widths from 360 to 1680 pixels. Additional phone and tablet captures go to `src/Host.Tests/bin/TestRuns/gallery`. The capture script uses an isolated database, a temporary local identity provider and synthetic data.

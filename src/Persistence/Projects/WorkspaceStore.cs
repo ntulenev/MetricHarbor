@@ -24,6 +24,21 @@ public sealed class WorkspaceStore : IWorkspaceStore
     /// <inheritdoc/>
     public async Task<IWorkspaceResult> ExecuteAsync(ProjectId project, UserId user, WorkspaceCommand command)
     {
+        if (command.Input is DeliveryExpectation { Hours: > 0 } expectation &&
+            command.Request is { } identity)
+        {
+            // A retry reads its stored receipt even if the assignee has since left.
+            var assignees = await _db.QueryAsync("""
+                select m.role,u.blocked from (select $1::uuid as project) p
+                left join memberships m on m.project_id=p.project and m.user_id=$3::uuid
+                left join users u on u.id=m.user_id
+                where not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
+                """, r => (Role: r.IsDBNull(0) ? null : r.GetString(0),
+                    Blocked: r.IsDBNull(1) || r.GetBoolean(1)),
+                project.Value, user.Value, expectation.Owner?.Value, identity.Value);
+            foreach (var assignee in assignees)
+                expectation.DemandOwner(assignee.Role, assignee.Blocked);
+        }
         if (command.Input is BackupOrder order && command.Request is { } retry)
         {
             var packages = await _db.QueryAsync("""
@@ -47,12 +62,15 @@ public sealed class WorkspaceStore : IWorkspaceStore
         if (job != null && command.Request is { } request)
         {
             var states = await _db.QueryAsync("""
-                select stage,operation='migration',owner_id=$2,coalesce(result->>'differences'='0',false)
-                from project_jobs where project_id=$1 and id=$3 and operation in ('file','migration')
+                select stage,operation='migration',owner_id=$2,coalesce(result->>'differences'='0',false),
+                    exists(select from project_jobs b where b.project_id=$1 and b.operation='backup'
+                        and b.id=(j.options->>'backup')::uuid and b.stage='complete'
+                        and b.verified_at is not null and b.expires_at>now())
+                from project_jobs j where project_id=$1 and id=$3 and operation in ('file','migration')
                 and not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
                 for update
                 """, r => new DeliveryState(r.GetString(0), r.GetBoolean(1), r.GetBoolean(2),
-                    r.GetBoolean(3)), project.Value, user.Value, job.Value, request.Value);
+                    r.GetBoolean(3), r.GetBoolean(4)), project.Value, user.Value, job.Value, request.Value);
             states.SingleOrDefault()?.Demand(command.Action);
         }
         var payload = WorkspaceParameters.Encode(command.Input);
