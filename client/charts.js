@@ -42,7 +42,7 @@ function categoryTicks(labels, width) {
   if (!context) return labels;
   context.font = "12px system-ui";
   const room = width - 5;
-  return labels.map(label => {
+  const ticks=labels.map(label => {
     if (context.measureText(label).width <= room) return label;
     const chars = Array.from(label);
     let count = Math.min(chars.length - 1, Math.floor(width / 5));
@@ -55,6 +55,9 @@ function categoryTicks(labels, width) {
     }
     return "…";
   });
+  // Differing text can also be in the middle. Preserve a unique index and show the full key.
+  if(new Set(ticks).size!==ticks.length)return labels.map((_,i)=>"#"+(i+1));
+  return ticks;
 }
 
 /** @param {Item} widget */
@@ -91,14 +94,25 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
-    const values = () => table(
-      ["Period", "Group", data.unit],
-      points.map((p) => [
-        p.date || "Total",
-        w.groupBy ? groupLabel(p.group) : "All",
-        format(p.exactValue ?? p.value, data.precision),
-      ]),
-    );
+    const pageSize=100;
+    /** @param {HTMLElement} slot @param {number} [start] */
+    function values(slot,start=0) {
+      const end=Math.min(start+pageSize,points.length);
+      const subset=points.slice(start,end);
+      render(html`${points.length>pageSize?html`
+        <div class="row table-navigation">
+          <button ?disabled=${!start} @click=${()=>values(slot,0)}>First</button>
+          <button ?disabled=${!start} @click=${()=>values(slot,start-pageSize)}>Previous</button>
+          <span aria-live="polite">${start+1}–${end} of ${points.length}</span>
+          <button ?disabled=${end===points.length} @click=${()=>values(slot,end)}>Next</button>
+          <button ?disabled=${end===points.length}
+            @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
+        </div>`:""}
+        ${table(["Period", "Group", data.unit], subset.map((p) => [
+          p.date || "Total",w.groupBy ? groupLabel(p.group) : "All",
+          format(p.exactValue ?? p.value, data.precision)
+        ]))}`,slot);
+    }
     const chart = ["line", "bar"].includes(w.type);
     render(
       html`${!points.length
@@ -109,15 +123,17 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             </p>`
           : chart
             ? html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
-                <div class="chart-key" role="group" aria-label="Series" hidden></div>
+                <div class="category-index" hidden></div>
+          <div class="chart-key" role="group" aria-label="Series" hidden></div>
                 <div class="plot" role="group" tabindex="0"
                   aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."}></div>
                 <output class="chart-reading" aria-live="polite" hidden></output>
                 <details @toggle=${(/** @type {Event} */ event) => {
                   const panel = /** @type {HTMLDetailsElement} */ (event.currentTarget);
                   const slot = panel.querySelector(".values");
-                  if (panel.open && slot && !slot.childElementCount && !signal.aborted)
-                    render(values(), /** @type {HTMLElement} */ (slot));
+                  if (!slot || signal.aborted) return;
+            if (panel.open) values(/** @type {HTMLElement} */(slot));
+            else render(null, /** @type {HTMLElement} */(slot));
                 }}>
                   <summary>View values</summary>
                   <div class="values"></div>
@@ -127,17 +143,29 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                   ${format(points[0].exactValue ?? points[0].value, data.precision)}
                   <span>${data.unit}</span>
                 </div>`
-              : values()}
+              : html`<div class="table-values"></div>`}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
-          v${data.version} ${explain(ctx,w,m,data,revision,metrics)}</small>`,
+          v${data.version} ${chart?html`<button class="series-options" hidden>Series</button>
+              <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>`,
       target,
     );
+    const slot = /** @type {HTMLElement|null} */ (target.querySelector(".table-values"));
+    if(slot)values(slot);
     const node = /** @type {HTMLElement|null} */ (
       target.querySelector(".plot")
     );
     if (!node) return;
-    const { labels:allLabels, series: groups } = chartData(data, w);
+    const model = (() => {
+      try { return chartData(data,w); }
+      catch(error) {
+        node.removeAttribute("tabindex");
+        node.textContent="Chart range too large. Shorten the range or select a coarser interval. All returned values are below.";
+        return null;
+      }
+    })();
+    if(!model)return;
+    const { labels:allLabels, series: groups } = model;
     const exact = new Map(points.map(p => [
       JSON.stringify([w.groupBy ? groupLabel(p.group) : data.unit, p.date || ""]),
       p.exactValue ?? p.value,
@@ -145,12 +173,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const category=data.interval==="total";
     const categoryLimit=()=>Math.max(3,Math.floor((node.clientWidth-70)/86));
     let start=0;
-    let size=category?Math.min(allLabels.length,categoryLimit()):allLabels.length;
+    const windowLimit=4000;
+    let size=Math.min(allLabels.length,category?categoryLimit():windowLimit);
     let labels=allLabels.slice(start,start+size);
     const groupLimit = 4;
     let offset = 0;
     const visibleSeries=()=>groups.slice(offset,offset+groupLimit)
-      .map(s=>({...s,data:s.data.slice(start,start+size)}));
+      .map(s=>({name:s.name,type:s.type,data:s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
     const graph = echarts.init(node, null, { renderer: "svg" });
@@ -161,12 +190,31 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     /** @type {string[]} */
     let palette=[];
     const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
+    const menu=/** @type {HTMLButtonElement} */(target.querySelector(".series-options"));
+    const dialog=/** @type {HTMLDialogElement} */(target.querySelector(".series-dialog"));
+    function choices(){
+      render(html`<form method="dialog" class="row"><strong>Visible series</strong><button>Close</button></form>
+        ${series.map(s=>html`<div class="series-choice">
+          <button aria-pressed=${!hidden.has(s.name)} @click=${()=>{
+            if(hidden.has(s.name))hidden.delete(s.name);
+            else if(hidden.size<series.length-1)hidden.add(s.name);
+            else hidden.clear();
+            drawChart(); choices();
+          }}>${s.name}</button>
+          <button @click=${()=>{
+            hidden.clear();
+            series.filter(item=>item!==s).forEach(item=>hidden.add(item.name));
+            drawChart();choices();
+          }}>Only</button></div>`)}
+        <button @click=${()=>{hidden.clear();drawChart();choices();}}>Show all</button>`,dialog);
+    }
+    menu.addEventListener("click",()=>{choices();dialog.showModal();},{signal});
     const direct = () => groups.length <= groupLimit && w.type === "line" && !hidden.size &&
       canLabelLines(series, node.clientWidth, target.clientHeight);
     let inline = direct();
     /** @param {number} first @param {number} count */
     function range(first,count){
-      size=Math.min(allLabels.length,count);
+      size=Math.min(allLabels.length,count,windowLimit);
       start=Math.min(Math.max(0,first),allLabels.length-size);
       labels=allLabels.slice(start,start+size);
       series=visibleSeries();
@@ -181,6 +229,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     function drawChart(){
       if(!node||signal.aborted)return;
       clear();
+      inline=direct();
+      menu.hidden=series.length<2;
       const theme = getComputedStyle(node),
         ink = theme.getPropertyValue("--muted");
       const colors=["--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar"];
@@ -196,10 +246,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           ${category?"":html`
             <button aria-label="Zoom in" ?disabled=${size<=7}
               @click=${()=>range(start,Math.max(7,Math.ceil(size/2)))}>+</button>
-            <button aria-label="Zoom out" ?disabled=${size===allLabels.length}
+            <button aria-label="Zoom out" ?disabled=${size===Math.min(allLabels.length,windowLimit)}
               @click=${()=>range(start,size*2)}>−</button>
-            <button ?disabled=${size===allLabels.length}
-              @click=${()=>range(0,allLabels.length)}>All</button>`}`,ranges);
+            <button ?disabled=${size===Math.min(allLabels.length,windowLimit)}
+              @click=${()=>range(0,allLabels.length)}>${allLabels.length>windowLimit?'4,000 buckets':'All'}</button>`}`,ranges);
       }
       // The key has its own layout box. It cannot cover a tick or a data point.
       keyRow.hidden = inline || (groups.length === 1 && (!w.groupBy||category));
@@ -240,9 +290,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               style=${"color:" + palette[i % palette.length] + (w.type === "line" ? ";border-top-style:"+["solid","dashed","dotted"][i%3] : "")}></span>${s.name}
           </button>`)}`, keyRow);
       }
-      const tickWidth = category ? Math.max(32, Math.min(96, (node.clientWidth - 65) / labels.length - 8))
+      const tickWidth = category ? Math.max(24, Math.min(96, (node.clientWidth - 96) / labels.length - 10))
         : data.interval === "hour" ? 120 : 84;
       const ticks = category ? categoryTicks(labels, tickWidth) : [];
+      const index=/** @type {HTMLElement} */(target.querySelector(".category-index"));
+      index.hidden=!category||!ticks.every((t,i)=>t==="#"+(i+1));
+      if(!index.hidden)render(html`${labels.map((label,i)=>html`<span><b>#${i+1}</b> ${label}</span>`)}`,index);
       graph.setOption({
         animation: false,
         color: palette,
@@ -268,6 +321,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           axisLabel: {
             color: ink,
             margin: 15,
+            interval:category?0:"auto",
             overflow: "truncate",
             width: tickWidth,
             hideOverlap: true,

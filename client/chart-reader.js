@@ -31,7 +31,12 @@ export function reader(node,graph,state,data,exact,signal){
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
         </span>`;
       })}`,output);
+    output.classList.remove("docked");
     output.hidden=false;
+    if(output.offsetWidth>node.clientWidth*0.52){
+      output.classList.add("docked");
+      return;
+    }
     const inset=4;
     const plotPadding=32;
     const top=node.offsetTop+(node.clientHeight>output.offsetHeight+plotPadding?plotPadding:inset);

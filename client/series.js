@@ -32,16 +32,13 @@ export function chartData(result, widget) {
       ],
     };
   const labels = calendar(result.from, result.to, result.interval);
-  if (groups.size * labels.length > 50000)
-    throw new Error(
-      "Too many data points. Choose a shorter period or filter by group.",
-    );
+  // Expand only the group window being read. Sparse histories can contain many distinct groups.
   return {
     labels,
     series: [...groups].map(([name, values]) => ({
       name,
       type: widget.type,
-      data: labels.map((label) => values.get(label) ?? null),
+      get data() { return labels.map((label) => values.get(label) ?? null); },
     })),
   };
 }
@@ -55,7 +52,7 @@ function calendar(from, to, interval) {
   if (interval === "month") tick.setUTCDate(1);
   const labels = [];
   while (tick.getTime() < stop) {
-    if (labels.length >= 4000)
+    if (labels.length >= 30000)
       throw new Error("Choose a shorter period or a coarser interval.");
     labels.push(
       tick

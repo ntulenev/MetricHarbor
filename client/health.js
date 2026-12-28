@@ -86,16 +86,19 @@ export async function health(ctx){
   }
   const schema=/** @type {Item[]} */(dataset.fields);
   const options=schema.filter(f=>f.type==="number"&&!f.keyPart);
+  let dirty=false, search=0;
   /** @param {Item} query */
   async function find(query){
+    if(dirty&&!confirm("Discard unsaved edits on this page?"))return;
+    const generation=++search;
     const data=await post("find-rows",{...query,dataset:ctx.id});
-    let dirty=false;
+    if(generation!==search||ctx.signal.aborted)return;
+    dirty=false;
+    ctx.guard(()=>true);
+    // Remove the previous form, including its live input properties, before rebinding row IDs.
+    ctx.show(html`<p>Loading observations…</p>`);
     /** @param {number} offset */
-    const go=offset=>{
-      if(!dirty||confirm("Discard unsaved edits on this page?")){
-        ctx.guard(()=>true);ctx.run(()=>find({...query,offset}));
-      }
-    };
+    const go=offset=>ctx.run(()=>find({...query,offset}));
     const offset=Number(query.offset||0);
     const rows=/** @type {Item[]} */ (data.rows.slice(0,100));
     const key=query.key||options[0]?.key;
@@ -127,7 +130,7 @@ export async function health(ctx){
             ctx.guard(()=>true);ctx.go("health");
           })}>Apply correction</button></div>`,dlg);
         dlg.showModal();
-      })} @input=${()=>{dirty=true;ctx.guard(()=>confirm("Discard these edits?"));}}>
+      })} @input=${()=>{search++;dirty=true;ctx.guard(()=>confirm("Discard these edits?"));}}>
       <div class="row"><button type="button" ?disabled=${!offset} @click=${()=>go(offset-100)}>Previous</button>
         <button type="button" ?disabled=${data.rows.length<=100} @click=${()=>go(offset+100)}>Next</button>
         <small>${rows.length} shown · Page ${offset/100+1} · Edits apply together.</small></div>

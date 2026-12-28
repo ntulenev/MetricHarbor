@@ -6,7 +6,7 @@ import {download} from "./csv.js";
 /** @param {Context} ctx */
 export function personal(ctx){
   const prefix="views/"+ctx.me.id+"/"+ctx.project.id+"/";
-  const enabled=ctx.me.id&&!ctx.me.demo&&!ctx.me.publicView;
+  const enabled=ctx.me.id&&!ctx.me.demo&&!ctx.me.publicView&&!ctx.me.preview;
   /** @param {string} key @returns {Item|undefined} */
   function get(key){
     try { if(enabled)return JSON.parse(localStorage.getItem(prefix+key)||"null"); } catch {}
@@ -75,7 +75,7 @@ export function constraints(data){
 /** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision @param {Item[]} metrics */
 export function explain(ctx,w,m,data,revision,metrics){
   const filters=constraints(data);
-  const candidates=metrics.filter(x=>x.aggregation==="sum"&&x.schema?.timeZone===m.schema?.timeZone);
+  const candidates=metrics.filter(x=>x.aggregation==="sum"&&x.unit===data.unit&&x.schema?.timeZone===m.schema?.timeZone);
   const key="note/"+ctx.id+"/"+w.id+"/"+w.metricVersion;
   const store=personal(ctx);
   const note=store.get(key);
@@ -102,6 +102,7 @@ export function explain(ctx,w,m,data,revision,metrics){
     const out=form.querySelector("output");
     if(!out)return;
     const selected=candidates.find(x=>x.id+"/"+x.version===values.reference);
+    if(values.reference&&!selected){out.value="Choose a compatible reference.";return;}
     out.value="Calculating…";
     ctx.run(async()=>{
       try{
@@ -115,12 +116,15 @@ export function explain(ctx,w,m,data,revision,metrics){
             if(pos<1)throw Error("Enter a field=value filter.");
             q.set("filter."+filter.slice(0,pos),filter.slice(pos+1));
           }
-          base=(await ctx.api("/metrics/"+selected.key+"/values?"+q)).points;
+          const reference=await ctx.api("/metrics/"+selected.key+"/values?"+q);
+        if(reference.unit!==data.unit)throw Error("Choose a reference with matching units.");
+        base=reference.points;
         }
         const {ratio,percent,delta,total,met}=compare(points,base,String(values.threshold));
         out.value=total===null?"No observed values":"Sum "+total+" · Change "+(delta??"Undefined")+
           " · Ratio "+(ratio===null?"Undefined":ratio+" ("+percent+"%)")+
-          (met===null?"":met?" · Threshold met":" · Below threshold");
+          (met===null?"":met?" · Threshold met":" · Below threshold")+
+          " · "+data.unit+" · Reference "+(selected?selected.name+" · "+(values.dimension||"All groups"):"Manual");
         store.put(key,values);
       }catch(error){out.value="Cannot compare";throw error;}
     });

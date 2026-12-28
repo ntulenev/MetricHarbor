@@ -106,9 +106,16 @@ export async function boards(ctx) {
   function defaultPeriod() {
     return { from: design.from || day(-29), to: design.to || day(1) };
   }
+  /** @param {Item} w */
+  const minimum=(w)=>w.type==="kpi"?{width:3,height:3}:{width:4,height:5};
+  /** @param {Item} w */
+  const undersized=(w)=>w.layout.width<minimum(w).width||w.layout.height<minimum(w).height;
   const compactDesigner = matchMedia("(max-width:1200px)");
   const media = matchMedia("(max-width:760px)");
-  signal.addEventListener("abort", () => view.abort());
+  signal.addEventListener("abort", () => {
+    document.body.classList.remove("viewer-preview");
+    view.abort();
+  });
   media.addEventListener("change", () => draw(), { signal });
   if (draft) compactDesigner.addEventListener("change", () => draw(), { signal });
   function focusInspector() {
@@ -172,6 +179,8 @@ export async function boards(ctx) {
     const sent = JSON.stringify(design);
     const result = await api(path + "/draft", "PUT", design, revision);
     revision = result.revision;
+    board.revision = revision;
+    board.design = result.design ?? JSON.parse(sent);
     dirty = sent !== JSON.stringify(design);
     if(!dirty)recovery.remember();
     draw();
@@ -311,6 +320,11 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
+            if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
+              w.layout.width=minimum(w).width;
+              w.layout.x=0;
+              w.layout.y=bottom({widgets:section.widgets.filter((/** @type {Item} */ x)=>x!==w)});
+            }
             if (w.type !== "kpi" && w.layout.height < 5) {
               const neighbors = section.widgets.filter(
                 (/** @type {Item} */ x) => x.id !== w.id,
@@ -341,8 +355,8 @@ export async function boards(ctx) {
               Object.values(layout).some((n) => !Number.isInteger(n)) ||
               layout.x < 0 ||
               layout.y < 0 || layout.y > 1000 ||
-              layout.width < 1 ||
-              layout.height < 1 || layout.height > 40 ||
+              layout.width < minimum(w).width ||
+              layout.height < minimum(w).height || layout.height > 40 ||
               layout.x + layout.width > 12 ||
               section.widgets.some((/** @type {Item} */ other) => {
                 const a = other.layout;
@@ -355,7 +369,7 @@ export async function boards(ctx) {
                 );
               })
             )
-              throw Error("Use a free position, 12 columns, row 0–1000 and height 1–40.");
+              throw Error("Use a free position. Minimum "+minimum(w).width+" × "+minimum(w).height+" within 12 columns and height up to 40.");
             if (d.color !== shownColor) w.color = d.color;
             Object.assign(w, { title: d.title, layout });
           } else {
@@ -494,7 +508,10 @@ export async function boards(ctx) {
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
-    const stacked = media.matches || (editing && compactDesigner.matches);
+    const reader = preview ? {...ctx, project:{...project,role:"viewer"},me:{...ctx.me,preview:true}} : ctx;
+    document.body.classList.toggle("viewer-preview",preview);
+    const stacked = media.matches || (editing && compactDesigner.matches) ||
+      tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
     const filtered = period.from !== defaults.from || period.to !== defaults.to ||
       Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
@@ -745,6 +762,8 @@ export async function boards(ctx) {
           y: w.layout.y,
           w: w.layout.width,
           h: w.layout.height,
+          "min-w": minimum(w).width,
+          "min-h": minimum(w).height,
           id: w.id,
         }))
           item.setAttribute("gs-" + k, String(v));
@@ -781,7 +800,9 @@ export async function boards(ctx) {
         );
         const requestSignal = view.signal;
         queueMicrotask(() =>
-          !requestSignal.aborted && fill(body, w, metric(w), ctx, period, draft ? design : null, revision, requestSignal, publicationChanged, metrics, combined),
+          !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
+              (/** @type {Item} */ s)=>s.widgets.some((/** @type {Item} */ item)=>
+                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, combined),
         );
       }
       if (!stacked) {

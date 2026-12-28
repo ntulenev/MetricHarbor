@@ -30,6 +30,22 @@ public sealed record Layout(int X, int Y, int Width, int Height)
             throw new Rejection("outside_grid");
     }
     /// <summary>
+    /// Reserves space for the title, plot and reading controls when editing a layout.
+    /// </summary>
+    /// <param name="type">
+    /// Presentation selected for this widget.
+    /// </param>
+    public void RequireReadable(string type)
+    {
+        const int TILE_SIZE = 3;
+        const int MIN_WIDTH = 4;
+        const int MIN_HEIGHT = 5;
+        if (type == "kpi" ? Width < TILE_SIZE || Height < TILE_SIZE :
+            Width < MIN_WIDTH || Height < MIN_HEIGHT)
+            throw new Rejection("invalid_widget");
+    }
+
+    /// <summary>
     /// Tests rectangle intersection, allowing shared edges.
     /// </summary>
     /// <param name="other">

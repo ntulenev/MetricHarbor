@@ -132,6 +132,8 @@ public sealed class Dashboard
         var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design, draft == null ? now : null);
         foreach (var w in next.Widgets)
         {
+            if (draft != null)
+                w.Layout.RequireReadable(w.Type);
             var metric = catalog.SingleOrDefault(m => m.Schema.ProjectId == ProjectId && m.Id == w.MetricId &&
                 m.Version == w.MetricVersion) ?? throw new Rejection("unknown_metric");
             w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,

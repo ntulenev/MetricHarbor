@@ -17,7 +17,7 @@ test("inspect long category names and signed values on a touch screen",async({br
         for(const chart of Object.values(json)){
           if(chart.interval!=="total"||!chart.points[0]?.group)continue;
           chart.points=Array.from({length:12},(_,i)=>({
-            group:"A long category with a shared prefix · "+(i+1),
+            group:"A long category with a shared prefix · "+(i+1)+(i<3?" · group":""),
             date:null,value:-10-i,exactValue:String(-10-i)
           }));
         }
@@ -29,6 +29,8 @@ test("inspect long category names and signed values on a touch screen",async({br
       const bar=page.locator(".widget-body").filter({has:page.locator(".plot")}).last();
       const plot=bar.locator(".plot");
       await expect(plot.locator("svg")).toBeVisible();
+      await expect(bar.locator(".category-index span")).toHaveCount(3);
+      await expect(plot.locator("svg text").filter({hasText:/^#[1-3]$/})).toHaveCount(3);
       await bar.getByRole("button",{name:"Next range"}).click();
       await expect(plot.locator("svg text").filter({hasText:/….*[456]$/})).toHaveCount(3);
       await plot.tap();
