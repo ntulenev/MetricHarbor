@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Abstractions.Ports;
@@ -137,7 +139,7 @@ public interface IBoards
     /// <returns>
     /// A snapshot of series keyed by widget identity.
     /// </returns>
-    Task<Dictionary<string, Series>> PageAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, MetricQuery query, CancellationToken token, long revision, int? start = null,
-        int? count = null, Design? preview = null);
+    Task<ImmutableDictionary<WidgetId, Series>> PageAsync(Actor actor, ProjectId project,
+        DashboardId dashboard, PageId page, MetricQuery query, CancellationToken token, long revision,
+        int? start = null, int? count = null, Design? preview = null);
 }

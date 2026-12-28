@@ -42,10 +42,11 @@ internal static class PublicRoutes
             (await boards.ListAsync(Actor.Visitor, new(projectId), false, token, new(id)))
                 .SingleOrDefault() ?? throw new Rejection("not_found"));
         group.MapGet("/dashboards/{id:guid}/pages/{page:guid}/series",
-            (Guid projectId, Guid id, Guid page, long publication, int? start, int? count, HttpContext c,
-                IBoards boards, CancellationToken token) =>
-                boards.PageAsync(Actor.Visitor, new(projectId), new(id), new(page),
-                    MetricRoutes.Query(c.Request.Query), token, publication, start, count));
+            async (Guid projectId, Guid id, Guid page, long publication, int? start, int? count,
+                HttpContext c, IBoards boards, CancellationToken token) =>
+                (await boards.PageAsync(Actor.Visitor, new(projectId), new(id), new(page),
+                    MetricRoutes.Query(c.Request.Query), token, publication, start, count))
+                    .ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/data",
             (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards boards,
                 CancellationToken token) =>

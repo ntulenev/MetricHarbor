@@ -24,6 +24,18 @@ public sealed class WorkspaceStore : IWorkspaceStore
     /// <inheritdoc/>
     public async Task<IWorkspaceResult> ExecuteAsync(ProjectId project, UserId user, WorkspaceCommand command)
     {
+        if (command.Input is FieldRename rename && command.Request is { } renameId)
+        {
+            var targets = await _db.QueryAsync("""
+                select revision,array(select (f#>>'{Id,Value}')::uuid
+                    from jsonb_array_elements(definition->'Fields') f)
+                from datasets where project_id=$1 and id=$3
+                and not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
+                """, r => (Revision: r.GetInt64(0), Fields: r.GetFieldValue<Guid[]>(1)),
+                project.Value, user.Value, rename.Dataset.Value, renameId.Value);
+            foreach (var target in targets)
+                rename.DemandTarget(target.Revision, target.Fields.Select(id => new FieldId(id)));
+        }
         if (command.Input is DeliveryExpectation { Hours: > 0 } expectation &&
             command.Request is { } identity)
         {
@@ -65,12 +77,19 @@ public sealed class WorkspaceStore : IWorkspaceStore
                 select stage,operation='migration',owner_id=$2,coalesce(result->>'differences'='0',false),
                     exists(select from project_jobs b where b.project_id=$1 and b.operation='backup'
                         and b.id=(j.options->>'backup')::uuid and b.stage='complete'
-                        and b.verified_at is not null and b.expires_at>now())
+                        and b.verified_at is not null and b.expires_at>now()),
+                    case when operation='migration' and stage in ('ready','staged','compared','live')
+                      and $5::text in ('apply-file','compare','cutover','rollback') then
+                        options->'consumers' is not distinct from
+                          case when options->'consumers' ? 'projects' then consumer_state($1)
+                          else migration_state($1,(options->>'source')::uuid,(options->>'target')::uuid) end
+                      else true end
                 from project_jobs j where project_id=$1 and id=$3 and operation in ('file','migration')
                 and not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
                 for update
                 """, r => new DeliveryState(r.GetString(0), r.GetBoolean(1), r.GetBoolean(2),
-                    r.GetBoolean(3), r.GetBoolean(4)), project.Value, user.Value, job.Value, request.Value);
+                    r.GetBoolean(3), r.GetBoolean(4), r.GetBoolean(5)), project.Value, user.Value, job.Value,
+                request.Value, command.Action);
             states.SingleOrDefault()?.Demand(command.Action);
         }
         var payload = WorkspaceParameters.Encode(command.Input);

@@ -5,13 +5,57 @@ namespace MetricHarbor.Models.Tests;
 public sealed class WorkspaceTests
 {
     [Fact]
+    public void RequireAnIdentityAndMatchingPayloadForEveryOperation()
+    {
+        var request = new WorkspaceId(Guid.NewGuid());
+        foreach (var panel in WorkspaceAction.Panels)
+        {
+            var query = new WorkspaceCommand(panel, null, new PanelPage(0, 0));
+            query.Validate();
+            Assert.False(query.Writes);
+            Assert.Throws<Rejection>(() => (query with { Request = request }).Validate());
+            Assert.Throws<Rejection>(() => (query with { Input = new BackupSchedule(1) }).Validate());
+        }
+        foreach (var action in WorkspaceAction.Commands)
+        {
+            var wrong = new WorkspaceCommand(action, request, new PanelPage(0, 0));
+            Assert.Throws<Rejection>(() => wrong.Validate());
+            Assert.Throws<Rejection>(() => (wrong with { Request = null }).Validate());
+        }
+        var invalid = new WorkspaceCommand("label-field", request, new BackupSchedule(1));
+        Assert.Throws<Rejection>(() => invalid.Validate());
+        new WorkspaceCommand("backup", request, null).Validate();
+    }
+
+    [Fact]
+    public void RequireCurrentConsumersForSwitchingButAllowAbandonment()
+    {
+        var stale = new DeliveryState("compared", true, true, true, true, false);
+        Assert.Equal("stale_revision", Assert.Throws<Rejection>(() => stale.Demand("cutover")).Message);
+        stale.Demand("abandon");
+        (stale with
+        {
+            ConsumersCurrent = true
+        }).Demand("cutover");
+        var live = stale with
+        {
+            Stage = "live"
+        };
+        Assert.Throws<Rejection>(() => live.Demand("rollback"));
+    }
+
+    [Fact]
     public void RenameMustRoundTripThroughDatasetLabels()
     {
         var dataset = new DatasetId(Guid.NewGuid());
         var field = new FieldId(Guid.NewGuid());
         var boundary = string.Concat(Enumerable.Repeat("\U0001F30A", 80));
         Assert.Equal(boundary, new FieldRename(dataset, 1, field, boundary).Label);
-        Assert.Equal("Location", new FieldRename(dataset, 1, field, " Location ").Label);
+        var rename = new FieldRename(dataset, 1, field, " Location ");
+        Assert.Equal("Location", rename.Label);
+        rename.DemandTarget(1, [field]);
+        Assert.Throws<Rejection>(() => rename.DemandTarget(2, [field]));
+        Assert.Throws<Rejection>(() => rename.DemandTarget(1, [new FieldId(Guid.NewGuid())]));
         foreach (var bad in new[] { boundary + "s", "\u2003", "a\0b" })
             Assert.Throws<Rejection>(() => new FieldRename(dataset, 1, field, bad));
     }

@@ -47,14 +47,16 @@ internal static class BoardRoutes
             IBoards b, CancellationToken t) =>
             c.Reply(await b.SaveAsync(c.Caller(), new(projectId), new(id), null, c.Expected(), t,
                 audienceRevision), c.Expected() + 1));
-        g.MapGet("/{id:guid}/pages/{page:guid}/series", (Guid projectId, Guid id, Guid page,
+        g.MapGet("/{id:guid}/pages/{page:guid}/series", async (Guid projectId, Guid id, Guid page,
             long publication, int? start, int? count, HttpContext c, IBoards b, CancellationToken t) =>
-            b.PageAsync(c.Caller(), new(projectId), new(id), new(page),
-                MetricRoutes.Query(c.Request.Query), t, publication, start, count));
-        g.MapPost("/{id:guid}/pages/{page:guid}/preview", (Guid projectId, Guid id, Guid page,
+            (await b.PageAsync(c.Caller(), new(projectId), new(id), new(page),
+                MetricRoutes.Query(c.Request.Query), t, publication, start, count))
+                .ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
+        g.MapPost("/{id:guid}/pages/{page:guid}/preview", async (Guid projectId, Guid id, Guid page,
             Design design, int? start, int? count, HttpContext c, IBoards b, CancellationToken t) =>
-            b.PageAsync(c.Caller(), new(projectId), new(id), new(page),
-                MetricRoutes.Query(c.Request.Query), t, c.Expected(), start, count, design));
+            (await b.PageAsync(c.Caller(), new(projectId), new(id), new(page),
+                MetricRoutes.Query(c.Request.Query), t, c.Expected(), start, count, design))
+                .ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
         g.MapGet("/{id:guid}/widgets/{widgetId:guid}/data", (Guid projectId, Guid id, Guid widgetId,
             long? publication, HttpContext c, IBoards b, CancellationToken t) =>
             b.WidgetAsync(c.Caller(), new(projectId), new(id), new(widgetId),

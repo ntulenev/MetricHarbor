@@ -8,6 +8,23 @@ namespace MetricHarbor.Logic.Tests;
 
 public sealed class WorkspaceTests
 {
+    [Fact]
+    public async Task RejectMismatchedInputBeforeOpeningTheProjectAsync()
+    {
+        var work = new Mock<IWork>();
+        work.Setup(x => x.RunAsync(It.IsAny<Func<Task<IWorkspaceResult>>>(), false,
+                CancellationToken.None, false))
+            .Returns((Func<Task<IWorkspaceResult>> run, bool _, CancellationToken _, bool _) => run());
+        var access = new Mock<IAccess>(MockBehavior.Strict);
+        var service = new Workspace(work.Object, access.Object, Mock.Of<IWorkspaceStore>(),
+            Mock.Of<IDataStore>(), Mock.Of<ISourceSwitcher>());
+        var command = new WorkspaceCommand("label-field", new(Guid.NewGuid()), new BackupSchedule(1));
+        var error = await Assert.ThrowsAsync<Rejection>(() => service.RunAsync(
+            new("issuer", "operator", "Operator"), new(Guid.NewGuid()), command, CancellationToken.None));
+        Assert.Equal("invalid_request", error.Message);
+        access.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData("cutover", "admin", "Ready", false, false, null)]
     [InlineData("rollback", "admin", "Restore", false, false, null)]
