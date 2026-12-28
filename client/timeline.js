@@ -70,7 +70,7 @@ export function timeline(node){
         if(pitch>=12||values[i-1]==null&&values[i+1]==null)markers.push(i);
       }
     }
-    const indices=labelIndices(Math.max(0,span-(bar?pitch:0)),count,148);
+    const indices=labelIndices(Math.max(0,span-(bar?pitch:0)),count,126);
     const titleLimit=Math.max(4,Math.floor((width-20)/8));
     render(html`<svg class="timeline" width="100%" height="100%" aria-hidden="true">
       <text x="8" y="13">${unit.length>titleLimit?unit.slice(0,titleLimit-1)+"…":unit}</text>
@@ -82,7 +82,7 @@ export function timeline(node){
         fill=${bar?color:"none"}/>
       ${markers.map(i=>svg`<circle cx=${x(i)} cy=${y(Number(values[i]))} r="3" fill="var(--panel)"
         stroke=${color} stroke-width="2"/>`)}
-      ${indices.map((i,n)=>svg`<text x=${x(i)} y=${bottom+22}
+      ${indices.map((i,n)=>svg`<text x=${indices.length===1?Math.max(left+36,Math.min(right-36,x(i))):x(i)} y=${bottom+22}
         text-anchor=${indices.length===1?"middle":n===0?"start":n===indices.length-1?"end":"middle"}
         >${calendar.format(new Date(labels[i]))}</text>`)}
       <g class="timeline-guide" visibility="hidden">

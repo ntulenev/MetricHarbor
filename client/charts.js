@@ -81,6 +81,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     /** @type {Item[]} */
     const points = data.points;
     receivedData();
+    // Let every subscriber to this response record arrival before rendering any plot.
+    await Promise.resolve();
+    if(signal.aborted)return;
     const pageSize=100;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {

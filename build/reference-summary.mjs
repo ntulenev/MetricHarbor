@@ -19,6 +19,7 @@ const result = {
   restore: { verifyMs, usableMs, batchesAfterCutoff },
   conditions: {}, storageHighWater:run.storageHighWater, schedule:run.schedule,
   build:run.build, seedBuild:run.seedBuild, clients:run.clients,
+  monthlyAggregation:run.monthlyAggregation,
   counters:process.argv.includes("--counters") ? {
     uncached:counterSamples("disabled.csv"), warm:counterSamples("warm.csv")
   } : undefined,

@@ -153,7 +153,14 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   const versioned=html.match(/\/app\.js\?v=[0-9a-f]{64}/)?.[0];
   assert.ok(versioned);
   assert.match((await fetch(origin+versioned)).headers.get("cache-control"),/immutable/);
-  assert.match(await (await fetch(origin + "/app.js")).text(), /MetricHarbor/);
+  const main=await (await fetch(origin + "/app.js")).text();
+  assert.match(main,/MetricHarbor/);
+  const engine=main.match(/chart-engine\.js\?v=[0-9a-f]{64}/)?.[0];
+  assert.ok(engine);
+  const module=await fetch(origin+"/"+engine);
+  assert.equal(module.status,200);
+  assert.match(module.headers.get("content-type"),/javascript/);
+  assert.match(module.headers.get("cache-control"),/immutable/);
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
   assert.equal(projects.length, 2);
   const volumes = [];

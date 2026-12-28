@@ -155,6 +155,23 @@ export async function measure({
     from observations where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
     and observed_at>='2026-01-01' and observed_at<'2029-01-01' group by 1`);
   record("plan", JSON.parse(plan)[0]);
+  // Compare the same UTC month buckets on raw and materialized inputs. Keep the
+  // plan probes outside timed navigation, and check the whole ledger again after writes.
+  const dailyPlan=JSON.parse(sql(`explain (analyze,buffers,format json)
+    select date_trunc('month',day::timestamp),sum(amount) filter (where field<>'')
+    from observation_days where project_id='${g.id}' and dataset_id='${g.datasets[1]}'
+    and field in ('','count') and day>='2026-01-01' and day<'2029-01-01' group by 1`))[0];
+  const planStats=plan=>({
+    executionMs:plan["Execution Time"],
+    blocks:plan.Plan["Shared Hit Blocks"]+plan.Plan["Shared Read Blocks"],
+    months:plan.Plan["Actual Rows"]
+  });
+  const dailyLedger=`select sum(samples) filter(where field=''),
+    sum(amount) filter(where field='count') from observation_days`;
+  assert.equal(sql(dailyLedger),"3288000|34524000");
+  assert.equal(planStats(dailyPlan).months,36);
+  record("monthlyAggregation",{raw:planStats(JSON.parse(plan)[0]),daily:planStats(dailyPlan),
+    bytes:Number(sql("select pg_total_relation_size('observation_days')"))});
   const remote=process.env.HARBOR_BROWSER_ENDPOINT;
   const browser=remote?await chromium.connect(remote):await chromium.launch();
   if(remote&&!process.env.HARBOR_BROWSER_ORIGIN)throw Error("Supply a browser-visible isolated origin.");
@@ -475,6 +492,7 @@ export async function measure({
       relations: size(),
     });
     assert.equal(sql(ledger), "3288001|34524001");
+    assert.equal(sql(dailyLedger), "3288001|34524001");
     if(drill)await drill();
     }finally{
       clearInterval(monitor);
