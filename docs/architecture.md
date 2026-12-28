@@ -28,6 +28,23 @@ Immutable dashboard revisions reference exact metric versions. The current draft
 
 The browser uses checked ES modules, Lit templates with escaped text, ECharts and GridStack. Fixed output filenames are rebuilt in the host obj directory. Only the three explicitly declared files are copied to the output, so no obsolete chunks are published. At narrow widths the grid is rendered in vertical reading order without mutating saved positions.
 
+## Project operations
+
+The authenticated workspace routes enter the same transaction and project lock as the ordinary
+commands. The domain role check excludes anonymous, demonstration and service scopes. An operation
+is identified by project, user and request UUID. The request fingerprint and result commit together.
+A different payload under that key is a conflict. An inspection reads the current state without
+creating a receipt. A staged delivery uses a stable chunk identity and a separate staging table.
+Applying it locks the original state, validates the schema and writes the observations and receipt
+together. A source change advances the dependent metric and dashboard definitions in one transaction.
+
+The [operator worker](backups.md) claims a time-limited job independently of the web host. Snapshot
+creation reads a consistent PostgreSQL view. During recovery the worker authenticates the file,
+streams it into a session-local staging table and validates references, field statistics and numeric
+totals inside a transaction. Verification rolls that transaction back. Recovery rechecks permission,
+revision and the source package before allowing a private project to commit. A crashed worker's
+lease can be reclaimed. The web process never needs the storage key.
+
 ## Running the host
 
 The separate migrate command applies numbered scripts under a transaction advisory lock. Deploy the migrations before serving traffic. Readiness compares the schema version with the binary. Liveness does not open a database connection. See [host settings](deployment.md). The release tag displayed in navigation comes from the assembly informational version, set centrally in src/Directory.Build.props.
