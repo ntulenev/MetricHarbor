@@ -9,7 +9,10 @@ begin
     select * into strict src from project_jobs where id=(j.options->>'source')::uuid and project_id=j.project_id
         and (stage='complete' or (j.operation='expire' and stage='removing' and options->>'removal'=j.id::text)) and operation in ('backup','configuration')
         and (expires_at>clock_timestamp() or j.operation='expire');
-    need:=src.operation='backup';
+    if j.operation='recover' and src.verified_at is null then raise exception 'Verification required'; end if;
+   if j.operation='expire' and src.last_verified_at is not null and src.verified_at is null
+      and replacement_point(src) is null then raise exception 'Replacement required'; end if;
+   need:=src.operation='backup';
  end if;
  if not backup_access(j.project_id,j.owner_id,need)
     or (select revision from projects where project_id=j.project_id)<>j.input_revision

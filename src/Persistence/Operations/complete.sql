@@ -12,7 +12,7 @@ begin
     select * into strict src from project_jobs where id=(j.options->>'source')::uuid for update;
     if j.operation='verify' then
       if src.result->>'sha256' is distinct from data->>'sha256' then raise exception 'checksum mismatch'; end if;
-      update project_jobs set verified_at=now() where id=src.id;
+      update project_jobs set verified_at=now(),last_verified_at=now(),verification_failed_at=null where id=src.id;
     else
       if src.stage<>'removing' or src.options->>'removal' is distinct from j.id::text then
          raise exception 'missing expiry reservation'; end if;

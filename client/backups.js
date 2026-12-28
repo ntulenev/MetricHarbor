@@ -2,7 +2,15 @@ import {html,heading,date,select,field,table,submit,all} from "./ui.js";
 
 /** @param {import("./ui.js").Context} ctx */
 export async function backups(ctx){
-  const read=()=>ctx.api("/workspace/backups");
+  const pageSize=50;
+  let offset=0;
+  const read=()=>ctx.api("/workspace/backups?offset="+offset);
+  /** @param {number} delta */
+  const page=async delta=>{
+    offset+=delta;
+    state=await read();
+    draw();
+  };
   let state=await read();
   const members=await all(ctx.api,"/members"), users=await all(ctx.api,"/users");
   const boards=await all(ctx.api,"/dashboards");
@@ -29,7 +37,8 @@ export async function backups(ctx){
       return button("Retry","retry",ref);
     if(!["backup","configuration"].includes(job.operation)||job.stage!=="complete")return "";
     if(!state.canBackup&&job.operation==="backup")return "Backup permission required";
-    if(!job.eligible)return "Recovery window closed";
+    if(!job.eligible)return html`Recovery window closed
+      ${button("Expire","expire",ref,"Remove this expired package from storage?")}`;
     return html`<div class="row">${button("Verify","verify",ref)}
       ${job.verified_at?html`<button @click=${()=>restore(job)}>Restore a copy</button>`:""}
       ${button("Expire","expire",ref,"Permanently remove this package from backup storage?")}</div>`;
@@ -78,7 +87,8 @@ export async function backups(ctx){
         ${state.canBackup?button("Create full backup","backup",{},"Include all observations in an encrypted package?"):
           "Full backups require an explicit operator assignment."}</div>
         ${state.canBackup?html`<form class="row" @submit=${submit(ctx,async d=>send("schedule",{days:+d.days}))}>
-          ${select("Automatic backups","days",[["0","Off"],["1","Daily"],["7","Weekly"]],String(state.schedule?.days||0))}
+          ${select("Automatic backups","days",[["0","Off"],["1","Daily"],["2","Every 2 days"],["3","Every 3 days"],
+            ["4","Every 4 days"],["5","Every 5 days"],["6","Every 6 days"],["7","Weekly"]],String(state.schedule?.days||0))}
           <button>Save schedule</button></form>`:""}</section>
         ${manage?html`<details class="panel"><summary>Backup permissions</summary>
           ${members.filter(m=>m.role==="admin").map(m=>html`<div class="row">
@@ -87,11 +97,14 @@ export async function backups(ctx){
               button("Revoke backup access","revoke-backup",{id:m.userId},"Revoke full backup rights?"):
               button("Grant backup access","grant-backup",{id:m.userId},"Allow full export and private restore for this administrator?")}
           </div>`)}</details>`:""}`}
-      <div class="row"><h2>Recent operations</h2><button @click=${ctx.refresh}>Refresh</button></div>
+      <div class="row"><h2>Recent operations</h2>
+      ${offset||state.more?html`<button ?disabled=${!offset} @click=${()=>ctx.run(()=>page(-pageSize))}>Newer</button>
+      <button ?disabled=${!state.more} @click=${()=>ctx.run(()=>page(pageSize))}>Older</button>
+      <small>Active operations and the latest verified copy stay visible.</small>`:""}<button @click=${ctx.refresh}>Refresh</button></div>
       ${busy?html`<p role="status">Waiting for the backup worker. Checking progress automatically.</p>`:""}
       ${table(["Operation","Status","Details","Actions"],jobs.map(j=>[
         html`<b>${j.operation}</b><br/>${date(j.created_at)}`,
-        html`${j.verified_at&&j.stage==="complete"?"Verified":j.stage} · ${j.progress}%<br/>Attempts · ${j.attempt}`,
+        html`${j.verification_failed_at?"Verification failed":j.verified_at&&j.eligible&&j.stage==="complete"?"Verified":j.stage} · ${j.progress}%<br/>Attempts · ${j.attempt}`,
         j.result.error|| (j.result.project?html`<a href=${"#"+j.result.project+"/overview"}>Open private copy</a>
         <details><summary>Mapping report</summary>
           ${Object.entries(j.result.mapping||{}).map(([source,target])=>html`<p>${source} → ${target}</p>`)}

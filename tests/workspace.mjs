@@ -72,6 +72,15 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.equal((await info(invalid.id)).stage,"failed");
   writeFileSync(file,original);
   await job("verify",{id:full.id});
+  await send("schedule",{days:60},400);
+  const failedCheck=await send("verify",{id:full.id});
+  await assert.rejects(run({HARBOR_BACKUP_DIR:join(dir,"missing")}));
+  assert.equal((await info(failedCheck.id)).stage,"failed");
+  assert.ok((await info(full.id)).last_verified_at);
+  assert.equal((await send("backups")).latest,null);
+  assert.equal((await send("migration-panel")).verified,null);
+  await send("recover",{id:full.id,slug:"example",name:"Example"},400);
+  await job("verify",{id:full.id});
   await send("expire",{id:full.id},409);
   const missing=await send("configuration",{});
   await assert.rejects(run({HARBOR_BACKUP_DIR:join(dir,"missing")}));
@@ -133,4 +142,13 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.equal((await info(secondPoint.id)).stage,"expired");
   await send("expire",{id:full.id},409);
   await migrateSource({id,send,origin,token,sql,backup:full.id,restart});
+  const pending=await send("backup",{});
+  sql(`insert into project_jobs(id,project_id,owner_id,operation,input_revision,stage)
+    select gen_random_uuid(),'${id}','${owner}','verify',1,'complete' from generate_series(1,105)`);
+  const page=await send("backups");
+  assert.ok(page.more);
+  assert.ok(page.jobs.some(j=>j.id===pending.id));
+  assert.ok(page.jobs.some(j=>j.id===full.id));
+  assert.ok((await send("backups?offset=50")).more);
+  await send("cancel",{id:pending.id});
 });

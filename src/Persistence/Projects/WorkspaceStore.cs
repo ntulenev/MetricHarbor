@@ -27,10 +27,15 @@ public sealed class WorkspaceStore : IWorkspaceStore
         var payload = WorkspaceParameters.Encode(command.Input);
         try
         {
-            var results = await _db.QueryAsync(
-                "select workspace_run($1,$2,$3,$4::uuid,$5::jsonb)::text",
-                r => r.GetString(0), project.Value, user.Value, command.Action,
-                command.Request?.Value, payload);
+            var query = command.Action switch
+            {
+                "backups" => "select backup_page($1,$2,($3::jsonb->>'offset')::int)::text",
+                _ => "select workspace_run($1,$2,$3,$4::uuid,$5::jsonb)::text"
+            };
+            object?[] parameters = command.Input is PanelPage && command.Action == "backups"
+                ? [project.Value, user.Value, payload]
+                : [project.Value, user.Value, command.Action, command.Request?.Value, payload];
+            var results = await _db.QueryAsync(query, r => r.GetString(0), parameters);
             return new WorkspaceProjection(results.Single());
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.RaiseException &&

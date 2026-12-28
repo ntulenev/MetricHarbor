@@ -28,6 +28,7 @@ internal static class WorkspaceParameters
         object data = input switch
         {
             null => new { },
+            PanelPage o => new { o.Offset, o.Impact },
             BackupOperator o => new { id = o.Id.Value },
             BackupOrder o => new { id = o.Id.Value, o.Slug, o.Name },
             BackupSchedule o => new { o.Days },
