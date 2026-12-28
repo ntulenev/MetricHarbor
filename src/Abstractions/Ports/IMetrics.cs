@@ -55,12 +55,18 @@ public interface IMetrics
     /// <param name="dataset">
     /// Optional dataset whose dependencies are being inspected within the caller's scope.
     /// </param>
+    /// <param name="key">
+    /// Optional metric code to resolve before paging.
+    /// </param>
+    /// <param name="version">
+    /// Exact revision for a pinned lookup, or null to include all visible versions.
+    /// </param>
     /// <returns>
     /// Visible revisions newest first per key.
     /// </returns>
     Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
         CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null,
-        DatasetId? dataset = null);
+        DatasetId? dataset = null, MetricKey? key = null, int? version = null);
 
     /// <summary>
     /// Creates or revises a metric without changing older publications.

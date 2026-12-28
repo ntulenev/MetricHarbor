@@ -27,11 +27,28 @@ public interface IBoardStore
     /// <param name="limit">
     /// Maximum records to return, or null for an unbounded internal operation.
     /// </param>
+    /// <param name="allowed">
+    /// When restricted, include only dashboards wholly covered by these datasets.
+    /// </param>
     /// <returns>
     /// Published or draft revisions.
     /// </returns>
     Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
-        int offset = 0, int? limit = null);
+        int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null);
+
+    /// <summary>
+    /// Finds the first visible publication containing a specific metric version.
+    /// </summary>
+    /// <param name="metric">
+    /// Definition already authorized for this project.
+    /// </param>
+    /// <param name="allowed">
+    /// Restricted grant scope, or null when all published datasets are visible.
+    /// </param>
+    /// <returns>
+    /// A dashboard identifier or null when no entire publication is visible.
+    /// </returns>
+    Task<DashboardId?> FindPublicationAsync(MetricDefinition metric, IReadOnlyCollection<DatasetId>? allowed);
 
     /// <summary>
     /// Writes a snapshot and advances the matching pointers.

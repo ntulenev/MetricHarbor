@@ -33,9 +33,9 @@ public sealed class PublicationTests
         access.Setup(x => x.EnterAsync(actor, project.Id, true, false))
             .ReturnsAsync(new Scope(project, "editor", "editor", "api"));
         var store = new Mock<IBoardStore>();
-        store.Setup(x => x.ListAsync(project.Id, false, draft.Id, 0, null)).ReturnsAsync([draft]);
+        store.Setup(x => x.ListAsync(project.Id, false, draft.Id, 0, null, null)).ReturnsAsync([draft]);
         var catalog = new Mock<ICatalog>(MockBehavior.Strict);
-        catalog.Setup(x => x.PinnedAsync(draft)).ReturnsAsync([metric]);
+        catalog.Setup(x => x.PinnedAsync(project.Id, It.IsAny<IEnumerable<Widget>>())).ReturnsAsync([metric]);
         var clock = new Mock<IClock>();
         clock.SetupGet(x => x.Now).Returns(DateTime.UnixEpoch);
         var verified = 0;

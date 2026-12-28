@@ -47,7 +47,8 @@ internal static class MetricRoutes
         g.MapGet("/{key}", async (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
             CancellationToken t) =>
         {
-            var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t);
+            var (items, edit) = await m.ListAsync(c.Caller(), new(projectId), t, limit: 1,
+                key: new(key), version: version);
             var metric = items.FirstOrDefault(x => x.Key.Value == key && (version == null ||
                 x.Version == version)) ?? throw new Rejection("not_found");
             return c.Reply(edit ? metric : Published(metric), metric.Version);

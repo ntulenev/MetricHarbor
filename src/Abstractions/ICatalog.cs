@@ -31,22 +31,32 @@ public interface ICatalog
     /// <param name="allowed">
     /// Restricted grant scope or all accessible datasets.
     /// </param>
+    /// <param name="key">
+    /// Optional metric code to resolve before paging.
+    /// </param>
+    /// <param name="version">
+    /// Exact revision for a pinned lookup, or null to include all visible versions.
+    /// </param>
     /// <returns>
     /// Versioned catalog.
     /// </returns>
     Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
-        int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null);
+        int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null,
+        MetricKey? key = null, int? version = null);
 
     /// <summary>
     /// Loads the distinct metric versions needed to validate a dashboard snapshot.
     /// </summary>
-    /// <param name="board">
-    /// Validated layout scoped to the current project.
+    /// <param name="project">
+    /// Project that owns these dashboard bindings.
+    /// </param>
+    /// <param name="widgets">
+    /// Widget references from the selected layouts.
     /// </param>
     /// <returns>
     /// Existing pinned definitions. The dashboard rejects unresolved bindings.
     /// </returns>
-    Task<MetricDefinition[]> PinnedAsync(Dashboard board);
+    Task<MetricDefinition[]> PinnedAsync(ProjectId project, IEnumerable<Widget> widgets);
 
     /// <summary>
     /// Appends a definition after checking the current version.

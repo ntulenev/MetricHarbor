@@ -48,10 +48,11 @@ public sealed class Metrics : IMetrics
     /// <inheritdoc/>
     public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
         CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null,
-        DatasetId? dataset = null)
+        DatasetId? dataset = null, MetricKey? key = null, int? version = null)
     => _work.RunAsync(async () =>
     {
-        var (scope, metrics) = await VisibleAsync(actor, project, dashboard, offset, limit, dataset);
+        var (scope, metrics) = await VisibleAsync(actor, project, dashboard, offset, limit, dataset, key,
+            version);
         return (metrics, scope.Role != "viewer" && actor.Channel != "client");
     }, false, token, snapshot: !actor.Service);
 
@@ -63,7 +64,7 @@ public sealed class Metrics : IMetrics
         var s = await _access.EnterAsync(actor, project, true, false);
         s.Demand("admin editor");
         var schema = await _store.GetAsync(project, input.DatasetId);
-        var old = (await _catalog.ListAsync(project, false)).FirstOrDefault(m => m.Key == input.Key);
+        var old = (await _catalog.ListAsync(project, false, limit: 1, key: input.Key)).SingleOrDefault();
         if (expected == 0 && old != null)
             throw new Rejection("duplicate_key");
         Revision.Check(expected, old?.Version ?? 0);
@@ -94,23 +95,21 @@ public sealed class Metrics : IMetrics
         MetricQuery query, CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        var (scope, metrics) = await VisibleAsync(actor, project);
+        var (scope, metrics) = await VisibleAsync(actor, project, limit: 1, key: key, version: version);
         var metric = metrics.FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ??
             throw new Rejection("not_found");
         var series = await _catalog.QueryAsync(metric, query, _clock.Now);
         if (scope.Allowed == null && actor != Actor.Visitor)
             return series;
-        var board = (await _boards.ListAsync(scope.Project.Id, true)).FirstOrDefault(b =>
-            scope.CanView(b, metrics) && b.Widgets.Any(w => w.MetricId == metric.Id &&
-                w.MetricVersion == metric.Version));
+        var board = await _boards.FindPublicationAsync(metric, scope.Allowed);
         return series with
         {
-            Link = board == null ? null : scope.LinkTo(board.Id)
+            Link = board == null ? null : scope.LinkTo(board)
         };
     }, false, token, snapshot: !actor.Service);
     private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
         ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null,
-        DatasetId? dataset = null)
+        DatasetId? dataset = null, MetricKey? key = null, int? version = null)
     {
         var scope = await _access.EnterAsync(actor, project, false, false);
         scope.Demand("admin editor viewer");
@@ -123,7 +122,7 @@ public sealed class Metrics : IMetrics
             allowed = [dataset];
         }
         var catalog = await _catalog.ListAsync(scope.Project.Id, published || dashboard != null,
-            dashboard, offset, limit, allowed);
+            dashboard, offset, limit, allowed, key, version);
         return (scope, catalog);
     }
     private readonly IBoardStore _boards;
