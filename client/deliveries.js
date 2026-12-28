@@ -19,7 +19,8 @@ export async function deliveries(ctx) {
       if(action==="compare"){
         await post(action,{job:job.id});ctx.refresh();return;
       }
-      if(action==="cancel-upload"&&!confirm("Discard the staged rows? Existing data stays in place."))return;
+      if(action==="abandon"&&!confirm("Close this review? The replacement stays separate for inspection. Start again with a new empty dataset."))return;
+        if(action==="cancel-upload"&&!confirm("Discard the staged rows? Existing data stays in place."))return;
       if(action==="apply-file"&&!confirm("Apply all validated rows to the selected destination?"))return;
       await post(action,{job:job.id});ctx.refresh();
     })}>${label}</button>`;
@@ -37,7 +38,8 @@ export async function deliveries(ctx) {
         ${job.stage==="paused"?action(job,"resume-upload","Resume"):""}
         ${["staging","paused","ready"].includes(job.stage)?action(job,"cancel-upload","Cancel upload"):""}
         ${job.stage==="ready"?action(job,"apply-file","Apply validated rows"):""}
-        ${job.stage==="staged"&&admin?action(job,"compare","Compare sources"):""}
+        ${admin&&["staged","compared"].includes(job.stage)?action(job,"abandon","Abandon migration"):""}
+      ${job.stage==="staged"&&admin?action(job,"compare","Compare sources"):""}
       </div>`:""}
       ${job.stage==="staging"?html`<p>To resume, choose the same file and mapping below.</p>`:""}
       ${["compared","live"].includes(job.stage)?comparison(job):""}
@@ -48,16 +50,20 @@ export async function deliveries(ctx) {
     const {source,target}=job.result;
     const keys=new Set([...Object.keys(source.totals||{}),...Object.keys(target.totals||{})]);
     const reverse=job.stage==="live";
-    return html`${table(["Measure","Original","Replacement"],[
+    const blocked=job.result.differences!==0;
+    return html`<p role="status">${blocked?
+      "Switch blocked · "+(job.result.differences??"Unknown")+" unmatched rows. Reconcile all source fields and timestamps.":
+      "Every original row and value matches. Review the additional fields before switching."}</p>
+      ${table(["Measure","Original","Replacement"],[
       ["Rows",source.rows,target.rows],["First",source.first,target.first],["Last",source.last,target.last],
       ...Array.from(keys,k=>[k,source.totals?.[k]??"—",target.totals?.[k]??"—"])])}
       <details><summary>Group counts · up to 200 per source</summary>
       ${[source,target].map(s=>table(["Field","Group","Rows"],s.groups.map((/** @type {Item} */ g)=>
         [g.field,g.value===null?"Missing":g.value===""?"Empty text":g.value,g.n])))}</details>
       <p>${ctx.project.anonymousViewer?"Includes public dashboards.":"Private project."}
-        Pause external writers before switching. All matching published dashboards and latest metrics will move together.
+        Pause writers before backup and keep them paused through reversal tests. Scoped integrations need new grants after the switch. New grants end automatic rollback. All matching published dashboards and latest metrics will move together.
         New data, permission changes and open drafts can block the switch.</p>
-      ${admin&&active?html`<form class="work-form" @submit=${submit(ctx,async values=>{
+      ${admin&&active&&(reverse||!blocked)?html`<form class="work-form" @submit=${submit(ctx,async values=>{
         if(!confirm(reverse?"Return all affected publications to their original source?":
           "Publish the replacement for every affected dashboard?"))return;
         await post(reverse?"rollback":"cutover",{job:job.id,reason:values.reason});
@@ -84,8 +90,8 @@ export async function deliveries(ctx) {
         await preview(schema,source,mapped,settings,()=>mapping(schema,source,text,delimiter));
       })}>
         <div class="work-fields">
-        ${select("Observation timestamp","time",columns,choice("time","observedAt"))}
-        ${select("Timestamp format","format",[["iso","ISO with Z or UTC offset"],["date","YYYY-MM-DD at UTC midnight"]],saved?.format)}
+        ${select("Observation timestamp","time",[["","Choose timestamp"],...columns],choice("time","observedAt"))}
+        ${select("Timestamp format","format",schema.grain==="day"&&schema.timeZone!=="UTC"?[["iso","Local midnight with explicit offset"]]:[["iso","ISO with Z or UTC offset"],["date","YYYY-MM-DD at UTC midnight"]],saved?.format)}
         ${select("Decimal separator","decimal",[[".","Point"],[",","Comma"]],saved?.decimal)}
         ${field("Missing value marker","nullText",saved?.nullText??"NULL","text",false)}
         ${schema.fields.map((/** @type {Item} */ f)=>select(f.name+" · "+f.type+(f.keyPart?" · key":f.required?" · required":""),
@@ -102,29 +108,47 @@ export async function deliveries(ctx) {
     const batchSize=250;
     /** @type {Item[]} */
     const chunks=[];
+    /** @type {string[]} */
+    const hashes=[];
     let stamp;
     const file=await identity(JSON.stringify([base,source,mapped.rows]));
-    if(!errors.length)for(let start=0;start<mapped.rows.length;start+=batchSize){
-      const rows=mapped.rows.slice(start,start+batchSize);
+    for(let start=0;start<mapped.rows.length;){
+      const at=start;
+      let rows=mapped.rows.slice(start,start+batchSize);
+      const encoder=new TextEncoder();
+      while(rows.length>1&&encoder.encode(JSON.stringify(rows)).length>1800000)
+        rows=rows.slice(0,Math.ceil(rows.length/2));
+      start+=rows.length;
       const data={...base,rows};
       chunks.push(data);
       try{
         const result=await post("inspect",data);
         if(stamp&&JSON.stringify(stamp)!==JSON.stringify(result.stamp))throw Error("Destination changed. Validate again.");
         stamp=result.stamp;
+        hashes.push(result.chunk);
         totals.inserted+=result.inserted;
         totals.changed+=result.changed;
         totals.unchanged+=result.unchanged;
       }catch(e){
         const err=/** @type {Item} */(e);
-        errors.push({row:start+(err.detail?.row||1)+1,field:err.detail?.field||"File",error:err.message});
+        if(!err.detail?.row)throw e;
+        let offset=0;
+        while(err.detail?.row){
+          const index=offset+err.detail.row-1;
+          errors.push({row:mapped.lines[at+index],field:err.detail.field||"File",error:err.message});
+          offset=index+1;
+          if(offset>=rows.length)break;
+          try{await post("inspect",{...base,rows:rows.slice(offset)});break;}
+          catch(next){if(!next||typeof next!=="object"||!("detail" in next))throw next;
+            Object.assign(err,next);if(!err.detail?.row)throw next;}
+        }
       }
     }
     const currentStamp=stamp;
     const previous=jobs.find(j=>j.options.file===file&&j.stage==="staging");
     async function stage(){
       const job=previous?.id||(await post(source?"begin-migration":"begin-file",
-        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.rows.length,file})).id;
+        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.rows.length,file,chunks:hashes})).id;
       for(const [index,chunk] of chunks.entries()){
         const key=await identity(job+"/"+index);
         const result=await post("stage",{...chunk,job},key);
@@ -138,7 +162,7 @@ export async function deliveries(ctx) {
     const safeErrors=errors.map((/** @type {Item} */ e)=>[e.row,e.field,e.error]);
     ctx.show(html`${heading("Review file delivery")}
       <p>${schema.name} · ${mapped.rows.length} mapped rows · ${errors.length} validation issues</p>
-      ${errors.length?html`<div role="alert">Fix the input before staging. Server errors show the first invalid row per chunk.</div>
+      ${errors.length?html`<div role="alert">Fix the input before staging. Check each listed row and column.</div>
         ${table(["Row","Field","Issue"],safeErrors.slice(0,20))}
         <button @click=${()=>download("issues.csv",[["Row","Field","Issue"],...safeErrors])}>Download issues</button>`:
         html`<div class="panel work-form"><p>${totals.inserted} new · ${totals.changed} changed · ${totals.unchanged} unchanged</p>

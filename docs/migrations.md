@@ -26,3 +26,15 @@ change the key, create a separate empty dataset first and add the new key fields
 
 Copies remain separate. Applying to a replacement leaves the original source in place. Retire a source
 only after reviewing retained dependencies. For another installation, follow [private recovery](backups.md).
+
+## Cutover checks from 2.0.2
+
+Create a fresh verified full backup after upgrading. The captured source revisions must match.
+Preview returns an ordered chunk fingerprint for each request. Supply these as chunks on begin-file
+and begin-migration. Stage exactly those segments. Cancel and re-preview unfinished legacy uploads.
+Only lossless changes are supported. Each timestamp and original typed payload must match, including
+duplicate counts, nulls and missing fields. Additional key dimensions are permitted. Unit conversion,
+redistribution and changes to calendar boundaries require a separately reviewed project.
+Abandon closes a stale comparison while retaining its destination for inspection. Use a new empty
+dataset to start again. Keep existing writer traffic paused until rollback checks complete. Issue
+new scoped grants explicitly after acceptance. Changing access ends the reversal window.

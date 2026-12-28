@@ -31,7 +31,7 @@ public static class WorkspaceAction
             ("health" or "migration-panel", false) => "admin editor",
             ("inspect" or "stage" or "template" or "begin-file" or "apply-file" or "pause-upload"
                 or "resume-upload" or "cancel-upload", true) => "admin editor",
-            ("compare" or "begin-migration" or "cutover" or "rollback", true) => "admin",
+            ("abandon" or "compare" or "begin-migration" or "cutover" or "rollback", true) => "admin",
             ("backups", false) => "admin portal",
             ("grant-backup" or "revoke-backup", true) => "portal",
             ("configuration" or "backup" or "verify" or "recover" or "cancel" or "retry"

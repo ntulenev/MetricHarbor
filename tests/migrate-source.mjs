@@ -18,17 +18,38 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
     fields:[...source.fields.map(({key,name,type,required,keyPart})=>({key,name,type,required,keyPart})),
       {key:"channel",name:"Channel",type:"text",required:true,keyPart:true}]});
   const base={target:target.id,schema:target.version};
-  const rows=[["north","A",12],["north","B",8],["south","B",5]].map(([store,channel,count])=>({
-    observedAt:"2028-02-29T08:00:00Z",store,channel,count,revenue:-1.25,region:"Area"}));
+  const sourceRows=await api("/datasets/"+source.id+"/rows?limit=200");
+  const rows=sourceRows.map(({observedAt,values},i)=>({
+    observedAt,channel:i%2?"A":"B",store:values.store.text,region:values.region.text,
+    count:Number(values.count.text),revenue:Number(values.revenue.text)}));
   const packet={...base,rows};
   const before=sql("select count(*) from import_batches");
   await send("inspect",{...packet,rows:[rows[0],rows[0]]},409);
   const preview=await send("inspect",packet);
-  assert.equal(preview.inserted,3);
+  assert.equal(preview.inserted,42);
   assert.equal(sql("select count(*) from import_batches"),before);
-  const start={...base,source:source.id,backup,count:3,stamp:preview.stamp};
+  const chunks=await Promise.all([rows.slice(0,2),rows.slice(2)].map(async part=>
+    (await send("inspect",{...base,rows:part})).chunk));
+  const start={...base,source:source.id,backup,count:rows.length,stamp:preview.stamp,chunks};
+  await send("begin-migration",{...start,chunks:[]},400);
   await send("begin-migration",{...start,backup:randomUUID()},409);
+  const other=await api("/datasets",{key:"unbalanced",name:"Incorrect allocation",grain:"instant",timeZone:"UTC",
+    fields:target.fields.map(({key,name,type,required,keyPart})=>({key,name,type,required,keyPart}))});
+  const shifted=rows.map((row,i)=>({...row,count:row.count+(i===0?1:i===1?-1:0)}));
+  const bad={target:other.id,schema:other.version,rows:shifted};
+  const dry=await send("inspect",bad);
+  const {id:refused}=await send("begin-migration",{...start,target:other.id,stamp:dry.stamp,chunks:[dry.chunk]});
+  await send("stage",{...bad,job:refused});
+  await send("apply-file",{job:refused});
+  const difference=await send("compare",{job:refused});
+  assert.equal(difference.source.totals.count,difference.target.totals.count);
+  assert.equal(difference.differences,4);
+  await send("cutover",{job:refused,reason:"Balanced totals only"},409);
+  sql("update datasets set last_changed_at=now() where id='"+other.id+"'");
+  await send("compare",{job:refused},412);
+  await send("abandon",{job:refused});
   const {id:job}=await send("begin-migration",start);
+  await send("stage",{...packet,job,rows:rows.slice(2)},409);
   const key=randomUUID();
   await send("stage",{...packet,job,rows:rows.slice(0,2)},200,"owner",key);
   await send("pause-upload",{job});
@@ -42,8 +63,9 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   await send("apply-file",{job});
   const compare=await send("compare",{job});
   assert.equal(compare.source.rows,42);
-  assert.equal(compare.target.rows,3);
-  assert.equal(+compare.target.totals.count,25);
+  assert.equal(compare.target.rows,42);
+  assert.equal(+compare.target.totals.count,335);
+  assert.equal(compare.differences,0);
   const ref={from:"2028-02-29",to:"2028-03-01"};
   const read=async n=>{
     const value=await api("/metrics/volume/values?"+new URLSearchParams(ref));
@@ -58,6 +80,7 @@ export async function migrateSource({id,send,origin,token,sql,backup,restart}){
   await send("cutover",{job,reason},200,"owner",request);
   assert.equal(sql("select max(version) from metrics where project_id='"+id+"'"),"2");
   await read(25);
+  assert.equal(+(await api("/metrics/volume/values?from=2028-02-16&to=2028-03-01")).points[0].exactValue,335);
   await send("rollback",{job,reason});
   await read(25);
   assert.equal(sql("select max(version) from metrics where project_id='"+id+"'"),"3");
