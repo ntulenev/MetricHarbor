@@ -32,13 +32,17 @@ export function reader(node,graph,state,data,exact,signal){
         </span>`;
       })}`,output);
     output.hidden=false;
-    const top=node.offsetTop+4;
+    const inset=4;
+    const plotPadding=32;
+    const top=node.offsetTop+(node.clientHeight>output.offsetHeight+plotPadding?plotPadding:inset);
     output.style.top=Math.max(0,Math.min(top,(node.parentElement?.clientHeight??node.clientHeight)-output.offsetHeight))+"px";
     // Keep endpoint labels and the inspected bucket clear when the available width permits.
-    const inset=4;
+    const firstTick=Number(graph.convertToPixel({xAxisIndex:0},0));
+    const axisInset=Math.min(86,firstTick+12);
     const reserve=node.previousElementSibling?.hasAttribute("hidden")&&series.length>1?100:0;
     const right=node.clientWidth-output.offsetWidth-inset;
-    const left=x>output.offsetWidth+12?inset:right-reserve>x+8?right-reserve:right;
+    const left=x>axisInset+output.offsetWidth+8?axisInset:
+      right-reserve>x+8?right-reserve:x>output.offsetWidth+12?inset:right;
     output.style.left=Math.max(inset,left)+"px";
   }
   function clear(){

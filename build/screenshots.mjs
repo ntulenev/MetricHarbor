@@ -115,7 +115,7 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await button("Review observations").click();
     await field("Date in UTC").fill("2028-02-29");
     await button("Find rows").click();
-    await page.getByText(/3 shown/).waitFor();
+    await page.getByText(/^3 shown/).waitFor();
     await capture("corrections",1440,940);
     await link("Dashboards").click();
     await button("Edit").click();
@@ -129,6 +129,19 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await page.locator(".plot svg").nth(1).waitFor();
     const sales = page.url();
     await capture("sales-overview", 1440, 980);
+    await page.setViewportSize({ width: 1440, height: 1060 });
+    await page.waitForLoadState("networkidle");
+    await settle();
+    const trend = page.locator(".plot").first();
+    const reading = page.locator(".chart-reading").first();
+    await trend.press("End");
+    await expect(reading).toContainText("2028-02-29");
+    await settle();
+    await expect(reading).toBeVisible();
+    await expect(page.locator(".kpi").first()).toContainText("335");
+    await page.screenshot({ path: "docs/screenshots/chart-reading.png", animations: "disabled" });
+    await expect(reading).toBeVisible();
+    await trend.press("Escape");
 
     await field("From").fill("2028-02-29");
     await field("Store").fill("north");

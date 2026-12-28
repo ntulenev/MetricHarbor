@@ -109,7 +109,7 @@ public sealed class DataStore : IDataStore
               schema_version=excluded.schema_version
             returning revision
             """, r => r.GetInt64(0), p, d, schema.Version, batch?.Value, payload);
-        await TouchAsync(p, d, batch != null);
+        await TouchAsync(schema, batch != null);
         return result.Count(v => v == 1);
     }
 
@@ -127,7 +127,7 @@ public sealed class DataStore : IDataStore
               JsonSerializer.Serialize(row.Values), schema.Version);
         if (count != 1)
             throw new Rejection("stale_revision");
-        await TouchAsync(p, d, false);
+        await TouchAsync(schema, false);
     }
 
     /// <inheritdoc/>
@@ -147,15 +147,16 @@ public sealed class DataStore : IDataStore
     => _db.QueryAsync("select receipt from import_batches where project_id=$1 and dataset_id=$2 " +
         "order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value,
         dataset.Value, limit, cursor);
-    private async Task TouchAsync(Guid project, Guid dataset, bool delivery)
+    private async Task TouchAsync(Dataset schema, bool delivery)
     {
         await _db.ExecuteAsync("""
             update datasets set last_changed_at=now(),
                 last_imported_at=case when $3 then now() else last_imported_at end
             where project_id=$1 and id=$2
-            """, project, dataset, delivery);
+            """, schema.ProjectId.Value, schema.Id.Value, delivery);
         if (delivery)
-            await _db.ExecuteAsync("update projects set last_imported_at=now() where project_id=$1", project);
+            await _db.ExecuteAsync("update projects set last_imported_at=now() where project_id=$1",
+                schema.ProjectId.Value);
     }
     private static T Decode<T>(string text)
     {

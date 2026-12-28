@@ -31,7 +31,7 @@ Set `HARBOR_BACKUP_WAVE=1` alongside `HARBOR_BROWSER_WAVE=1` to queue a full pro
 
 For additional measurements, set HARBOR_COUNTERS to the path of a local dotnet-counters executable before the reuse run. The runner captures 30 seconds from each new host using the MetricHarbor and System.Runtime meters. Find disabled.csv and warm.csv beside the report. Compare time intervals with activity, as a quiet interval has no latency distribution.
 
-Cache entries store only unfiltered, ungrouped points. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The per-process limit is 512 series of at most 400 points each. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.
+Cache entries identify the metric version, dataset, dates, interval, grouping field and ordered dimension filters. They contain no permission decisions or links. Every request rechecks access, publication, dataset transaction generation and import instant. The per-process limit is 512 series of at most 1,200 points each. Set Database__CacheSeries to false to bypass it. Restart the host after restoring a database.
 
 ## Measuring published pages
 
@@ -49,3 +49,10 @@ three days. Value inspection happens after the render timer stops. Keep the 2 s
 and 5 s targets. CI runners share resources and cannot establish capacity for a
 specific installation. Repeat from an independent generator on representative
 hosts before committing to a throughput or latency objective.
+
+For the three-wave ten-browser profile with backups, run
+`node build/reference-summary.mjs path/to/report.json` against the downloaded
+`synthetic-measurements` artifact. The script checks the ledger, browser sample sizes,
+request counts and backup completion. A failed latency assertion still leaves the
+measurements available for review. Each `withinLimit` result uses the original page
+threshold. The summary omits generated identifiers, request paths and disk names.

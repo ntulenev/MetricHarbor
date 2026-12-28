@@ -15,6 +15,23 @@ namespace MetricHarbor.Models;
 public sealed record WorkspaceCommand(string Action, WorkspaceId? Request, WorkspaceInput? Input)
 {
     /// <summary>
+    /// Validates delivery manifests, schedule bounds and bulk grant selections.
+    /// </summary>
+    public void Validate()
+    {
+        const int MAX_DAYS = 365;
+        const int MAX_HOURS = MAX_DAYS * 24;
+        const int MAX_GRANTS = 100;
+        if (Input is DeliveryPlan plan)
+            plan.Validate();
+        if (Input is BackupSchedule { Days: < 0 or > MAX_DAYS } ||
+            Input is DeliveryExpectation { Hours: < 0 or > MAX_HOURS } ||
+            Input is GrantSelection selection &&
+            (selection.Grants.IsDefaultOrEmpty || selection.Grants.Length > MAX_GRANTS))
+            throw new Rejection("invalid_request");
+    }
+
+    /// <summary>
     /// Indicates whether the project lock must exclude concurrent writers.
     /// </summary>
     public bool Writes => Request != null && Action is not ("inspect" or "history" or "find-rows");

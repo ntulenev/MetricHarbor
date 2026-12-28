@@ -70,6 +70,8 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
       await plot.press("End");
       await expect(readout).toContainText("2028-02-29");
       await expect(readout).toContainText("20 orders");
+      const scale = await plot.locator("svg text").filter({hasText:/^25$/}).boundingBox();
+      expect((await readout.boundingBox()).x).toBeGreaterThan(scale.x + scale.width);
       await plot.press("ArrowLeft");
       await expect(readout).toContainText("2028-02-28");
       await plot.press("Escape");
@@ -128,6 +130,16 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await checkLayout(1024);
     await checkLayout(1280);
     await checkLayout(1680);
+    await page.locator(".widget-title").filter({hasText:"Daily orders"}).getByRole("button",{name:"Edit"}).click();
+    await page.getByLabel("Widget type", {exact:true}).selectOption("bar");
+    await button("Apply changes").click();
+    await button("Preview as viewer").click();
+    await expect(line.locator(".bar-key")).toHaveCount(2);
+    await page.getByLabel("Store", {exact:true}).fill("north");
+    await button("Apply filters").click();
+    await expect(line.locator(".chart-key")).toHaveText("north");
+    await expect(line.locator(".bar-key")).toHaveCount(1);
+    await expect(line.locator(".line-key")).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await button("Menu").click();
     await expect(link("Members")).toBeVisible();

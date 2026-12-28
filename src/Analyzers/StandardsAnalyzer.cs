@@ -98,6 +98,10 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
                 var symbol = model.GetSymbolInfo(name).Symbol;
                 if (symbol is IAliasSymbol alias)
                     symbol = alias.Target;
+                if (model.Compilation.AssemblyName == "MetricHarbor.Abstractions" &&
+                    symbol is INamedTypeSymbol { Name: "Guid" } uuid &&
+                    uuid.ContainingNamespace.ToDisplayString() == "System")
+                    Fail(node, "Use a typed identifier in application ports");
                 if (model.Compilation.AssemblyName == "MetricHarbor.Logic" &&
                     symbol?.ContainingNamespace?.ToDisplayString().StartsWith("System.Text.Json",
                         StringComparison.Ordinal) == true)

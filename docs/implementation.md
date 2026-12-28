@@ -46,7 +46,7 @@ After building and installing Chromium, run `node build/screenshots.mjs --inspec
 
 For visual review, check the following cases.
 
-- Wide line charts place short series names at separated endpoints. When the endpoints are crowded, missing or too long, check that the key wraps above the plot. A single series needs no key. See the [ONS chart element guidance](https://service-manual.ons.gov.uk/data-visualisation/build-specifications/chart-elements).
+- Wide line charts place short series names at separated endpoints. When the endpoints are crowded, missing or too long, check that the key wraps above the plot. An ungrouped measure uses its unit. Filtering down to one named series should retain that name and the matching line or bar symbol. See the [ONS chart element guidance](https://service-manual.ons.gov.uk/data-visualisation/build-specifications/chart-elements).
 - Check that line patterns, markers and the values table convey the data without relying on colour alone. Verify the default series against the plot background in both themes. Recheck any custom widget colours against the [W3C guidance on non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 - Open the metric editor, dataset history and access controls at narrow widths. Every field and action should remain reachable. Check the visitor view after restarting in demo mode.
 
@@ -62,7 +62,10 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 | Numerical reference | [Data](../tests/data.mjs), [demo](../tests/demo.mjs) and the two-team browser scenario compare 25 → 27 → 25, north 20 → 22 → 20 and the original published definition against a newer draft. |
 | API and MCP | [Schema snapshots](../tests/contracts.mjs) are checked against live discovery without transient server URLs. The SDK calls all nine tools. Both the SQL and REST seeds run the illustrated access example. |
 | Designer and charts | [Portal](../tests/e2e/portal.spec.js), [harbour](../tests/e2e/harbour.spec.js), browser gallery and [client tests](../tests/client/) cover pinned previews, conflicts, keyboard actions, layout, group identity, legend and gap behavior. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 013, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Complex charts | [Touch](../tests/e2e/touch.spec.js) checks long category labels, signed readings, pinning and the complete table. [Group browsing](../tests/e2e/corrections.spec.js) checks over four series and zoom and verifies recovery after a publication changes. |
+| Workspace | [Browser workflows](../tests/e2e/workspace.spec.js) exercise settings conflicts, delivery review, health and draft restoration. [Workspace tests](../tests/workspace.mjs) cover backup policy, interrupted operations and [source reconciliation](../tests/migrate-source.mjs). |
+| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across a v2.0.0 upgrade and restores the original database and executable. |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 016, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
 
@@ -76,4 +79,4 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 
 ## Scope
 
-The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](corrections.md#capacity-and-limits) as a reference environment and validate larger volumes independently.
+The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](release-2.1.md#reference-workload) as a reference environment and validate larger volumes independently.

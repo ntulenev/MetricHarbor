@@ -30,6 +30,7 @@ test("inspect long category names and signed values on a touch screen",async({br
       const plot=bar.locator(".plot");
       await expect(plot.locator("svg")).toBeVisible();
       await bar.getByRole("button",{name:"Next range"}).click();
+      await expect(plot.locator("svg text").filter({hasText:/….*[456]$/})).toHaveCount(3);
       await plot.tap();
       const reading=bar.locator(".chart-reading");
       await expect(reading).toContainText("A long category with a shared prefix");
