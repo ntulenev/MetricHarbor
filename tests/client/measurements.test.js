@@ -47,3 +47,11 @@ test("missing civil hours are gaps and long ranges never silently truncate", () 
     /shorter/,
   );
 });
+
+test("the last numeric bucket includes signed values and zero but skips later nulls",()=>{
+  const data={from:"2028-02-01",to:"2028-03-01",interval:"day",unit:"events",points:[
+    {date:"2028-02-28",value:0,group:"A"},{date:"2028-02-29",value:null,group:"A"},
+    {date:"2028-02-11",value:-1,group:"B"},{date:"2028-02-10",value:null,group:"C"}]};
+  const model=chartData(data,{type:"bar",groupBy:"service"});
+  assert.deepEqual(model.series.map(s=>s.lastObservation()),[27,10,-1]);
+});

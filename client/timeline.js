@@ -39,7 +39,10 @@ export function timeline(node){
     const guide=node.querySelector(".timeline-guide");
     if(!guide||!frame)return;
     guide.setAttribute("visibility",index===undefined?"hidden":"visible");
-    if(index===undefined)return;
+    if(index===undefined){
+      guide.querySelectorAll(".timeline-marker").forEach(point=>point.removeAttribute("visibility"));
+      return;
+    }
     guide.setAttribute("transform","translate("+x(index)+" 0)");
     guide.querySelectorAll(".timeline-marker").forEach((point,i)=>{
       const value=frame?.traces[i].data[index];

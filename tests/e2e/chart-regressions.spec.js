@@ -67,6 +67,9 @@ test("the last range contains only remaining days and missing amounts keep their
     });
     await open(page,origin);
     const range=page.getByRole("group",{name:"Visible range"}).first();
+    await expect(range).toContainText("4001–4018 of 4018");
+    await expect(range).toContainText("2028-02-29");
+    await page.getByRole("button",{name:"Previous range"}).click();
     await expect(range).toContainText("1–4000 of 4018");
     await expect(page.getByText("No values in this window.",{exact:false})).toBeVisible();
     await page.getByRole("button",{name:"Next range"}).click();
@@ -78,5 +81,34 @@ test("the last range contains only remaining days and missing amounts keep their
     await expect(page.getByText("No numeric values",{exact:false})).toBeVisible();
     await page.getByText("View values",{exact:true}).first().click();
     await expect(page.locator(".values table").first()).toContainText("No value");
+  });
+});
+
+test("sparse bars open on data and retain an explicitly empty range",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed.replace("'bar', 7,3,5,6, 'total', p.dimension","'bar', 7,3,5,5, 'day', p.detail")
+      .replace("'From', '2028-02-16'","'From', '2028-01-01'"));
+    await page.goto(origin);
+    for(const name of ["Sign in","reader","Engineering","Delivery overview"])
+      await page.getByRole("link",{name,exact:true}).click();
+    const card=page.locator(".widget-body").filter({has:page.locator(".bar-key")});
+    const range=card.locator(".chart-range");
+    const paths=card.locator("[data-trace] > path");
+    for(const width of [1440,390]){
+      if(width===390)await page.getByRole("button",{name:"Toggle theme"}).click();
+      await page.setViewportSize({width,height:844});
+      await expect(range).toContainText("2028-02");
+      await expect(paths).toHaveCount(3);
+      await expect.poll(()=>paths.evaluateAll(nodes=>nodes.some(n=>!!n.getAttribute("d")))).toBe(true);
+      await expect.poll(()=>card.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+    }
+    const back=range.getByRole("button",{name:"Previous range"});
+    for(let i=0;i<10&&await back.isEnabled();i++)await back.click();
+    await expect(range).toContainText("2028-01-01");
+    await expect(card).toContainText("No values in this window");
+    await page.setViewportSize({width:1440,height:960});
+    await expect(range).toContainText("2028-01-01");
+    await card.getByText("View values").click();
+    await expect(card.locator(".values tbody tr")).toHaveCount(42);
   });
 });

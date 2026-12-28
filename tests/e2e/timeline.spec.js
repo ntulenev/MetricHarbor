@@ -42,6 +42,13 @@ test("single timelines keep exact readings and defer the group renderer on a dee
         await chart.press("Escape");
         await expect(output).toBeHidden();
         await expect(cursor).toHaveAttribute("visibility","hidden");
+        const visibleMarkers=()=>cursor.locator(".timeline-marker").evaluateAll(nodes=>
+          nodes.filter(node=>getComputedStyle(node).visibility==="visible").length);
+        await expect.poll(visibleMarkers).toBe(0);
+        await chart.press("End");
+        await expect.poll(visibleMarkers).toBeGreaterThan(0);
+        await chart.blur();
+        await expect.poll(visibleMarkers).toBe(0);
       }
       await expect.poll(()=>timelines.evaluateAll(nodes=>nodes.every(node=>{
         const area=node.getBoundingClientRect();
