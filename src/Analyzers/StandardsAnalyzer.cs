@@ -98,6 +98,10 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
                 var symbol = model.GetSymbolInfo(name).Symbol;
                 if (symbol is IAliasSymbol alias)
                     symbol = alias.Target;
+                if (model.Compilation.AssemblyName == "MetricHarbor.Logic" &&
+                    symbol?.ContainingNamespace?.ToDisplayString().StartsWith("System.Text.Json",
+                        StringComparison.Ordinal) == true)
+                    Fail(node, "Parse transport formats outside Logic");
                 if (symbol is INamedTypeSymbol t && t.Name is "NullLogger" or "NullLoggerFactory" &&
                     t.ContainingNamespace.ToString().StartsWith("Microsoft.Extensions.Logging",
                         StringComparison.Ordinal))

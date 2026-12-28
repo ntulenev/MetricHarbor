@@ -61,6 +61,14 @@ async function exerciseContract(api,origin,token) {
   }
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
+  const actions=Object.keys(api.paths).filter(path=>path.startsWith(root+"/workspace/"));
+  assert.equal(actions.length,34);
+  const correct=api.paths[root+"/workspace/correct/{request}"].post;
+  const request=correct.requestBody.content["application/json"].schema;
+  assert.ok(request.required.includes("changes"));
+  assert.ok(request.properties.changes.items.required.includes("value"));
+  assert.ok(correct.responses[200].content["application/json"].schema.required.includes("count"));
+  assert.match(correct.description,/editor/);
   const draft = api.paths[root+"/dashboards/{id}/draft"].put;
   assert.ok(draft.parameters.some(p=>p.in==="header" && p.name==="If-Match" && p.required));
   assert.ok(draft.responses[200].headers.ETag);

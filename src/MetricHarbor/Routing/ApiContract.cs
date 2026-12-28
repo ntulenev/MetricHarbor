@@ -1,3 +1,5 @@
+using MetricHarbor.Models;
+
 using Microsoft.OpenApi;
 
 namespace MetricHarbor;
@@ -98,12 +100,30 @@ internal static class ApiContract
                 Parameter(op, "interval", "total, hour, day, week or month.");
             }
         }
+        if (resource == "workspace")
+        {
+            var action = segments[3];
+            op.OperationId = "workspace-" + action;
+            op.Description = "Roles " + WorkspaceAction.Roles(action, !get) + ". " +
+                (get || action is "history" or "find-rows" or "inspect" ? "Read-only." :
+                    "Reuse the request UUID with identical parameters for an idempotent retry.") +
+                " Additional grant, ownership and state checks apply. See docs/api.md.";
+            if (!get)
+            {
+                op.RequestBody = new OpenApiRequestBody
+                {
+                    Required = true,
+                    Content = Content(WorkspaceRequest(action))
+                };
+            }
+        }
         var responses = op.Responses ??= new();
         var created = responses.ContainsKey("201");
         var code = created ? "201" : "200";
         if (responses.TryGetValue(code, out var success) && success is OpenApiResponse response)
         {
-            var schema = ResultSchema(doc, resource, leaf, get, list, method);
+            var schema = resource == "workspace" ? WorkspaceResponse(segments[3]) :
+                ResultSchema(doc, resource, leaf, get, list, method);
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (created || revision || get && !list && resource is not ("me" or "workspace") &&
@@ -193,6 +213,204 @@ internal static class ApiContract
         return ObjectOf(("title", Text()), ("status", Integer()), ("code", Text()),
             ("traceId", Text()), ("errors", ArrayOf(error)));
     }
+
+    private static OpenApiSchema WorkspaceRequest(string action)
+    {
+        return action switch
+        {
+            "grant-backup" or "revoke-backup" or "cancel" or "verify" or "retry" or
+                "expire" => RequiredFields(
+                ("id", Text("uuid"), true)),
+            "configuration" => RequiredFields(
+                ("dashboard", Text("uuid"), false)),
+            "backup" => ObjectOf(),
+            "schedule" => RequiredFields(
+                ("days", Integer(), true)),
+            "recover" => RequiredFields(
+                ("id", Text("uuid"), true),
+                ("slug", Text(), true),
+                ("name", Text(), true)),
+            "history" => RequiredFields(
+                ("dashboard", Text("uuid"), true),
+                ("before", Integer(), false)),
+            "revoke-selected" => RequiredFields(
+                ("grants", ArrayOf(Selection(false)), true)),
+            "expect" => RequiredFields(
+                ("dataset", Text("uuid"), true),
+                ("owner", Text("uuid"), false),
+                ("hours", Integer(), true)),
+            "label-field" => RequiredFields(
+                ("dataset", Text("uuid"), true),
+                ("field", Text("uuid"), true),
+                ("revision", Integer(), true),
+                ("label", Text(), true)),
+            "find-rows" => RequiredFields(
+                ("dataset", Text("uuid"), true),
+                ("row", Text("uuid"), false),
+                ("batch", Text("uuid"), false),
+                ("term", Text(), false),
+                ("dimension", Text(), false),
+                ("date", Text(), false),
+                ("offset", Integer(), false)),
+            "correct" => RequiredFields(
+                ("dataset", Text("uuid"), true),
+                ("field", Text(), true),
+                ("changes", ArrayOf(Selection(true)), true),
+                ("reason", Text(), true),
+                ("stamp", Stamp(), true)),
+            "undo" => RequiredFields(
+                ("dataset", Text("uuid"), true),
+                ("correction", Text("uuid"), true),
+                ("reason", Text(), true)),
+            "inspect" => RequiredFields(
+                ("target", Text("uuid"), true),
+                ("schema", Integer(), true),
+                ("rows", ArrayOf(ObjectOf()), true)),
+            "stage" => RequiredFields(
+                ("target", Text("uuid"), true),
+                ("schema", Integer(), true),
+                ("rows", ArrayOf(ObjectOf()), true),
+                ("job", Text("uuid"), true)),
+            "template" => RequiredFields(
+                ("target", Text("uuid"), true),
+                ("schema", Integer(), true),
+                ("mapping", ObjectOf(), true)),
+            "begin-file" => RequiredFields(
+                ("target", Text("uuid"), true),
+                ("schema", Integer(), true),
+                ("count", Integer(), true),
+                ("stamp", Stamp(), true),
+                ("file", Text(), false),
+                ("chunks", ArrayOf(Text()), true)),
+            "begin-migration" => RequiredFields(
+                ("target", Text("uuid"), true),
+                ("schema", Integer(), true),
+                ("source", Text("uuid"), true),
+                ("backup", Text("uuid"), true),
+                ("count", Integer(), true),
+                ("stamp", Stamp(), true),
+                ("file", Text(), false),
+                ("chunks", ArrayOf(Text()), true)),
+            "pause-upload" or "resume-upload" or "cancel-upload" or "apply-file" or
+                "compare" or "abandon" => RequiredFields(
+                ("job", Text("uuid"), true)),
+            "cutover" or "rollback" => RequiredFields(
+                ("job", Text("uuid"), true),
+                ("reason", Text(), true)),
+            _ => throw new InvalidOperationException(action)
+        };
+    }
+
+    private static OpenApiSchema WorkspaceResponse(string action)
+    {
+        return action switch
+        {
+            "access-review" => RequiredFields(
+                ("members", ArrayOf(ObjectOf()), true),
+                ("grants", ArrayOf(ObjectOf()), true)),
+            "health" => RequiredFields(
+                ("datasets", ArrayOf(ObjectOf()), true),
+                ("owners", ArrayOf(ObjectOf()), true),
+                ("changes", ArrayOf(ObjectOf()), true)),
+            "backups" => RequiredFields(
+                ("jobs", ArrayOf(ObjectOf()), true),
+                ("operators", ArrayOf(Text("uuid")), true),
+                ("canBackup", BooleanField(), true),
+                ("schedule", NullableField(JsonSchemaType.Object), true),
+                ("latest", NullableField(JsonSchemaType.Object), true),
+                ("restored", NullableField(JsonSchemaType.String), true)),
+            "migration-panel" => RequiredFields(
+                ("jobs", ArrayOf(ObjectOf()), true),
+                ("templates", ArrayOf(ObjectOf()), true),
+                ("writers", Integer(), true),
+                ("verified", NullableField(JsonSchemaType.String), true),
+                ("impact", ArrayOf(ObjectOf()), true)),
+            "grant-backup" or "revoke-backup" => RequiredFields(
+                ("account", Text("uuid"), true)),
+            "configuration" or "backup" or "cancel" or "verify" or "retry" or
+                "expire" or "recover" or "expect" or "template" or "begin-file" or
+                "begin-migration" or "pause-upload" or "resume-upload" or
+                "cancel-upload" or "abandon" or "cutover" or "rollback" => RequiredFields(
+                ("id", Text("uuid"), true)),
+            "schedule" => RequiredFields(
+                ("days", Integer(), true)),
+            "history" => RequiredFields(
+                ("items", ArrayOf(ObjectOf()), true)),
+            "revoke-selected" => RequiredFields(
+                ("revoked", Integer(), true)),
+            "label-field" => RequiredFields(
+                ("id", Text("uuid"), true),
+                ("field", Text("uuid"), true),
+                ("previous", Text(), true),
+                ("label", Text(), true)),
+            "find-rows" => RequiredFields(
+                ("rows", ArrayOf(ObjectOf()), true),
+                ("stamp", Stamp(), true)),
+            "correct" or "undo" => RequiredFields(
+                ("id", Text("uuid"), true),
+                ("count", Integer(), true),
+                ("reason", Text(), true)),
+            "inspect" => RequiredFields(
+                ("inserted", Integer(), true),
+                ("changed", Integer(), true),
+                ("unchanged", Integer(), true),
+                ("stamp", Stamp(), true),
+                ("chunk", Text(), true)),
+            "stage" => RequiredFields(
+                ("loaded", Integer(), true)),
+            "apply-file" => RequiredFields(
+                ("id", Text("uuid"), true),
+                ("inserted", Integer(), true),
+                ("changed", Integer(), true)),
+            "compare" => RequiredFields(
+                ("source", Report(), true),
+                ("target", Report(), true),
+                ("differences", Integer(), true)),
+            _ => throw new InvalidOperationException(action)
+        };
+    }
+
+    private static OpenApiSchema RequiredFields(
+        params (string Name, OpenApiSchema Schema, bool Needed)[] fields)
+    {
+        var schema = ObjectOf([.. fields.Select(f => (f.Name, f.Schema))]);
+        schema.Required = fields.Where(f => f.Needed).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+        return schema;
+    }
+
+    private static OpenApiSchema Selection(bool change)
+    {
+        var row = RequiredFields(("id", Text("uuid"), true), ("revision", Integer(), true));
+        if (change)
+        {
+            row.Properties!["value"] = Text();
+            row.Required!.Add("value");
+        }
+        return row;
+    }
+
+    private static OpenApiSchema Stamp() => new()
+    {
+        Type = JsonSchemaType.Array,
+        MinItems = 3,
+        MaxItems = 3,
+        Items = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Integer | JsonSchemaType.String | JsonSchemaType.Null
+        },
+        Description = "Revision, last change and last import. Echo the array without converting timestamps."
+    };
+
+    private static OpenApiSchema Report() => ObjectOf(("rows", Integer()),
+        ("first", NullableField(JsonSchemaType.String)), ("last", NullableField(JsonSchemaType.String)),
+        ("totals", NullableField(JsonSchemaType.Object)), ("groups", ArrayOf(ObjectOf())));
+
+    private static OpenApiSchema BooleanField() => new() { Type = JsonSchemaType.Boolean };
+
+    private static OpenApiSchema NullableField(JsonSchemaType type) => new()
+    {
+        Type = type | JsonSchemaType.Null
+    };
 
     private static OpenApiSchema Integer() => new() { Type = JsonSchemaType.Integer };
 

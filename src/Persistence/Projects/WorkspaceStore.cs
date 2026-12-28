@@ -22,15 +22,16 @@ public sealed class WorkspaceStore : IWorkspaceStore
     }
 
     /// <inheritdoc/>
-    public async Task<string> ExecuteAsync(ProjectId project, UserId user, string action, Guid? request,
-        string payload)
+    public async Task<IWorkspaceResult> ExecuteAsync(ProjectId project, UserId user, WorkspaceCommand command)
     {
+        var payload = WorkspaceParameters.Encode(command.Input);
         try
         {
             var results = await _db.QueryAsync(
                 "select workspace_run($1,$2,$3,$4::uuid,$5::jsonb)::text",
-                r => r.GetString(0), project.Value, user.Value, action, request, payload);
-            return results.Single();
+                r => r.GetString(0), project.Value, user.Value, command.Action,
+                command.Request?.Value, payload);
+            return new WorkspaceProjection(results.Single());
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.RaiseException &&
             e.MessageText is "forbidden" or "invalid_request" or "stale_revision" or "not_found"

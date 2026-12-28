@@ -12,4 +12,4 @@ namespace MetricHarbor.Models;
 /// <param name="Batch">
 /// Parsed delivery with a stable request identity.
 /// </param>
-public sealed record DeliveryChunk(DatasetId Target, Guid? Job, ImportBatch Batch);
+public sealed record DeliveryChunk(DatasetId Target, WorkspaceId? Job, ImportBatch Batch) : WorkspaceInput;

@@ -52,6 +52,8 @@ try {
     Invoke-ControlBuild Models 'class Limit { const int maximumCount = 5; }' 'upper snake case' $vs
             Invoke-ControlBuild MetricHarbor 'internal class Fallback { object Get() => Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance; }' 'configured logger' $vs
             Invoke-ControlBuild Models ('class TooLong {} //' + ('x' * 110)) 'max_line_length' $vs
+    Invoke-ControlBuild Logic 'class Wire { System.Text.Json.JsonElement raw; }' 'outside Logic' $vs
+    Invoke-ControlBuild Models 'class Wrong { private class Undocumented {} }' 'Document the declaration' $vs
     # Finish with a successful compiler invocation so CI sees the restored test project.
             Invoke-ControlBuild Models.Tests $type '' $vs
             Write-Output "Analyzer controls passed (Visual Studio = $vs)"
