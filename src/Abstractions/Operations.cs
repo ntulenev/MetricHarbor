@@ -88,5 +88,35 @@ public static class Operations
         return System.Diagnostics.Activity.Current?.GetCustomProperty(COMMAND_COUNT) as int? ?? 0;
     }
 
+    /// <summary>
+    /// Records a duration both as an aggregate and on the current request.
+    /// </summary>
+    /// <param name="instrument">
+    /// Pool, coordination or database histogram.
+    /// </param>
+    /// <param name="milliseconds">
+    /// Elapsed time in milliseconds.
+    /// </param>
+    public static void RecordDuration(Histogram<double> instrument, double milliseconds)
+    {
+        instrument.Record(milliseconds);
+        System.Diagnostics.Activity.Current?.SetCustomProperty(instrument.Name,
+            Duration(instrument) + milliseconds);
+    }
+
+    /// <summary>
+    /// Reads the cumulative duration for a request without recording query contents.
+    /// </summary>
+    /// <param name="instrument">
+    /// Histogram whose measurements are accumulated.
+    /// </param>
+    /// <returns>
+    /// Total milliseconds on this activity.
+    /// </returns>
+    public static double Duration(Histogram<double> instrument)
+    {
+        return System.Diagnostics.Activity.Current?.GetCustomProperty(instrument.Name) as double? ?? 0;
+    }
+
     private const string COMMAND_COUNT = "harbor.sql.count";
 }

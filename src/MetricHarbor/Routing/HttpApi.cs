@@ -143,8 +143,12 @@ internal static class HttpApi
             {
                 var ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 var count = Operations.CommandCount();
-                c.Response.Headers["Server-Timing"] = FormattableString.Invariant(
-                    $"app;dur={ms:F1}, sql;desc=\"{count}\"");
+                var pool = Operations.Duration(Operations.Pool);
+                var locks = Operations.Duration(Operations.Locks);
+                var database = Operations.Duration(Operations.Database);
+                var timing = FormattableString.Invariant($"app;dur={ms:F1}, sql;desc=\"{count}\"");
+                c.Response.Headers["Server-Timing"] = timing + FormattableString.Invariant(
+                    $", pool;dur={pool:F1}, locks;dur={locks:F1}, db;dur={database:F1}");
                 return Task.CompletedTask;
             });
         }

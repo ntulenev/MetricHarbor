@@ -80,13 +80,17 @@ await isolated(async({origin,sql})=>{
         assert.equal(timing.requests,1);
         assert.equal(timing.engines,0);
         assert.equal(timing.charts,7);
-        assert.match(timing.total,/22,500/);
+        assert.equal(timing.total.trim().replace(/\s+/g," "),"22,500 orders");
         return timing;
       }));
       if(n)samples.push(...wave);
     }
-    const p95=key=>samples.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
-    const summary={readers,rounds,count:samples.length,dataP95:p95("data"),plotsP95:p95("plots"),
+    const percentile=(key,fraction)=>samples.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(samples.length*fraction)-1];
+    const p95=key=>percentile(key,.95);
+    const summary={readers,rounds,count:samples.length,
+      dataP50:percentile("data",.50),dataP99:percentile("data",.99),
+      plotsP50:percentile("plots",.50),plotsP99:percentile("plots",.99),
+      dataP95:p95("data"),plotsP95:p95("plots"),
       responseEndP95:p95("response"),overBudget:samples.filter(s=>s.plots>2000).length,
       remote:!!endpoint,browser:browser.version()};
     console.log(summary);

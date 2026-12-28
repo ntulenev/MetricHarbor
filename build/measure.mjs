@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
-import {checkReadings,reference,dayTotal,expectedLedger} from "./reference-values.mjs";
+import {checkReadings,reference,dayTotal,expectedLedger,checkDisplayed,checkTotal,intersections,assessment} from "./reference-values.mjs";
 
 // Host-wide counters include competing work. Snapshot around the measured waves,
 // excluding the warm-up and any wait for a backup after the last validation.
@@ -86,14 +86,12 @@ export async function measure({
     mkdirSync(dir);
     const workerEnv={...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,HARBOR_BACKUP_SPOOL:dir,
       HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")};
-    const worker=async()=>promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once"],{
+    const worker=async()=>promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once","--measure"],{
       windowsHide:true,env:workerEnv
     });
     let finished=false;
-    const started=ticks();
     const completion=worker().catch(e=>e).finally(()=>{
       finished=true;
-      intervals.push({start:started,end:ticks()});
     });
     const info=async jobId=>(await api(project.p+"/workspace/backups")).jobs.find(job=>job.id===jobId);
     for(let n=0;n<240&&!finished;n++){
@@ -134,6 +132,10 @@ export async function measure({
     return async()=>{
       const result=await completion;
       if(result instanceof Error)throw result;
+      const capture=JSON.parse(result.stdout.trim().split("\n").at(-1));
+      assert.ok(capture.captureEnded>capture.captureStarted);
+      intervals.push({start:capture.captureStarted-performance.timeOrigin,
+        end:capture.captureEnded-performance.timeOrigin,project:project.index});
       const wallMs=Math.round(ticks()-start);
       const details=JSON.parse(sql("select json_build_object('stage',stage,'bytes',result->>'bytes',"+
         "'rows',result#>>'{counts,observations}','elapsedMs',extract(epoch from updated_at-created_at)*1000,"+
@@ -213,7 +215,7 @@ export async function measure({
   if (fullBrowser)
     for (let n = 1; n < projects.length; n++)
       screens.push(await browser.newPage({viewport:{width:1440,height:960}}));
-  record("clients", { browsers:screens.length, api:projects.length-screens.length,remote:!!remote });
+  record("clients", { browsers:screens.length, api:projects.length-screens.length,remote:!!remote, browser:browser.version() });
   for(const client of screens)client.setDefaultTimeout(120000);
   for(const client of screens)await client.addInitScript(()=>{
     window.harborLongTasks=[];
@@ -267,10 +269,9 @@ export async function measure({
         ),
         screen.getByRole("button", { name: "Apply filters" }).click(),
       ]);
-      await screen
-        .locator(".kpi")
-        .filter({ hasText: result.toLocaleString("en-US") })
-        .waitFor();
+      await screen.waitForFunction(value=>document.querySelector(".kpi")?.getAttribute("title")===value,
+        result+" events");
+      checkTotal(await screen.locator(".kpi").innerText(),result);
     };
     for (const n of [0, 1095, 789, 363, 364, 365]) {
       await daily(g, n, dayTotal(0,0,n));
@@ -318,8 +319,8 @@ export async function measure({
       const screen = screens[fullBrowser ? index : 0];
       const b = p.boards[i];
       let begin = ticks();
-      let timing;
-      const total=reference(p.index,i,0)[0][1];
+      let timing,started;
+      const total=reference(p.index,i%2,0,Math.floor(i/2))[0][1];
       if (render) {
         await screen.goto("about:blank");
         begin=ticks();
@@ -333,14 +334,13 @@ export async function measure({
           data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
           plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
           longTasks:window.harborLongTasks,heap:performance.memory?.usedJSHeapSize,
+          observedAt:performance.now(),
+          documentEnd:performance.getEntriesByType("navigation")[0]?.responseEnd,
           paint:performance.getEntriesByName("first-contentful-paint")[0]?.startTime
         }));
+        started=ticks()-timing.observedAt;
         assert.ok(timing.plots>=timing.data);
-        assert.ok(
-          (await screen.locator(".kpi").innerText()).includes(
-            total.toLocaleString("en-US"),
-          ),
-        );
+        checkTotal(await screen.locator(".kpi").innerText(),total);
       } else {
         const board = await read(b.path);
         assert.equal(board.revision, b.revision);
@@ -372,19 +372,23 @@ export async function measure({
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
-          return {count:tables.length,requests:performance.getEntriesByType("resource")
+          const versions=[...document.querySelectorAll(".widget-body > small")].map(s=>s.innerText.match(/\bv(\d+)\b/)?.[1]);
+          return {count:tables.length,versions,requests:performance.getEntriesByType("resource")
             .filter(r=>r.name.includes("/api/")).map(r=>[new URL(r.name).pathname.split("/").pop(),
               Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,
               Object.fromEntries(r.serverTiming.map(t=>[t.name,t.description||t.duration]))])};
         });
         assert.equal(check.count,7);
+        assert.deepEqual(check.versions,Array(8).fill("1"));
         await screen.waitForFunction(()=>document.querySelectorAll(".widget-body .values table").length===7);
-        const values=await screen.locator(".widget-body .values table").evaluateAll(tables=>
+        const tables=screen.locator(".widget-body .values table");
+        assert.deepEqual(await tables.locator("thead th:last-child").allTextContents(),Array(7).fill("events"));
+        const values=await tables.evaluateAll(tables=>
           tables.map(t=>[...t.querySelectorAll("tbody tr")].map(r=>[
-            r.cells[0].textContent.trim().slice(0,10),Number(r.cells[2].textContent.trim().replaceAll(",",""))
+            r.cells[0].textContent.trim(),Number(r.cells[2].textContent.trim().replaceAll(",",""))
           ])));
-        values.forEach((v,slot)=>checkReadings(v,p.index,i,slot+1));
-        navigation.push({start:begin,end:begin+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
+        values.forEach((v,slot)=>checkDisplayed(v,p.index,i,slot+1));
+        navigation.push({project:p.index,board:i,start:started,end:started+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
       });
       return elapsed;
     }
@@ -469,7 +473,7 @@ export async function measure({
               const p = projects[writes.length % projects.length];
               const receipt = await upload(p, 1, delivery(rows(p.index,1,1095*20,20)));
               assert.equal(receipt.updated, 20);
-              imports.push({start:begin,end:ticks()});
+              imports.push({start:begin,end:ticks(),project:p.index});
               writes.push(ticks() - begin);
               await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
@@ -505,15 +509,11 @@ export async function measure({
             await importing;
             if(snapshotting)await snapshotting();
           }
-          const overlaps=(nav,activity)=>activity.some(a=>nav.start<a.end&&nav.end>a.start);
           const stats = {
             hostBusyPercent,
             activity:{imports,backupWorkers:backups},
-            overlaps:{
-              imports:navigation.filter(n=>overlaps(n,imports)).length,
-              backupWorkers:navigation.filter(n=>overlaps(n,backups)).length,
-              both:navigation.filter(n=>overlaps(n,imports)&&overlaps(n,backups)).length
-            },
+            overlaps:intersections(navigation,imports,backups),
+            dataReady:quantiles(navigation.map(n=>n.data)),
             walBytes:Number(sql("select pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'"+initial+"')")),
             pages: quantiles(page),
             paint: quantiles(paint),
@@ -528,6 +528,33 @@ export async function measure({
         }
       const result = await capture;
       if (result instanceof Error) throw result;
+    }
+    // Separate these opens from the fixed baseline. Every dashboard has a different rotation.
+    if(fullBrowser){
+      const cover=async(hot)=>{
+        navigation.length=0;
+        const rounds=hot?3:projects[0].boards.length;
+        for(let i=0;i<rounds;i++){
+          await Promise.all(projects.map((p,n)=>open(hot?projects[0]:p,hot?0:i,true,n)));
+          await validateWave();
+        }
+        const data=quantiles(navigation.map(n=>n.data));
+        const plots=quantiles(navigation.map(n=>n.plots));
+        const unique=new Set(navigation.map(n=>n.project+"/"+n.board)).size;
+        assert.equal(unique,hot?1:150);
+        return {unique,data,plots};
+      };
+      const catalog=await cover(false);
+      const shared=await cover(true);
+      const filtered=[];
+      for(const project of projects){
+        const at=ticks();
+        const value=await read(project.p+"/metrics/events_00/values?interval=day&filter.lane=lane0&from="+date(1006)+"&to="+date(1096));
+        assert.deepEqual(value.points.map(p=>[p.date,p.value]),Array.from({length:90},(_,i)=>
+          [date(i+1006),rows(project.index,0,(i+1006)*20,1)[0].count]));
+        filtered.push(ticks()-at);
+      }
+      record("variety",{catalog,shared,filtered:quantiles(filtered),cacheEnabled:env.Database__CacheSeries==="true"});
     }
     record("final", {
       ledger: sql(ledger),
@@ -545,6 +572,10 @@ export async function measure({
     }
     for (const sample of samples) {
       const limit = sample.key.includes("ninety") ? 2000 : 5000;
+      const load=sample.key.split("-").at(-1);
+      const gate=assessment(load,limit,sample.dataReady.p95,sample.paint.p95,sample.errors,
+        sample.overlaps,sample.requests.length);
+      assert.equal(gate.outcome,"pass",sample.key+" "+JSON.stringify(gate));
       assert.ok(sample.pages.p95 <= limit, sample.key + " page p95");
       assert.ok(sample.paint.p95 <= limit, sample.key + " browser p95");
     }

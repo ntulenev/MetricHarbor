@@ -82,3 +82,28 @@ For separate browser hardware, use a trusted isolated Playwright server accessib
 Forward the disposable local portal and identity endpoints preserving their loopback URLs.
 Keep the test network isolated. Record OS, CPU and memory limits and available storage with
 the report. Run long enough to cover the intended writer cadence and at least one full backup.
+
+## RC.4 reference evidence
+
+Use one unchanged published directory for seed and reuse. For the ten-reader reference
+run set HARBOR_BROWSER_WAVE=1, HARBOR_BACKUP_WAVE=1, HARBOR_REPEATS=3 and HARBOR_ROUNDS=3.
+Run `node build/reference-summary.mjs` after reuse, including after a missed budget.
+Keep each run separate. Compare three consecutive controlled runs on a dedicated browser
+host with fixed server and database resources. Preserve CPU, effective RAM, volume type,
+browser, runtime and PostgreSQL settings with the results. An unset container limit does
+not measure resources available on a shared machine.
+
+The harness now checks complete displayed calendar bounds, exact KPI text, units and
+versions, and records the document response and API timings. Each series timing includes
+cumulative database, pool and coordination time. Coordination also includes work measured
+by database duration. Do not add these components. The same-origin response trace ID
+can be used with the corresponding server log. Keep detailed traces local.
+
+Data and visible plots must independently meet their budgets with zero failures.
+For a busy condition require at least ten qualifying navigations across its trials.
+The backup interval covers capture through package placement. A combined open must
+intersect the upload and capture simultaneously. Same-project counts are separate.
+Insufficient overlap is inconclusive. The 150-dashboard rotation, 30 shared-project
+opens and ten filtered raw reads are separate diagnostics after the timed matrix.
+They preserve the original baseline. The grouped, multi-window and civil-calendar
+regressions exercise additional shapes independently.
