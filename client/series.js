@@ -12,34 +12,40 @@ export function chartData(result, widget) {
   const points = result.points;
   const grouped = widget.groupBy || points.some((p) => p.group != null);
   const timeline = points.some((p) => p.date);
-  /** @type {Map<string,Map<string,number|null>>} */
+  /** @type {Map<string,Map<string,Item>>} */
   const groups = new Map();
   for (const point of points) {
     const key = grouped ? groupLabel(point.group) : result.unit;
     const entries = groups.get(key) ?? new Map();
-    entries.set(point.date ?? "", point.value);
+    entries.set(point.date ?? "", point);
     groups.set(key, entries);
   }
+  // Keep the original reading in one index. Pointer and keyboard inspection can use the
+  // exact decimal without creating a second serialized key for every returned point.
+  /** @param {string} group @param {string} date */
+  const exact=(group,date)=>groups.get(group)?.get(date)?.exactValue;
   if (!timeline)
     return {
+      exact,
       labels: [...groups.keys()],
       series: [
         {
           name: result.unit,
           type: widget.type,
-          data: [...groups.values()].map((g) => g.get("") ?? null),
+          data: [...groups.values()].map(g=>g.get("")?.value??null),
         },
       ],
     };
   const labels = calendar(result.from, result.to, result.interval);
   // Expand only the group window being read. Sparse histories can contain many distinct groups.
   return {
+    exact,
     labels,
     series: [...groups].map(([name, values]) => ({
       name,
       type: widget.type,
       /** @param {string[]} window */
-      forLabels(window) { return window.map(label=>values.get(label)??null); },
+      forLabels(window) { return window.map(label=>values.get(label)?.value??null); },
       get data() { return this.forLabels(labels); },
     })),
   };

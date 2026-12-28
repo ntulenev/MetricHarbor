@@ -83,6 +83,11 @@ export async function start(doc, request) {
   const sessionRequest=publicView?null:api("/me");
   sessionRequest?.catch(()=>{});
   const initialRoute=location.hash;
+  // History traversal restores the analysis. An explicit browser reload opens the
+  // published defaults, including newly published dates and filter bindings.
+  const navigation=performance.getEntriesByType("navigation")[0];
+  if(history.state?.reloadPeriod&&navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
+    history.replaceState(null,"",location.href);
   let opening=preload(api,initialRoute,controller.signal,history.state?.reloadPeriod);
   function projectsForRoute(){
     const pid=location.hash.slice(1).split("/")[0];

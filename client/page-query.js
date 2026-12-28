@@ -85,6 +85,12 @@ export function preload(api,route,signal,period){
     if(!selected)return;
     const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>n+s.widgets.length,0);
     if(count)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
+    // Load only when this page needs the group renderer. An interrupted download is
+    // handled by the widget after data arrival, so its values remain available.
+    if(selected.sections.some((/** @type {Item} */ section)=>section.widgets.some(
+      (/** @type {Item} */ widget)=>["bar","line"].includes(widget.type)&&
+        (widget.groupBy||["hour","total"].includes(widget.interval)))))
+      import("./chart-engine.js").catch(()=>{});
   }).catch(()=>{}); // The normal navigation displays errors from the same promise.
   start("/metrics?dashboard="+id+"&limit=200&cursor=0");
   return early;

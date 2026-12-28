@@ -152,6 +152,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     ]) {
       await write(count);
       await viewer.reload();
+      await expect(label("Store", viewer)).toHaveValue("");
       await expect(viewer.locator(".kpi")).toContainText(String(total));
       const { items } = await invoke(
         origin,

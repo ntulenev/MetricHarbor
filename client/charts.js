@@ -170,11 +170,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
     })();
     if(!model)return;
-    const { labels:allLabels, series: groups } = model;
-    const exact = new Map(points.map(p => [
-      JSON.stringify([w.groupBy ? groupLabel(p.group) : data.unit, p.date || ""]),
-      p.exactValue ?? p.value,
-    ]));
+    const { labels:allLabels, series: groups, exact } = model;
     const category=data.interval==="total";
     const categoryLimit=()=>Math.max(3,Math.floor((node.clientWidth-70)/86));
     let start=0;
