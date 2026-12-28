@@ -84,7 +84,12 @@ export async function backups(ctx){
       ${table(["Operation","Status","Details","Actions"],jobs.map(j=>[
         html`<b>${j.operation}</b><br/>${date(j.created_at)}`,
         html`${j.verified_at&&j.stage==="complete"?"Verified":j.stage} · ${j.progress}%<br/>Attempts · ${j.attempt}`,
-        j.result.error|| (j.result.project?html`<a href=${"#"+j.result.project+"/overview"}>Open private copy</a>`:
+        j.result.error|| (j.result.project?html`<a href=${"#"+j.result.project+"/overview"}>Open private copy</a>
+        <details><summary>Mapping report</summary>
+          ${Object.entries(j.result.mapping||{}).map(([source,target])=>html`<p>${source} → ${target}</p>`)}
+          <p>Review proposed roles before assigning access.</p>
+          ${(j.result.proposedMembers||[]).map((/** @type {any} */ m)=>html`<p>${m.name} · ${m.role}</p>`)}
+        </details>`:
         j.result.bytes?html`<details><summary>${j.result.bytes.toLocaleString()} bytes</summary>
         <p>Expires ${date(j.expires_at)}</p><p>${j.result.counts.observations||0} rows</p>
         <small>${j.id}</small></details>`:j.id),controls(j)]))}`);

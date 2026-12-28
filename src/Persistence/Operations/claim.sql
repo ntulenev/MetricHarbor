@@ -1,5 +1,5 @@
 begin;
-do $ begin perform pg_advisory_xact_lock(790435); end $;
+do $$ begin perform pg_advisory_xact_lock(790435); end $$;
 with due as (
  update backup_schedules s set due=now()+make_interval(days=>s.days)
  where s.due<=now() and backup_access(s.project_id,s.owner_id,true)

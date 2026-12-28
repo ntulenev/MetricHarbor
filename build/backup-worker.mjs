@@ -2,14 +2,14 @@
 import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {readFileSync} from "node:fs";
-import {stat,rename,unlink} from "node:fs/promises";
+import {stat,rename,unlink,copyFile,constants} from "node:fs/promises";
 import {join,isAbsolute} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 import {seal,unseal} from "./package.mjs";
 import {versionTag} from "../tests/version.mjs";
 
-const sql=name=>readFileSync(new URL("../src/Persistence/Operations/"+name+".sql",import.meta.url),"utf8")+"\n";
+const sql=name=>readFileSync(new URL("../src/Persistence/Operations/"+name+".sql",import.meta.url),"utf8").trimEnd()+"\n";
 const key=Buffer.from(process.env.HARBOR_BACKUP_KEY||"","base64");
 const dir=process.env.HARBOR_BACKUP_DIR||"";
 const quota=Number(process.env.HARBOR_BACKUP_BYTES||8*1024**3);
@@ -79,19 +79,46 @@ async function processOne(){
     }else{
       const id=j.options.source;
       const manifest=await unseal(archive(id),id,key,quota,async()=>tick());
-      assert.equal(manifest.source,j.project_id);
-      if(j.operation==="verify")await done(manifest);
-      else throw Error("Unsupported operation");
+      // Source binding is verified against the project or registered provenance in restore.sql.
+      assert.ok(manifest.schema>=11);
+      const {child,done:finish}=connect(vars);
+      const send=async chunk=>{
+        if(child.stdin.destroyed)throw Error("Staging stopped");
+        if(!child.stdin.write(chunk))await once(child.stdin,"drain");
+      };
+      try {
+        await send(guard+sql("stage"));
+        const checked=await unseal(archive(id),id,key,quota,async chunk=>{await tick();await send(chunk);});
+        assert.deepEqual(checked,manifest);
+        child.stdin.end("\\.\n"+sql("restore")+(j.operation==="verify"?"rollback;\n":sql("promote")));
+        await finish();
+        if(j.operation==="verify")await done(manifest);
+      }finally{if(child.exitCode===null)child.kill();}
     }
     console.log("Finished",j.operation,j.id);
-  }catch{
+  }catch(err){
+    if(container&&process.env.HARBOR_TEST_DIAGNOSTICS==="1")console.error(err.message);
     await run(sql("failed"),vars);
     console.error("Job failed or was cancelled",j.id);
     if(process.argv.includes("--once"))process.exitCode=1;
   }
   return true;
 }
-if(process.argv.includes("--once"))await processOne();
+async function transfer(mode,id,project,account,destination){
+  assert.match(project,/^[a-f0-9-]{36}$/);
+  assert.match(account,/^[a-f0-9-]{36}$/);
+  const manifest=await unseal(archive(id),id,key,quota,async()=>{});
+  await run(sql("transfer"),{project,account,job:id,full:String(manifest.full),source:manifest.source,
+    incoming:String(mode==="--register"),checksum:manifest.sha256,
+    report:Buffer.from(JSON.stringify(manifest)).toString("base64")});
+  if(mode==="--download"){
+    assert.ok(isAbsolute(destination));
+    await copyFile(archive(id),destination,constants.COPYFILE_EXCL);
+  }
+  console.log("Recorded package transfer",id);
+}
+if(["--register","--download"].includes(process.argv[2]))await transfer(...process.argv.slice(2));
+else if(process.argv.includes("--once"))await processOne();
 else for(;;){
   if(!await processOne())await delay(5000);
 }
