@@ -53,8 +53,9 @@ public sealed class Access : IAccess
             var current = await _registry.LoadAsync(project, write);
             if (current.Archived)
                 throw new Rejection("forbidden");
-            var grant = (await _grants.ListAsync(project)).SingleOrDefault(g => g.Subject == actor.Subject &&
-                !g.Revoked) ?? throw new Rejection("not_found");
+            var grants = await _grants.ListAsync(project, activeSubject: actor.Subject);
+            var grant = grants.SingleOrDefault(g => g.Subject == actor.Subject && !g.Revoked)
+                ?? throw new Rejection("not_found");
             grant.Validate(_clock.Now);
             await _grants.TouchAsync(grant);
             return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);

@@ -128,7 +128,9 @@ public sealed class DataService : IDataService
         var fingerprint = batch.Fingerprint();
         var result = await _work.RunAsync(async () =>
         {
-            var s = await _access.EnterAsync(actor, project, true, false);
+            var s = await _access.EnterAsync(actor, project, !validateOnly, false);
+            if (s.Project.Archived)
+                throw new Rejection("archived");
             s.Demand("admin editor writer", dataset);
             var schema = await _store.GetAsync(project, dataset);
             var earlier = await _store.LookupAsync(project, dataset, batch.BatchId);
@@ -162,7 +164,7 @@ public sealed class DataService : IDataService
                 await LogAsync(s, dataset, "import", receipt.Code ?? "accepted");
             }
             return receipt;
-        }, false, token);
+        }, false, token, snapshot: validateOnly && !actor.Service);
         Operations.Import.Record(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             new("outcome", result.Status), new("channel", actor.Channel));
         if (result.Code != null)

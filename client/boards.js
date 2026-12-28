@@ -23,7 +23,7 @@ export async function boards(ctx) {
   const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
-  const published = !id || draft ? await all(api, "/dashboards") : [];
+  const published = !id ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
     show(
@@ -76,7 +76,10 @@ export async function boards(ctx) {
     return;
   }
   const path = "/dashboards/" + id,
-    live = published.find((b) => b.id === id);
+    live = draft ? await api("/dashboards/"+id).catch(error=>{
+      if(error.status!==404)throw error;
+      return undefined;
+    }) : undefined;
   const [board,metrics] = await Promise.all([api(path + (draft ? "/draft" : "")),all(api, draft?"/metrics":"/metrics?dashboard="+id)]);
   /** @type {Item} */
   const design = structuredClone(board.design);

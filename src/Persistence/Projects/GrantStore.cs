@@ -21,12 +21,13 @@ public sealed class GrantStore : IGrantStore
 
     /// <inheritdoc/>
     public Task<IntegrationGrant[]> ListAsync(ProjectId project,
-        int offset = 0, int? limit = null)
+        int offset = 0, int? limit = null, string? activeSubject = null)
     => _db.QueryAsync("""
         select id,subject,profile,expires,revoked,revision,last_used,array(select dataset_id from
         grant_datasets gd
           where gd.project_id=g.project_id and gd.grant_id=g.id order by dataset_id),author
-        from integration_grants g where project_id=$1 order by subject,id offset $2 limit $3::int
+        from integration_grants g where project_id=$1 and ($4::text is null or subject=$4 and not revoked)
+        order by subject,id offset $2 limit $3::int
         """, r =>
         {
             var grant = new IntegrationGrant(new(r.GetGuid(0)), project, r.GetString(1), r.GetString(2),
@@ -36,7 +37,7 @@ public sealed class GrantStore : IGrantStore
             if (!grant.IsWellFormed())
                 throw new InvalidDataException("Invalid stored service grant.");
             return grant;
-        }, project.Value, offset, limit);
+        }, project.Value, offset, limit, activeSubject);
 
     /// <inheritdoc/>
     public async Task SaveAsync(IntegrationGrant grant, UserId user)

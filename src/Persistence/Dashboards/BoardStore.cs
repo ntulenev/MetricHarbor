@@ -23,12 +23,18 @@ public sealed class BoardStore : IBoardStore
 
     /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
-        int offset = 0, int? limit = null)
+        int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null)
     => _db.QueryAsync("""
         select r.definition,r.dashboard_id,r.revision
         from dashboards d join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
         and r.revision=case when $2 then d.published else d.draft end
-        where d.project_id=$1 and ($3::uuid is null or d.id=$3) order by d.id offset $4 limit $5::int
+        where d.project_id=$1 and ($3::uuid is null or d.id=$3)
+        and ($6::uuid[] is null or not exists(
+          select from widget_metrics w left join metric_versions v
+          on v.project_id=w.project_id and v.metric_id=w.metric_id and v.version=w.version
+          where w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=r.revision
+          and (v.dataset_id is null or not (v.dataset_id=any($6)))))
+        order by d.id offset $4 limit $5::int
         """, r =>
         {
             var board = Read(r.GetString(0));
@@ -36,7 +42,27 @@ public sealed class BoardStore : IBoardStore
                 board.Revision != r.GetInt64(2) || published && board.PublishedAt == null)
                 throw new InvalidDataException("Dashboard snapshot does not match its stored revision.");
             return board;
-        }, project.Value, published, dashboard?.Value, offset, limit);
+        }, project.Value, published, dashboard?.Value, offset, limit,
+            allowed?.Select(id => id.Value).ToArray());
+
+    /// <inheritdoc/>
+    public async Task<DashboardId?> FindPublicationAsync(MetricDefinition metric,
+        IReadOnlyCollection<DatasetId>? allowed)
+    {
+        var ids = await _db.QueryAsync("""
+            select d.id from dashboards d
+            join widget_metrics pin on pin.project_id=d.project_id and pin.dashboard_id=d.id
+              and pin.revision=d.published and pin.metric_id=$2 and pin.version=$3
+            where d.project_id=$1 and ($4::uuid[] is null or not exists(
+              select from widget_metrics w left join metric_versions v
+              on v.project_id=w.project_id and v.metric_id=w.metric_id and v.version=w.version
+              where w.project_id=d.project_id and w.dashboard_id=d.id and w.revision=d.published
+              and (v.dataset_id is null or not (v.dataset_id=any($4)))))
+            order by d.id limit 1
+            """, r => new DashboardId(r.GetGuid(0)), metric.Schema.ProjectId.Value, metric.Id.Value,
+            metric.Version, allowed?.Select(id => id.Value).ToArray());
+        return ids.SingleOrDefault();
+    }
 
     /// <inheritdoc/>
     public async Task SaveAsync(Dashboard state)

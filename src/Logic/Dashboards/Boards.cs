@@ -49,11 +49,11 @@ public sealed class Boards : IBoards
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
+        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard, offset, limit, s.Allowed);
         if (s.Allowed == null)
-            return await _store.ListAsync(s.Project.Id, !draft, dashboard, offset, limit);
-        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard);
-        var metrics = await _catalog.ListAsync(s.Project.Id, true, dashboard);
-        return boards.Where(b => s.CanView(b, metrics)).Skip(offset).Take(limit ?? int.MaxValue).ToArray();
+            return boards;
+        var metrics = await _catalog.PinnedAsync(s.Project.Id, boards.SelectMany(b => b.Widgets));
+        return boards.Where(b => s.CanView(b, metrics)).ToArray();
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
@@ -171,7 +171,7 @@ public sealed class Boards : IBoards
     {
         var snapshot = changes == null ? board :
             new Dashboard(board.ProjectId, board.Id, board.Revision, changes, null);
-        return _catalog.PinnedAsync(snapshot);
+        return _catalog.PinnedAsync(snapshot.ProjectId, snapshot.Widgets);
     }
 
     private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)

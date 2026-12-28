@@ -29,7 +29,8 @@ public sealed class Catalog : ICatalog
 
     /// <inheritdoc/>
     public Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard =
-        null, int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null)
+        null, int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null,
+        MetricKey? key = null, int? version = null)
     => _db.QueryAsync("""
         select v.definition,v.metric_id,v.version,v.dataset_id,v.schema_version,m.code
         from metric_versions v join metrics m on m.project_id=v.project_id and m.id=v.metric_id
@@ -39,14 +40,15 @@ public sealed class Catalog : ICatalog
          where w.project_id=v.project_id and w.metric_id=v.metric_id and w.version=v.version and ($3::uuid
          is null or w.dashboard_id=$3)))
         and ($4::uuid[] is null or v.dataset_id=any($4::uuid[]))
+        and ($7::text is null or m.code=$7) and ($8::int is null or v.version=$8)
           order by m.code,v.version desc offset $5 limit $6::int
         """, r => Snapshot(r, project), project.Value, published, dashboard?.Value,
-                allowed?.Select(id => id.Value).ToArray(), offset, limit);
+                allowed?.Select(id => id.Value).ToArray(), offset, limit, key?.Value, version);
 
     /// <inheritdoc/>
-    public Task<MetricDefinition[]> PinnedAsync(Dashboard board)
+    public Task<MetricDefinition[]> PinnedAsync(ProjectId project, IEnumerable<Widget> widgets)
     {
-        var pins = board.Widgets.Select(w => (w.MetricId, w.MetricVersion)).Distinct().ToArray();
+        var pins = widgets.Select(w => (w.MetricId, w.MetricVersion)).Distinct().ToArray();
         if (pins.Length == 0)
             return Task.FromResult(Array.Empty<MetricDefinition>());
         return _db.QueryAsync("""
@@ -54,7 +56,7 @@ public sealed class Catalog : ICatalog
             from unnest($2::uuid[], $3::integer[]) pin(id,version)
             join metric_versions v on v.project_id=$1 and v.metric_id=pin.id and v.version=pin.version
             join metrics m on m.project_id=v.project_id and m.id=v.metric_id
-            """, r => Snapshot(r, board.ProjectId), board.ProjectId.Value,
+            """, r => Snapshot(r, project), project.Value,
             pins.Select(pin => pin.MetricId.Value).ToArray(),
             pins.Select(pin => pin.MetricVersion).ToArray());
     }

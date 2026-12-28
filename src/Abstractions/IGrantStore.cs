@@ -19,11 +19,14 @@ public interface IGrantStore
     /// <param name="limit">
     /// Maximum records to return, or null for an unbounded internal operation.
     /// </param>
+    /// <param name="activeSubject">
+    /// Service identity whose active binding is required. Omit for grant management.
+    /// </param>
     /// <returns>
     /// Service grants.
     /// </returns>
     Task<IntegrationGrant[]> ListAsync(ProjectId project,
-        int offset = 0, int? limit = null);
+        int offset = 0, int? limit = null, string? activeSubject = null);
 
     /// <summary>
     /// Issues or permanently revokes one grant.
