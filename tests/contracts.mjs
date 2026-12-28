@@ -61,6 +61,15 @@ async function exerciseContract(api,origin,token) {
   }
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
+  const publicRoot=root.replace("/api/","/public/");
+  for(const path of ["/metrics/{key}/values","/dashboards/{id}/pages/{page}/series",
+    "/dashboards/{id}/widgets/{widgetId}/data"]){
+    const op=api.paths[publicRoot+path].get;
+    assert.deepEqual(op.security??[],[]);
+    assert.match(op.description,/filter/);
+    for(const name of ["from","to"])
+      assert.ok(op.parameters.some(p=>p.name===name&&p.required&&p.schema.format==="date"));
+  }
   const actions=Object.keys(api.paths).filter(path=>path.startsWith(root+"/workspace/"));
   assert.equal(actions.length,35);
   const correct=api.paths[root+"/workspace/correct/{request}"].post;
@@ -74,6 +83,18 @@ async function exerciseContract(api,origin,token) {
   assert.ok(draft.responses[200].headers.ETag);
   const auth = {authorization:"Bearer "+await token("owner")};
   const projects = await (await fetch(origin+"/api/v1/projects",{headers:auth})).json();
+  const projectId=projects.find(p=>p.slug==="store").id;
+  for(const endpoint of ["health","access-review","migration-panel"]){
+    const route=root+"/workspace/"+endpoint;
+    const def=api.paths[route].get.responses[200].content["application/json"].schema;
+    const report=await (await fetch(origin+route.replace("{projectId}",projectId),{headers:auth})).json();
+    for(const key of def.required){
+      assert.ok(key in report,key);
+      const item=def.properties[key]?.items;
+      if(item)for(const row of report[key])for(const field of item.required)
+        assert.ok(field in row,endpoint+"."+key+"."+field);
+    }
+  }
   const url = root+"/metrics/{key}/values";
   const args = {projectId:projects.find(p=>p.slug==="store").id,key:"volume",from:"2028-02-29",to:"2028-03-01"};
   let path = url;

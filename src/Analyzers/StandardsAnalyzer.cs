@@ -98,7 +98,12 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
                 var symbol = model.GetSymbolInfo(name).Symbol;
                 if (symbol is IAliasSymbol alias)
                     symbol = alias.Target;
-                if (model.Compilation.AssemblyName == "MetricHarbor.Abstractions" &&
+                if ((model.Compilation.AssemblyName == "MetricHarbor.Abstractions" ||
+                    model.Compilation.AssemblyName is "MetricHarbor.Logic" or "MetricHarbor.Persistence" &&
+                    name.Ancestors().Any(n => n is ParameterSyntax or PropertyDeclarationSyntax or
+                        FieldDeclarationSyntax || n is MethodDeclarationSyntax m &&
+                        m.ReturnType.Span.Contains(name.Span)))
+                    &&
                     symbol is INamedTypeSymbol { Name: "Guid" } uuid &&
                     uuid.ContainingNamespace.ToDisplayString() == "System")
                     Fail(node, "Use a typed identifier in application ports");
@@ -147,6 +152,15 @@ public sealed class StandardsAnalyzer : DiagnosticAnalyzer
                     IFieldSymbol { IsConst: true } &&
                 variable.Identifier.ValueText.Any(char.IsLower))
                 Fail(node, "Use upper snake case for constants");
+            if (!test && model.Compilation.AssemblyName == "MetricHarbor.Models" &&
+                node is LiteralExpressionSyntax { Token.Value: int value } threshold && value > 1 &&
+                threshold.Parent is BinaryExpressionSyntax comparison &&
+                comparison.Kind() is SyntaxKind.GreaterThanExpression or
+                    SyntaxKind.GreaterThanOrEqualExpression
+                    or SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression &&
+                comparison.ChildNodes().OfType<MemberAccessExpressionSyntax>().Any(access =>
+                    access.Name.Identifier.ValueText is "Count" or "Length"))
+                Fail(node, "Name collection size limits in the owning model");
             if (!test && node is LiteralExpressionSyntax literal &&
                 literal.Parent is BinaryExpressionSyntax binary &&
                 (binary.IsKind(SyntaxKind.MultiplyExpression) || binary.IsKind(SyntaxKind.DivideExpression) ||

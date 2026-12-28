@@ -111,6 +111,20 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     const published = await acknowledged.json();
     expect(published.revision).toBe(currentDraft.revision + 1);
     const widget = dashboards[0].design.pages[0].sections[0].widgets[0].id;
+    const spec=await (await check(origin+"/openapi/v1.json",200)).json();
+    const template="/public/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series";
+    const args={projectId:publicId,id:dashboards[0].id,page:dashboards[0].design.pages[0].id,
+      publication:published.revision,from:"2028-02-29",to:"2028-03-01"};
+    let resource=template;
+    const search=new URLSearchParams();
+    for(const parameter of spec.paths[template].get.parameters.filter(p=>p.required)){
+      const value=args[parameter.name];
+      expect(value).toBeTruthy();
+      if(parameter.in==="path")resource=resource.replace("{"+parameter.name+"}",encodeURIComponent(value));
+      else search.set(parameter.name,value);
+    }
+    const series=await (await check(origin+resource+"?"+search,200)).json();
+    expect(series[widget].points[0].value).toBe(25);
     const data = shared + dashboard + "/widgets/" + widget + "/data" + dates;
     await check(data + "&publication=" + dashboards[0].revision, 412);
     expect((await (await check(data, 200)).json()).points[0].value).toBe(25);

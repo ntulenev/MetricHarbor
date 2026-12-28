@@ -342,6 +342,11 @@ export async function checkTools({
     await grant("independent", "viewer");
     const independent = await connect("client", "independent");
     await api(p + "/workspace/revoke-selected/" + randomUUID(), {
+      grants:[{id:writer.id,revision:writer.revision},{id:analyst.id,revision:analyst.revision+1}]
+    }, 412, "POST");
+    assert.equal((await call(reader,"query_metric",q)).structuredContent.points[0].value,20);
+    assert.ok(!(await call(admin,"upsert_rows",batch)).isError);
+    await api(p + "/workspace/revoke-selected/" + randomUUID(), {
       grants:[writer,analyst].map(g=>({id:g.id,revision:g.revision}))
     }, 200, "POST");
     assert.equal(

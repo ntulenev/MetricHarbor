@@ -9,8 +9,14 @@ public sealed class WorkspaceTests
     {
         var comparing = new DeliveryState("compared", true, true, true);
         comparing.Demand("cutover");
-        (comparing with { Stage = "live" }).Demand("rollback");
-        (comparing with { Owned = false }).Demand("takeover");
+        (comparing with
+        {
+            Stage = "live"
+        }).Demand("rollback");
+        (comparing with
+        {
+            Owned = false
+        }).Demand("takeover");
         new DeliveryState("staging", false, true, false).Demand("stage");
         Assert.Throws<Rejection>(() => comparing.Demand("rollback"));
         Assert.Throws<Rejection>(() => (comparing with { Matches = false }).Demand("cutover"));
@@ -24,8 +30,14 @@ public sealed class WorkspaceTests
     {
         var job = new RecoveryState("backup", "complete", true, true, true, true);
         job.Demand("recover");
-        (job with { Current = false }).Demand("expire");
-        (job with { Stage = "failed" }).Demand("retry");
+        (job with
+        {
+            Current = false
+        }).Demand("expire");
+        (job with
+        {
+            Stage = "failed"
+        }).Demand("retry");
         Assert.Throws<Rejection>(() => (job with { Verified = false }).Demand("recover"));
         Assert.Throws<Rejection>(() => (job with { Current = false }).Demand("recover"));
         Assert.Throws<Rejection>(() => (job with { Authorized = false }).Demand("verify"));

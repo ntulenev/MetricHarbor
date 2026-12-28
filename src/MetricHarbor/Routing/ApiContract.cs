@@ -44,10 +44,18 @@ internal static class ApiContract
         foreach (var (path, item) in document.Paths)
         {
             const string PREFIX = "/api/v1/";
-            if (!path.StartsWith(PREFIX, StringComparison.Ordinal) || item.Operations == null)
+            const string PUBLIC = "/public/v1/";
+            var visitor = path.StartsWith(PUBLIC, StringComparison.Ordinal);
+            if ((!visitor && !path.StartsWith(PREFIX, StringComparison.Ordinal)) || item.Operations == null)
                 continue;
             foreach (var (method, op) in item.Operations)
             {
+                if (visitor)
+                {
+                    op.Security = [];
+                    DescribeOperation(document, path[PUBLIC.Length..], method, op, true);
+                    continue;
+                }
                 op.Security = [new OpenApiSecurityRequirement
                 {
                     [new OpenApiSecuritySchemeReference(BEARER, document)] = []
@@ -58,7 +66,7 @@ internal static class ApiContract
     }
 
     private static void DescribeOperation(OpenApiDocument doc, string path, HttpMethod method,
-        OpenApiOperation op)
+        OpenApiOperation op, bool visitor = false)
     {
         var segments = path.Split('/');
         var resource = segments.Length > 2 ? segments[2] : segments[0];
@@ -100,6 +108,8 @@ internal static class ApiContract
                 Parameter(op, "interval", "total, hour, day, week or month.");
             }
         }
+        if (leaf == "series")
+            op.Description += " Pass start to retrieve a window of up to 16 widgets in layout order.";
         if (resource == "workspace")
         {
             var action = segments[3];
@@ -107,7 +117,8 @@ internal static class ApiContract
             op.Description = "Roles " + WorkspaceAction.Roles(action, !get) + ". " +
                 (get || action is "history" or "find-rows" or "inspect" ? "Read-only." :
                     "Reuse the request UUID with identical parameters for an idempotent retry.") +
-                " Additional grant, ownership and state checks apply. See docs/api.md.";
+                " Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. " +
+                    "A stale checkpoint returns 412. See docs/api.md.";
             if (!get)
             {
                 op.RequestBody = new OpenApiRequestBody
@@ -124,11 +135,16 @@ internal static class ApiContract
         {
             var schema = leaf == "series" ? null : resource == "workspace" ? WorkspaceResponse(segments[3]) :
                 ResultSchema(doc, resource, leaf, get, list, method);
+            if (visitor && resource == "projects")
+                schema = RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
+                    ("role", Text(), true));
+            if (visitor && leaf == "metrics")
+                schema = ArrayOf(new OpenApiSchemaReference("PublishedMetric", doc));
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
-            if (created || revision || get && !list && resource is not ("me" or "workspace") &&
+            if (!visitor && (created || revision || get && !list && resource is not ("me" or "workspace") &&
                 !calculation && leaf != "{batchId}"
-                || get && leaf == "members")
+                || get && leaf == "members"))
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))
                     Header(response, "ETag", "Quoted resource revision.");
@@ -136,7 +152,7 @@ internal static class ApiContract
             if (created)
                 Header(response, "Location", "Address of the created resource.");
         }
-        foreach (var status in _errors)
+        foreach (var status in _errors.Where(code => !visitor || code is 400 or 404 or 412 or 422 or 500))
             responses[status.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
                 new OpenApiResponseReference("Error" + status, doc);
     }
@@ -247,6 +263,7 @@ internal static class ApiContract
             "find-rows" => RequiredFields(
                 ("dataset", Text("uuid"), true),
                 ("row", Text("uuid"), false),
+                ("cursor", Text("uuid"), false),
                 ("batch", Text("uuid"), false),
                 ("term", Text(), false),
                 ("dimension", Text(), false),
@@ -263,6 +280,7 @@ internal static class ApiContract
                 ("correction", Text("uuid"), true),
                 ("reason", Text(), true)),
             "inspect" => RequiredFields(
+                ("collect", BooleanField(), false),
                 ("target", Text("uuid"), true),
                 ("schema", Integer(), true),
                 ("rows", ArrayOf(ObjectOf()), true)),
@@ -306,25 +324,45 @@ internal static class ApiContract
         return action switch
         {
             "access-review" => RequiredFields(
-                ("members", ArrayOf(ObjectOf()), true),
-                ("grants", ArrayOf(ObjectOf()), true)),
+                ("members", ArrayOf(RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
+                    ("role", Text(), true), ("blocked", BooleanField(), true),
+                    ("last", NullableField(JsonSchemaType.String), true))), true),
+                ("grants", ArrayOf(GrantInfo()), true)),
             "health" => RequiredFields(
-                ("datasets", ArrayOf(ObjectOf()), true),
-                ("owners", ArrayOf(ObjectOf()), true),
-                ("changes", ArrayOf(ObjectOf()), true)),
+                ("datasets", ArrayOf(RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
+                    ("overdue", BooleanField(), true), ("hours", NullableField(JsonSchemaType.Integer), true),
+                    ("owner_id", NullableField(JsonSchemaType.String), true))), true),
+                ("owners", ArrayOf(RequiredFields(("id", Text("uuid"), true), ("name", Text(), true))), true),
+                ("more", BooleanField(), true),
+                ("changes", ArrayOf(RequiredFields(("id", Text("uuid"), true), ("field", Text(), true),
+                    ("at", Text("date-time"), true), ("reason", Text(), true),
+                    ("dataset_id", Text("uuid"), true),
+                    ("reversed_at", NullableField(JsonSchemaType.String), true))), true)),
             "backups" => RequiredFields(
-                ("jobs", ArrayOf(ObjectOf()), true),
+                ("jobs", ArrayOf(Job()), true),
+                ("more", BooleanField(), true),
                 ("operators", ArrayOf(Text("uuid")), true),
                 ("canBackup", BooleanField(), true),
                 ("schedule", NullableField(JsonSchemaType.Object), true),
                 ("latest", NullableField(JsonSchemaType.Object), true),
                 ("restored", NullableField(JsonSchemaType.String), true)),
             "migration-panel" => RequiredFields(
-                ("jobs", ArrayOf(ObjectOf()), true),
-                ("templates", ArrayOf(ObjectOf()), true),
+                ("jobs", ArrayOf(Job()), true),
+                ("more", BooleanField(), true),
+                ("moreImpact", BooleanField(), true),
+                ("sourceRows", NullableField(JsonSchemaType.Integer), true),
+                ("grants", ArrayOf(GrantInfo()), true),
+                ("templates", ArrayOf(RequiredFields(("dataset_id", Text("uuid"), true),
+                    ("schema_version", Integer(), true), ("settings", ObjectOf(), true))), true),
                 ("writers", Integer(), true),
                 ("verified", NullableField(JsonSchemaType.String), true),
-                ("impact", ArrayOf(ObjectOf()), true)),
+                ("impact", ArrayOf(RequiredFields(("dataset_id", Text("uuid"), true),
+                    ("metric_id", Text("uuid"), true), ("version", Integer(), true), ("code", Text(), true),
+                    ("dashboard", NullableField(JsonSchemaType.String), true),
+                    ("revision", NullableField(JsonSchemaType.Integer), true),
+                    ("page", NullableField(JsonSchemaType.String), true),
+                    ("widget", NullableField(JsonSchemaType.String), true),
+                    ("draft", BooleanField(), true), ("published", BooleanField(), true))), true)),
             "grant-backup" or "revoke-backup" => RequiredFields(
                 ("account", Text("uuid"), true)),
             "configuration" or "backup" or "cancel" or "verify" or "retry" or
@@ -335,7 +373,8 @@ internal static class ApiContract
             "schedule" => RequiredFields(
                 ("days", Integer(), true)),
             "history" => RequiredFields(
-                ("items", ArrayOf(ObjectOf()), true)),
+                ("items", ArrayOf(RequiredFields(("revision", Integer(), true),
+                    ("published", Text("date-time"), true), ("design", ObjectOf(), true))), true)),
             "revoke-selected" => RequiredFields(
                 ("revoked", Integer(), true)),
             "label-field" => RequiredFields(
@@ -344,18 +383,22 @@ internal static class ApiContract
                 ("previous", Text(), true),
                 ("label", Text(), true)),
             "find-rows" => RequiredFields(
-                ("rows", ArrayOf(ObjectOf()), true),
+                ("rows", ArrayOf(RequiredFields(("id", Text("uuid"), true), ("payload", ObjectOf(), true),
+                    ("observed_at", Text("date-time"), true), ("revision", Integer(), true),
+                    ("batch_id", NullableField(JsonSchemaType.String), true))), true),
                 ("stamp", Stamp(), true)),
             "correct" or "undo" => RequiredFields(
                 ("id", Text("uuid"), true),
                 ("count", Integer(), true),
                 ("reason", Text(), true)),
-            "inspect" => RequiredFields(
-                ("inserted", Integer(), true),
-                ("changed", Integer(), true),
-                ("unchanged", Integer(), true),
-                ("stamp", Stamp(), true),
-                ("chunk", Text(), true)),
+            "inspect" => new OpenApiSchema
+            {
+                OneOf = [RequiredFields(("inserted", Integer(), true), ("changed", Integer(), true),
+                    ("unchanged", Integer(), true), ("stamp", Stamp(), true), ("chunk", Text(), true)),
+                    RequiredFields(("errors", ArrayOf(RequiredFields(("row", Integer(), true),
+                        ("field", NullableField(JsonSchemaType.String), false),
+                        ("code", Text(), true))), true))]
+            },
             "stage" => RequiredFields(
                 ("loaded", Integer(), true)),
             "apply-file" => RequiredFields(
@@ -369,6 +412,24 @@ internal static class ApiContract
             _ => throw new InvalidOperationException(action)
         };
     }
+
+    private static OpenApiSchema GrantInfo() => RequiredFields(
+        ("id", Text("uuid"), true), ("profile", Text(), true), ("subject", Text(), true),
+        ("revision", Integer(), false), ("expires", Text("date-time"), false),
+        ("revoked", BooleanField(), false), ("dataset_id", NullableField(JsonSchemaType.String), false),
+        ("last_used", NullableField(JsonSchemaType.String), false));
+
+    private static OpenApiSchema Job() => RequiredFields(
+        ("id", Text("uuid"), true), ("operation", Text(), true), ("stage", Text(), true),
+        ("progress", Integer(), true), ("updated_at", Text("date-time"), true),
+        ("options", ObjectOf(("target", Text("uuid")), ("count", Integer()), ("schema", Integer())), false),
+        ("verified_at", NullableField(JsonSchemaType.String), false),
+        ("last_verified_at", NullableField(JsonSchemaType.String), false),
+        ("verification_failed_at", NullableField(JsonSchemaType.String), false),
+        ("eligible", BooleanField(), false), ("takeover", BooleanField(), false),
+        ("result", ObjectOf(("loaded", Integer()), ("position", Integer()), ("changed", Integer()),
+            ("inserted", Integer()), ("differences", Integer()), ("source", Report()), ("target", Report()),
+            ("project", Text("uuid"))), true));
 
     private static OpenApiSchema RequiredFields(
         params (string Name, OpenApiSchema Schema, bool Needed)[] fields)
@@ -403,7 +464,9 @@ internal static class ApiContract
 
     private static OpenApiSchema Report() => ObjectOf(("rows", Integer()),
         ("first", NullableField(JsonSchemaType.String)), ("last", NullableField(JsonSchemaType.String)),
-        ("totals", NullableField(JsonSchemaType.Object)), ("groups", ArrayOf(ObjectOf())));
+        ("totals", NullableField(JsonSchemaType.Object)), ("groups", ArrayOf(RequiredFields(
+            ("field", Text(), true), ("value", NullableField(JsonSchemaType.String), true),
+            ("n", Integer(), true)))));
 
     private static OpenApiSchema BooleanField() => new() { Type = JsonSchemaType.Boolean };
 
@@ -451,6 +514,8 @@ internal static class ApiContract
         bool required = false, string? format = null, ParameterLocation location = ParameterLocation.Query)
     {
         operation.Parameters ??= [];
+        if (operation.Parameters.Any(p => p.Name == name && p.In == location))
+            return;
         operation.Parameters.Add(new OpenApiParameter
         {
             Name = name,
