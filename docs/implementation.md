@@ -1,6 +1,6 @@
 # Release verification
 
-The release uses schema version 017. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests the portal and browser assets, and records the assembly hash and per-project disk use. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
+The release uses schema version 019. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests the portal and browser assets, and records the assembly hash and per-project disk use. The release tag is the prefix v followed by the Version property in src/Directory.Build.props. CI verifies the tag on release pushes.
 
 ## Repeat from a checkout
 
@@ -65,7 +65,7 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 | Complex charts | [Touch](../tests/e2e/touch.spec.js) checks long category labels, signed readings, pinning and the complete table. [Group browsing](../tests/e2e/corrections.spec.js) checks over four series and zoom and verifies recovery after a publication changes. |
 | Workspace | [Browser workflows](../tests/e2e/workspace.spec.js) exercise settings conflicts, delivery review, health and draft restoration. [Workspace tests](../tests/workspace.mjs) cover backup policy, interrupted operations and [source reconciliation](../tests/migrate-source.mjs). |
 | Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across a v2.0.0 upgrade and restores the original database and executable. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 016, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 018, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
 
@@ -79,4 +79,4 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 
 ## Scope
 
-The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](release-2.1.md#reference-workload) as a reference environment and validate larger volumes independently.
+The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](release-2.2.md#capacity-and-recovery) as a reference environment and validate larger volumes independently.
