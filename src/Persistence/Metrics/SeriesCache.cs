@@ -56,7 +56,10 @@ public sealed class SeriesCache : ISeriesCache
         lock (_entries)
         {
             if (_entries.ContainsKey(key))
+            {
+                Record("duplicate");
                 return;
+            }
             while (_entries.Count >= MAXIMUM_ENTRIES || _size + points.Length > TOTAL_POINTS ||
                 _labels + characters > MAX_LABEL_CHARS)
             {

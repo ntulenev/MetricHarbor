@@ -27,7 +27,7 @@ import {
 export async function start(doc, request) {
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
   const publicView = new URLSearchParams(location.search).get("view") === "public";
-  const tag = (await (await request("/version")).json()).tag;
+  const version=request("/version").then(r=>r.json()).then(data=>data.tag).catch(()=>"");
   doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
   const toggle = html`<button
     class="theme-switch"
@@ -79,11 +79,14 @@ export async function start(doc, request) {
     return data;
   }
   let me;
+  const sessionRequest=publicView?null:api("/me");
+  sessionRequest?.catch(()=>{});
+  const tag=await version;
   try {
     if (publicView) {
       me = { name: "Visitor", publicView: true, portal: false };
     } else {
-      const session = await api("/me");
+      const session = await sessionRequest;
       me = { ...session.account, demo: session.demo, sharingAllowed: session.sharingAllowed };
       csrf = session.csrf;
     }
@@ -166,6 +169,16 @@ export async function start(doc, request) {
     }
     try {
       if (publicView && !/^[0-9a-f-]{36}$/i.test(pid)) throw { status: 404 };
+      // Scope speculative GETs to this navigation. The API authorizes each request.
+      /** @type {Map<string,Promise<any>>} */
+      const early=new Map();
+      if(page==="overview"&&[pid,id].every(v=>/^[0-9a-f-]{36}$/i.test(v))){
+        for(const key of ["/dashboards/"+id,"/metrics?dashboard="+id+"&limit=200&cursor=0"]){
+          const pending=api("/projects/"+pid+key);
+          pending.catch(()=>{});
+          early.set(key,pending);
+        }
+      }
       const projects = publicView
         ? [await api("/projects/" + pid)]
         : await all(api, "/projects");
@@ -279,8 +292,11 @@ export async function start(doc, request) {
         go: (path) => {
           location.hash = pid + "/" + path;
         },
-        api: (path, ...args) =>
-          api((project ? "/projects/" + pid : "") + path, ...args),
+        api: (path, ...args) => {
+          const pending=early.get(path);
+          if(pending&&!args.length){early.delete(path);return pending;}
+          return api((project ? "/projects/" + pid : "") + path, ...args);
+        },
         error,
         show: (body) => {
           if (!signal.aborted) {
