@@ -9,6 +9,20 @@ namespace MetricHarbor.Persistence.Tests;
 
 public sealed class MigrationTests
 {
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(600, true)]
+    [InlineData(86401, false)]
+    public void LimitMigrationBudget(int seconds, bool valid)
+    {
+        Assert.Equal(valid, Database.IsConfigured(new DatabaseOptions
+        {
+            Connection = "Host=localhost",
+            MigrationTimeoutSeconds = seconds
+        }));
+    }
+
     [Fact]
     public async Task ConcurrentMigrationIsRepeatableAsync()
     {

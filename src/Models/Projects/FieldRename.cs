@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -18,4 +16,10 @@ namespace MetricHarbor.Models;
 /// Requested display name.
 /// </param>
 public sealed record FieldRename(DatasetId Dataset, long Revision, FieldId Field,
-    string Label) : WorkspaceInput;
+    string Label) : WorkspaceInput
+{
+    /// <summary>
+    /// Normalized field name that can be read back through the dataset constructor.
+    /// </summary>
+    public string Label { get; } = Models.Label.Require(Label);
+}

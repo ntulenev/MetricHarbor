@@ -25,7 +25,8 @@ public sealed class Database : IDatabase, IAsyncDisposable
     {
         try
         {
-            return !string.IsNullOrWhiteSpace(options.Connection) &&
+            return options.MigrationTimeoutSeconds is > 0 and <= MAX_MIGRATION_SECONDS &&
+                !string.IsNullOrWhiteSpace(options.Connection) &&
                 !string.IsNullOrWhiteSpace(new NpgsqlConnectionStringBuilder(options.Connection).Host);
         }
         catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
@@ -43,6 +44,7 @@ public sealed class Database : IDatabase, IAsyncDisposable
     public Database(IOptions<DatabaseOptions> options)
     {
         Source = NpgsqlDataSource.Create(options.Value.Connection);
+        _migrationSeconds = options.Value.MigrationTimeoutSeconds;
     }
 
     /// <summary>
@@ -61,13 +63,15 @@ public sealed class Database : IDatabase, IAsyncDisposable
         async Task RunAsync(string sql)
         {
             await using var command = new NpgsqlCommand(sql, connection, transaction);
+            command.CommandTimeout = _migrationSeconds;
             await command.ExecuteNonQueryAsync(token);
         }
-        await RunAsync("select pg_advisory_xact_lock(790432);create table if not exists " +
+        await RunAsync($"select pg_advisory_xact_lock({MIGRATION_LOCK});create table if not exists " +
             "schema_history(version int primary key)");
         await using var check = new NpgsqlCommand("select case when coalesce(min(version),1)=1 and " +
             "count(*)=coalesce(max(version),0)             then count(*)::int else -1 " +
             "end from schema_history", connection, transaction);
+        check.CommandTimeout = _migrationSeconds;
         var current = (int)(await check.ExecuteScalarAsync(token))!;
         if (current < 0)
             throw new InvalidOperationException("Migration history is incomplete.");
@@ -102,6 +106,9 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// <inheritdoc/>
     public ValueTask DisposeAsync() => Source.DisposeAsync();
 
+    private const int MAX_MIGRATION_SECONDS = 86_400;
+    private const int MIGRATION_LOCK = 790432;
+    private readonly int _migrationSeconds;
     private static readonly string[] _scripts = typeof(Database).Assembly.GetManifestResourceNames()
         .Where(n => n.EndsWith(".sql", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
 }

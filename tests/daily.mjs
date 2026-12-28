@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 
@@ -35,7 +36,14 @@ export async function daily({send,sql,read,id,source}){
   await read(25);
   const field=source.fields[0];
   const label={dataset,revision:source.revision,field:field.id,label:"Location"};
+  await send("label-field",{...label,label:"Coastal weather "+"\u{1f30a}".repeat(75)},422);
+  assert.equal(Number(sql("select revision from datasets where id='"+dataset+"'")),source.revision);
+  const preflight=readFileSync("src/Persistence/Operations/check-field-labels.sql","utf8");
+  assert.equal(sql(preflight),"");
+  sql("update datasets set definition=jsonb_set(definition,'{Fields,0,Name}',to_jsonb(repeat(chr(127754),81))) where id='"+dataset+"'");
+  assert.equal(sql(preflight),[id,dataset,source.revision,field.id].join("|"));
   await send("label-field",label);
+  assert.equal(sql(preflight),"");
   await send("label-field",label,412);
   assert.equal(sql("select definition#>>'{Fields,0,Name}' from datasets where id='"+dataset+"'"),"Location");
   sql("insert into integration_grants(project_id,id,subject,profile,expires,author) select '"+id+

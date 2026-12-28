@@ -2,6 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {parseCsv,mapDelivery,identity,csvText} from "../../client/csv.js";
 
+test("CSV counts significant digits independently of trailing zeros and enforces scale",()=>{
+  for(const decimal of [",","."]){
+    const file=parseCsv(header+"2028-02-29T00:00:00Z;001;123456789012345"+decimal+"00;A\n"+
+      "2028-02-29T01:00:00Z;002;0"+decimal+"0000000000001;B",";");
+    const result=mapDelivery(file,schema,{...mapping,decimal});
+    assert.equal(result.rows[0].amount,123456789012345);
+    assert.deepEqual(result.errors.map(e=>e.row),[3]);
+  }
+});
+
 const schema={fields:[
   {id:"a",key:"store",keyPart:true,type:"text",required:true},
   {id:"b",key:"amount",type:"number",required:true},
