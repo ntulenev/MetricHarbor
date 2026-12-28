@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -21,16 +23,20 @@ public sealed class Workspace : IWorkspace
     /// <param name="store">
     /// Project task and report store.
     /// </param>
-    public Workspace(IWork work, IAccess access, IWorkspaceStore store)
+    /// <param name="data">
+    /// Source schemas used to validate staged observations.
+    /// </param>
+    public Workspace(IWork work, IAccess access, IWorkspaceStore store, IDataStore data)
     {
         _work = work;
         _access = access;
         _store = store;
+        _data = data;
     }
 
     /// <inheritdoc/>
     public Task<string> RunAsync(Actor actor, ProjectId project, string action, Guid? request,
-        string payload, CancellationToken token) => _work.RunAsync(async () =>
+        string payload, CancellationToken token, DeliveryChunk? chunk = null) => _work.RunAsync(async () =>
     {
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
@@ -39,9 +45,26 @@ public sealed class Workspace : IWorkspace
         var manage = action is "grant-backup" or "revoke-backup";
         var scope = await _access.EnterAsync(actor, project, request.HasValue, manage);
         WorkspaceAction.Demand(scope, action, request.HasValue);
+        if (action is "inspect" or "stage")
+        {
+            if (chunk == null)
+                throw new Rejection("invalid_request");
+            var schema = await _data.GetAsync(project, chunk.Target);
+            if (schema.Archived)
+                throw new Rejection("archived");
+            var rows = chunk.Batch.Validate(schema);
+            payload = JsonSerializer.Serialize(new
+            {
+                target = chunk.Target.Value,
+                job = chunk.Job,
+                schema = schema.Version,
+                rows = rows.Select(r => new { at = r.ObservedAt, key = r.RowKey, data = r.Values })
+            });
+        }
         return await _store.ExecuteAsync(project, new(Guid.Parse(scope.Actor)), action, request, payload);
     }, false, token);
 
+    private readonly IDataStore _data;
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IWorkspaceStore _store;

@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
+using MetricHarbor.Transport;
 
 namespace MetricHarbor;
 
@@ -28,8 +29,28 @@ internal static class WorkspaceRoutes
         {
             if (input.ValueKind != JsonValueKind.Object)
                 throw new Rejection("invalid_request");
+            DeliveryChunk? chunk = null;
+            if (action is "inspect" or "stage")
+            {
+                if (!input.TryGetProperty("target", out var target) || target.ValueKind != JsonValueKind.String ||
+                    !target.TryGetGuid(out var id) ||
+                    !input.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number ||
+                    !schema.TryGetInt32(out var version) ||
+                    !input.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
+                    throw new Rejection("invalid_request");
+                var batch = new BatchInput(request, version, [.. rows.EnumerateArray()]);
+                Guid? checkpoint = null;
+                if (action == "stage")
+                {
+                    if (!input.TryGetProperty("job", out var job) || job.ValueKind != JsonValueKind.String ||
+                        !job.TryGetGuid(out var jobId))
+                        throw new Rejection("invalid_request");
+                    checkpoint = jobId;
+                }
+                chunk = new(new(id), checkpoint, batch.Parse());
+            }
             return Results.Content(await workspace.RunAsync(c.Caller(), new(projectId), action, request,
-                input.GetRawText(), t), "application/json");
+                input.GetRawText(), t, chunk), "application/json");
         }).Produces<JsonElement>();
     }
 }
