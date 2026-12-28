@@ -1681,7 +1681,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-access-review",
         "parameters": [
           {
@@ -1741,13 +1741,80 @@
                     "members": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "blocked",
+                          "last"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "blocked": {
+                            "type": "boolean"
+                          },
+                          "last": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     },
                     "grants": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "profile",
+                          "subject"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "profile": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "expires": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revoked": {
+                            "type": "boolean"
+                          },
+                          "dataset_id": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "last_used": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     }
                   }
@@ -1798,7 +1865,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-health",
         "parameters": [
           {
@@ -1852,6 +1919,7 @@
                   "required": [
                     "datasets",
                     "owners",
+                    "more",
                     "changes"
                   ],
                   "type": "object",
@@ -1859,19 +1927,100 @@
                     "datasets": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "name",
+                          "overdue",
+                          "hours",
+                          "owner_id"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "overdue": {
+                            "type": "boolean"
+                          },
+                          "hours": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "owner_id": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     },
                     "owners": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     },
                     "changes": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "field",
+                          "at",
+                          "reason",
+                          "dataset_id",
+                          "reversed_at"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "dataset_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "reversed_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     }
                   }
@@ -1922,7 +2071,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin portal. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin portal. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-backups",
         "parameters": [
           {
@@ -1975,6 +2124,7 @@
                 "schema": {
                   "required": [
                     "jobs",
+                    "more",
                     "operators",
                     "canBackup",
                     "schedule",
@@ -1986,8 +2136,203 @@
                     "jobs": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "operation",
+                          "stage",
+                          "progress",
+                          "updated_at",
+                          "result"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "operation": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "options": {
+                            "type": "object",
+                            "properties": {
+                              "target": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "count": {
+                                "type": "integer"
+                              },
+                              "schema": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "verified_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "last_verified_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "verification_failed_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "eligible": {
+                            "type": "boolean"
+                          },
+                          "takeover": {
+                            "type": "boolean"
+                          },
+                          "result": {
+                            "type": "object",
+                            "properties": {
+                              "loaded": {
+                                "type": "integer"
+                              },
+                              "position": {
+                                "type": "integer"
+                              },
+                              "changed": {
+                                "type": "integer"
+                              },
+                              "inserted": {
+                                "type": "integer"
+                              },
+                              "differences": {
+                                "type": "integer"
+                              },
+                              "source": {
+                                "type": "object",
+                                "properties": {
+                                  "rows": {
+                                    "type": "integer"
+                                  },
+                                  "first": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "last": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "totals": {
+                                    "type": [
+                                      "null",
+                                      "object"
+                                    ]
+                                  },
+                                  "groups": {
+                                    "type": "array",
+                                    "items": {
+                                      "required": [
+                                        "field",
+                                        "value",
+                                        "n"
+                                      ],
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": [
+                                            "null",
+                                            "string"
+                                          ]
+                                        },
+                                        "n": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "target": {
+                                "type": "object",
+                                "properties": {
+                                  "rows": {
+                                    "type": "integer"
+                                  },
+                                  "first": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "last": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "totals": {
+                                    "type": [
+                                      "null",
+                                      "object"
+                                    ]
+                                  },
+                                  "groups": {
+                                    "type": "array",
+                                    "items": {
+                                      "required": [
+                                        "field",
+                                        "value",
+                                        "n"
+                                      ],
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": [
+                                            "null",
+                                            "string"
+                                          ]
+                                        },
+                                        "n": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "project": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            }
+                          }
+                        }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     },
                     "operators": {
                       "type": "array",
@@ -2065,7 +2410,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-migration-panel",
         "parameters": [
           {
@@ -2118,6 +2463,10 @@
                 "schema": {
                   "required": [
                     "jobs",
+                    "more",
+                    "moreImpact",
+                    "sourceRows",
+                    "grants",
                     "templates",
                     "writers",
                     "verified",
@@ -2128,13 +2477,279 @@
                     "jobs": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "operation",
+                          "stage",
+                          "progress",
+                          "updated_at",
+                          "result"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "operation": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "options": {
+                            "type": "object",
+                            "properties": {
+                              "target": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "count": {
+                                "type": "integer"
+                              },
+                              "schema": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "verified_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "last_verified_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "verification_failed_at": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "eligible": {
+                            "type": "boolean"
+                          },
+                          "takeover": {
+                            "type": "boolean"
+                          },
+                          "result": {
+                            "type": "object",
+                            "properties": {
+                              "loaded": {
+                                "type": "integer"
+                              },
+                              "position": {
+                                "type": "integer"
+                              },
+                              "changed": {
+                                "type": "integer"
+                              },
+                              "inserted": {
+                                "type": "integer"
+                              },
+                              "differences": {
+                                "type": "integer"
+                              },
+                              "source": {
+                                "type": "object",
+                                "properties": {
+                                  "rows": {
+                                    "type": "integer"
+                                  },
+                                  "first": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "last": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "totals": {
+                                    "type": [
+                                      "null",
+                                      "object"
+                                    ]
+                                  },
+                                  "groups": {
+                                    "type": "array",
+                                    "items": {
+                                      "required": [
+                                        "field",
+                                        "value",
+                                        "n"
+                                      ],
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": [
+                                            "null",
+                                            "string"
+                                          ]
+                                        },
+                                        "n": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "target": {
+                                "type": "object",
+                                "properties": {
+                                  "rows": {
+                                    "type": "integer"
+                                  },
+                                  "first": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "last": {
+                                    "type": [
+                                      "null",
+                                      "string"
+                                    ]
+                                  },
+                                  "totals": {
+                                    "type": [
+                                      "null",
+                                      "object"
+                                    ]
+                                  },
+                                  "groups": {
+                                    "type": "array",
+                                    "items": {
+                                      "required": [
+                                        "field",
+                                        "value",
+                                        "n"
+                                      ],
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": [
+                                            "null",
+                                            "string"
+                                          ]
+                                        },
+                                        "n": {
+                                          "type": "integer"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "project": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "moreImpact": {
+                      "type": "boolean"
+                    },
+                    "sourceRows": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "required": [
+                          "id",
+                          "profile",
+                          "subject"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "profile": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "expires": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revoked": {
+                            "type": "boolean"
+                          },
+                          "dataset_id": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "last_used": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     },
                     "templates": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "dataset_id",
+                          "schema_version",
+                          "settings"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "dataset_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "schema_version": {
+                            "type": "integer"
+                          },
+                          "settings": {
+                            "type": "object"
+                          }
+                        }
                       }
                     },
                     "writers": {
@@ -2149,7 +2764,65 @@
                     "impact": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "dataset_id",
+                          "metric_id",
+                          "version",
+                          "code",
+                          "dashboard",
+                          "revision",
+                          "page",
+                          "widget",
+                          "draft",
+                          "published"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "dataset_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "metric_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "dashboard": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "revision": {
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "page": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "widget": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "draft": {
+                            "type": "boolean"
+                          },
+                          "published": {
+                            "type": "boolean"
+                          }
+                        }
                       }
                     }
                   }
@@ -2200,7 +2873,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles portal. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles portal. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-grant-backup",
         "parameters": [
           {
@@ -2304,7 +2977,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles portal. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles portal. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-revoke-backup",
         "parameters": [
           {
@@ -2408,7 +3081,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-configuration",
         "parameters": [
           {
@@ -2509,7 +3182,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-backup",
         "parameters": [
           {
@@ -2604,7 +3277,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-schedule",
         "parameters": [
           {
@@ -2706,7 +3379,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-cancel",
         "parameters": [
           {
@@ -2810,7 +3483,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-verify",
         "parameters": [
           {
@@ -2914,7 +3587,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-retry",
         "parameters": [
           {
@@ -3018,7 +3691,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-expire",
         "parameters": [
           {
@@ -3122,7 +3795,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-recover",
         "parameters": [
           {
@@ -3234,7 +3907,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-history",
         "parameters": [
           {
@@ -3292,7 +3965,24 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "revision",
+                          "published",
+                          "design"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "published": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "design": {
+                            "type": "object"
+                          }
+                        }
                       }
                     }
                   }
@@ -3343,7 +4033,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-revoke-selected",
         "parameters": [
           {
@@ -3461,7 +4151,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-expect",
         "parameters": [
           {
@@ -3573,7 +4263,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-label-field",
         "parameters": [
           {
@@ -3703,7 +4393,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-find-rows",
         "parameters": [
           {
@@ -3739,6 +4429,10 @@
                     "format": "uuid"
                   },
                   "row": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "cursor": {
                     "type": "string",
                     "format": "uuid"
                   },
@@ -3779,7 +4473,36 @@
                     "rows": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "required": [
+                          "id",
+                          "payload",
+                          "observed_at",
+                          "revision",
+                          "batch_id"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "payload": {
+                            "type": "object"
+                          },
+                          "observed_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "batch_id": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          }
+                        }
                       }
                     },
                     "stamp": {
@@ -3843,7 +4566,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-correct",
         "parameters": [
           {
@@ -4001,7 +4724,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-undo",
         "parameters": [
           {
@@ -4122,7 +4845,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Read-only. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Read-only. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-inspect",
         "parameters": [
           {
@@ -4155,6 +4878,9 @@
                 ],
                 "type": "object",
                 "properties": {
+                  "collect": {
+                    "type": "boolean"
+                  },
                   "target": {
                     "type": "string",
                     "format": "uuid"
@@ -4180,41 +4906,77 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "required": [
-                    "inserted",
-                    "changed",
-                    "unchanged",
-                    "stamp",
-                    "chunk"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "inserted": {
-                      "type": "integer"
+                  "oneOf": [
+                    {
+                      "required": [
+                        "inserted",
+                        "changed",
+                        "unchanged",
+                        "stamp",
+                        "chunk"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "inserted": {
+                          "type": "integer"
+                        },
+                        "changed": {
+                          "type": "integer"
+                        },
+                        "unchanged": {
+                          "type": "integer"
+                        },
+                        "stamp": {
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "null",
+                              "integer",
+                              "string"
+                            ]
+                          },
+                          "description": "Revision, last change and last import. Echo the array without converting timestamps."
+                        },
+                        "chunk": {
+                          "type": "string"
+                        }
+                      }
                     },
-                    "changed": {
-                      "type": "integer"
-                    },
-                    "unchanged": {
-                      "type": "integer"
-                    },
-                    "stamp": {
-                      "maxItems": 3,
-                      "minItems": 3,
-                      "type": "array",
-                      "items": {
-                        "type": [
-                          "null",
-                          "integer",
-                          "string"
-                        ]
-                      },
-                      "description": "Revision, last change and last import. Echo the array without converting timestamps."
-                    },
-                    "chunk": {
-                      "type": "string"
+                    {
+                      "required": [
+                        "errors"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "required": [
+                              "row",
+                              "code"
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "row": {
+                                "type": "integer"
+                              },
+                              "field": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "code": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -4262,7 +5024,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-stage",
         "parameters": [
           {
@@ -4381,7 +5143,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-template",
         "parameters": [
           {
@@ -4493,7 +5255,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-begin-file",
         "parameters": [
           {
@@ -4629,7 +5391,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-begin-migration",
         "parameters": [
           {
@@ -4775,7 +5537,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-pause-upload",
         "parameters": [
           {
@@ -4879,7 +5641,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-resume-upload",
         "parameters": [
           {
@@ -4983,7 +5745,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-cancel-upload",
         "parameters": [
           {
@@ -5087,7 +5849,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin editor. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-apply-file",
         "parameters": [
           {
@@ -5199,7 +5961,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-compare",
         "parameters": [
           {
@@ -5280,7 +6042,26 @@
                         "groups": {
                           "type": "array",
                           "items": {
-                            "type": "object"
+                            "required": [
+                              "field",
+                              "value",
+                              "n"
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "n": {
+                                "type": "integer"
+                              }
+                            }
                           }
                         }
                       }
@@ -5312,7 +6093,26 @@
                         "groups": {
                           "type": "array",
                           "items": {
-                            "type": "object"
+                            "required": [
+                              "field",
+                              "value",
+                              "n"
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ]
+                              },
+                              "n": {
+                                "type": "integer"
+                              }
+                            }
                           }
                         }
                       }
@@ -5368,7 +6168,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-abandon",
         "parameters": [
           {
@@ -5472,7 +6272,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-cutover",
         "parameters": [
           {
@@ -5580,7 +6380,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-rollback",
         "parameters": [
           {
@@ -5688,7 +6488,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Additional grant, ownership and state checks apply. See docs/api.md.",
+        "description": "Roles admin. Reuse the request UUID with identical parameters for an idempotent retry. Invalid role or scope returns 403. Reusing an ID with changed inputs returns 409. A stale checkpoint returns 412. See docs/api.md.",
         "operationId": "workspace-takeover",
         "parameters": [
           {
@@ -8346,7 +9146,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key. Pass start to retrieve a window of up to 16 widgets in layout order.",
         "parameters": [
           {
             "name": "projectId",
@@ -9086,12 +9886,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfGuidAndstringAndstring"
+                  "required": [
+                    "id",
+                    "name",
+                    "role"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/dashboards": {
@@ -9108,6 +9941,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -9123,8 +9972,24 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/dashboards/{id}": {
@@ -9162,8 +10027,24 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series": {
@@ -9171,6 +10052,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key. Pass start to retrieve a window of up to 16 widgets in layout order.",
         "parameters": [
           {
             "name": "projectId",
@@ -9223,6 +10105,26 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -9238,8 +10140,24 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/data": {
@@ -9247,6 +10165,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
         "parameters": [
           {
             "name": "projectId",
@@ -9286,6 +10205,26 @@
               ],
               "format": "int64"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -9298,8 +10237,24 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/metrics": {
@@ -9324,6 +10279,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -9332,12 +10303,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedMetric"
+                  }
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     },
     "/public/v1/projects/{projectId}/metrics/{key}/values": {
@@ -9345,6 +10335,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
         "parameters": [
           {
             "name": "projectId",
@@ -9374,6 +10365,42 @@
               ],
               "format": "int32"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Dimension key.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "description": "total, hour, day, week or month.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9386,8 +10413,24 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "security": []
       }
     }
   },

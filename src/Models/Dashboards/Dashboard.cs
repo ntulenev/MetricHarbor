@@ -28,7 +28,7 @@ public sealed class Dashboard
     public Dashboard(ProjectId projectId, DashboardId id, long revision, Design design, DateTime? publishedAt)
     {
         if (projectId == null || id == null || revision < 1 || design.Pages.IsDefault || design.Pages.Any(p =>
-            p == null) || design.Pages.Length > 50 ||
+            p == null) || design.Pages.Length > MAX_PAGES ||
            design.Start != null && !design.Pages.Any(p => p.Id == design.Start) ||
                design.From.HasValue != design.To.HasValue || design.To <= design.From)
             throw new Rejection("invalid_dashboard");
@@ -44,7 +44,8 @@ public sealed class Dashboard
             {
                 Label.Require(section.Name);
                 if (section.Id == null || !ids.Add(section.Id.Value) || section.Widgets.IsDefault ||
-                    section.Widgets.Any(w => w == null || w.Layout == null) || section.Widgets.Length > 100)
+                    section.Widgets.Any(w => w == null || w.Layout == null) ||
+                    section.Widgets.Length > MAX_SECTION_WIDGETS)
                     throw new Rejection("invalid_section");
                 foreach (var w in section.Widgets)
                 {
@@ -141,4 +142,7 @@ public sealed class Dashboard
         }
         return next;
     }
+
+    private const int MAX_PAGES = 50;
+    private const int MAX_SECTION_WIDGETS = 100;
 }

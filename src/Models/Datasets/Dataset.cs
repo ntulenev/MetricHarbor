@@ -48,7 +48,7 @@ public sealed class Dataset
            !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _) || timeZone != "UTC" &&
                !timeZone.Contains('/'))
             throw new Rejection("invalid_schema");
-        if (fields.IsDefaultOrEmpty || fields.Length > 64 || fields.Select(f =>
+        if (fields.IsDefaultOrEmpty || fields.Length > MAX_FIELDS || fields.Select(f =>
             f.Key).Distinct().Count() != fields.Length ||
             fields.Select(f => f.Id).Distinct().Count() != fields.Length)
             throw new Rejection("invalid_fields");
@@ -222,4 +222,6 @@ public sealed class Dataset
         if (Archived && hasVersions)
             throw new Rejection("dependency");
     }
+
+    private const int MAX_FIELDS = 64;
 }

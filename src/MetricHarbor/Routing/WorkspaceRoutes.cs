@@ -41,7 +41,10 @@ internal static class WorkspaceRoutes
                     var result = await workspace.RunAsync(c.Caller(), new(projectId),
                         WorkspaceReader.Parse(action, request, input), t);
                     return result is JobReceipt receipt
-                        ? Results.Json(new { id = receipt.Id.Value })
+                        ? Results.Json(new
+                        {
+                            id = receipt.Id.Value
+                        })
                         : Results.Json<object>(result);
                 }).Produces<JsonElement>();
         }

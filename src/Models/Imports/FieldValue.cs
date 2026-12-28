@@ -45,7 +45,8 @@ public sealed record FieldValue(string Kind, string Text)
         value = default;
         var parts = text.Split('e', 'E');
         var exponent = 0;
-        if (parts.Length > 2 || parts.Length == 2 &&
+        const int WITH_EXPONENT = 2;
+        if (parts.Length > WITH_EXPONENT || parts.Length == WITH_EXPONENT &&
             !int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture,
                 out exponent))
             return false;

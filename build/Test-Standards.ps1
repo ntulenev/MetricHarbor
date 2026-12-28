@@ -53,6 +53,10 @@ try {
             Invoke-ControlBuild MetricHarbor 'internal class Fallback { object Get() => Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance; }' 'configured logger' $vs
             Invoke-ControlBuild Models ('class TooLong {} //' + ('x' * 110)) 'max_line_length' $vs
             Invoke-ControlBuild Abstractions 'interface IRaw { void Save(System.Guid id); }' 'typed identifier' $vs
+            Invoke-ControlBuild Models 'class Limit { bool Large(int[] x) => x.Length > 50; }' 'size limits' $vs
+            Invoke-ControlBuild Models.Tests 'class Input { bool Large(int[] x) => x.Length > 50; }' '' $vs
+            Invoke-ControlBuild Logic 'class Port { void Save(System.Guid id) {} }' 'typed identifier' $vs
+            Invoke-ControlBuild Persistence 'class Reader { System.Guid Get() => default; }' 'typed identifier' $vs
             Invoke-ControlBuild Logic 'class Wire { System.Text.Json.JsonElement raw; }' 'outside Logic' $vs
             Invoke-ControlBuild Models 'class Wrong { private class Undocumented {} }' 'Document the declaration' $vs
             # Finish with a successful compiler invocation so CI sees the restored test project.
