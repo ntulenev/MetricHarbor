@@ -18,6 +18,7 @@ try {
         dotnet --list-runtimes | ForEach-Object { ($_ -split ' \[')[0] }
         for ($cycle=1; $cycle -le $Cycles; $cycle++) {
             $env:HARBOR_DLL = $null
+            node build/check-release.mjs
             npm ci
             dotnet restore src/MetricHarbor.slnx
             dotnet build src/MetricHarbor.slnx --no-restore -v:q
@@ -44,7 +45,7 @@ try {
             if ($baseline -and $identity -ne $baseline) { throw 'Published file set changed between cycles' }
             $baseline = $identity
             node tests/demo.mjs
-            npx playwright test timeline.spec.js chart-regressions.spec.js
+            npx playwright test timeline.spec.js chart-regressions.spec.js page-consistency.spec.js comparison.spec.js
             if (git status --porcelain) { throw 'Unexpected changes after verification' }
             $files = Get-ChildItem src -Recurse -File | Measure-Object Length -Sum
             Write-Output "Cycle $cycle passed with $($files.Count) files and $($files.Sum) bytes under src."
