@@ -1,8 +1,24 @@
-# MetricHarbor 2.3.0-rc.2
+# MetricHarbor 2.3.0-rc.3
 
 This candidate targets the dashboard latency misses in [2.2.0](release-2.2.md#capacity-and-recovery).
 The capacity tables below describe rc.1. Rerun the release workload against the exact
 published directory before using those figures to size a new deployment.
+
+## Changes in rc.3
+
+- Daily, weekly and monthly lines and bars use SVG paths. Grouped bars use patterns
+  that match their keys. Choose **Series** to compare groups from different sets.
+  Dense bars open with a range selected. All returned values remain in the table.
+- Viewer preview retains the current view across breakpoints. The browser test
+  compares its labels, filter scope and readings with a separate viewer after publishing.
+- Dashboard checks load only referenced metric versions. Catalog and directory
+  reads apply pagination before materializing results wherever access permits it.
+  CSV staging retains source positions and maps requested batches on demand.
+- Migration and delivery decisions check the current backup and assignee in the domain.
+  Installation recovery runs against a separate PostgreSQL container. A cancellation
+  test interrupts migration 020 after its backfill and verifies a clean retry.
+- The [grouped chart measurements](grouped-2.3.0-rc.3.json) include stress runs on
+  a shared machine. Use a separate load generator for site capacity measurements.
 
 ## Changes in rc.2
 
