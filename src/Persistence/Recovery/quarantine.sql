@@ -4,10 +4,16 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 11 as supported,
-       max(version)>=7 as has_address, max(version)=6 as has_sharing
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 12 as supported,
+       max(version)>=11 as has_jobs, max(version)>=7 as has_address, max(version)=6 as has_sharing
 from schema_history \gset
 \if :supported
+\if :has_jobs
+delete from backup_schedules;
+delete from backup_operators;
+update project_jobs set stage='cancelled',lease=null,deadline=null,updated_at=now()
+where stage in ('queued','working','staging','paused','ready','staged','compared','live');
+\endif
 \if :has_address
 with retired as (
     update projects set anonymous_viewer=false, public_address=null, revision=revision+1

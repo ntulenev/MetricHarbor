@@ -28,9 +28,12 @@ public interface IWorkspace
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="chunk">
+    /// Optional typed batch for inspection or staging.
+    /// </param>
     /// <returns>
     /// The safe operation report.
     /// </returns>
     Task<string> RunAsync(Actor actor, ProjectId project, string action, Guid? request, string payload,
-        CancellationToken token);
+        CancellationToken token, DeliveryChunk? chunk = null);
 }

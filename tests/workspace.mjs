@@ -1,3 +1,4 @@
+import {migrateSource} from "./migrate-source.mjs";
 import {promisify} from "node:util";
 import {execFile} from "node:child_process";
 import {randomBytes} from "node:crypto";
@@ -87,7 +88,7 @@ await isolated(async ({origin,token,sql,container,restart})=>{
     assert.equal(sql("select count(*) from integration_grants where project_id='"+copyId+"'"),"0");
     assert.equal(sql("select public_address is null and not anonymous_viewer from projects where project_id='"+copyId+"'"),"t");
     const api=async path=>{
-      const response=await fetch(origin+"/api/v1/projects/"+copyId+path,{headers:{authorization:"Bearer "+await token("owner")}});
+      const response=await fetch(origin+"/api/v1/projects/"+copyId+path,{headers:{connection:'close',authorization:"Bearer "+await token("owner")}});
       assert.equal(response.status,200);
       return response.json();
     };
@@ -103,4 +104,5 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   await assert.rejects(run());
   assert.equal(sql("select count(*) from projects"),count);
   console.log("Independent restore, fresh identities, exact values and failed promotion rollback passed");
+  await migrateSource({id,send,origin,token,sql,backup:full.id,restart});
 });

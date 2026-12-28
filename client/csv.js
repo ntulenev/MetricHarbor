@@ -1,0 +1,116 @@
+/** @import {Item} from "./ui.js" */
+/** @param {string} text @param {string} delimiter */
+export function parseCsv(text,delimiter){
+  if(![",",";","\t"].includes(delimiter))throw Error("Choose a supported delimiter.");
+  text=text.replace(/^\uFEFF/,"");
+  /** @type {string[][]} */
+  const rows=[];
+  let row=[],value="",quoted=false,closed=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){
+      if(c!=='"')value+=c;
+      else if(text[i+1]==='"'){value+='"';i++;}
+      else {quoted=false;closed=true;}
+    }else if(c===delimiter||c==="\n"||c==="\r"){
+      row.push(value);value="";closed=false;
+      if(c!==delimiter){
+        if(c==="\r"&&text[i+1]==="\n")i++;
+        rows.push(row);row=[];
+      }
+    }else if(c==='"'&&!value&&!closed)quoted=true;
+    else if(c==='"'||closed)throw Error("Unexpected quote in row "+(rows.length+1));
+    else value+=c;
+  }
+  if(quoted)throw Error("Missing closing quote.");
+  if(row.length||value||closed)rows.push([...row,value]);
+  const headers=rows.shift()||[];
+  if(!headers.length||headers.some(h=>!h.trim())||new Set(headers).size!==headers.length)
+    throw Error("Provide a distinct non-empty heading for each column.");
+  if(!rows.length)throw Error("No records to load.");
+  return {headers,rows};
+}
+
+/** @param {string} text @param {string} format */
+function instant(text,format){
+  if(format==="date")text+="T00:00:00Z";
+  const match=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.exec(text);
+  if(!match||!Number.isFinite(Date.parse(text))||new Date(match[1]).toISOString().slice(0,10)!==match[1])
+    throw Error("Use a valid instant and an explicit offset.");
+  return new Date(text).toISOString();
+}
+
+/** @param {string} text @param {string} type @param {string} decimal */
+function cell(text,type,decimal){
+  if(type==="number"){
+    const raw=decimal===","?text.replace(",","."):text;
+    if(decimal===","&&text.includes(".")||! /^-?\d+(\.\d+)?$/.test(raw)||
+       raw.replace(/^-?0*/,"").replace(".","").length>15||!Number.isFinite(Number(raw)))
+      throw Error("Use an exact number with at most 15 significant digits.");
+    return Number(raw);
+  }
+  if(type==="boolean"){
+    if(!["true","false"].includes(text))throw Error("Use true or false.");
+    return text==="true";
+  }
+  return text;
+}
+
+/** @param {{headers:string[],rows:string[][]}} file @param {Item} schema @param {Item} options */
+export function mapDelivery(file,schema,options){
+  const indices=[options.time,...schema.fields.map((/** @type {Item} */ f)=>options["col-"+f.id])];
+  const mapped=indices.filter(s=>s!==""&&s!==undefined);
+  if(new Set(mapped).size!==mapped.length)throw Error("Map each column only once.");
+  const seen=new Set(),rows=[],errors=[];
+  for(const [index,values] of file.rows.entries()){
+    let field="observedAt";
+    try{
+      if(file.headers.length!==values.length)throw Error("Column count differs from the headings.");
+      const observedAt=instant(values[+options.time],options.format);
+      /** @type {Item} */
+      const row={observedAt};
+      const identity=[observedAt];
+      for(const f of schema.fields){
+        field=f.key;
+        const pos=options["col-"+f.id];
+        const value=pos===""||pos===undefined?undefined:values[+pos];
+        if(value===undefined||value===options.nullText){
+          if(f.required||f.keyPart)throw Error("Value required.");
+          continue;
+        }
+        row[field]=cell(value,f.type,options.decimal);
+        if(f.keyPart)identity.push(row[field]);
+      }
+      const key=JSON.stringify(identity);
+      if(seen.has(key))throw Error("Duplicate source key.");
+      seen.add(key);
+      rows.push(row);
+    }catch(e){errors.push({row:index+2,field,error:e instanceof Error?e.message:"Invalid value."});}
+  }
+  return {rows,errors};
+}
+
+/** @param {string} text */
+export async function identity(text){
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("");
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20,32)].join("-");
+}
+
+/** @param {unknown[][]} records */
+export function csvText(records){
+  return records.map(row=>row.map(cell=>{
+    let text=String(cell??"");
+    if(typeof cell==="string"&&/^[\s\u0000-\u001f]*[=+@-]/.test(text))text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }).join(",")).join("\r\n");
+}
+
+/** @param {string} filename @param {unknown[][]} rows */
+export function download(filename,rows){
+  const link=document.createElement("a");
+  link.download=filename;
+  link.href=URL.createObjectURL(new Blob([csvText(rows)],{type:"text/csv;charset=utf-8"}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
