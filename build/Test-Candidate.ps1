@@ -13,6 +13,9 @@ try {
     git clone --quiet --local --no-hardlinks $root $checkout
     Push-Location $checkout
     try {
+        $baseline = $null
+        Write-Output "Commit $(git rev-parse HEAD), SDK $(dotnet --version), Node $(node --version)"
+        dotnet --list-runtimes | ForEach-Object { ($_ -split ' \[')[0] }
         for ($cycle=1; $cycle -le $Cycles; $cycle++) {
             $env:HARBOR_DLL = $null
             npm ci
@@ -35,8 +38,13 @@ try {
             $output = 'src/MetricHarbor/bin/Release/net10.0/publish'
             Copy-Item -LiteralPath $output -Destination $stage -Recurse
             $env:HARBOR_DLL = (Resolve-Path (Join-Path $stage 'MetricHarbor.dll')).Path
-            Get-FileHash -LiteralPath $env:HARBOR_DLL -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+            $manifest = node build/publish-manifest.mjs $stage
+            $identity = ($manifest | ConvertFrom-Json).sha256
+            Write-Output "Cycle $cycle publish manifest $manifest"
+            if ($baseline -and $identity -ne $baseline) { throw 'Published file set changed between cycles' }
+            $baseline = $identity
             node tests/demo.mjs
+            npx playwright test timeline.spec.js chart-regressions.spec.js
             if (git status --porcelain) { throw 'Unexpected changes after verification' }
             $files = Get-ChildItem src -Recurse -File | Measure-Object Length -Sum
             Write-Output "Cycle $cycle passed with $($files.Count) files and $($files.Sum) bytes under src."

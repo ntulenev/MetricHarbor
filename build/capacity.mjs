@@ -26,9 +26,12 @@ const record = (key, result) => {
   writeFileSync(output + "/report.json", JSON.stringify(report, null, 2));
   console.log(key, JSON.stringify(result).slice(0, 320));
 };
+import {publishManifest} from "./publish-manifest.mjs";
+import {dirname as binaryDirectory} from "node:path";
 const binary=process.env.HARBOR_DLL||"src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";
 record("build",{commit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",windowsHide:true}).trim(),
-  published:!!process.env.HARBOR_DLL,sha256:createHash("sha256").update(readFileSync(binary)).digest("hex")});
+  published:!!process.env.HARBOR_DLL,sha256:createHash("sha256").update(readFileSync(binary)).digest("hex"),
+  manifest:publishManifest(binaryDirectory(binary))});
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8", windowsHide: true }).trim();
 const day = 86400000;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { seed } from "../build/seed.mjs";
 import { readFileSync } from "node:fs";
 
@@ -161,6 +161,15 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   assert.equal(module.status,200);
   assert.match(module.headers.get("content-type"),/javascript/);
   assert.match(module.headers.get("cache-control"),/immutable/);
+  for(const path of ["app.js","app.css","chart-engine.js"]){
+    const url=origin+"/"+path;
+    const file=await fetch(url);
+    assert.equal(file.headers.get("cache-control"),"no-cache");
+    const digest=createHash("sha256").update(new Uint8Array(await file.arrayBuffer())).digest("hex");
+    const stale=(digest[0]==="a"?"b":"a")+digest.slice(1);
+    assert.equal((await fetch(url+"?v="+stale)).headers.get("cache-control"),"no-cache");
+    assert.match((await fetch(url+"?v="+digest)).headers.get("cache-control"),/immutable/);
+  }
   assert.match(await (await fetch(origin + "/app.css")).text(), /grid-stack/);
   assert.equal(projects.length, 2);
   const volumes = [];

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
@@ -123,15 +124,22 @@ internal static class Composition
             return;
         }
         app.UseDefaultFiles();
+        var assets = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var path in new[] { "/app.css", "/app.js", "/chart-engine.js" })
+        {
+            var asset = app.Environment.WebRootFileProvider.GetFileInfo(path);
+            if (!asset.Exists)
+                continue;
+            using var stream = asset.CreateReadStream();
+            assets.Add(path, Convert.ToHexStringLower(SHA256.HashData(stream)));
+        }
         app.UseStaticFiles(new StaticFileOptions
         {
             OnPrepareResponse = file =>
             {
                 var request = file.Context.Request;
-                const int DIGEST_LENGTH = 64;
-                if (request.Path.Value is "/app.css" or "/app.js" or "/chart-engine.js" &&
-                    request.Query["v"].ToString() is { Length: DIGEST_LENGTH } digest &&
-                    digest.All(char.IsAsciiHexDigitLower))
+                if (request.Path.Value is { } path && assets.TryGetValue(path, out var digest) &&
+                    request.Query["v"].ToString() == digest)
                     file.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
                 else
                     file.Context.Response.Headers.CacheControl = "no-cache";
