@@ -1,4 +1,4 @@
-import { pageLimit,seriesPath,readWindow,defaultPeriod as initialPeriod } from "./page-query.js";
+import { seriesPath,readPage,defaultPeriod as initialPeriod } from "./page-query.js";
 import { personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
@@ -515,7 +515,8 @@ export async function boards(ctx) {
     view = new AbortController();
     const editing = draft && !preview;
     if(!draft)history.replaceState({reloadPeriod:period},"",location.href);
-    const reader = preview ? {...ctx, project:{...project,role:"viewer"},me:{...ctx.me,preview:true}} : ctx;
+    const reader = {...ctx, signal:view.signal, refresh:draw,
+      project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     document.body.classList.toggle("viewer-preview",preview);
     const stacked = (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
@@ -772,22 +773,15 @@ export async function boards(ctx) {
           performance.mark(document.querySelector(".widget-body[data-degraded]")?"harbor-degraded":"harbor-plots");
       }));
     };
-    const batches=new Map();
-    if(tab){
-      for(let offset=0;offset<pageWidgets.length;offset+=pageLimit){
-        const batch=pageWidgets.slice(offset,offset+pageLimit);
-        const pageId=tab.id;
-        const response=readWindow(batch,offset,(start,count)=>{
-          const url=seriesPath(path,pageId,period,revision,pageWidgets.length,start,count,draft);
-          return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
-            .catch(error=>{
-              if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
-              throw error;
-            });
-        },widget=>metric(widget).schema.id,signalForPage);
-        for(const widget of batch)batches.set(widget.id,response);
-      }
-    }
+    const pageId=tab?.id;
+    const readings=pageId?readPage(pageWidgets,(start,count)=>{
+      const url=seriesPath(path,pageId,period,revision,pageWidgets.length,start,count,draft);
+      return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
+        .catch(error=>{
+          if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
+          throw error;
+        });
+    },widget=>metric(widget).schema.id,signalForPage):null;
     for (const s of sections) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;
@@ -850,7 +844,7 @@ export async function boards(ctx) {
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
               (/** @type {Item} */ s)=>s.widgets.some((/** @type {Item} */ item)=>
-                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, batches.get(w.id)??null,receivedData).then(plotted),
+                item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, readings,receivedData).then(plotted),
         );
       }
       if (editing && !stacked) {

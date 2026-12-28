@@ -82,6 +82,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
     const page=combined?await combined:null;
     if(signal.aborted)return;
+    if(page?.changed){
+      target.dataset.degraded="true";
+      render(html`<p role="alert">Data changed while loading.
+        <button @click=${ctx.refresh}>Refresh dashboard</button></p>`,target);
+      return;
+    }
     if(page?.failure)throw page.failure;
     if(page?.[w.id]?.failure)throw page[w.id].failure;
     const data = page?.[w.id] ?? await ctx.api(path + "?" + params, draft ? "POST" : "GET",

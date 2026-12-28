@@ -111,12 +111,15 @@ public sealed class Catalog : ICatalog
         var project = readings[0].Metric.Schema.ProjectId;
         var ids = readings.Select(pair => pair.Metric.Schema.Id.Value).Distinct().ToArray();
         var datasets = (await _db.QueryAsync("""
-            select id,xmin::text,last_imported_at,last_changed_at from datasets
+            select id,encode(sha256(uuid_send(id) || xidsend(xmin)), 'hex'),last_imported_at,last_changed_at,
+                encode(sha256(uuid_send(id)), 'hex')
+            from datasets
             where project_id=$1 and id=any($2)
             """, r => new
         {
             Id = new DatasetId(r.GetGuid(0)),
             Generation = r.GetString(1),
+            SourceToken = r.GetString(4),
             At = r.IsDBNull(2) ? (DateTime?)null : r.GetDateTime(2),
             Changed = r.IsDBNull(3) ? (DateTime?)null : r.GetDateTime(3)
         }, project.Value, ids)).ToDictionary(d => d.Id);
@@ -191,7 +194,7 @@ public sealed class Catalog : ICatalog
             return new Series(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From,
                 query.To, metric.Schema.TimeZone, query.Interval, query.Filters, points[keys[index]],
                 info.At, stale, null, query.Empty, query.PageFilters, query.LocalFilters,
-                info.Changed ?? info.At);
+                info.Changed ?? info.At, info.Generation, info.SourceToken);
         }).ToArray();
     }
 

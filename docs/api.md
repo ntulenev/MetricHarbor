@@ -201,3 +201,13 @@ a continuation hint. UTC dates use a half-open interval.
 Inspect accepts 1–1,000 records. Set `collect` to true for one issue per invalid record in a single
 reply, indexed from one within the request. The default retains first-error HTTP responses. The maximum
 file plan is 600,000 rows. Requests still have a 2 MiB limit. Only durable commands reserve retry IDs.
+
+## Consistent dashboard reads
+
+A series includes opaque `sourceToken` and `generation` strings. Within a page load,
+compare the generation of readings sharing a source token across every window.
+If they differ, discard the combined result. The portal retries the entire page once.
+A repeated change offers a manual refresh. Tokens are for equality only and grant no access.
+Each individual HTTP response uses its own snapshot. Publication revisions pin the layout.
+A prepared metric with incompatible grouping still returns 422. The portal can split a
+16-widget request to identify that chart and retain other widgets.

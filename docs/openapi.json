@@ -12364,6 +12364,20 @@
             ],
             "description": "Most recent dataset mutation, including manual corrections.",
             "format": "date-time"
+          },
+          "generation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dataset change token for comparing series within a single page load."
+          },
+          "sourceToken": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Opaque identity for correlating readings without exposing a private dataset identifier."
           }
         },
         "description": "Shared result for browser, REST and tools."
