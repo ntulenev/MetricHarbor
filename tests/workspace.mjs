@@ -1,3 +1,4 @@
+import {transfer} from "./transfer.mjs";
 import {migrateSource} from "./migrate-source.mjs";
 import {promisify} from "node:util";
 import {execFile} from "node:child_process";
@@ -58,6 +59,7 @@ await isolated(async ({origin,token,sql,container,restart})=>{
     return item;
   };
   const full=await job("backup");
+  assert.equal(full.result.format,2);
   assert.ok(full.result.bytes>0);
   assert.equal(full.result.counts.observations,42);
   await send("recover",{id:full.id,slug:"example",name:"Example"},400);
@@ -74,7 +76,9 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   const missing=await send("configuration",{});
   await assert.rejects(run({HARBOR_BACKUP_DIR:join(dir,"missing")}));
   assert.equal((await info(missing.id)).stage,"failed");
-  const structure=await job("configuration");
+  const dashboard=sql("select id from dashboards where project_id='"+id+"'");
+  await send("configuration",{dashboard:randomUUID()},404);
+  const structure=await job("configuration",{dashboard});
   assert.equal(structure.result.counts.observations,undefined);
   await job("verify",{id:structure.id});
   console.log("Encrypted snapshots, separate verification, truncation and storage failure passed");
@@ -104,5 +108,6 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   await assert.rejects(run());
   assert.equal(sql("select count(*) from projects"),count);
   console.log("Independent restore, fresh identities, exact values and failed promotion rollback passed");
+  await transfer({env,full,id,owner,dir});
   await migrateSource({id,send,origin,token,sql,backup:full.id,restart});
 });

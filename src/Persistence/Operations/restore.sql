@@ -37,7 +37,7 @@ begin
     (meta->>'full')::boolean<>(src.operation='backup') then raise exception 'unsupported package'; end if;
  target:=pg_temp.remap(meta->>'source');
  all_rows:=(meta->>'full')::boolean;
- if exists(select from parts where kind not in ('project','reference','sum') and
+ if exists(select from parts where kind not in ('project','reference','sum','buckets') and
      v->>'project_id' is distinct from meta->>'source') or
    (not all_rows and exists(select from parts where kind in ('import_batches','observations'))) then
    raise exception 'mixed project'; end if;
@@ -45,6 +45,16 @@ begin
  values(target,case when j.operation='verify' then 'verify-'||target else j.options->>'slug' end,
    case when j.operation='verify' then 'Verification' else j.options->>'name' end,1,false);
  insert into memberships values(target,j.owner_id,'admin');
+ if meta->>'format'='2' then
+   update projects set preferences=jsonb_build_object(
+     'zone',coalesce(meta->'preferences'->>'zone','UTC'),
+     'description',coalesce(meta->'preferences'->>'description',''),
+     'landing',case when all_rows then coalesce((
+        select string_agg(pg_temp.remap(value)::text,'/' order by seq) from
+        unnest(string_to_array(nullif(meta->'preferences'->>'landing',''),'/')) with ordinality t(value,seq)
+     ),'') else '' end)
+   where project_id=target;
+ end if;
 
  insert into datasets(project_id,id,code,definition,revision,last_imported_at,last_changed_at)
  select target,pg_temp.remap(v->>'id'),v->>'code',pg_temp.rebind(v->'definition'),(v->>'revision')::bigint,
@@ -101,6 +111,25 @@ begin
    select from expected e full join actual a using(dataset_id,key)
    where row(e.n,e.total) is distinct from row(a.n,a.total)
  ) then raise exception 'reference mismatch'; end if;
+ if meta->>'format'='2' and all_rows and exists(
+   with expected as (select pg_temp.remap(v->>'id') as id,v->'values_by_field' as values_by_field
+     from parts where kind='buckets'),
+   actual as (
+select d.id,coalesce(jsonb_object_agg(f.code,jsonb_build_array(f.missing,f.empty))
+  filter(where f.code is not null),'{}') as values_by_field
+from datasets d left join lateral (
+  select s.code,count(*) filter(where o.id is not null and
+    (not (o.payload ? s.code) or o.payload->s.code->>'Kind'='null')) as missing,
+    count(*) filter(where o.payload->s.code->>'Text'='') as empty
+  from schema_fields s left join observations o on o.project_id=d.project_id and o.dataset_id=d.id
+  where s.project_id=d.project_id and s.dataset_id=d.id and s.version=(d.definition->>'Version')::int
+  group by s.code
+) f on true
+where d.project_id=target group by d.id
+   )
+   select from expected e full join actual a using(id)
+   where e.values_by_field is distinct from a.values_by_field
+ ) then raise exception 'missing or empty field counts differ'; end if;
  insert into audit_entries(project_id,actor,action,resource,result,channel)
  values(target,j.owner_id::text,'restore.private',src.id::text,'ok','worker');
  perform set_config('harbor.target',target::text,true);

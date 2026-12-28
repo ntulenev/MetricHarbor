@@ -103,7 +103,12 @@ public sealed class Workspace : IWorkspace
                 if (!field.Allows(value))
                     throw new Rejection("not_allowed");
                 var row = new RowId(c.GetProperty("id").GetGuid());
-                return new { id = row.Value, revision = c.GetProperty("revision").GetInt64(), value };
+                return new
+                {
+                    id = row.Value,
+                    revision = c.GetProperty("revision").GetInt64(),
+                    value
+                };
             }).ToArray();
             if (changes.DistinctBy(c => c.id).Count() != changes.Length)
                 throw new Rejection("duplicate_key");

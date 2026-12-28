@@ -1,29 +1,41 @@
 begin isolation level repeatable read read only;
 select (pg_temp.job()).project_id as pid, (pg_temp.job()).operation='backup' as full_copy \gset
+select coalesce((pg_temp.job()).options->>'dashboard','') as only_board \gset
+set local time zone 'UTC';
 select jsonb_build_object('type','project','value',jsonb_build_object(
- 'source',project_id,'name',name,'slug',slug,'revision',revision,'cutoff',transaction_timestamp(),
+ 'format',2,'preferences',preferences-'request','source',project_id,'name',name,'slug',slug,'revision',revision,'cutoff',transaction_timestamp(),
  'schema',(select max(version) from schema_history),'full',:'full_copy'::boolean,
  'release',:'release','audit',(select max(id) from audit_entries where project_id=:'pid'),
  'members',(select jsonb_agg(jsonb_build_object('role',role,'name',u.name))
   from memberships m join users u on u.id=m.user_id where project_id=:'pid')
  )) from projects where project_id=:'pid';
 select jsonb_build_object('type','datasets','value',to_jsonb(x)) from datasets x
- where x.project_id=:'pid';
+ where x.project_id=:'pid' and (:'only_board'='' or x.id in (select dataset_id from metric_versions where project_id=:'pid' and metric_id in (select w.metric_id from widget_metrics w join dashboards b
+  on b.project_id=w.project_id and b.id=w.dashboard_id and b.published=w.revision
+  where w.project_id=:'pid' and b.id=nullif(:'only_board','')::uuid)));
 select jsonb_build_object('type','dataset_schemas','value',to_jsonb(x)) from dataset_schemas x
- where x.project_id=:'pid';
+ where x.project_id=:'pid' and (:'only_board'='' or x.dataset_id in (select dataset_id from metric_versions where project_id=:'pid' and metric_id in (select w.metric_id from widget_metrics w join dashboards b
+  on b.project_id=w.project_id and b.id=w.dashboard_id and b.published=w.revision
+  where w.project_id=:'pid' and b.id=nullif(:'only_board','')::uuid)));
 select jsonb_build_object('type','schema_fields','value',to_jsonb(x)) from schema_fields x
- where x.project_id=:'pid';
+ where x.project_id=:'pid' and (:'only_board'='' or x.dataset_id in (select dataset_id from metric_versions where project_id=:'pid' and metric_id in (select w.metric_id from widget_metrics w join dashboards b
+  on b.project_id=w.project_id and b.id=w.dashboard_id and b.published=w.revision
+  where w.project_id=:'pid' and b.id=nullif(:'only_board','')::uuid)));
 select jsonb_build_object('type','metrics','value',to_jsonb(x)) from metrics x
- where x.project_id=:'pid';
+ where x.project_id=:'pid' and (:'only_board'='' or x.id in (select w.metric_id from widget_metrics w join dashboards b
+  on b.project_id=w.project_id and b.id=w.dashboard_id and b.published=w.revision
+  where w.project_id=:'pid' and b.id=nullif(:'only_board','')::uuid));
 select jsonb_build_object('type','metric_versions','value',to_jsonb(x)) from metric_versions x
- where x.project_id=:'pid';
+ where x.project_id=:'pid' and (:'only_board'='' or x.metric_id in (select w.metric_id from widget_metrics w join dashboards b
+  on b.project_id=w.project_id and b.id=w.dashboard_id and b.published=w.revision
+  where w.project_id=:'pid' and b.id=nullif(:'only_board','')::uuid));
 select jsonb_build_object('type','dashboards','value',to_jsonb(x)) from dashboards x
- where x.project_id=:'pid' and (:'full_copy'::boolean or x.published is not null);
+ where x.project_id=:'pid' and (:'only_board'='' or x.id=nullif(:'only_board','')::uuid) and (:'full_copy'::boolean or x.published is not null);
 select jsonb_build_object('type','dashboard_revisions','value',to_jsonb(x)) from dashboard_revisions x
- where x.project_id=:'pid' and (:'full_copy'::boolean or exists(select from dashboards d
+ where x.project_id=:'pid' and (:'only_board'='' or x.dashboard_id=nullif(:'only_board','')::uuid) and (:'full_copy'::boolean or exists(select from dashboards d
  where d.project_id=x.project_id and d.id=x.dashboard_id and d.published=x.revision));
 select jsonb_build_object('type','widget_metrics','value',to_jsonb(x)) from widget_metrics x
- where x.project_id=:'pid' and (:'full_copy'::boolean or exists(select from dashboards d
+ where x.project_id=:'pid' and (:'only_board'='' or x.dashboard_id=nullif(:'only_board','')::uuid) and (:'full_copy'::boolean or exists(select from dashboards d
  where d.project_id=x.project_id and d.id=x.dashboard_id and d.published=x.revision));
 select jsonb_build_object('type','import_batches','value',to_jsonb(x)) from import_batches x
  where x.project_id=:'pid' and :'full_copy'::boolean;
@@ -36,4 +48,17 @@ select jsonb_build_object('type','sum','value',jsonb_build_object('id',dataset_i
  'sum',sum((f.value->>'Text')::numeric)::text,'count',count(*)))
  from observations o cross join lateral jsonb_each(payload) f
  where o.project_id=:'pid' and f.value->>'Kind'='number' and :'full_copy'::boolean group by dataset_id,f.key;
+select jsonb_build_object('type','buckets','value',to_jsonb(q)) from (
+select d.id,coalesce(jsonb_object_agg(f.code,jsonb_build_array(f.missing,f.empty))
+  filter(where f.code is not null),'{}') as values_by_field
+from datasets d left join lateral (
+  select s.code,count(*) filter(where o.id is not null and
+    (not (o.payload ? s.code) or o.payload->s.code->>'Kind'='null')) as missing,
+    count(*) filter(where o.payload->s.code->>'Text'='') as empty
+  from schema_fields s left join observations o on o.project_id=d.project_id and o.dataset_id=d.id
+  where s.project_id=d.project_id and s.dataset_id=d.id and s.version=(d.definition->>'Version')::int
+  group by s.code
+) f on true
+where d.project_id=:'pid' and :'full_copy'::boolean group by d.id
+) q;
 commit;

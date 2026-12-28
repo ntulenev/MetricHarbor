@@ -5,13 +5,16 @@ import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import assert from "node:assert/strict";
 
+// Version two requires reconciliation of missing and empty field values.
+// The authenticated envelope remains readable for older snapshots throughout 2.x.
+const contract={decimals:"canonical-text",time:"UTC",nulls:"distinct-from-empty",coverage:"per-field"};
 const MAX_LINE = 4 * 1024 * 1024;
 const TARGET = 512 * 1024;
 const HEADER = 33;
 const ALG = "aes-256-gcm";
 const aad = (id,index,last)=>Buffer.from("MetricHarbor/1/"+id+"/"+index+"/"+last);
 const types = new Set(["project","datasets","dataset_schemas","schema_fields","metrics","metric_versions",
-  "dashboards","dashboard_revisions","widget_metrics","import_batches","observations","reference","sum"]);
+  "dashboards","dashboard_revisions","widget_metrics","import_batches","observations","reference","sum","buckets"]);
 function inventory(line,counts) {
   const {type,value}=JSON.parse(line);
   assert.ok(types.has(type) && value && typeof value==="object");
@@ -57,7 +60,10 @@ export async function seal(stream,file,id,key,quota,tick) {
     }
     await flush();
     assert.equal(counts.project,1);
-    const manifest={format:1,id,counts,sha256:hash.digest("hex"),frames:frame,cutoff:source.cutoff,
+    assert.equal(source.format,2);
+    assert.ok(source.schema>=14);
+    assert.equal(counts.buckets||0,source.full?(counts.datasets||0):0);
+    const manifest={format:2,contract,id,counts,sha256:hash.digest("hex"),frames:frame,cutoff:source.cutoff,
       schema:source.schema,release:source.release,source:source.source,full:source.full};
     await write(Buffer.from(JSON.stringify(manifest)),1);
     await handle.sync();
@@ -95,7 +101,17 @@ export async function unseal(file,id,key,quota,consume) {
         assert.equal(offset,size);
         assert.equal(counts.project,1);
         assert.equal(manifest.id,id);
-        assert.equal(manifest.format,1);
+        assert.ok([1,2].includes(manifest.format),"Unsupported package format");
+        assert.equal(manifest.release,source.release);
+        if(manifest.format===2){
+          assert.deepEqual(manifest.contract,contract);
+          assert.equal(source.format,2);
+          assert.ok(source.schema>=14);
+          assert.equal(counts.buckets||0,source.full?(counts.datasets||0):0);
+        }else{
+          assert.equal(source.format,undefined);
+          assert.equal(counts.buckets,undefined);
+        }
         assert.equal(manifest.frames,index);
         assert.equal(manifest.sha256,hash.digest("hex"));
         assert.deepEqual(manifest.counts,counts);
