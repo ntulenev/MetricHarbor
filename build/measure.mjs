@@ -375,7 +375,7 @@ export async function measure({
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
-          const versions=[...document.querySelectorAll(".widget-body > small")].map(s=>s.innerText.match(/\bv(\d+)\b/)?.[1]);
+          const versions=[...document.querySelectorAll(".widget-body > :is(details,.kpi) + small")].map(s=>s.innerText.match(/\bv(\d+)\b/)?.[1]);
           return {count:tables.length,versions,requests:performance.getEntriesByType("resource")
             .filter(r=>r.name.includes("/api/")).map(r=>[new URL(r.name).pathname.split("/").pop(),
               Math.round(r.startTime),Math.round(r.responseEnd),r.transferSize,
