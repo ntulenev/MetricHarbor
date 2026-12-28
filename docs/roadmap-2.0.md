@@ -1,6 +1,6 @@
 # MetricHarbor roadmap to 2.0.0
 
-**Proposed scope for review.** Start with editing existing projects and making changes reversible. Build the backup and comparison tools before allowing a data migration to replace a published source. The milestones below are planning targets. No 2.0 schema or runtime changes are part of the 1.1 release.
+This document retains the original scope and acceptance criteria. See [the 2.0 changes and deployment gates](release-2.0.md) for what shipped, compatibility and outstanding installation checks.
 
 ## What should become easier
 

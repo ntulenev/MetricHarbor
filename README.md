@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-[Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
+[2.0 release and upgrade guide](docs/release-2.0.md) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
 The release targets PostgreSQL 17 and a single web replica. The running version appears on the sign-in page, in the navigation and at `/version`. Run the migration job before serving traffic. New projects are private. The Helm chart disables anonymous viewing installation-wide unless explicitly enabled.
 
@@ -33,7 +33,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 009. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 014. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -63,6 +63,8 @@ Open [the demo](http://localhost:5081) after seeding finishes. Only published sy
 These Compose files are loopback-only development fixtures. They use a passwordless local issuer and a private PostgreSQL network with trust authentication. Do not expose either service to a network, reuse these volumes with real data or run these fixtures as production infrastructure.
 
 ## Inspect imports and replace a dataset
+
+For the guided workflow, use [Imports and migration](docs/migrations.md) to stage files, compare a replacement and switch compatible publications in one transaction. The manual steps below are available for individual widgets.
 
 Open a dataset and expand a receipt in **Import history** to see its batch ID, actor and observation period. Use **Find receipt** with the full ID to look beyond the current page. For a rejected import, correct the indicated row or field and submit the corrected payload under a new ID.
 

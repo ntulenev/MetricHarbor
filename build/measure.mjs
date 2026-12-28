@@ -1,3 +1,6 @@
+import {randomBytes,randomUUID} from "node:crypto";
+import {resolve} from "node:path";
+import {mkdirSync} from "node:fs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -5,6 +8,7 @@ import { chromium } from "@playwright/test";
 import { invoke } from "../tests/invoke.mjs";
 
 export async function measure({
+  container,
   origin,
   token,
   sql,
@@ -25,6 +29,25 @@ export async function measure({
   ledger,
   env,
 }) {
+  async function snapshot(sample,project){
+    const owner=sql("select id from users where portal");
+    await api(project.p+"/workspace/grant-backup/"+randomUUID(),{id:owner});
+    const {id}=await api(project.p+"/workspace/backup/"+randomUUID(),{});
+    const start=ticks();
+    const before=usage();
+    const dir=resolve(output,"archive-"+id);
+    mkdirSync(dir);
+    await promisify(execFile)(process.execPath,["build/backup-worker.mjs","--once"],{
+      windowsHide:true,env:{...process.env,HARBOR_TEST_CONTAINER:container,HARBOR_BACKUP_DIR:dir,
+        HARBOR_BACKUP_KEY:randomBytes(32).toString("base64")}
+    });
+    const details=JSON.parse(sql("select json_build_object('stage',stage,'bytes',result->>'bytes',"+
+      "'rows',result#>>'{counts,observations}','elapsedMs',extract(epoch from updated_at-created_at)*1000,"+
+      "'queueMs',extract(epoch from (started_at-created_at))*1000) from project_jobs where id='"+id+"'"));
+    record(sample+"-backup",{...details,wallMs:Math.round(ticks()-start),before,after:usage()});
+    assert.equal(details.stage,"complete");
+    assert.ok(+details.rows>=328800);
+  }
   sql("analyze;");
   assert.equal(sql(ledger), "3288000|34524000");
   const expected = [10, 150, 150, 150, 150, 20, 3300];
@@ -273,6 +296,8 @@ export async function measure({
               await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
           }
+          const snapshotting=concurrent&&process.env.HARBOR_BACKUP_WAVE==="1"
+            ? snapshot(key,projects[0]).catch(error=>error) : null;
           const importing = concurrent ? writer() : Promise.resolve();
           try {
             for (let rep = 0; rep < repetitions; rep++) {
@@ -295,6 +320,8 @@ export async function measure({
           } finally {
             done = true;
             await importing;
+            const captured=await snapshotting;
+            if(captured instanceof Error)throw captured;
           }
           const stats = {
             pages: quantiles(page),

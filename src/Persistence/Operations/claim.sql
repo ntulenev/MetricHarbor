@@ -14,6 +14,6 @@ with pick as (
  order by created_at limit 1 for update skip locked
 )
 update project_jobs j set stage='working',lease=gen_random_uuid(),deadline=now()+interval '10 minutes',
- attempt=attempt+1,updated_at=now(),progress=1 from pick where pick.id=j.id
+ started_at=clock_timestamp(),attempt=attempt+1,updated_at=now(),progress=1 from pick where pick.id=j.id
  returning to_jsonb(j);
 commit;

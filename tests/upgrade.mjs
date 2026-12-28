@@ -13,7 +13,7 @@ const project = "e8110000-0000-4000-8000-000000000001";
 const quarantine=readFileSync("src/Persistence/Recovery/quarantine.sql","utf8");
 const inventory = "select count(*) from observations;select count(*) from metric_versions;"+
   "select count(*) from dashboards where published=draft;select count(*) from import_batches;";
-for (const version of [5, 6, 7, 8, 9, 10, 11, 12]) {
+for (const version of [5, 6, 7, 8, 9, 10, 11, 12, 13]) {
   await isolated(
     async ({ origin, sql, token }) => {
       assert.equal(+sql("select count(*) from schema_history"), scripts.length);
@@ -52,7 +52,7 @@ for (const version of [5, 6, 7, 8, 9, 10, 11, 12]) {
       // The demo uses explicit columns common to all these ledgers. Keep its guard specific to this fixture.
       const versions = Array.from({length:version},(_,i)=>i+1).join(",");
       const fixture=readFileSync("src/Persistence/Demo/setup.sql","utf8")
-        .replace("array[1,2,3,4,5,6,7,8,9,10,11,12,13]","array["+versions+"]");
+        .replace("array[1,2,3,4,5,6,7,8,9,10,11,12,13,14]","array["+versions+"]");
       sql(fixture);
       sql("insert into integration_grants(project_id,id,subject,profile,expires,author) "+
         "select p.project_id,gen_random_uuid(),'fixture','viewer',now()+interval '1 day',u.id "+

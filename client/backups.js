@@ -5,6 +5,7 @@ export async function backups(ctx){
   const read=()=>ctx.api("/workspace/backups");
   let state=await read();
   const members=await all(ctx.api,"/members"), users=await all(ctx.api,"/users");
+  const boards=await all(ctx.api,"/dashboards");
   let pending=false;
   /** @param {string} action @param {any} [options] */
   async function send(action,options={}){
@@ -66,7 +67,10 @@ export async function backups(ctx){
         <section class="panel"><h2>Protect this project</h2>
         <p>Configuration copies contain definitions and published layouts. Full packages also include
         observations, receipts and history. Packages require an operator worker and expire after 30 days.</p>
-        <div class="row">${button("Copy configuration","configuration")}
+        <form class="row" @submit=${submit(ctx,async d=>send("configuration",{dashboard:d.dashboard}))}>
+        ${select("Structure to copy","dashboard",[["","All published dashboards"],...boards.map(b=>[b.id,b.design.name])])}
+        <button>Copy configuration</button></form>
+        <div class="row">
         ${state.canBackup?button("Create full backup","backup",{},"Include all observations in an encrypted package?"):
           "Full backups require an explicit operator assignment."}</div>
         ${state.canBackup?html`<form class="row" @submit=${submit(ctx,async d=>send("schedule",{days:+d.days}))}>
