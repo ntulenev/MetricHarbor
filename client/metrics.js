@@ -1,3 +1,4 @@
+import {goalSummary,targetLabel} from "./goals.js";
 import { format } from "./series.js";
 import { html, field, select, submit, table, heading, all } from "./ui.js";
 /** @import {Context,Item} from './ui.js' */
@@ -81,7 +82,11 @@ export async function metrics(ctx) {
               class="panel"
                 @input=${invalidate} @change=${chooseCalculation}
               @submit=${submit(ctx, async (d, f) => {
+                const target=d.target.trim();
+                if(Boolean(target)!==Boolean(d.direction))
+                  throw Error("Choose a target direction and enter a value, or leave both empty.");
                 const data = {
+                  goal:target?{direction:d.direction,target}:null,
                   name: d.name,
                   key: old?.key || d.key,
                   description: d.description,
@@ -103,7 +108,8 @@ export async function metrics(ctx) {
                     f.querySelector("output")?.replaceChildren(
                       (result.points.length ? format(result.points[0].exactValue ?? result.points[0].value,result.precision) : "No observations")
                       + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
-                      + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places");
+                      + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places"
+                      + (result.goal?" · "+goalSummary(result):""));
                     return;
                   }
                   generation++;
@@ -183,6 +189,16 @@ export async function metrics(ctx) {
                   Prepared fields allow only a single value per group or a count of rows.
                   To sum or average values, choose an ordinary numeric field.
               </p>
+              <fieldset>
+                <legend>Target (optional)</legend>
+                <div class="row">
+                  ${select("Target direction","direction",[["","No target"],["atLeast","At least (≥)"],
+                    ["atMost","At most (≤)"]],old?.goal?.direction||"")}
+                  ${field("Target value","target",old?.goal?.target||"","text",false)}
+                </div>
+                <small>Use the metric unit and a decimal point. The target is saved with this version.
+                  Enable it on each widget under Display.</small>
+              </fieldset>
               <h2>Allowed dimensions</h2>
               <div class="row">
                 ${fields.map(
@@ -215,7 +231,7 @@ export async function metrics(ctx) {
           m.key,
           m.version,
           m.aggregation,
-          m.unit,
+          m.goal?html`${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
           html`<button
               @click=${() => {
@@ -273,7 +289,7 @@ export async function metrics(ctx) {
               >${preview.result
                 ? (preview.result.points.length ? format(preview.result.points[0].exactValue ?? preview.result.points[0].value,preview.result.precision) : "No observations") +
                   " " +
-                  preview.unit
+                  preview.unit + (preview.result.goal?" · "+goalSummary(preview.result):"")
                 : ""}</output
             >
           </form>`

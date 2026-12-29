@@ -62,14 +62,22 @@ namespace MetricHarbor.Models;
 /// <param name="SourceToken">
 /// Opaque identity for correlating readings without exposing a private dataset identifier.
 /// </param>
+/// <param name="Goal">
+/// Shared bound when enabled for this reading.
+/// </param>
 public sealed record Series(
     MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To,
     string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
     ImmutableArray<Point> Points, DateTime? LastImportedAt, bool Stale, string? Link,
     bool EmptyIntersection = false, ImmutableDictionary<string, string>? PageFilters = null,
     ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null,
-    string? Generation = null, string? SourceToken = null)
+    string? Generation = null, string? SourceToken = null, MetricGoal? Goal = null)
 {
+    /// <summary>
+    /// Verdict for a single total, absent when there is no numeric reading.
+    /// </summary>
+    public bool? GoalMet => Points is [{ Date: null, Group: null } point] ? Goal?.Meets(point.Value) : null;
+
     /// <summary>
     /// Maximum combined readings in a single dashboard response.
     /// </summary>

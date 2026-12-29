@@ -10963,6 +10963,17 @@
             ],
             "description": "Freshness window.",
             "format": "int32"
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional target for this revision.",
+                "$ref": "#/components/schemas/MetricGoal"
+              }
+            ]
           }
         },
         "description": "Proposed catalog settings before binding to an authorized schema."
@@ -11512,6 +11523,10 @@
         ],
         "type": "object",
         "properties": {
+          "goal": {
+            "description": "Optional shared target in the metric unit.",
+            "$ref": "#/components/schemas/MetricGoal"
+          },
           "id": {
             "description": "Id for this metric version.",
             "$ref": "#/components/schemas/MetricId"
@@ -11582,6 +11597,24 @@
           }
         },
         "description": "Binds a calculation to an immutable schema and permitted breakdowns."
+      },
+      "MetricGoal": {
+        "required": [
+          "direction",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "description": "Direction of the inclusive comparison."
+          },
+          "target": {
+            "type": "string",
+            "description": "Exact threshold for storage and display."
+          }
+        },
+        "description": "Inclusive bound in the unit of one immutable metric revision."
       },
       "MetricId": {
         "type": "string",
@@ -12024,6 +12057,20 @@
               "type": "string"
             }
           },
+          "goal": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "direction": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            }
+          },
           "freshnessHours": {
             "type": [
               "null",
@@ -12378,6 +12425,24 @@
               "string"
             ],
             "description": "Opaque identity for correlating readings without exposing a private dataset identifier."
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Shared bound when enabled for this reading.",
+                "$ref": "#/components/schemas/MetricGoal"
+              }
+            ]
+          },
+          "goalMet": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Verdict for a single total, absent when there is no numeric reading."
           }
         },
         "description": "Shared result for browser, REST and tools."
@@ -12488,6 +12553,11 @@
               "string"
             ],
             "description": "Series color."
+          },
+          "showGoal": {
+            "type": "boolean",
+            "description": "Whether the pinned target is visible on the widget.",
+            "default": false
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."

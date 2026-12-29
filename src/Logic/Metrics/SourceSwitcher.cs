@@ -46,7 +46,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
         foreach (var m in changes.Values)
             await _catalog.SaveAsync(new(m.Id, m.Key, m.Name, m.Description, m.Owner, target,
                 m.ValueField, m.Aggregation, m.Unit, m.Precision, m.Dimensions, m.Version + 1,
-                m.FreshnessHours));
+                m.FreshnessHours, m.Goal));
         var next = await _catalog.ListAsync(project, false);
         var drafts = await _boards.ListAsync(project, false);
         var live = await _boards.ListAsync(project, true);

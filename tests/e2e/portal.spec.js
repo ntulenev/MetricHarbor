@@ -81,11 +81,14 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Metric name").fill("Order volume");
     await label("Stable code").fill("volume");
     await label("Unit").fill("orders");
+    await label("Target direction").selectOption("atLeast");
+    await label("Target value").fill("25");
     await page.getByText("Test before saving").click();
     await label("Preview from").fill("2028-02-29");
     await label("Preview until (exclusive)").fill("2028-03-01");
     await button("Test calculation").click();
     await expect(page.locator("output")).toContainText("25 orders");
+    await expect(page.locator("output")).toContainText("Target ≥ 25 orders · Met");
     await button("Save metric").click();
     await expect(button("Revise")).toBeVisible();
     await button("New metric").click();
@@ -112,6 +115,9 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Until (exclusive)").fill("2028-03-01");
     await button("Apply filters").click();
     await button("Set default period").click();
+    await button("Display").click();
+    await page.getByRole("checkbox",{name:/Show target/}).check();
+    await button("Apply changes").click();
     await button("Filters").click();
     await label("Linked filter").selectOption({ label: "Store" });
     await button("Apply changes").click();
@@ -158,6 +164,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await viewer.goto(url);
     await viewer.reload();
     await expect(viewer.locator(".kpi")).toContainText("25");
+    await expect(viewer.locator(".goal-line")).toContainText("Met");
     await button("Regions",viewer).click();
     expect(await snapshot(viewer)).toEqual(draftView);
     await button("Overview",viewer).click();

@@ -38,6 +38,9 @@ namespace MetricHarbor.Models;
 /// <param name="FreshnessHours">
 /// Freshness window.
 /// </param>
+/// <param name="Goal">
+/// Optional target for this revision.
+/// </param>
 public sealed record Calculation(MetricKey Key, string Name, string Description, string Owner,
     DatasetId DatasetId, FieldKey? ValueField, string Aggregation, string Unit, int Precision,
-    ImmutableArray<FieldKey> Dimensions, int? FreshnessHours = null);
+    ImmutableArray<FieldKey> Dimensions, int? FreshnessHours = null, MetricGoal? Goal = null);

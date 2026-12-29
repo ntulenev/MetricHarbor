@@ -210,6 +210,15 @@ internal static class ApiContract
         return ObjectOf(("id", Text("uuid")), ("key", Text()), ("name", Text()), ("version", Integer()),
             ("unit", Text()), ("aggregation", Text()), ("precision", Integer()), ("schema", schema),
             ("owner", Text()), ("description", Text()), ("dimensions", ArrayOf(Text())),
+            ("goal", new()
+            {
+                Type = JsonSchemaType.Object | JsonSchemaType.Null,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["direction"] = Text(),
+                    ["target"] = Text()
+                }
+            }),
             ("freshnessHours", new()
             {
                 Type = JsonSchemaType.Integer | JsonSchemaType.Null
