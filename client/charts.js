@@ -7,7 +7,7 @@ import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
 import {rateLabel} from "./rates.js";
 import {comparison} from "./period-comparison.js";
-import {targetLabel,verdict} from "./goals.js";
+import {targetLabel,verdict,pointGoal} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
 /** @type {Map<string,Intl.DateTimeFormat>} */
@@ -116,9 +116,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           <button ?disabled=${end===points.length}
             @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
-        ${table(["Period", "Group", data.unit,...(subset[0]?.rate?["Paired inputs"]:[])], subset.map((p) => [
+        ${table(["Period", "Group", data.unit,...(data.goal?["Target","Status","Actual − target"]:[]),
+          ...(subset[0]?.rate?["Paired inputs"]:[])], subset.map((p) => [
           periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
-          format(p.exactValue ?? p.value, data.precision),...(p.rate?[rateLabel(p.rate)]:[])
+          format(p.exactValue ?? p.value, data.precision),
+          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[])
         ]))}`,slot);
     }
     const chart = ["line", "bar"].includes(w.type);
@@ -153,7 +155,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                 </div>`
               : html`<div class="table-values"></div>`}
         ${data.goal?html`<div class="goal-line">
-          ${data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
+          ${chart?html`<i class="goal-sample" aria-hidden="true"></i>`:""}
+          ${w.type!=="kpi"||data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
             <span aria-hidden="true">${data.goalMet?"✓":"!"}</span> ${verdict(data.goalMet)}</strong>`}
           <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
         ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}
@@ -260,7 +263,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(measure)measure.font="600 13px system-ui";
     /** @type {Map<string,number>} */
     const widths=new Map();
-    const direct = () => !!measure && !hidden.size &&
+    const direct = () => !data.goal && !!measure && !hidden.size &&
       canLabelLines(series,plotWidth,bodyHeight,name=>{
         const width=widths.get(name)??measure.measureText(name).width;
         widths.set(name,width);
@@ -370,7 +373,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if("paint" in graph){
         const traces=series.map((s,slot)=>({...s,slot,color:palette[slot]})).filter(s=>!hidden.has(s.name));
         graph.paint({traces,labels,inline,calendar:dayLabel,
-          unit:data.unit,bar:w.type==="bar"},bounds);
+          unit:data.unit,bar:w.type==="bar",goal:data.goal?Number(data.goal.target):undefined},bounds);
         return;
       }
       const theme=getComputedStyle(node),ink=theme.getPropertyValue("--muted");
@@ -380,6 +383,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       const index=/** @type {HTMLElement} */(target.querySelector(".category-index"));
       index.hidden=!category||!ticks.every((t,i)=>t==="#"+(i+1));
       if(!index.hidden)render(html`${labels.map((label,i)=>html`<span><b>#${i+1}</b> ${label}</span>`)}`,index);
+      const goal=data.goal?Number(data.goal.target):undefined;
+      const visible=series.findIndex(s=>!hidden.has(s.name));
       graph.setOption({
         animation: false,
         color: palette,
@@ -418,6 +423,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         yAxis: {
           type: "value",
           name: data.unit,
+          ...(goal==null?{}:{
+            min: (/** @type {{min:number}} */ range)=>Math.min(range.min,goal,0),
+            max: (/** @type {{max:number}} */ range)=>Math.max(range.max,goal,0)
+          }),
           nameTextStyle: { color: ink, align: "left", width: Math.max(100, bounds.width - 80), overflow: "truncate" },
           axisLabel: { color: ink, hideOverlap:true, formatter:(/** @type {number} */ value)=>
             Math.abs(value)>=100000?compactTick.format(value):String(value) },
@@ -425,6 +434,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         },
         series: series.map((s, i) => ({
           ...s,
+          markLine: goal!=null&&i===visible?{
+            silent:true, symbol:"none", animation:false, label:{show:false},
+            lineStyle:{color:theme.getPropertyValue("--ink").trim(),width:2,type:[10,3,2,3]},
+            data:[{name:"Target",yAxis:goal}]
+          }:undefined,
           emphasis: {focus:"series",scale:1.6},
           showSymbol: !dense || s.data.some((_,index)=>isolatedPoint(s.data,index)),
           showAllSymbol: true,

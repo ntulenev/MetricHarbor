@@ -58,7 +58,11 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
                 relative = null;
             }
         }
-        static string? Exact(decimal? value) => value?.ToString(CultureInfo.InvariantCulture);
+        static string? Exact(decimal? value)
+        {
+            return value?.ToString(CultureInfo.InvariantCulture);
+        }
+
         return new(prior.From, prior.To, Exact(before), Exact(diff), Exact(relative), percentage);
     }
 }

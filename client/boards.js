@@ -233,7 +233,10 @@ export async function boards(ctx) {
           "\nChanged — " +
           names(modified) +
           "\nRemoved — " +
-          names(removed) + "\nMetric versions — " + ([...exposed].join(", ") || "None"),
+          names(removed) + "\nMetric versions — " + ([...exposed].join(", ") || "None") +
+          (pages.some(p=>p.sections.some((/** @type {Item} */ s)=>s.widgets.some(
+            (/** @type {Item} */ w)=>w.showGoal||w.comparePrevious||metric(w).aggregation==="ratioOfSums")))
+            ?"\nReview the visible targets, previous readings and rate inputs before sharing.":""),
       )
     ) {
       await api(path + "/publish?audienceRevision=" + project.revision, "POST", undefined, revision);
@@ -342,7 +345,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
-            if(next!==m||w.type!=="kpi")w.showGoal=false;
+            if(next!==m)w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
@@ -437,7 +440,7 @@ export async function boards(ctx) {
               w.groupBy,
             )}`
           : mode === "Display"
-            ? html`${m.goal&&w.type==="kpi"?html`<label class="goal-option">
+            ? html`${m.goal?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
                 ${w.type==="kpi"?html`<label class="goal-option">

@@ -97,12 +97,18 @@ public sealed class MetricDefinition
     /// <summary>
     /// Denominator field of an optional percentage calculation.
     /// </summary>
-    public FieldKey? DenominatorField { get; }
+    public FieldKey? DenominatorField
+    {
+        get;
+    }
 
     /// <summary>
     /// Optional shared target in the metric unit.
     /// </summary>
-    public MetricGoal? Goal { get; }
+    public MetricGoal? Goal
+    {
+        get;
+    }
 
     /// <summary>
     /// Id for this metric version.
