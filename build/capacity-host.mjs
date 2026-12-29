@@ -21,11 +21,13 @@ export function remoteOrigins(env) {
 
 export function harnessIdentity() {
   const hash=createHash("sha256");
-  const files=execFileSync("git",["ls-files","--","build/*.mjs","tests/grouped.mjs"],{encoding:"utf8"})
+  const inputs=["build/*.mjs","tests/grouped.mjs","tests/chart-fixtures.mjs","tests/chart-frames.mjs",
+    "src/Persistence/Operations/*.sql"];
+  const files=execFileSync("git",["ls-files","--",...inputs],{encoding:"utf8"})
     .trim().split(/\r?\n/);
   for(const file of files)hash.update(file+"\0").update(readFileSync(file));
   return {commit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
-    sha256:hash.digest("hex"),dirty:!!execFileSync("git",["status","--short","--","build","tests/grouped.mjs"],
+    sha256:hash.digest("hex"),dirty:!!execFileSync("git",["status","--short","--","build",...inputs],
       {encoding:"utf8"}).trim()};
 }
 

@@ -112,6 +112,31 @@ test("initial and split windows share one dataset generation, retry once and nev
   }
 });
 
+test("a superseded page ignores late 33-widget results and never splits a stale publication",async()=>{
+  const widgets=Array.from({length:33},(_,id)=>({id}));
+  const controller=new AbortController();
+  const late=Promise.withResolvers();
+  const starts=[];
+  const pending=readPage(widgets,async start=>{
+    starts.push(start);
+    if(start===0)await late.promise;
+    return {[start]:{generation:"old"}};
+  },()=>"x",controller.signal);
+  controller.abort();
+  late.resolve();
+  assert.deepEqual(await pending,{});
+  assert.deepEqual(starts,[0,16,32]);
+  const stale={status:412,code:"stale_revision"};
+  const calls=[];
+  const result=await readPage(widgets,async (start,count)=>{
+    calls.push([start,count]);
+    if(start===16)throw stale;
+    return {[start]:{generation:"new"}};
+  },()=>"x",new AbortController().signal);
+  assert.equal(result.failure,stale);
+  assert.deepEqual(calls,[[0,undefined],[16,undefined],[32,undefined]]);
+});
+
 test("incompatible grain is isolated, global failures end the page and splits are bounded",async()=>{
   const widgets=Array.from({length:16},(_,id)=>({id}));
   const signal=new AbortController().signal;

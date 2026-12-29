@@ -9,6 +9,44 @@ async function open(page,origin){
     await page.getByRole("link",{name,exact:true}).click();
 }
 
+test("both renderers settle before the plot mark and keep tables lazy through resizes",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed);
+    await page.addInitScript(()=>{
+      window.draws=[];
+      const mark=performance.mark.bind(performance);
+      performance.mark=(name,options)=>{
+        if(name==="harbor-plots"){
+          window.draws.push({
+            charts:document.querySelectorAll(".plot svg").length,
+            timelines:document.querySelectorAll(".plot svg.timeline").length,
+            tables:document.querySelectorAll(".widget-body details table").length,
+          });
+        }
+        return mark(name,options);
+      };
+    });
+    await open(page,origin);
+    await expect.poll(()=>page.evaluate(()=>window.draws.at(-1))).toEqual({charts:2,timelines:1,tables:0});
+    for(const width of [1440,390,1100]){
+      await page.setViewportSize({width,height:900});
+      await expect.poll(()=>page.locator(".plot").evaluateAll(plots=>plots.length===2&&plots.every(plot=>{
+        const svg=plot.querySelector("svg");
+        if(!svg||!svg.querySelector("path"))return false;
+        const box=svg.getBoundingClientRect();
+        return box.width>100 && box.height>100 && Math.abs(box.width-plot.clientWidth)<2 &&
+          Math.abs(box.height-plot.clientHeight)<2;
+      }))).toBe(true);
+      await expect(page.locator(".widget-body details table")).toHaveCount(0);
+    }
+    const table=page.locator(".widget-body details").first();
+    await table.locator("summary").click();
+    await expect(table.locator("tbody tr").first()).toBeVisible();
+    await table.locator("summary").click();
+    await expect(table.locator("table")).toHaveCount(0);
+  });
+});
+
 test("isolated grouped observations have painted markers and readable strokes in both themes",async({page})=>{
   await isolated(async({origin,sql})=>{
     sql(seed.replace("date '2028-02-16' + i +","date '2028-02-16' + i*7 +")

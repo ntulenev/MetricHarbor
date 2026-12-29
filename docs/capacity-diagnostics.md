@@ -99,6 +99,31 @@ work overlap the database snapshot and are part of stream time. Do not sum those
 timers. The project package has no compression stage. The initial database dump
 is a different operation. Timing details never enter the package or its manifest.
 
+### Chart frame diagnostics
+
+Point `HARBOR_DLL` at a Release publish, set `HARBOR_FRAME_LABEL` to a new short
+lowercase label and run `node tests/chart-frames.mjs`. Repeat with the other
+publish under a separate label. Keep the same viewport and use an idle host.
+The probe runs one warm-up and nine measured navigations per dashboard, covering
+seven ordinary timelines, grouped timelines and the separate category renderer.
+It checks the exact KPI, seven SVGs and the absence of eager table rendering.
+The private summary under `src/Host.Tests/bin/TestRuns/frames-<label>` contains
+measurements and the publish identity.
+
+JSON delivery can include waiting for the response body. The metadata tail is
+the delay from series response end until the last outstanding metadata decode.
+Subscriber delivery runs through the application data mark. From that mark the
+probe measures time to the first size read, time through the appearance of all
+seven SVGs and remaining time to the normal two-frame plots mark. Geometry getters
+and canvas measurement are timed within that work. DevTools layout and style
+counters cover the navigation, including work before the series request.
+The intervals overlap and browser instrumentation adds overhead. Use this test
+to diagnose forced layout, then measure uninstrumented opens separately.
+
+The grouped test accepts `HARBOR_GROUP_LABEL` to retain each run in a separate
+directory. Use `--profile-reads` for the additional warm series requests. Keep
+the ten-reader check and 25-reader stress results separate.
+
 ### Matched startup trials
 
 For code changes that keep the same schema and version, use a fresh label beginning
