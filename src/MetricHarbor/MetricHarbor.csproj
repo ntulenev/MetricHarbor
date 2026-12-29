@@ -16,7 +16,7 @@
     <Exec Command="npm run build:client" WorkingDirectory="../.." />
   </Target>
   <ItemGroup>
-    <Content Include="obj/browser/app.js;obj/browser/chart-engine.js;obj/browser/app.css;obj/browser/index.html"
+    <Content Include="obj/browser/app.js;obj/browser/chart-engine.js;obj/browser/designer-grid.js;obj/browser/app.css;obj/browser/index.html"
              Link="wwwroot/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

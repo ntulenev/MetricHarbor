@@ -125,3 +125,20 @@ test("sparse bars open on data and retain an explicitly empty range",async({page
     await expect(card.locator(".values tbody tr")).toHaveCount(42);
   });
 });
+
+test("a missing designer module leaves published dashboards readable and can be retried",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(seed);
+    const grid="**/designer-grid.js*";
+    await page.route(grid,route=>route.abort());
+    await open(page,origin);
+    await expect(page.locator(".kpi").first()).toContainText("335");
+    await page.getByRole("button",{name:"Edit dashboard"}).click();
+    await expect(page.getByText("The dashboard designer could not load")).toBeVisible();
+    await expect(page.getByRole("link",{name:"Back to dashboards"})).toBeVisible();
+    await page.unroute(grid);
+    await page.getByRole("button",{name:"Reload page"}).click();
+    await expect(page.getByRole("button",{name:"Save draft"})).toBeVisible();
+    await expect(page.locator(".grid-stack-item .ui-resizable-handle").first()).toBeAttached();
+  });
+});

@@ -3,7 +3,6 @@ import { personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
-import { GridStack } from "gridstack";
 import {
   html,
   field,
@@ -80,7 +79,22 @@ export async function boards(ctx) {
       if(error.status!==404)throw error;
       return undefined;
     }) : undefined;
-  const [board,metrics] = await Promise.all([api(path + (draft ? "/draft" : "")),all(api, draft?"/metrics":"/metrics?dashboard="+id)]);
+  const [board,metrics,designer] = await Promise.all([
+    api(path + (draft ? "/draft" : "")),
+    all(api,draft?"/metrics":"/metrics?dashboard="+id),
+    draft ? import("./designer-grid.js").catch(()=>null) : null,
+  ]);
+  if (signal.aborted) return;
+  if (draft && !designer) {
+    // Browsers remember failed imports for this document. Retry with a fresh document.
+    show(html`<section class="panel" role="alert">
+      <h2>The dashboard designer could not load</h2>
+      <p>Check your connection and reload the page to try again.</p>
+      <button @click=${()=>location.reload()}>Reload page</button>
+      <a href=${"#"+project.id+"/overview"}>Back to dashboards</a>
+    </section>`);
+    return;
+  }
   /** @type {Item} */
   const design = structuredClone(board.design);
   const recovery=archive(ctx,board);
@@ -850,8 +864,8 @@ export async function boards(ctx) {
                 item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, readings,receivedData).then(plotted),
         );
       }
-      if (editing && !stacked) {
-        const grid = GridStack.init(
+      if (editing && !stacked && designer) {
+        const grid = designer.GridStack.init(
           {
             column: 12,
             mode: "float",
