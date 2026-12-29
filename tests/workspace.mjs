@@ -1,3 +1,4 @@
+import {goalsDemo} from "../build/goals-demo.mjs";
 import {checkDays} from "./daily-totals.mjs";
 import {transfer} from "./transfer.mjs";
 import {migrateSource} from "./migrate-source.mjs";
@@ -152,5 +153,20 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.ok(page.jobs.some(j=>j.id===full.id));
   assert.ok((await send("backups?offset=50")).more);
   await send("cancel",{id:pending.id});
+  const demo=await goalsDemo(origin,token);
+  const onDemo=(action,body)=>send(action,body,200,"owner",randomUUID(),demo.project);
+  const complete=async (action,body)=>{
+    const task=await onDemo(action,body);
+    await run();
+    const item=(await onDemo("backups")).jobs.find(job=>job.id===task.id);
+    assert.equal(item.stage,"complete",JSON.stringify(item));
+    return item;
+  };
+  await onDemo("grant-backup",{id:owner});
+  const point=await complete("backup",{});
+  await complete("verify",{id:point.id});
+  const restored=await complete("recover",{id:point.id,name:"Recovered targets",slug:"target-copy"});
+  await demo.check(restored.result.project);
+  console.log("Published targets, paired inputs and prior periods restored privately");
   checkDays(sql);
 });

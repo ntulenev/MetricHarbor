@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import {goalsDemo} from "./goals-demo.mjs";
 import { chromium, expect } from "@playwright/test";
 import { isolated } from "./isolated.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
@@ -277,6 +278,15 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await page.getByText("Service performance", { exact: true }).waitFor();
     await capture("services", 1360, 820);
 
+    const goals=await goalsDemo(origin,token);
+    await page.goto(goals.link);
+    await page.locator(".plot svg").nth(1).waitFor();
+    await expect(page.locator(".period-change").first()).toContainText("-3 pp");
+    await capture("delivery-targets-night",1440,1080);
+    await button("Toggle theme").click();
+    await page.locator('html[data-theme="light"] .plot svg').nth(1).waitFor();
+    await capture("delivery-targets",1440,1080);
+    await capture("delivery-targets-mobile",390,844);
     await restart(true);
     await page.goto(origin);
     await page.reload();
