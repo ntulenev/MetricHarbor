@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {chromium} from "@playwright/test";
-import {writerStats} from "./capacity-controls.mjs";
+import {pacedWriter, writerStats} from "./capacity-controls.mjs";
 import {checkTotal} from "./reference-values.mjs";
 import {assignment, comparisonCases, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
 
@@ -98,7 +98,7 @@ async function runCase(context, pages, scenario, key) {
     quantiles, hostTime, busyPercent} = context;
   const active = pages.slice(0, scenario.users);
   const targets = active.map((_, slot) => assignment(scenario, slot));
-  const samples = [], imports = [], backups = [];
+  const samples = [], imports = [], backups = [], receipts = [];
   const clear = () => Promise.all(active.map(p => p.goto("about:blank")));
   async function wave(index) {
     const results = await Promise.allSettled(active.map(async (page, slot) => {
@@ -119,23 +119,25 @@ async function runCase(context, pages, scenario, key) {
   await wave(-1);
   await clear();
   let done = false;
-  async function writer() {
+  async function runWriter() {
     // Replace the same 20 observations on the last day of the displayed quarter.
     const lanes = 20;
     const finalDay = 89;
-    while (!done) {
-      const start = ticks();
+    await pacedWriter(ticks,sleep,()=>done,async (start,slot)=>{
       const p = projects[targets[imports.length % targets.length].project];
-      const result = await upload(p, 1, delivery(rows(p.index, 1, finalDay * lanes, lanes)));
+      const batch = delivery(rows(p.index, 1, finalDay * lanes, lanes));
+      const result = await upload(p, 1, batch);
       assert.equal(result.updated, lanes);
-      imports.push({start, end:ticks(), project:p.index});
-      await sleep(Math.max(0, 1000 - (ticks() - start)));
-    }
+      imports.push({start, end:ticks(), project:p.index,slot});
+      receipts.push({p,batch,result});
+    });
   }
   const combined = ["both", "sameProjectBoth"].includes(scenario.load);
+  const benchmark = scenario.name.startsWith("burst-") && !process.argv.includes("--compare-viewer");
+  const baseline = benchmark && context.pressure();
   const finish = combined || scenario.load === "backup" ? await snapshot(key, projects[0], backups) : null;
   const before = hostTime();
-  const writing = combined || scenario.load === "imports" ? writer().catch(e => e) : null;
+  const writing = combined || scenario.load === "imports" ? runWriter().catch(e => e) : null;
   let stop, cpu;
   try {
     for (let index = 0; index < scenario.waves; index++) {
@@ -151,7 +153,16 @@ async function runCase(context, pages, scenario, key) {
     if (error) throw error;
   }
   const {peaks, metrics} = summarize(scenario, samples, imports, backups, quantiles);
-  record(key, {metrics, peaks, cpu, writer:writerStats(imports, stop), samples, imports, backups});
+  const pressure = benchmark ? context.pressure(baseline) : undefined;
+  if(pressure){
+    assert.equal(pressure.delta.batches,imports.length);
+    assert.equal(pressure.after.queued+pressure.after.working,0);
+  }
+  // Replaying is validation, never part of the measured workload.
+  for(const {p,batch,result} of receipts)assert.deepEqual(await upload(p,1,batch),result);
+  const writer=writerStats(imports, stop);
+  if(writer)writer.latency=quantiles(imports.map(w=>w.end-w.start));
+  record(key, {metrics, peaks, cpu, writer, pressure, replays:receipts.length, samples, imports, backups});
   return Object.values(metrics).map(m => m.outcome);
 }
 
@@ -161,13 +172,17 @@ export async function runUsageMatrix(context) {
   const browser = await chromium.launch();
   const outcomes = [];
   try {
-    record("usagePlan", {browser:browser.version(), readers:peakReaders, ranges, scenarios});
+    const workload=process.argv.includes("--workload-review");
     const compare = process.argv.indexOf("--compare-viewer");
     const sameUi = process.argv.includes("--same-ui");
     const reporting = sameUi ? await import("./reporting-probe.mjs") : null;
-    const runs = compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
+    const runs = workload ? [{name:"cached",cached:true}] :
+      compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
       (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1), sameUi);
-    const cases = compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"), sameUi);
+    const cases = workload ? scenarios.filter(s=>s.name.startsWith("burst-")) :
+      compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"), sameUi);
+    record("usagePlan", {browser:browser.version(), readers:peakReaders, ranges,
+      scenarios:cases,workloadReview:workload});
     if (compare >= 0) record("viewerTrials", {sameUi, cases, runs:runs.map(({name, hash}) => ({name, hash}))});
     for (const run of runs) {
       env.Database__CacheSeries = String(run.cached);

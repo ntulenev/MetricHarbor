@@ -41,8 +41,14 @@ select jsonb_build_object('type','widget_metrics','value',to_jsonb(x)) from widg
  where d.project_id=x.project_id and d.id=x.dashboard_id and d.published=x.revision));
 select jsonb_build_object('type','import_batches','value',to_jsonb(x)) from import_batches x
  where x.project_id=:'pid' and :'full_copy'::boolean;
+\if :{?measure_capture}
+select extract(epoch from clock_timestamp()-transaction_timestamp())*1000 as metadata_ms \gset
+\endif
 select jsonb_build_object('type','observations','value',to_jsonb(x)) from observations x
  where x.project_id=:'pid' and :'full_copy'::boolean;
+\if :{?measure_capture}
+select extract(epoch from clock_timestamp()-transaction_timestamp())*1000 as rows_ms \gset
+\endif
 select jsonb_build_object('type','reference','value',jsonb_build_object('id',dataset_id,'count',count(*),
  'first',min(observed_at),'last',max(observed_at)))
  from observations where project_id=:'pid' and :'full_copy'::boolean group by dataset_id;
@@ -63,4 +69,8 @@ from datasets d left join lateral (
 ) f on true
 where d.project_id=:'pid' and :'full_copy'::boolean group by d.id
 ) q;
+\if :{?measure_capture}
+select extract(epoch from clock_timestamp()-transaction_timestamp())*1000 as held_ms \gset
+\warn capture-timing :metadata_ms :rows_ms :held_ms
+\endif
 commit;

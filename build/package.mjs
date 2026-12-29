@@ -2,7 +2,7 @@
 // Reader and writer keep a bounded working set, including when a package is malformed.
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { open } from "node:fs/promises";
-import { createInterface } from "node:readline";
+import { StringDecoder } from "node:string_decoder";
 import assert from "node:assert/strict";
 
 // Version two requires reconciliation of missing and empty field values.
@@ -22,11 +22,12 @@ function inventory(line,counts) {
   return type==="project"?value:null;
 }
 
-export async function seal(stream,file,id,key,quota,tick) {
+export async function seal(stream,file,id,key,quota,tick,measurement) {
   const handle=await open(file,"wx",0o600);
   let frame=0, size=0, source, buffer=[], length=0;
   const counts={}, hash=createHash("sha256");
   async function write(body,last) {
+    const began=measurement && performance.now();
     const header=Buffer.alloc(HEADER);
     const iv=randomBytes(12);
     header.writeUInt32BE(body.length);
@@ -38,25 +39,48 @@ export async function seal(stream,file,id,key,quota,tick) {
     cipher.getAuthTag().copy(header,17);
     size+=HEADER+body.length;
     assert.ok(size<=quota,"Package quota exceeded");
-    await handle.writeFile(Buffer.concat([header,data]));
+    const packet=Buffer.concat([header,data]);
+    const spooling=measurement && performance.now();
+    await handle.writeFile(packet);
+    if(measurement){
+      measurement.frameMs+=spooling-began;
+      measurement.spoolMs+=performance.now()-spooling;
+    }
     await tick();
   }
   async function flush(){
     if(!length)return;
-    const body=Buffer.concat(buffer);
+    const body=Buffer.from(buffer.join("\n")+"\n");
     hash.update(body);
     await write(body,0);
     buffer=[]; length=0;
   }
+  async function* records(){
+    const decoder=new StringDecoder("utf8");
+    let tail="";
+    for await(const chunk of stream){
+      const text=tail+decoder.write(typeof chunk==="string"?Buffer.from(chunk):chunk);
+      const lines=text.split(/\r\n?|\n/);
+      tail=lines.pop();
+      assert.ok(tail.length<MAX_LINE,"Oversized backup record");
+      yield lines;
+    }
+    yield [tail+decoder.end()];
+  }
   try{
-    for await(const line of createInterface({input:stream,crlfDelay:Infinity})){
-      if(!line)continue;
-      const doc=inventory(line,counts);
-      if(doc)source=doc;
-      const bytes=Buffer.from(line+"\n");
-      assert.ok(bytes.length<=MAX_LINE);
-      if(length+bytes.length>TARGET)await flush();
-      buffer.push(bytes);length+=bytes.length;
+    if(measurement)Object.assign(measurement,{frameMs:0,spoolMs:0});
+    // Process a read at a time. Only encode a frame once, after validating every record.
+    for await(const lines of records()){
+      for(const line of lines){
+        if(!line)continue;
+        const bytes=Buffer.byteLength(line)+1;
+        assert.ok(bytes<=MAX_LINE,"Oversized backup record");
+        const doc=inventory(line,counts);
+        if(doc)source=doc;
+        if(length+bytes>TARGET)await flush();
+        buffer.push(line);
+        length+=bytes;
+      }
     }
     await flush();
     assert.equal(counts.project,1);
@@ -66,7 +90,9 @@ export async function seal(stream,file,id,key,quota,tick) {
     const manifest={format:2,contract,sources:source.sources??null,id,counts,sha256:hash.digest("hex"),frames:frame,cutoff:source.cutoff,
       schema:source.schema,release:source.release,source:source.source,full:source.full};
     await write(Buffer.from(JSON.stringify(manifest)),1);
+    const sync=measurement && performance.now();
     await handle.sync();
+    if(measurement)measurement.syncMs=performance.now()-sync;
     return {...manifest,bytes:size};
   }finally{await handle.close()}
 }

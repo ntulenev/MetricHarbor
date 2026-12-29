@@ -73,6 +73,32 @@ remaining conditions. Check `usageReconciled` and `usageOutcomes` for completene
 These single-host diagnostics cannot qualify a release. Keep the earlier
 ten-reader protocol below for comparisons to older candidates.
 
+### Workload isolation and recovery
+
+Append `--workload-review` to the standalone `--reuse --usage-matrix` command for a
+shorter diagnostic. It runs only the five synchronized 25-viewer quarter workloads
+with caching enabled. It cannot replace the full two-mode run. Both standalone
+profiles verify the final completed backup and restore a private copy after timing.
+The drill checks the captured batch count, row count, exact sum, daily totals,
+missing post-cutoff marker, single administrator and absence of public access and grants.
+Use a fresh output label. The source and restored project exist only in the test container.
+
+The writer uses one clock and one outstanding request. Slow requests skip overdue
+slots. Review the actual starts, missed ticks, write latency and completed rows per
+second. After timing, each write is replayed with its original batch ID and must
+return the same receipt. Pressure samples bracket the synchronized cases and cover
+the whole container, including setup of any job, worker completion and database
+activity. They include queue boundaries, database growth, WAL generated and,
+where available, cgroup CPU and block I/O deltas. A missing counter stays null.
+
+The disposable worker reports its process CPU, peak RSS, stream time, frame
+assembly, spool writes, sync, placement and completion. PostgreSQL reports time
+from snapshot start through metadata, observation output and remaining checks
+immediately before commit. Output includes pipe backpressure. Frame and spool
+work overlap the database snapshot and are part of stream time. Do not sum those
+timers. The project package has no compression stage. The initial database dump
+is a different operation. Timing details never enter the package or its manifest.
+
 ### Matched startup trials
 
 For code changes that keep the same schema and version, use a fresh label beginning

@@ -18,6 +18,10 @@ const trace=process.env.HARBOR_TRACE==="1";
 const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
 const usageMatrix = process.argv.includes("--usage-matrix");
 const sameUi = process.argv.includes("--same-ui");
+if(process.argv.includes("--workload-review")){
+  assert.ok(usageMatrix && !process.argv.includes("--compare-viewer"),
+    "Workload review requires a standalone usage matrix");
+}
 if (sameUi) {
   assert.ok(process.argv.indexOf("--same-ui") < process.argv.indexOf("--compare-viewer"),
     "Place --same-ui before --compare-viewer");
@@ -117,7 +121,8 @@ await isolated(
   async ({ origin, token, sql, container, restart, env, pid }) => {
     if(reuse) {
       if (sameUi) sql("create extension if not exists pg_stat_statements");
-      if (usageMatrix) record("diagnostic", {profile:sameUi ? "reporting" : "usage", trace:false, identities:25});
+      if (usageMatrix) record("diagnostic", {profile:sameUi ? "reporting" :
+        process.argv.includes("--workload-review") ? "workload" : "usage", trace:false, identities:25});
       if(trace || profile){
         sql("create extension if not exists pg_stat_statements");
         record("diagnostic",{profile,trace,identities:process.env.HARBOR_DISTINCT==="1"?10:1});
@@ -311,6 +316,7 @@ await isolated(
             group.push({g,n,offset:i,count:Math.min(1000,countDays*20-i),id:uid()});
         batches.push(group);
       }
+      const receipts=new Map();
       const load = async (replay) => {
         const begin = ticks();
         const times = [];
@@ -322,6 +328,8 @@ await isolated(
               const receipt = await upload(g, n, data);
               assert.equal(receipt.inserted, data.rows.length);
               times.push(ticks() - before);
+              if(replay)assert.deepEqual(receipt,receipts.get(id));
+              else receipts.set(id,receipt);
               if (times.length % 500 === 0)
                 console.log("Batches", times.length);
             }
