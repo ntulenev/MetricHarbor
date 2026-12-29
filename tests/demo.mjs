@@ -167,7 +167,9 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   assert.equal(designer.status,200);
   assert.match(designer.headers.get("cache-control"),/immutable/);
   assert.match(designer.headers.get("content-type"),/javascript/);
-  for(const path of ["app.js","app.css","chart-engine.js","designer-grid.js"]){
+  assert.match(main,/workspace\.js\?v=[0-9a-f]{64}/);
+  assert.match(html,/ui\.js\?v=[0-9a-f]{64}/);
+  for(const path of ["app.js","app.css","ui.js","workspace.js","chart-engine.js","designer-grid.js"]){
     const url=origin+"/"+path;
     const file=await fetch(url);
     assert.equal(file.headers.get("cache-control"),"no-cache");

@@ -20,9 +20,24 @@ test("single timelines keep exact readings and defer the group renderer on a dee
     await expect(timelines).toHaveCount(2);
     const requests=[];
     page.on("request",r=>requests.push(r.url()));
+    const version=Promise.withResolvers();
+    await page.route("**/version",async route=>{
+      await version.promise;
+      await route.fulfill({json:{tag:"v0.0.0-test"}});
+    });
     await page.reload();
-    await expect(timelines).toHaveCount(2);
-    await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(1);
+    try {
+      await expect(timelines).toHaveCount(2);
+      await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(1);
+      const paths=requests.map(url=>new URL(url).pathname);
+      const project=new URL(page.url()).hash.slice(1).split("/")[0];
+      expect(paths.filter(path=>path==="/api/v1/projects/"+project)).toHaveLength(1);
+      expect(paths).not.toContain("/api/v1/projects");
+      expect(paths).not.toContain("/workspace.js");
+    } finally {
+      version.resolve();
+    }
+    await expect(page.getByText("v0.0.0-test",{exact:true})).toBeVisible();
     expect(requests.filter(r=>r.includes("/series?"))).toHaveLength(1);
     expect(requests.filter(r=>r.includes("/designer-grid.js"))).toHaveLength(0);
     expect(requests.filter(r=>r.includes("/chart-engine.js"))).toHaveLength(0);

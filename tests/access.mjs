@@ -32,6 +32,11 @@ await isolated(async ({ origin, token, sql }) => {
   assert.ok(one.id && two.id, JSON.stringify(one));
   const scoped = "/projects/" + two.id + "/users";
   const directory = async (path) => (await api("operator", path)).json();
+  const projectPath = "/projects/" + two.id;
+  assert.deepEqual(await directory(projectPath), (await directory("/projects"))[0]);
+  assert.equal((await api("operator", "/projects/" + one.id)).status, 404);
+  assert.equal((await api("reader", projectPath)).status, 404);
+  assert.equal((await (await api("owner", projectPath)).json()).id, two.id);
   assert.deepEqual(await directory(scoped), [{id:b.id, name:b.name}]);
   assert.deepEqual(await directory(scoped+"?id="+c.id), [{id:c.id, name:c.name}]);
   const unassigned = await me("editor");

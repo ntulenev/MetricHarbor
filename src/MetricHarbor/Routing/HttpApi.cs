@@ -245,7 +245,7 @@ internal static class HttpApi
         var g = api.MapGroup("/projects/{projectId:guid}");
         g.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
-            var p = (await d.ListAsync(c.Caller(), t)).SingleOrDefault(p => p.Id.Value == projectId) ??
+            var p = (await d.ListAsync(c.Caller(), t, project: new(projectId))).SingleOrDefault() ??
                 throw new Rejection("not_found");
             return c.Reply(p, p.Revision);
         });

@@ -39,7 +39,9 @@ await isolated(async({origin,sql})=>{
     assert.ok(trace && process.env.HARBOR_DLL);
     const manifest=publishManifest(dirname(process.env.HARBOR_DLL));
     assert.equal(manifest.sha256,assetHash);
-    for(const file of ["app.js","app.css","index.html","chart-engine.js"]){
+    const files=["app.js","app.css","index.html","chart-engine.js"];
+    if(manifest.files.some(f=>f.path==="wwwroot/ui.js"))files.push("ui.js");
+    for(const file of files){
       const response=await fetch(origin+"/"+file);
       assert.equal(response.status,200);
       const digest=createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");

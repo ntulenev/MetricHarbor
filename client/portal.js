@@ -1,13 +1,6 @@
 import { preload } from "./page-query.js";
-import { health } from "./health.js";
-import { deliveries } from "./deliveries.js";
-import { backups } from "./backups.js";
-import { settings } from "./settings.js";
 import { harbour } from "./harbour.js";
-import { integrations } from "./integrations.js";
 import { boards } from "./boards.js";
-import { metrics } from "./metrics.js";
-import { datasets } from "./datasets.js";
 import "./data.css";
 import {
   html,
@@ -22,13 +15,14 @@ import {
   all,
   date,
   projectZone,
+  until,
 } from "./ui.js";
 /** @import {Context,Api,Item} from './ui.js' */
 /** @param {Document} doc @param {typeof fetch} request */
 export async function start(doc, request) {
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
   const publicView = new URLSearchParams(location.search).get("view") === "public";
-  const version=request("/version").then(r=>r.json()).then(data=>data.tag).catch(()=>"");
+  const version=request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
   doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
   const toggle = html`<button
     class="theme-switch"
@@ -89,13 +83,14 @@ export async function start(doc, request) {
   if(history.state?.reloadPeriod&&navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
     history.replaceState(null,"",location.href);
   let opening=preload(api,initialRoute,controller.signal,history.state?.reloadPeriod);
-  function projectsForRoute(){
+  /** @param {boolean} publication */
+  function projectsForRoute(publication){
     const pid=location.hash.slice(1).split("/")[0];
-    return publicView?api("/projects/"+pid).then(project=>[project]):all(api,"/projects");
+    return publicView||publication?api("/projects/"+pid).then(project=>[project]):all(api,"/projects");
   }
-  const initialProjects=opening.size?projectsForRoute():null;
+  const initialProjects=opening.size?projectsForRoute(true):null;
   initialProjects?.catch(()=>{});
-  const tag=await version;
+  const tag=until(version,"");
   try {
     if (publicView) {
       me = { name: "Visitor", publicView: true, portal: false };
@@ -186,7 +181,7 @@ export async function start(doc, request) {
       if (publicView && !/^[0-9a-f-]{36}$/i.test(pid)) throw { status: 404 };
       const early=first?opening:preload(api,lastRoute,signal,history.state?.reloadPeriod);
       opening=new Map();
-      const projects=await (first&&initialProjects||projectsForRoute());
+      const projects=await (first&&initialProjects||projectsForRoute(early.size>0));
       if (signal.aborted) return;
       const project = projects.find((p) => p.id === pid);
       projectZone(project?.zone);
@@ -461,8 +456,13 @@ export async function start(doc, request) {
         search();
         return;
       }
-      if (page === "backups" && role === "admin") return await backups(ctx);
-      if (page === "settings" && manage) return await settings(ctx);
+      if ((page === "backups" && role === "admin") || (page === "settings" && manage) ||
+          (page === "integrations" && role === "admin") || page === "metrics" ||
+          ((page === "health" || page === "deliveries" || page === "datasets") && edit)) {
+        const tools = await import("./workspace.js");
+        if (!signal.aborted) await tools[page](ctx);
+        return;
+      }
       if (page === "members" && manage) {
       const users = await all(account.portal ? api : ctx.api, "/users"),
           members = await all(ctx.api, "/members");
@@ -575,12 +575,6 @@ export async function start(doc, request) {
       await log();
         return;
       }
-      if (page === "health" && edit) return await health(ctx);
-      if (page === "deliveries" && edit) return await deliveries(ctx);
-      if (page === "datasets" && edit) return await datasets(ctx);
-      if (page === "metrics") return await metrics(ctx);
-      if (page === "integrations" && role === "admin")
-        return await integrations(ctx);
       await boards(ctx);
     } catch (e) {
       error(e);

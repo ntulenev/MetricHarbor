@@ -125,7 +125,10 @@ internal static class Composition
         }
         app.UseDefaultFiles();
         var assets = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var path in new[] { "/app.css", "/app.js", "/chart-engine.js", "/designer-grid.js" })
+        foreach (var path in new[]
+        {
+            "/app.css", "/app.js", "/ui.js", "/workspace.js", "/chart-engine.js", "/designer-grid.js"
+        })
         {
             var asset = app.Environment.WebRootFileProvider.GetFileInfo(path);
             if (!asset.Exists)

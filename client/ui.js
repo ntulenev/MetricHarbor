@@ -1,5 +1,6 @@
 import { html, render } from "lit-html";
 export { html, render };
+export { until } from "lit-html/directives/until.js";
 import {
   createIcons,
   LayoutDashboard,

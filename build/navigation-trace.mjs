@@ -34,7 +34,8 @@ export function installTrace() {
     if(url.origin!==location.origin || !(path.startsWith("/api/v1/") || path==="/version"))
       return originalFetch(input,init);
     const part=path.split("/").at(-1);
-    const route=["me","projects","metrics","series","version"].includes(part)?part:"publication";
+    const route=/^\/api\/v1\/projects\/[^/]+$/.test(path)?"projects":
+      ["me","projects","metrics","series","version"].includes(part)?part:"publication";
     const row={route,call:now(),url:url.href};
     requests.push(row);
     return originalFetch(input,init).then(response=>{
@@ -55,7 +56,7 @@ export function installTrace() {
     const documentEntry=performance.getEntriesByType("navigation")[0];
     const web=e=>({start:Math.round(e.startTime),sent:Math.round(e.requestStart),
       firstByte:Math.round(e.responseStart),end:Math.round(e.responseEnd),bytes:e.transferSize});
-    const assets=timings.filter(e=>/\/(app\.js|app\.css|chart-engine\.js|designer-grid\.js)$/.test(new URL(e.name).pathname))
+    const assets=timings.filter(e=>/\/(app\.js|app\.css|ui\.js|workspace\.js|chart-engine\.js|designer-grid\.js)$/.test(new URL(e.name).pathname))
       .map(e=>({file:new URL(e.name).pathname.split("/").at(-1),...web(e)}));
     const calls=requests.map(({url,...record})=>{
       const entry=timings.find(e=>e.name===url);
@@ -169,6 +170,7 @@ export async function replayComponents(pages,rounds) {
         if(kind==="static"){
           const assets=paths.filter(s=>/\/app\.(css|js)$/.test(new URL(s).pathname));
           if(assets.length!==2)throw Error("Missing startup assets");
+          assets.push(...paths.filter(s=>new URL(s).pathname==="/ui.js"));
           await Promise.all([location.origin+"/",...assets].map(async url=>{
             const r=await fetch(url);
             if(!r.ok||!(await r.arrayBuffer()).byteLength)throw Error("Missing asset");

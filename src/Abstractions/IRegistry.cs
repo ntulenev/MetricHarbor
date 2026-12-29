@@ -64,11 +64,14 @@ public interface IRegistry
     /// <param name="limit">
     /// Maximum records to return, or null for an unbounded internal operation.
     /// </param>
+    /// <param name="project">
+    /// Restrict the visible directory to this project before pagination.
+    /// </param>
     /// <returns>
     /// Project summaries.
     /// </returns>
     Task<ProjectInfo[]> ListAsync(Account account,
-        int offset = 0, int? limit = null);
+        int offset = 0, int? limit = null, ProjectId? project = null);
 
     /// <summary>
     /// Reads the roster under a project lock.

@@ -73,6 +73,25 @@ remaining conditions. Check `usageReconciled` and `usageOutcomes` for completene
 These single-host diagnostics cannot qualify a release. Keep the earlier
 ten-reader protocol below for comparisons to older candidates.
 
+### Matched startup trials
+
+For code changes that keep the same schema and version, use a fresh label beginning
+with `usage-compare`. Copy the three verified seed files as above. Keep `HARBOR_DLL`
+pointing to the original seed publish. After the seed restore, migration, identity
+setup and period configuration, run the control and each candidate in both orders
+against the same database. Supply one or two local publish directories, for example
+
+```powershell
+node build/capacity.mjs --reuse --usage-matrix --compare-viewer path/to/startup path/to/read
+```
+
+Each restart checks the build digest, version and served JavaScript, HTML and CSS.
+Each trial signs in new browser contexts and runs the normal, single, burst-idle
+and staggered-idle cases with the default cache. Compare data, plot, pre-series
+and SQL command counts by trial. Inspect `viewerTrials` for the order and actual
+publish hashes. The top-level build identifies the seed host. This read-only
+comparison excludes background operations and does not replace a full matrix run.
+
 ## Prepare the candidates
 
 Follow the [reference seed procedure](operations.md#reproducing-the-capacity-check)
