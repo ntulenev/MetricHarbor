@@ -237,7 +237,7 @@ export async function measure({
     assert.ok(distinct && profile==="usage");
     const {runUsageMatrix}=await import("./usage-matrix.mjs");
     await runUsageMatrix({origin,api,projects,env,restart,record,upload,rows,delivery,snapshot,
-      ticks,sleep,quantiles,hostTime,busyPercent});
+      ticks,sleep,quantiles,hostTime,busyPercent,token,sql,output,container});
     assert.equal(sql(ledger),expectedLedger());
     assert.equal(sql(dailyLedger),expectedLedger());
     record("usageReconciled",true);

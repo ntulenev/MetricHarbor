@@ -5,15 +5,20 @@ import {publishManifest} from "./publish-manifest.mjs";
 
 // Only compare local builds of the same version and schema. Migration and fixture
 // verification belong to the seed host. All subsequent trials are read-only loads.
-export function trials(seed, candidates) {
+export function trials(seed, directories, sameUi = false) {
+  const [control, ...candidates] = sameUi ? directories : [dirname(seed), ...directories];
   assert.ok(candidates.length > 0 && candidates.length <= 2, "Supply one or two publish directories");
-  let version;
-  const builds = [dirname(seed), ...candidates].map((path, index) => {
+  let version, baseline;
+  const builds = [control, ...candidates].map((path, index) => {
     const root = resolve(path);
     const {sha256:hash, files} = publishManifest(root);
     assert.ok(files.some(f => f.path === "MetricHarbor.dll"));
     const assets = files.filter(f => /^wwwroot\/[^/]+\.(?:js|css|html)$/.test(f.path));
     assert.ok(assets.some(f => f.path === "wwwroot/app.js"));
+    if (sameUi) {
+      baseline ??= assets;
+      assert.deepEqual(assets, baseline, "Reporting trials require the same UI");
+    }
     const verify = async origin => {
       assert.equal(publishManifest(root).sha256, hash, "Publish changed between trials");
       const tag = (await (await fetch(origin + "/version")).json()).tag;

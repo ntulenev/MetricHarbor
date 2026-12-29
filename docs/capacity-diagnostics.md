@@ -95,6 +95,36 @@ and SQL command counts by trial. Inspect `viewerTrials` for the order and actual
 publish hashes. The top-level build identifies the seed host. This read-only
 comparison excludes background operations and does not replace a full matrix run.
 
+### Compare reporting implementations with identical UI assets
+
+Use the same fresh `usage-compare` label procedure. The original verified seed
+host restores and migrates the disposable database. Put `--same-ui` before
+`--compare-viewer` and supply the control publish first, followed by one or two
+candidate directories. The runner compares the JavaScript, CSS and HTML hashes
+before accepting the builds. This profile includes the mixed workload alongside
+the four startup cases. Add `--mixed-only` before `--compare-viewer` to narrow it.
+
+```powershell
+$env:DOTNET_PROCESSOR_COUNT = '4'
+$env:HARBOR_TRIAL_CPUS = '4'
+node build/capacity.mjs --reuse --usage-matrix --same-ui --compare-viewer path/to/control path/to/candidate
+```
+
+The optional CPU setting binds each test application process to the first N logical
+processors and caps the disposable database at N CPUs on Windows or Linux.
+It does not reserve those processors or isolate the browser. The process-count hint
+must match. On Linux this requires taskset and the requested CPU IDs must be available.
+
+Before each browser trial, the runner uses 25 synthetic reader tokens to retrieve
+the published board. It warms up three waves and measures 40 waves, validating
+the board identity and revision. The probe resets statement counters only in the
+disposable database. Its access statement totals include the account, project and
+membership reads. Set `HARBOR_COUNTERS` to a local dotnet-counters executable for
+optional allocation and thread pool samples. Allocation is an estimate from one-second
+process rates including idle time around the probe. The collector stops before
+browser login. These API durations exclude chart data and rendering and have no
+browser latency verdict.
+
 ## Prepare the candidates
 
 Follow the [reference seed procedure](operations.md#reproducing-the-capacity-check)

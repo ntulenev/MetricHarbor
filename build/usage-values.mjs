@@ -20,8 +20,9 @@ export const scenarios = [
   {name:"mixed", users:peakReaders, waves:20, spread:0, load:"idle"}
 ];
 
-export function comparisonCases(mixedOnly) {
+export function comparisonCases(mixedOnly, sameUi = false) {
   const selected = mixedOnly ? ["mixed"] : ["normal", "burst-idle", "staggered-idle", "single"];
+  if (sameUi && !mixedOnly) selected.push("mixed");
   return scenarios.filter(s => selected.includes(s.name));
 }
 

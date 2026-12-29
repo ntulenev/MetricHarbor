@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {assignment, comparisonCases, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
 import {p95} from "../../build/capacity-controls.mjs";
 import {trials} from "../../build/viewer-trials.mjs";
+import {aggregateCounters} from "../../build/reporting-probe.mjs";
 import {mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 
@@ -19,6 +20,7 @@ test("viewer comparisons reverse order and reject duplicate or modified candidat
   });
   const seed = join(dirs[0], "MetricHarbor.dll");
   assert.throws(() => trials(seed, [dirs[0]]), /Duplicate publish/);
+  assert.throws(() => trials(seed, dirs.slice(1), true), /same UI/);
   const plan = trials(seed, dirs.slice(1));
   assert.deepEqual(plan.map(t => t.name), [
     "control-forward", "candidate1-forward", "candidate2-forward",
@@ -26,14 +28,31 @@ test("viewer comparisons reverse order and reject duplicate or modified candidat
   ]);
   writeFileSync(join(dirs[2], "wwwroot/app.js"), "changed");
   await assert.rejects(plan[2].verify(), /Publish changed/);
+  writeFileSync(join(dirs[2], "wwwroot/app.js"), "startup");
+  const same = trials(seed, dirs.slice(1), true);
+  assert.equal(same.length, 4);
+  assert.equal(same[0].hash, plan[1].hash);
+  assert.equal(same[3].hash, same[0].hash);
 });
 
 const stats = values => ({n:values.length, p95:p95(values)});
+test("runtime intervals preserve missing samples and distinguish an empty queue", () => {
+  assert.deepEqual(aggregateCounters([]), {intervals:0, allocatedBytes:null, peakThreadQueue:null});
+  const samples = [
+    {metric:"dotnet.gc.heap.total_allocated", value:120},
+    {metric:"dotnet.gc.heap.total_allocated", value:240},
+    {metric:"dotnet.thread_pool.queue.length", value:0}
+  ];
+  assert.deepEqual(aggregateCounters(samples), {intervals:2, allocatedBytes:360, peakThreadQueue:0});
+});
+
 const example = name => scenarios.find(s => s.name === name);
 
 test("paired history trials keep the full 24 plus one workload separate from the idle comparisons", () => {
   assert.deepEqual(comparisonCases(true), [example("mixed")]);
   assert.equal(comparisonCases(true)[0].waves, 20);
+  assert.deepEqual(comparisonCases(true, true), [example("mixed")]);
+  assert.deepEqual(comparisonCases(false, true), [...comparisonCases(false), example("mixed")]);
   assert.deepEqual(comparisonCases(false).map(s => s.name), ["normal","single","burst-idle","staggered-idle"]);
   assert.equal(scenarios.length, 13);
 });

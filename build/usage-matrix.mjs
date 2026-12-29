@@ -38,6 +38,10 @@ async function open(page, origin, project, target, wave) {
     origin:performance.timeOrigin,
     api:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.startsWith("/api/v1/"))
       .map(r => ({
+        route:new URL(r.name).pathname.includes("/dashboards/") ?
+          (new URL(r.name).pathname.endsWith("/series") ? "series" : "publication") :
+          (new URL(r.name).pathname.endsWith("/me") ? "me" :
+            new URL(r.name).pathname.endsWith("/metrics") ? "metrics" : "projects"),
         start:Math.round(r.startTime), end:Math.round(r.responseEnd),
         bytes:r.decodedBodySize,
         server:Object.fromEntries(r.serverTiming.filter(t => ["sql","app","db","pool","locks"].includes(t.name))
@@ -159,14 +163,17 @@ export async function runUsageMatrix(context) {
   try {
     record("usagePlan", {browser:browser.version(), readers:peakReaders, ranges, scenarios});
     const compare = process.argv.indexOf("--compare-viewer");
+    const sameUi = process.argv.includes("--same-ui");
+    const reporting = sameUi ? await import("./reporting-probe.mjs") : null;
     const runs = compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
-      (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1));
-    const cases = compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"));
-    if (compare >= 0) record("viewerTrials", {cases, runs:runs.map(({name, hash}) => ({name, hash}))});
+      (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1), sameUi);
+    const cases = compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"), sameUi);
+    if (compare >= 0) record("viewerTrials", {sameUi, cases, runs:runs.map(({name, hash}) => ({name, hash}))});
     for (const run of runs) {
       env.Database__CacheSeries = String(run.cached);
-      await restart(false, run.dll);
+      const pid = await restart(false, run.dll);
       if (run.verify) await run.verify(origin);
+      if (reporting) await reporting.probe(context, pid, run.name);
       const pages = await Promise.all(Array.from({length:peakReaders}, (_, slot) => login(browser, origin, slot)));
       for (const scenario of cases) {
         const key = run.name + "-" + scenario.name;

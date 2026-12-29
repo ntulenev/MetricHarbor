@@ -17,6 +17,11 @@ const reuse = process.argv.includes("--reuse");
 const trace=process.env.HARBOR_TRACE==="1";
 const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
 const usageMatrix = process.argv.includes("--usage-matrix");
+const sameUi = process.argv.includes("--same-ui");
+if (sameUi) {
+  assert.ok(process.argv.indexOf("--same-ui") < process.argv.indexOf("--compare-viewer"),
+    "Place --same-ui before --compare-viewer");
+}
 if (process.argv.includes("--mixed-only")) {
   const flag = process.argv.indexOf("--mixed-only");
   assert.ok(flag < process.argv.indexOf("--compare-viewer"), "Place --mixed-only before --compare-viewer");
@@ -111,7 +116,8 @@ const sizes = `select json_agg(row_to_json(s)) from (select relname,
 await isolated(
   async ({ origin, token, sql, container, restart, env, pid }) => {
     if(reuse) {
-      if (usageMatrix) record("diagnostic", {profile:"usage", trace:false, identities:25});
+      if (sameUi) sql("create extension if not exists pg_stat_statements");
+      if (usageMatrix) record("diagnostic", {profile:sameUi ? "reporting" : "usage", trace:false, identities:25});
       if(trace || profile){
         sql("create extension if not exists pg_stat_statements");
         record("diagnostic",{profile,trace,identities:process.env.HARBOR_DISTINCT==="1"?10:1});
@@ -404,5 +410,5 @@ await isolated(
         record("restoreMs", Math.round(ticks() - begin));
       }
     : undefined,
-  {...remoteOrigins(process.env),statistics:!!profile || trace},
+  {...remoteOrigins(process.env),statistics:!!profile || trace || sameUi},
 );
