@@ -17,6 +17,10 @@ const reuse = process.argv.includes("--reuse");
 const trace=process.env.HARBOR_TRACE==="1";
 const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
 const usageMatrix = process.argv.includes("--usage-matrix");
+if (process.argv.includes("--compare-viewer")) {
+  assert.ok(usageMatrix && label?.startsWith("usage-compare"),
+    "Use a separate usage-compare label with --reuse --usage-matrix");
+}
 if (usageMatrix) {
   assert.ok(reuse && process.env.HARBOR_DLL && label?.startsWith("usage") && !process.argv.includes("--seed"),
     "Use a separate usage label with a restored seed and its published application");

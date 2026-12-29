@@ -2,6 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {assignment, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
 import {p95} from "../../build/capacity-controls.mjs";
+import {trials} from "../../build/viewer-trials.mjs";
+import {mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
+import {join} from "node:path";
+
+test("viewer comparisons reverse order and reject duplicate or modified candidate builds", async () => {
+  const home = "src/Host.Tests/bin/TestRuns";
+  mkdirSync(home, {recursive:true});
+  const root = mkdtempSync(join(home, "viewer-order-"));
+  const dirs = ["control", "startup", "read"].map(name => {
+    const dir = join(root, name);
+    mkdirSync(join(dir, "wwwroot"), {recursive:true});
+    writeFileSync(join(dir, "wwwroot/app.js"), name);
+    writeFileSync(join(dir, "MetricHarbor.dll"), name);
+    return dir;
+  });
+  const seed = join(dirs[0], "MetricHarbor.dll");
+  assert.throws(() => trials(seed, [dirs[0]]), /Duplicate publish/);
+  const plan = trials(seed, dirs.slice(1));
+  assert.deepEqual(plan.map(t => t.name), [
+    "control-forward", "candidate1-forward", "candidate2-forward",
+    "candidate2-reverse", "candidate1-reverse", "control-reverse"
+  ]);
+  writeFileSync(join(dirs[2], "wwwroot/app.js"), "changed");
+  await assert.rejects(plan[2].verify(), /Publish changed/);
+});
 
 const stats = values => ({n:values.length, p95:p95(values)});
 const example = name => scenarios.find(s => s.name === name);

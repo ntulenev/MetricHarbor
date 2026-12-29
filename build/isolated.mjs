@@ -45,10 +45,10 @@ export async function isolated(run, prepare, forwards = {}) {
       const cwd = process.env.HARBOR_DLL ? dirname(dll) : undefined;
       if (prepare) await prepare({ sql, container, dll, env });
       execFileSync("dotnet", [dll, "migrate"], { env, cwd, stdio: "inherit" });
-      async function launch(demo = false) {
+      async function launch(demo = false, candidate = dll) {
         env.Identity__Demo = String(demo);
         env.ASPNETCORE_ENVIRONMENT = demo ? "Production" : "Development";
-        const child = start("dotnet", [dll], cwd);
+        const child = start("dotnet", [candidate], candidate === dll ? cwd : dirname(candidate));
         for (let n = 0; n < 120 && child.exitCode === null; n++) {
           try {
             if ((await fetch(origin + "/health/ready")).ok && child.exitCode === null) return child;
@@ -58,10 +58,10 @@ export async function isolated(run, prepare, forwards = {}) {
         throw Error("Host did not become ready");
       }
       let host = await launch();
-      const restart = async (demo) => {
+      const restart = async (demo, candidate) => {
         host.kill();
         await once(host, "exit");
-        host = await launch(demo);
+        host = await launch(demo, candidate);
         return host.pid;
       };
       const token = async (sub, resource = "api") =>

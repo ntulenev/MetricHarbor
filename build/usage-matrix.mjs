@@ -36,6 +36,13 @@ async function open(page, origin, project, target, wave) {
   await page.waitForFunction(() => performance.getEntriesByName("harbor-plots").length > 0);
   const timing = await page.evaluate(() => ({
     origin:performance.timeOrigin,
+    api:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.startsWith("/api/v1/"))
+      .map(r => ({
+        start:Math.round(r.startTime), end:Math.round(r.responseEnd),
+        bytes:r.decodedBodySize,
+        server:Object.fromEntries(r.serverTiming.filter(t => ["sql","app","db","pool","locks"].includes(t.name))
+          .map(t => [t.name, Number(t.description || t.duration)]))
+      })),
     data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
     plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
     series:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.endsWith("/series"))
@@ -50,7 +57,7 @@ async function open(page, origin, project, target, wave) {
   });
   const start = timing.origin - performance.timeOrigin;
   return {...target, wave, start, end:start + timing.plots, data:timing.data, plots:timing.plots,
-    seriesStart:request.begin, seriesEnd:request.end};
+    seriesStart:request.begin, seriesEnd:request.end, api:timing.api};
 }
 
 // Keep DOM inspection and table expansion outside every timed group of opens.
@@ -151,12 +158,18 @@ export async function runUsageMatrix(context) {
   const outcomes = [];
   try {
     record("usagePlan", {browser:browser.version(), readers:peakReaders, ranges, scenarios});
-    for (const cached of [true, false]) {
-      env.Database__CacheSeries = String(cached);
-      await restart();
+    const compare = process.argv.indexOf("--compare-viewer");
+    const runs = compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
+      (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1));
+    const cases = compare < 0 ? scenarios : scenarios.filter(s => ["normal","burst-idle","staggered-idle","single"].includes(s.name));
+    if (compare >= 0) record("viewerTrials", {cases, runs:runs.map(({name, hash}) => ({name, hash}))});
+    for (const run of runs) {
+      env.Database__CacheSeries = String(run.cached);
+      await restart(false, run.dll);
+      if (run.verify) await run.verify(origin);
       const pages = await Promise.all(Array.from({length:peakReaders}, (_, slot) => login(browser, origin, slot)));
-      for (const scenario of scenarios) {
-        const key = (cached ? "cached-" : "bypass-") + scenario.name;
+      for (const scenario of cases) {
+        const key = run.name + "-" + scenario.name;
         console.log("Starting", key);
         outcomes.push(...await runCase(context, pages, scenario, key));
       }
