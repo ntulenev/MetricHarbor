@@ -24,11 +24,12 @@ node tests/data.mjs
 node tests/demo.mjs
 node tests/upgrade.mjs
 node tests/recovery.mjs
-# Requires local tags v1.3.0, v2.0.0, v2.1.0 and v2.2.0
+# Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0 and v2.3.0-rc.6
 node tests/legacy.mjs
 node tests/predecessor.mjs v2.0.0
 node tests/predecessor.mjs v2.1.0
 node tests/predecessor.mjs v2.2.0
+node tests/predecessor.mjs v2.3.0-rc.6
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -92,6 +93,13 @@ For visual review, check the following cases.
 The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real Tab order through project navigation, schema creation, receipt lookup and widget dependencies. It publishes the synthetic board, filters it while using public navigation, retires the link and checks the refusal.
 
 ## Acceptance coverage
+
+The [target dashboard fixture](../build/goals-demo.mjs) creates a separate project in
+the disposable installation. The gallery and workspace recovery test use it to
+compare the original publication with restored KPIs, target lines and paired totals.
+The [rate test](../tests/rates.mjs) covers a clock change, mixed aggregations and
+correction of both periods. The [goal chart test](../tests/e2e/goal-charts.spec.js)
+checks published values, anonymous scope, legends, keyboard, mouse and forced colors.
 
 | Scenario | Automated evidence |
 | --- | --- |
