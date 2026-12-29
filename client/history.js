@@ -33,6 +33,7 @@ export function summary(design) {
         const l=w.layout;
         rows.push(["Widget",w.title,w.id,[
           w.type+" · metric "+w.metricId+" v"+w.metricVersion,
+          ...(w.comparePrevious?["Compare with previous period"]:[]),
           ...(w.showGoal?["Show target"]:[]),
           w.interval+" · "+(w.from?w.from+" – "+w.to:"Page period"),
           "Group "+(w.groupBy||"none"),"Page field "+(w.filterField||"none"),

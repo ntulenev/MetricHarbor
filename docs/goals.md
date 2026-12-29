@@ -32,3 +32,25 @@ or Client MCP. Widget reads include a target only when enabled. Anonymous metric
 catalog and direct metric reads omit the goal. The published widget controls what
 visitors see. The nullable `goalMet` field describes a single total. An absent
 verdict is never a failure. No grant acquires edit or publication rights.
+
+## Compare a KPI with its preceding period
+
+Under **Display**, enable **Compare with previous period** on a KPI, apply and
+preview. Only selected cards request a second reading. The prior period follows
+the widget's actual date range and restrictions. For one or more full months
+starting on the first, the comparison uses the preceding whole months. All other
+selections use the same number of preceding local calendar days. For example,
+March 2028 compares with all 29 days of February. March 1–10 compares with the
+previous ten days. The two ranges meet at midnight in the dataset reporting zone,
+including when a clock change makes a day shorter or longer.
+
+Open **Details** for the exact readings and both exclusive cutoffs. The card
+uses the same delivery and freshness metadata for both periods. A change from
+93% to 90% is −3 percentage points (pp). For other units the relative change
+uses the magnitude of the prior value. A zero baseline yields only an absolute
+change. Missing values never become zero.
+
+Set `comparePrevious: true` on a KPI to include `previous` in the widget and
+combined page response. Client MCP returns the same comparison on
+`get_widget_data`. The current and previous readings share one authorized
+snapshot. CSV includes both ranges and the unrounded changes.

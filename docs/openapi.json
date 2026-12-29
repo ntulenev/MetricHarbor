@@ -11672,6 +11672,55 @@
         "description": "Stable page identity independent of its display label.",
         "format": "uuid"
       },
+      "PeriodComparison": {
+        "required": [
+          "from",
+          "to",
+          "exactValue",
+          "change",
+          "relativePercent",
+          "percentagePoints"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First local day of the earlier reading.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive local cutoff of the earlier reading.",
+            "format": "date"
+          },
+          "exactValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Earlier reading before display rounding."
+          },
+          "change": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Signed absolute difference in the original unit or percentage points."
+          },
+          "relativePercent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Relative change against the magnitude of a nonzero prior value."
+          },
+          "percentagePoints": {
+            "type": "boolean",
+            "description": "Whether the change compares two percentages."
+          }
+        },
+        "description": "Exact comparison of two totals from one version, filter set and database snapshot."
+      },
       "Point": {
         "required": [
           "date",
@@ -12437,6 +12486,17 @@
               }
             ]
           },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional comparison with the preceding period.",
+                "$ref": "#/components/schemas/PeriodComparison"
+              }
+            ]
+          },
           "goalMet": {
             "type": [
               "null",
@@ -12557,6 +12617,11 @@
           "showGoal": {
             "type": "boolean",
             "description": "Whether the pinned target is visible on the widget.",
+            "default": false
+          },
+          "comparePrevious": {
+            "type": "boolean",
+            "description": "Include the previous period for an ungrouped KPI total.",
             "default": false
           }
         },

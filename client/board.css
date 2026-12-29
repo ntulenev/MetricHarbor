@@ -142,7 +142,10 @@
   font-size: clamp(28px, 3vw, 44px);
   margin: auto 0;
 }
-.goal-line {
+.comparison-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:6px; }
+.comparison-details dd { margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.period-change span { color:var(--muted); }
+.period-change, .goal-line {
   display:flex;
   flex-wrap:wrap;
   align-items:baseline;

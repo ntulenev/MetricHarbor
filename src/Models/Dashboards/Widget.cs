@@ -48,10 +48,13 @@ namespace MetricHarbor.Models;
 /// <param name="ShowGoal">
 /// Whether the pinned target is visible on the widget.
 /// </param>
+/// <param name="ComparePrevious">
+/// Include the previous period for an ungrouped KPI total.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
-    string? Color = null, bool ShowGoal = false)
+    string? Color = null, bool ShowGoal = false, bool ComparePrevious = false)
 {
     /// <summary>
     /// Intersects linked and local filters without weakening either restriction.
@@ -69,6 +72,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     {
         if (metric.Id != MetricId || metric.Version != MetricVersion)
             throw new Rejection("unknown_metric");
+        if (ComparePrevious && (Type != "kpi" || Interval != "total" || GroupBy != null))
+            throw new Rejection("invalid_widget");
         if (ShowGoal && (metric.Goal == null || Type != "kpi"))
             throw new Rejection("invalid_goal");
         string Key(FieldId id)
