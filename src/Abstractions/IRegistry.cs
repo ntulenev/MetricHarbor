@@ -22,6 +22,20 @@ public interface IRegistry
     Task<Account> IdentifyAsync(Actor actor, bool bootstrap);
 
     /// <summary>
+    /// Reads a registered account and the complete project roster in the current reporting snapshot.
+    /// </summary>
+    /// <param name="actor">
+    /// Interactive caller whose identity must still be active.
+    /// </param>
+    /// <param name="project">
+    /// Project whose membership determines access.
+    /// </param>
+    /// <returns>
+    /// The account and project together, or null when registration or a locking read is needed.
+    /// </returns>
+    Task<(Account Account, Project State)?> SnapshotAsync(Actor actor, ProjectId project);
+
+    /// <summary>
     /// Lists assignable identities.
     /// </summary>
     /// <returns>

@@ -60,8 +60,11 @@ public sealed class Access : IAccess
             await _grants.TouchAsync(grant);
             return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);
         }
-        var account = await AccountAsync(actor);
-        var state = await _registry.LoadAsync(project, write);
+        var snapshot = write || management ? null : await _registry.SnapshotAsync(actor, project);
+        var (account, state) = snapshot ??
+            (await AccountAsync(actor), await _registry.LoadAsync(project, write));
+        if (account.Blocked)
+            throw new Rejection("forbidden");
         var role = state.Role(account.Id);
         if (management && account.Portal)
             role = "portal";
