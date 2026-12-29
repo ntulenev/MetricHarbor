@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {chromium} from "@playwright/test";
 import {writerStats} from "./capacity-controls.mjs";
 import {checkTotal} from "./reference-values.mjs";
-import {assignment, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
+import {assignment, comparisonCases, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
 
 async function setPeriods(api, projects) {
   for (const project of projects) {
@@ -161,7 +161,7 @@ export async function runUsageMatrix(context) {
     const compare = process.argv.indexOf("--compare-viewer");
     const runs = compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
       (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1));
-    const cases = compare < 0 ? scenarios : scenarios.filter(s => ["normal","burst-idle","staggered-idle","single"].includes(s.name));
+    const cases = compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"));
     if (compare >= 0) record("viewerTrials", {cases, runs:runs.map(({name, hash}) => ({name, hash}))});
     for (const run of runs) {
       env.Database__CacheSeries = String(run.cached);

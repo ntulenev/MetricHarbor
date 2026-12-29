@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {assignment, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
+import {assignment, comparisonCases, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
 import {p95} from "../../build/capacity-controls.mjs";
 import {trials} from "../../build/viewer-trials.mjs";
 import {mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
@@ -30,6 +30,13 @@ test("viewer comparisons reverse order and reject duplicate or modified candidat
 
 const stats = values => ({n:values.length, p95:p95(values)});
 const example = name => scenarios.find(s => s.name === name);
+
+test("paired history trials keep the full 24 plus one workload separate from the idle comparisons", () => {
+  assert.deepEqual(comparisonCases(true), [example("mixed")]);
+  assert.equal(comparisonCases(true)[0].waves, 20);
+  assert.deepEqual(comparisonCases(false).map(s => s.name), ["normal","single","burst-idle","staggered-idle"]);
+  assert.equal(scenarios.length, 13);
+});
 
 function samples(scenario) {
   return Array.from({length:scenario.waves * scenario.users}, (_, i) => {

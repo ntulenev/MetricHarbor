@@ -43,7 +43,10 @@ await isolated(async ({ origin, token, sql }) => {
   for (const blocked of [true,false]) {
     const r = await api("owner","/users/"+unassigned.id,"PATCH",{blocked},blocked ? 1 : 2);
     assert.equal(r.status,200);
-    if (blocked) assert.deepEqual(await directory(scoped+"?id="+unassigned.id), []);
+    if (blocked) {
+      assert.deepEqual(await directory(scoped+"?id="+unassigned.id), []);
+      assert.equal((await api("editor",projectPath+"/dashboards")).status,403);
+    }
   }
   assert.equal(sql("select string_agg(action,',' order by id) from installation_audit"),"block,unblock");
   const path = "/projects/" + one.id + "/members/";
@@ -110,7 +113,10 @@ await isolated(async ({ origin, token, sql }) => {
   );
   assert.equal((await api("reader", store+"/audit?from=2020-01-02&to=2020-01-01")).status,400);
   assert.deepEqual(await (await api("reader",store+"/audit?to=2000-01-01")).json(),[]);
-  assert.equal((await api("reader", store + "/dashboards")).status, 200);
+  const dashboardRead = await api("reader", store + "/dashboards");
+  assert.equal(dashboardRead.status, 200);
+  // Advisory lock, account with roster and published boards.
+  assert.match(dashboardRead.headers.get("server-timing"), /sql;desc="3"/);
   const meta=store+"/settings";
   const before=await (await api("reader",meta)).json();
   const candidate={name:"Requests",description:"A private workspace",landing:"",zone:"Europe/Oslo"};

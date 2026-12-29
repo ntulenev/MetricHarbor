@@ -20,6 +20,11 @@ export const scenarios = [
   {name:"mixed", users:peakReaders, waves:20, spread:0, load:"idle"}
 ];
 
+export function comparisonCases(mixedOnly) {
+  const selected = mixedOnly ? ["mixed"] : ["normal", "burst-idle", "staggered-idle", "single"];
+  return scenarios.filter(s => selected.includes(s.name));
+}
+
 export function assignment(scenario, slot) {
   assert.ok(Number.isInteger(slot) && slot >= 0 && slot < scenario.users);
   const history = scenario.name === "single" || (scenario.name === "mixed" && slot === peakReaders - 1);
