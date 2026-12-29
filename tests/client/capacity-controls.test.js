@@ -1,11 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {archivedRuns,auditArchive,checkWaves,p95,schedule,writerStats} from "../../build/capacity-controls.mjs";
+import {archivedRuns,auditArchive,checkWaves,p95,pacedWriter,schedule,writerStats} from "../../build/capacity-controls.mjs";
 import {remoteOrigins} from "../../build/capacity-host.mjs";
 import {intersections} from "../../build/reference-values.mjs";
 
 const plan={attempts:3,repetitions:3,fullBrowser:true,shared:true,backups:true,seed:"reference"};
+
+test("one writer retains its clock, skips missed ticks and stops without a late upload",async()=>{
+  let now=0,active=false;
+  const updates=[];
+  await pacedWriter(()=>now,async delay=>{now+=delay+20;},()=>now>=4900,async(start,slot)=>{
+    assert.equal(active,false);
+    active=true;
+    await Promise.resolve();
+    now+=slot===1?2600:100;
+    active=false;
+    updates.push({start,slot,end:now});
+  });
+  assert.deepEqual(updates.map(x=>[x.start,x.slot]),[[0,0],[1020,1],[3620,3],[4020,4]]);
+  assert.equal(writerStats(updates,4900).missedTicks,1);
+});
 test("the published 108 decisions and 9,720 opens still reconcile",()=>{
   const results=archivedRuns().flatMap(run=>run.conditions);
   assert.equal(results.length,108);

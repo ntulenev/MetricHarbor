@@ -36,6 +36,23 @@ export function evidenceIdentity(build, seedBuild, tag, measuredTag) {
   assert.equal(build.sha256, seedBuild.sha256, "Executable changed after seed");
 }
 
+// One in-flight write at most. Keep the original clock even after a late response.
+// Coalesce overdue ticks into the current slot instead of replaying a burst.
+export async function pacedWriter(ticks, sleep, stopped, write) {
+  const origin=ticks();
+  let slot=0;
+  while(!stopped()){
+    const remaining=origin+slot*cadence-ticks();
+    if(remaining>0){
+      await sleep(Math.ceil(remaining));
+      continue;
+    }
+    const start=ticks();
+    slot=Math.max(slot,Math.floor((start-origin)/cadence));
+    await write(start,slot++);
+  }
+}
+
 export function writerStats(imports, stop) {
   if (!imports.length) return null;
   const start = imports[0].start;

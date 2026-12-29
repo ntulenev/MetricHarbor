@@ -46,6 +46,7 @@ export async function measure({
   record,
   size,
   usage,
+  docker,
   ticks,
   sleep,
   quantiles,
@@ -56,6 +57,27 @@ export async function measure({
   // Start the queue and wait for the lease before timing clients. Synchronous docker
   // sampling during a wave would otherwise inflate the browser measurements.
   let drill;
+  // Sample outside browser waves. The disposable container includes PostgreSQL and psql.
+  function pressure(before){
+    const now=JSON.parse(sql(`select json_build_object(
+      'databaseBytes',pg_database_size(current_database()),
+      'walBytes',pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0'),
+      'tempBytes',temp_bytes,'batches',(select count(*) from import_batches),
+      'queued',(select count(*) from project_jobs where stage='queued'),
+      'working',(select count(*) from project_jobs where stage='working'))
+      from pg_stat_database where datname=current_database()`));
+    const stats=docker("exec",container,"sh","-c","cat /sys/fs/cgroup/cpu.stat /sys/fs/cgroup/io.stat 2>/dev/null || true");
+    const cpu=/^usage_usec (\d+)/m.exec(stats);
+    now.databaseCpuMs=cpu?Math.round(Number(cpu[1])/1000):null;
+    for(const key of ["rbytes","wbytes"]){
+      const values=[...stats.matchAll(new RegExp(key+"=(\\d+)","g"))];
+      now[key]=values.length?values.reduce((sum,m)=>sum+Number(m[1]),0):null;
+    }
+    if(!before)return now;
+    const delta=Object.fromEntries(Object.keys(now).map(k=>
+      [k,now[k]==null||before[k]==null?null:now[k]-before[k]]));
+    return {before,after:now,delta};
+  }
   const peak={samples:0};
   let sampling=false;
   async function sampleStorage(){
@@ -109,7 +131,10 @@ export async function measure({
       });
       const query="/metrics/events_00/values?interval=day&from="+date(1097)+"&to="+date(1098);
       const marker={...rows(0,0,0,1)[0],observedAt:date(1097)+"T08:00:00Z",count:17};
-      assert.equal((await upload(project,0,delivery([marker]))).inserted,1);
+      const challenge=delivery([marker]);
+      const receipt=await upload(project,0,challenge);
+      assert.equal(receipt.inserted,1);
+      assert.deepEqual(await upload(project,0,challenge),receipt);
       assert.equal((await api(project.p+query)).points[0].exactValue,"17");
       const began=ticks();
       const verification=await restore("verify");
@@ -130,8 +155,24 @@ export async function measure({
       const later=+sql("select count(*) from import_batches where project_id='"+project.id+
         "' and at>(select (result->>'cutoff')::timestamptz from project_jobs where id='"+id+"')");
       assert.ok(later>0);
+      const idCopy=copy.result.project;
+      assert.match(idCopy,/^[a-f0-9-]{36}$/);
+      const copyLedger=sql(ledger+" where project_id='"+idCopy+"'");
+      assert.equal(copyLedger,sql(ledger+" where project_id='"+project.id+
+        "' and observed_at<'"+date(1097)+"'"));
+      assert.equal(sql(dailyLedger+" where project_id='"+idCopy+"'"),copyLedger);
+      const access=sql(`select not anonymous_viewer and public_address is null
+        and (select count(*) from memberships where project_id=p.project_id)=1
+        and exists(select from memberships where project_id=p.project_id and role='admin')
+        and not exists(select from integration_grants where project_id=p.project_id)
+        from projects p where project_id='${idCopy}'`);
+      assert.equal(access,"t");
+      const restoredBatches=+sql(`select count(*) from import_batches where project_id='${idCopy}'`);
+      assert.equal(restoredBatches,+sql(`select result#>>'{counts,import_batches}' from project_jobs where id='${id}'`));
+      assert.equal(sql(`select count(*) from import_batches where project_id='${idCopy}'
+        and at>(select (result->>'cutoff')::timestamptz from project_jobs where id='${id}')`),"0");
       record("restoreDrill",{excludedMarker:true,verifyMs:Math.round(verified-began),usableMs:Math.round(usable-verified),
-        batchesAfterCutoff:later,storage:usage()});
+        batchesAfterCutoff:later,restoredBatches,copyLedger,private:true,storage:usage()});
     };
     return async()=>{
       const result=await completion;
@@ -141,13 +182,15 @@ export async function measure({
       assert.equal(timings.length,1,"Expected a single measured backup capture");
       const capture=JSON.parse(timings[0]);
       assert.ok(capture.captureEnded>capture.captureStarted);
+      assert.ok(capture.snapshotMs>0 && capture.rowsMs>=0 && capture.checksMs>=0);
+      const {captureStarted,captureEnded,...phases}=capture;
       intervals.push({start:capture.captureStarted-performance.timeOrigin,
         end:capture.captureEnded-performance.timeOrigin,project:project.index});
       const wallMs=Math.round(ticks()-start);
       const details=JSON.parse(sql("select json_build_object('stage',stage,'bytes',result->>'bytes',"+
         "'rows',result#>>'{counts,observations}','elapsedMs',extract(epoch from updated_at-created_at)*1000,"+
         "'queueMs',extract(epoch from (started_at-created_at))*1000) from project_jobs where id='"+id+"'"));
-      record(sample+"-backup",{...details,overlap,wallMs,before,after:usage()});
+      record(sample+"-backup",{...details,overlap,wallMs,phases,before,after:usage()});
       assert.equal(details.stage,"complete");
       assert.ok(+details.rows>=328800);
     };
@@ -237,9 +280,10 @@ export async function measure({
     assert.ok(distinct && profile==="usage");
     const {runUsageMatrix}=await import("./usage-matrix.mjs");
     await runUsageMatrix({origin,api,projects,env,restart,record,upload,rows,delivery,snapshot,
-      ticks,sleep,quantiles,hostTime,busyPercent,token,sql,output,container});
+      ticks,sleep,quantiles,hostTime,busyPercent,token,sql,output,container,pressure});
     assert.equal(sql(ledger),expectedLedger());
     assert.equal(sql(dailyLedger),expectedLedger());
+    if(drill)await drill();
     record("usageReconciled",true);
     return;
   }
