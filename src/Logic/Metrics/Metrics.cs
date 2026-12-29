@@ -89,7 +89,10 @@ public sealed class Metrics : IMetrics
             input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
             input.Dimensions, 1, input.FreshnessHours, input.Goal, input.DenominatorField);
         var result = await _catalog.QueryAsync(metric, query, _clock.Now);
-        return result with { Goal = metric.Goal };
+        return result with
+        {
+            Goal = metric.Goal
+        };
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
@@ -102,7 +105,10 @@ public sealed class Metrics : IMetrics
             throw new Rejection("not_found");
         var series = await _catalog.QueryAsync(metric, query, _clock.Now);
         if (actor != Actor.Visitor)
-            series = series with { Goal = metric.Goal };
+            series = series with
+            {
+                Goal = metric.Goal
+            };
         if (scope.Allowed == null && actor != Actor.Visitor)
             return series;
         var board = await _boards.FindPublicationAsync(metric, scope.Allowed);

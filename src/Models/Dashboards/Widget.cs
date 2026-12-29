@@ -74,7 +74,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("unknown_metric");
         if (ComparePrevious && (Type != "kpi" || Interval != "total" || GroupBy != null))
             throw new Rejection("invalid_widget");
-        if (ShowGoal && (metric.Goal == null || Type != "kpi"))
+        if (ShowGoal && metric.Goal == null)
             throw new Rejection("invalid_goal");
         string Key(FieldId id)
         {

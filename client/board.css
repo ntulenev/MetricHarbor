@@ -154,6 +154,21 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.goal-sample {
+  display:inline-block;
+  align-self:center;
+  width:36px;
+  height:2px;
+  background:repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 13px,
+    currentColor 13px 15px, transparent 15px 18px);
+}
+.goal-line, .period-change { flex:none; }
+.published-grid > [gs-h="3"]:has(.period-change,.goal-line) { min-height:228px; }
+.published-grid > div:has(.plot):has(.goal-sample) { min-height:380px; }
+@media (forced-colors: active) {
+  .goal-sample { background:none; border-top:2px dashed CanvasText; }
+  .timeline .target-rule { stroke:CanvasText; }
+}
 .goal-line .met { color:var(--accent); }
 .goal-line .missed { color:var(--danger); }
 .goal-option { display:flex; flex-direction:row; align-items:center; gap:8px; }

@@ -21,9 +21,13 @@ public sealed class RateTests
             [new(new(Guid.NewGuid()), new("success"), "Success", "number", true, false, []),
                 new(new(Guid.NewGuid()), new("runs"), "Runs", "number", true, false, []),
                 new(new(Guid.NewGuid()), new("p95"), "Percentile", "number", true, false, [], true)]);
-        MetricDefinition Create(string numerator, string denominator) => new(new(Guid.NewGuid()),
+        MetricDefinition Create(string numerator, string denominator)
+        {
+            return new(new(Guid.NewGuid()),
             new("rate"), "Success rate", "", "Editor", schema, new(numerator), "ratioOfSums", "%", 1,
             [], 1, null, null, new(denominator));
+        }
+
         Assert.Equal("runs", Create("success", "runs").DenominatorField?.Value);
         Assert.Throws<Rejection>(() => Create("success", "p95"));
         Assert.Throws<Rejection>(() => Create("p95", "runs"));

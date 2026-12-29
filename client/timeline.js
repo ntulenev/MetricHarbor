@@ -4,7 +4,7 @@ import {isolatedPoint} from "./chart-style.js";
 
 /** @typedef {{name:string,data:(number|null)[],color:string,slot:number}} Trace */
 /** @typedef {{traces:Trace[],labels:string[],unit:string,bar:boolean,inline:boolean,
- * calendar:Intl.DateTimeFormat}} Frame */
+ * calendar:Intl.DateTimeFormat,goal?:number}} Frame */
 
 const compact=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
 let nextChart=0;
@@ -57,7 +57,8 @@ export function timeline(node){
     width=bounds.width;
     height=bounds.height;
     bottom=Math.max(top+1,height-31);
-    const axis=scale(traces.length===1?traces[0].data:traces.flatMap(s=>s.data),bottom-top);
+    const amounts=traces.length===1?traces[0].data:traces.flatMap(s=>s.data);
+    const axis=scale(next.goal==null?amounts:[...amounts,next.goal],bottom-top);
     const ticks=axis.ticks.map(tick);
     left=Math.max(44,Math.max(...ticks.map(t=>t.length))*8+13);
     right=Math.max(left+1,width-(inline?102:12));
@@ -112,6 +113,9 @@ export function timeline(node){
           stroke=${value===0?"var(--axis)":"var(--line)"}/>
         <text x=${left-9} y=${y(value)+4} text-anchor="end">${ticks[i]}</text>`)}
       ${traces.map(trace)}
+      ${next.goal==null?"":svg`<line class="target-rule" x1=${left} x2=${right}
+        y1=${y(next.goal)} y2=${y(next.goal)} stroke="var(--ink)" stroke-width="2"
+        stroke-dasharray="10 3 2 3" pointer-events="none"/>`}
       ${indices.map((i,n)=>svg`<text x=${indices.length===1?Math.max(left+36,Math.min(right-36,x(i))):x(i)} y=${bottom+22}
         text-anchor=${indices.length===1?"middle":n===0?"start":n===indices.length-1?"end":"middle"}
         >${calendar.format(new Date(labels[i]))}</text>`)}

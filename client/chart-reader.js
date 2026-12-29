@@ -1,4 +1,5 @@
 import {html,render} from "./ui.js";
+import {targetLabel,pointGoal} from "./goals.js";
 import {format,periodLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
@@ -23,11 +24,14 @@ export function reader(node,graph,state,data,exact,signal){
     const visible=series.map((s,i)=>({s,i})).filter(({s})=>!hidden.has(s.name));
     graph.dispatchAction({type:"showTip",seriesIndex:visible[0]?.i??0,dataIndex:index});
     render(html`<b>${column}</b>
+      ${data.goal?html`<b>${targetLabel(data.goal,data.unit)}</b>`:""}
       ${visible.map(({s,i})=>{
         const value=(total?exact(label,""):exact(s.name,label))??s.data[index];
+        const result=data.goal&&value!=null?pointGoal(data.goal,String(value),data.unit):null;
         return html`<span class="reading-line">
           <span class="reading-label"><i class=${s.type==="bar"?"bar-key":"line-key"} data-series=${i} style=${"color:"+palette[i]}></i>${s.name}</span>
-          <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}</strong>
+          <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}
+            ${result?html`<br>${result[1]} · Gap ${result[2]}`:""}</strong>
         </span>`;
       })}`,output);
     output.classList.toggle("docked",pinned);

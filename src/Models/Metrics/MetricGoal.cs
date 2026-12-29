@@ -44,12 +44,18 @@ public sealed class MetricGoal
     /// <summary>
     /// Direction of the inclusive comparison.
     /// </summary>
-    public string Direction { get; }
+    public string Direction
+    {
+        get;
+    }
 
     /// <summary>
     /// Exact threshold for storage and display.
     /// </summary>
-    public string Target { get; }
+    public string Target
+    {
+        get;
+    }
 
     private const string AT_LEAST = "atLeast";
     private const string AT_MOST = "atMost";

@@ -74,3 +74,21 @@ For REST, use `aggregation: "ratioOfSums"`, `valueField: "within"`,
 A returned point includes `rate.numerator`, `rate.denominator` (exact decimal
 strings or null) and `rate.excluded` (a count). The same fields appear in Client
 MCP. Download values to review each group's inputs and exclusions.
+
+## Read a target on a chart
+
+Choose a metric revision with a target and enable **Show target** in the widget's
+**Display** tab. On line and bar charts a patterned rule crosses the plot, with
+its full label in a separate row. A target outside the observations extends the
+scale. The target stays fixed when paging or hiding a series. A target on a
+grouped chart applies independently to each displayed group and time bucket.
+
+Hover, tap or focus the chart and use the arrow keys to inspect readings.
+**Home** and **End** jump to the ends of the window, and **Escape** clears the
+reading. **Gap** is the actual reading minus the target. For a maximum of
+four hours, a gap of −1 means the goal was met. Status words work without color.
+Open **View values** for the target, status and signed gap alongside each value.
+A table widget shows these columns directly. Downloads include the same columns.
+
+Before publishing to a public project review all enabled targets, comparison
+periods and paired totals. Published widgets reveal that information to visitors.

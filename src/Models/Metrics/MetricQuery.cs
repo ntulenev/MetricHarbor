@@ -52,7 +52,11 @@ public sealed record MetricQuery(
         {
             var start = From.Day == 1 && To.Day == 1
                 ? From.AddMonths(-months) : From.AddDays(From.DayNumber - To.DayNumber);
-            return this with { From = start, To = From };
+            return this with
+            {
+                From = start,
+                To = From
+            };
         }
         catch (ArgumentOutOfRangeException)
         {
