@@ -52,16 +52,25 @@ public sealed class MetricDefinition
     /// <param name="goal">
     /// Optional target in this revision's unit.
     /// </param>
+    /// <param name="denominatorField">
+    /// Denominator paired with the value field for a ratio of sums.
+    /// </param>
     public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner,
         Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
-        ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours, MetricGoal? goal = null)
+        ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours, MetricGoal? goal = null,
+        FieldKey? denominatorField = null)
     {
         const int MAX_PRECISION = 12;
         if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
             precision is < 0 or > MAX_PRECISION || freshnessHours <= 0)
             throw new Rejection("invalid_metric");
         var field = schema.Fields.FirstOrDefault(f => f.Key == valueField);
-        if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or "prepared") ||
+        var denominator = schema.Fields.FirstOrDefault(f => f.Key == denominatorField);
+        if (aggregation == RATIO ? unit != "%" || denominatorField == valueField ||
+            denominator is not { Type: "number", Prepared: false } : denominatorField != null)
+            throw new Rejection("incompatible_aggregation");
+        if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or
+            "prepared" or RATIO) ||
            aggregation != "countRows" && (field?.Type != "number" || field.Prepared &&
                aggregation != "prepared"))
             throw new Rejection("incompatible_aggregation");
@@ -82,7 +91,13 @@ public sealed class MetricDefinition
         Version = version;
         FreshnessHours = freshnessHours;
         Goal = goal;
+        DenominatorField = denominatorField;
     }
+
+    /// <summary>
+    /// Denominator field of an optional percentage calculation.
+    /// </summary>
+    public FieldKey? DenominatorField { get; }
 
     /// <summary>
     /// Optional shared target in the metric unit.
@@ -194,4 +209,9 @@ public sealed class MetricDefinition
             !Dimensions.Contains(new(k))))
             throw new Rejection("invalid_dimension");
     }
+
+    /// <summary>
+    /// Aggregation that divides two sums over the same complete pairs.
+    /// </summary>
+    public const string RATIO = "ratioOfSums";
 }

@@ -128,6 +128,7 @@ public sealed class Catalog : ICatalog
         var arguments = new List<object?>();
         var clauses = new List<string>();
         var points = new Dictionary<string, ImmutableArray<Point>>();
+        var hasRates = readings.Any(pair => pair.Metric.Aggregation == MetricDefinition.RATIO);
         var pending = new Dictionary<string, int>();
         var keys = new List<string>();
         foreach (var (metric, query) in readings)
@@ -152,7 +153,7 @@ public sealed class Catalog : ICatalog
             else
             {
                 pending.Add(key, clauses.Count);
-                clauses.Add(Aggregate(metric, query, clauses.Count, arguments));
+                clauses.Add(Aggregate(metric, query, clauses.Count, arguments, hasRates));
             }
         }
         if (clauses.Count > 0)
@@ -166,7 +167,8 @@ public sealed class Catalog : ICatalog
                 Date = r.IsDBNull(1) ? (DateTime?)null : r.GetDateTime(1),
                 Group = r.IsDBNull(2) ? null : r.GetString(2),
                 Amount = r.IsDBNull(3) ? (decimal?)null : r.GetDecimal(3),
-                Count = r.GetInt64(4)
+                Count = r.GetInt64(4),
+                Denominator = !hasRates || r.IsDBNull(5) ? (decimal?)null : r.GetDecimal(5)
             }, [.. arguments]);
             if (rows.Length > Series.PAGE_LIMIT)
                 throw new Rejection("too_many_points");
@@ -180,8 +182,13 @@ public sealed class Catalog : ICatalog
                 if (metric.Aggregation == "prepared" && records.Any(row => row.Count != 1))
                     throw new Rejection("incompatible_grain");
                 var pattern = query.Interval == "hour" ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd";
-                points[key] = [.. records.Select(row => new Point(
-                    row.Date?.ToString(pattern, CultureInfo.InvariantCulture), row.Group, row.Amount))];
+                points[key] = [.. records.Select(row =>
+                {
+                    var date = row.Date?.ToString(pattern, CultureInfo.InvariantCulture);
+                    return metric.Aggregation == MetricDefinition.RATIO
+                        ? RateInputs.Percentage(date, row.Group, row.Amount, row.Denominator, row.Count)
+                        : new Point(date, row.Group, row.Amount);
+                })];
                 _cache.Remember(key, points[key]);
             }
         }
@@ -201,7 +208,7 @@ public sealed class Catalog : ICatalog
     }
 
     private static string Aggregate(MetricDefinition metric, MetricQuery query, int slot,
-        List<object?> arguments)
+        List<object?> arguments, bool hasRates)
     {
         string Parameter(object value)
         {
@@ -210,6 +217,8 @@ public sealed class Catalog : ICatalog
         }
 
         var schema = metric.Schema;
+        var rate = metric.Aggregation == MetricDefinition.RATIO;
+        var padding = hasRates && !rate ? ",null::numeric as basis" : "";
         if (schema.TimeZone == "UTC" && query.GroupBy == null && query.Filters.Count == 0 &&
             query.Interval != "hour" && metric.Aggregation is "sum" or "countRows")
         {
@@ -221,7 +230,7 @@ public sealed class Catalog : ICatalog
             var amount = countRows ? "sum(samples)" : "sum(amount) filter (where field<>'')";
             return $"""
                 (select {slot} as slot,{bucket} as bucket,null::text as category,
-                    {amount} as num,0::bigint as samples
+                    {amount} as num,0::bigint as samples{padding}
                  from observation_days where project_id={Parameter(schema.ProjectId.Value)}
                    and dataset_id={Parameter(schema.Id.Value)} and {fields}
                    and day>={Parameter(query.From)} and day<{Parameter(query.To)}
@@ -238,17 +247,29 @@ public sealed class Catalog : ICatalog
             "max" => "max(num)",
             "last" => "num",
             "prepared" => "max(num)",
+            MetricDefinition.RATIO => "sum(num) filter (where basis is not null)",
             _ => throw new InvalidDataException()
         };
+        var samples = rate
+            ? "count(*) - count(num) filter (where basis is not null), " +
+                "sum(basis) filter (where num is not null)"
+            : "count(num)";
         var select = metric.Aggregation == "last"
             ? "select distinct on (bucket,category) bucket,category,num,1::bigint from input " +
                 "order by bucket,category,observed_at desc,row_key collate \"C\" desc"
-            : $"select bucket,category,{aggregate},count(num) from input " +
+            : $"select bucket,category,{aggregate},{samples} from input " +
                 "group by bucket,category order by bucket,category";
         var zone = Parameter(schema.TimeZone);
         var interval = Parameter(query.Interval);
         var group = Parameter(query.GroupBy?.Value ?? "");
         var measure = Parameter(metric.ValueField?.Value ?? "");
+        var denominator = "";
+        if (rate)
+        {
+            var field = Parameter(metric.DenominatorField!.Value);
+            denominator = $",case when payload->{field}::text->>'Kind'='number' " +
+                $"then (payload->{field}::text->>'Text')::numeric end as basis";
+        }
         var predicate = query.Filters.Count == 0 ? "" : $"""
             and not exists(select from jsonb_each_text({Parameter(JsonSerializer.Serialize(query.Filters))}
                 ::jsonb) f where payload->f.key->>'Kind'='null'
@@ -261,12 +282,12 @@ public sealed class Catalog : ICatalog
              case when payload->{group}::text->>'Kind'<>'null'
                then payload->{group}::text->>'Text' end as category,
              case when payload->{measure}::text->>'Kind'='number'
-               then (payload->{measure}::text->>'Text')::numeric end as num
+               then (payload->{measure}::text->>'Text')::numeric end as num{denominator}
              from observations where project_id={Parameter(schema.ProjectId.Value)}
                and dataset_id={Parameter(schema.Id.Value)}
                and observed_at>=({Parameter(query.From)}::date::timestamp at time zone {zone})
                and observed_at<({Parameter(query.To)}::date::timestamp at time zone {zone}) {predicate})
-             select {slot} as slot, grouped.* from ({select} limit {POINT_LIMIT + 1}) grouped)
+             select {slot} as slot, grouped.*{padding} from ({select} limit {POINT_LIMIT + 1}) grouped)
             """;
     }
 

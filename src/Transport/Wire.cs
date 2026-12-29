@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using MetricHarbor.Models;
 
@@ -17,6 +18,16 @@ public static class Wire
     /// </param>
     public static void Configure(JsonSerializerOptions options)
     {
+        // Ordinary series can contain thousands of points. Keep their existing payload unchanged.
+        var resolver = options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
+        options.TypeInfoResolver = resolver.WithAddedModifier(type =>
+        {
+            if (type.Type == typeof(Point))
+            {
+                foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(RateInputs)))
+                    property.ShouldSerialize = (_, value) => value != null;
+            }
+        });
         options.RespectNullableAnnotations = true;
         options.AllowDuplicateProperties = false;
         options.Converters.Add(new ScalarConverter<ProjectId>(s => new(Guid.Parse(s))));

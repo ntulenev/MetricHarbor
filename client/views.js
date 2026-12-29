@@ -89,14 +89,16 @@ export function explain(ctx,w,m,data,revision,metrics){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
         "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status"]:[]),
-        ...(data.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[])],
+        ...(data.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
+        ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify(data.pageFilters||{}),JSON.stringify(data.localFilters||{}),
         JSON.stringify(data.filters||{}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,verdict(data.goalMet)]:[]),
         ...(data.previous?[data.previous.from,data.previous.to,data.previous.exactValue,data.previous.change,
-          data.previous.percentagePoints?"pp":data.unit,data.previous.relativePercent]:[])])
+          data.previous.percentagePoints?"pp":data.unit,data.previous.relativePercent]:[]),
+        ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
     ]);
   }
   /** @type {AbortController|undefined} */
@@ -188,6 +190,9 @@ export function explain(ctx,w,m,data,revision,metrics){
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
     ${data.goal?html`<p>${goalSummary(data)}${data.goalMet!=null?
       " · Exact reading "+points[0].exactValue+" "+data.unit:""}</p>`:""}
+    ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.
+      ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
+      Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
     ${comparisonDetails(data)}
     <p>${m.description}</p>
     <p>${data.from} to ${data.to} exclusive · ${zone} · ${filters}</p>
