@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
+import {schedule,checkWaves,writerStats} from "./capacity-controls.mjs";
 import { invoke } from "../tests/invoke.mjs";
 import {checkReadings,reference,dayTotal,expectedLedger,checkDisplayed,checkTotal,intersections,assessment} from "./reference-values.mjs";
 
@@ -318,8 +319,8 @@ export async function measure({
     const repetitions = Number(process.env.HARBOR_REPEATS || 3);
     const samples = [];
     let bytes = 0;
-    async function open(p, i, render, index) {
-      const screen = screens[fullBrowser ? index : 0];
+    async function open(p, i, render, index, wave=-1, fresh=null) {
+      const screen = fresh ?? screens[fullBrowser ? index : 0];
       const b = p.boards[i];
       let begin = ticks();
       let timing,started;
@@ -391,7 +392,7 @@ export async function measure({
             r.cells[0].textContent.trim(),Number(r.cells[2].textContent.trim().replaceAll(",",""))
           ])));
         values.forEach((v,slot)=>checkDisplayed(v,p.index,i,slot+1));
-        navigation.push({project:p.index,board:i,start:started,end:started+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
+        navigation.push({project:p.index,board:i,slot:index,wave,start:started,end:started+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
       });
       return elapsed;
     }
@@ -407,24 +408,26 @@ export async function measure({
       latency.push(ticks() - t);
     }
     record("loopback", quantiles(latency));
-    const shuffle=items=>{
-      for(let n=items.length-1;n>0;n--){
-        const pick=Math.floor(Math.random()*(n+1));
-        [items[n],items[pick]]=[items[pick],items[n]];
-      }
-      return items;
-    };
-    const modes=shuffle([true,false]);
-    // Record execution order alongside every trial for repeatable analysis.
-    const workloads=process.env.HARBOR_BACKUP_WAVE==="1"?["idle","imports","backup","both"]:["idle","imports"];
-    const scenarios=shuffle([0,1].flatMap(i=>workloads.map(load=>[i,load])));
-    // Append contention checks after the ordinary waves for each cache mode.
-    const shared=process.env.HARBOR_SHARED_WAVE==="1";
-    if(shared){
-      assert.ok(fullBrowser&&workloads.includes("both"),"Shared load requires browser and backup waves");
-      scenarios.push([0,"sameProjectBoth"],[1,"sameProjectBoth"]);
+    const plan=schedule({attempts,repetitions,fullBrowser,seed:process.env.HARBOR_SCHEDULE_SEED,
+      backups:process.env.HARBOR_BACKUP_WAVE==="1",shared:process.env.HARBOR_SHARED_WAVE==="1"});
+    const {modes,scenarios}=plan;
+    record("schedule",plan);
+    if(process.env.HARBOR_FIRST_TOUCH==="1"){
+      env.Database__CacheSeries="true";
+      await restart();
+      await login();
+      // Copy authentication cookies only. A new browser context has an empty HTTP cache.
+      const fresh=await browser.newPage({viewport:{width:1440,height:960},
+        storageState:await screen.context().storageState()});
+      try{
+        const first=await open(g,0,true,0,-1,fresh);
+        await validateWave();
+        const repeat=await open(g,0,true,0,-1,fresh);
+        await validateWave();
+        record("firstTouch",{first,repeat,cacheEnabled:true,freshContext:true});
+        navigation.length=0;
+      }finally{await fresh.close();}
     }
-    record("schedule",{modes,scenarios,attempts,repetitions,shared});
     await sampleStorage();
     const monitor=setInterval(sampleStorage,5000);
     try{
@@ -477,7 +480,8 @@ export async function measure({
           navigation.length=0;
           bytes = 0;
           let done = false;
-          const imports=[],backups=[];
+          const imports=[],backups=[],waves=[];
+          let stopped;
           async function writer() {
             while (!done) {
               const begin = ticks();
@@ -498,8 +502,10 @@ export async function measure({
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
               for (let attempt = 0; attempt < attempts; attempt++) {
+                const index=waves.length, began=ticks();
                 const results = await Promise.allSettled(readers.map((p,n)=>
-                  open(p,i,fullBrowser || n===attempt%projects.length,n)));
+                  open(p,i,fullBrowser || n===attempt%projects.length,n,index)));
+                const end=ticks();
                 const failed = results.filter(r=>r.status==="rejected");
                 if(failed.length){
                   record(key,{errors:failed.length,completed:page.length,rep,attempt,
@@ -508,6 +514,7 @@ export async function measure({
                 }
                 await validateWave();
                 const times = results.map(r=>r.value);
+                waves.push({index,start:began,end,checked:ticks(),plotP95:quantiles(times).p95});
                 page.push(...times);
                 if (fullBrowser) paint.push(...times);
                 else paint.push(times[attempt%projects.length]);
@@ -515,6 +522,7 @@ export async function measure({
               runs.push(quantiles(page.slice(start)));
             }
           } finally {
+            stopped=ticks();
             hostBusyPercent=busyPercent(before,hostTime());
             done = true;
             await importing;
@@ -526,6 +534,7 @@ export async function measure({
           }
           const stats = {
             hostBusyPercent,
+            waves,writer:writerStats(imports,stopped),
             activity:{imports,backupWorkers:backups},
             overlaps:intersections(navigation,imports,backups),
             dataReady:quantiles(navigation.map(n=>n.data)),
@@ -540,6 +549,7 @@ export async function measure({
           };
           samples.push({ key, ...stats });
           record(key, stats);
+          if(fullBrowser)checkWaves(stats,plan,key);
         }
       const result = await capture;
       if (result instanceof Error) throw result;

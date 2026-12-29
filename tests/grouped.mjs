@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {chromium} from "@playwright/test";
 import {isolated} from "../build/isolated.mjs";
+import {remoteOrigins} from "../build/capacity-host.mjs";
 
 // Twenty sites, twelve regions and seven plots. A three-year selection exceeds one page response.
 const seed=readFileSync('src/Persistence/Demo/setup.sql','utf8').replaceAll('\r','')
@@ -161,4 +162,4 @@ await isolated(async({origin,sql})=>{
     console.log("Three years and 106,313 points",reads);
     if(readers===10)assert.ok(summary.dataP95<=2000&&summary.plotsP95<=2000,"Grouped 90-day p95 exceeded 2 seconds");
   }finally{await browser.close();}
-});
+},undefined,remoteOrigins(process.env));

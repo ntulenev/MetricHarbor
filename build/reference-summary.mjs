@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {expectedLedger,assessment,intersections} from "./reference-values.mjs";
 import { dirname, join } from "node:path";
+import {checkWaves, schedule, evidenceIdentity} from "./capacity-controls.mjs";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
 const run = JSON.parse(readFileSync(input, "utf8"));
@@ -15,6 +16,14 @@ if(run.fixture==="distinct-v2"){
   assert.ok(run.restoreDrill.excludedMarker&&run.restoreDrill.batchesAfterCutoff>0);
 }else assert.equal(run.final.ledger,"3288001|34524001");
 const { verifyMs, usableMs, batchesAfterCutoff } = run.restoreDrill;
+if(run.schedule?.seed){
+  evidenceIdentity(run.build,run.seedBuild,tag,run.measuredTag);
+  assert.deepEqual(run.schedule,schedule({...run.schedule,fullBrowser:true,backups:true}));
+  assert.equal(run.clients.browsers,10);
+  assert.equal(run.schedule.attempts,3);
+  assert.equal(run.schedule.repetitions,3);
+  assert.ok(run.harness?.sha256 && run.liveHost?.postgresImage);
+}
 const result = {
   tag, schema, logicalProcessors: logical, dimensions,
   host:Object.fromEntries(["cpu","os","node","parallelism","totalMemory","runtime","postgres","postgresImage",
@@ -28,6 +37,7 @@ const result = {
   restore: { verifyMs, usableMs, batchesAfterCutoff, excludedMarker:run.restoreDrill.excludedMarker },
   conditions: {}, storageHighWater:run.storageHighWater, schedule:run.schedule,
   build:run.build, seedBuild:run.seedBuild, clients:run.clients,
+  harness:run.harness,seedHarness:run.seedHarness,liveHost:run.liveHost,firstTouch:run.firstTouch,
   monthlyAggregation:run.monthlyAggregation,
   counters:process.argv.includes("--counters") ? {
     uncached:counterSamples("disabled.csv"), warm:counterSamples("warm.csv")
@@ -69,6 +79,7 @@ for (const mode of ["uncached", "warm"]) {
     for (const load of loads) {
       const key = [mode, period, load].join("-");
       const sample = run[key];
+      if(run.schedule?.seed)checkWaves(sample,run.schedule,key);
       assert.equal(sample.errors, 0, key);
       if(sample.activity){
         const {imports,backupWorkers}=sample.activity;
@@ -90,6 +101,7 @@ for (const mode of ["uncached", "warm"]) {
         return { start, duration: end - start, remainder: page.elapsed - end };
       });
       const entry = {
+        waves:sample.waves,writer:sample.writer,slots:sample.waves?sample.requests.map(r=>[r.wave,r.slot]):undefined,
         hostBusyPercent:sample.hostBusyPercent, overlaps:sample.overlaps,
         limitMs, errors:sample.errors,
         ...(sample.dataReady?assessment(load,limitMs,sample.dataReady.p95,sample.paint.p95,
