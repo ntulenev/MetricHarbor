@@ -50,12 +50,12 @@ export function timeline(node){
       if(value!=null)point.setAttribute("cy",String(y(value)));
     });
   }
-  /** @param {Frame} next */
-  function paint(next){
+  /** @param {Frame} next @param {{width:number,height:number}} bounds */
+  function paint(next,bounds){
     frame=next;
     const {traces,labels,calendar,unit,bar,inline}=next;
-    width=node.clientWidth;
-    height=node.clientHeight;
+    width=bounds.width;
+    height=bounds.height;
     bottom=Math.max(top+1,height-31);
     const axis=scale(traces.length===1?traces[0].data:traces.flatMap(s=>s.data),bottom-top);
     const ticks=axis.ticks.map(tick);
@@ -127,7 +127,8 @@ export function timeline(node){
     paint,
     getWidth:()=>width,
     getHeight:()=>height,
-    resize(){if(frame)paint(frame);},
+    /** @param {{width:number,height:number}} bounds */
+    resize(bounds){if(frame)paint(frame,bounds);},
     dispose(){frame=undefined;render(null,node);},
     /** @param {object} axis @param {number} index */
     convertToPixel:(axis,index)=>x(index),

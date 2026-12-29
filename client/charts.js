@@ -179,14 +179,32 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(!model)return;
     const { labels:allLabels, series: groups, exact } = model;
     const category=data.interval==="total";
-    const categoryLimit=()=>Math.max(3,Math.floor((node.clientWidth-70)/86));
+    const simple=!category&&data.interval!=="hour";
+    const engine=simple?null:await import("./chart-engine.js");
+    if(signal.aborted)return;
+    const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
+    const ranges = /** @type {HTMLElement} */ (target.querySelector(".chart-range"));
+    const menu=/** @type {HTMLButtonElement} */(target.querySelector(".series-options"));
+    const dialog=/** @type {HTMLDialogElement} */(target.querySelector(".series-dialog"));
+    const hint=document.createElement("small");
+    hint.setAttribute("role","status");
+    hint.hidden=true;
+    keyRow.before(hint);
+    menu.hidden=groups.length<2;
+    // Let siblings populate their widget bodies before anyone forces layout.
+    await Promise.resolve();
+    if(signal.aborted)return;
+    let plotWidth=node.clientWidth;
+    let bodyHeight=target.clientHeight;
+    let palette=chartPalette(w);
+    const categoryLimit=()=>Math.max(3,Math.floor((plotWidth-70)/86));
     let start=0;
     const windowLimit=4000;
     const groupLimit=4;
     const minWindow=7;
     // Leave room for both axes and a distinct pattern on each bar.
     const autoSize=()=>Math.min(allLabels.length,category?categoryLimit():w.type==="bar"?
-      Math.max(minWindow,Math.floor((node.clientWidth-100)/(9*Math.min(groupLimit,groups.length)))):windowLimit);
+      Math.max(minWindow,Math.floor((plotWidth-100)/(9*Math.min(groupLimit,groups.length)))):windowLimit);
     let automatic=true;
     let size=autoSize();
     let labels=allLabels.slice(start,start+size);
@@ -197,19 +215,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       .map(s=>({name:s.name,type:s.type,data:"forLabels" in s?s.forLabels(labels):s.data.slice(start,start+size)}));
     let series = visibleSeries();
     const dayLabel = dateLabels(data);
-    const simple=!category&&data.interval!=="hour";
-    const engine=simple?null:await import("./chart-engine.js");
-    if(signal.aborted)return;
-    const graph=engine?engine.initialize(node):timeline(node);
-    const keyRow = /** @type {HTMLElement} */ (target.querySelector(".chart-key"));
-    const ranges = /** @type {HTMLElement} */ (target.querySelector(".chart-range"));
     /** @type {Set<string>} */
     const hidden = new Set();
-    /** @type {string[]} */
-    let palette=[];
-    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
-    const menu=/** @type {HTMLButtonElement} */(target.querySelector(".series-options"));
-    const dialog=/** @type {HTMLDialogElement} */(target.querySelector(".series-dialog"));
     /** @param {string[] | null} names */
     function compare(names){
       const byName=new Map(groups.map(s=>[s.name,s]));
@@ -239,14 +246,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if(picker&&!picker.childElementCount)chooseGroups(picker,groups.map(s=>s.name),compared?.map(s=>s.name)??[],groupLimit,compare);
     }
     menu.addEventListener("click",()=>{render(null,dialog);choices();dialog.showModal();},{signal});
-    const measure=document.createElement("canvas").getContext("2d");
+    const measure=w.type==="line"&&groups.length>=2&&groups.length<=groupLimit
+      ? document.createElement("canvas").getContext("2d") : null;
     if(measure)measure.font="600 13px system-ui";
-    const direct = () => !!measure && groups.length <= groupLimit && w.type === "line" && !hidden.size &&
-      canLabelLines(series, node.clientWidth, target.clientHeight, name=>measure.measureText(name).width);
-    const hint=document.createElement("small");
-    hint.setAttribute("role","status");
-    keyRow.before(hint);
-    let inline = direct();
+    /** @type {Map<string,number>} */
+    const widths=new Map();
+    const direct = () => !!measure && !hidden.size &&
+      canLabelLines(series,plotWidth,bodyHeight,name=>{
+        const width=widths.get(name)??measure.measureText(name).width;
+        widths.set(name,width);
+        return width;
+      });
+    let inline=false,dense=false;
     /** @param {number} first @param {number} count */
     function range(first,count,auto=false){
       automatic=auto;
@@ -255,7 +266,6 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       start=Math.floor(start/size)*size;
       labels=allLabels.slice(start,start+size);
       series=visibleSeries();
-      inline=direct();
       drawChart();
     }
     /** @param {number} i @param {boolean} on */
@@ -263,9 +273,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if(series[i]&&!hidden.has(series[i].name))
         graph.dispatchAction({type:on?"highlight":"downplay",seriesIndex:i});
     }
-    function drawChart(){
+    function controls(){
       if(!node||signal.aborted)return;
-      clear();
       // Automatic ranges follow the last observed bucket only when the current window is empty.
       // Keep user navigation and zero measurements intact, including after a redraw.
       if(automatic&&!category&&size<allLabels.length&&
@@ -279,14 +288,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         }
       }
       inline=direct();
-      menu.hidden=groups.length<2;
-      const theme = getComputedStyle(node),
-        ink = theme.getPropertyValue("--muted");
-      palette=chartPalette(w);
       const active=series.filter(s=>!hidden.has(s.name));
       const hasValues=active.some(s=>s.data.some(value=>value!=null));
       const allZero=hasValues&&active.every(s=>s.data.every(value=>value==null||value===0));
-      const dense=w.type==="bar"?!category&&size>autoSize():labels.length>Math.max(15,node.clientWidth/10);
+      dense=w.type==="bar"?!category&&size>autoSize():labels.length>Math.max(15,plotWidth/10);
       hint.textContent=!hasValues?"No values in this window. Change the range or series.":
         allZero?"All visible measurements are zero.":
         dense&&w.type==="bar"?"Zoom in to separate individual bars.":"";
@@ -349,13 +354,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
               data-series=${i} style=${"color:"+palette[i]}></span>${s.name}
           </button>`)}`, keyRow);
       }
+    }
+    /** @param {{width:number,height:number}} bounds */
+    function paint(bounds){
+      if(!node||signal.aborted)return;
       if("paint" in graph){
         const traces=series.map((s,slot)=>({...s,slot,color:palette[slot]})).filter(s=>!hidden.has(s.name));
         graph.paint({traces,labels,inline,calendar:dayLabel,
-          unit:data.unit,bar:w.type==="bar"});
+          unit:data.unit,bar:w.type==="bar"},bounds);
         return;
       }
-      const tickWidth = category ? Math.max(24, Math.min(96, (node.clientWidth - 96) / labels.length - 10))
+      const theme=getComputedStyle(node),ink=theme.getPropertyValue("--muted");
+      const tickWidth = category ? Math.max(24, Math.min(96, (bounds.width - 96) / labels.length - 10))
         : data.interval === "hour" ? 120 : 84;
       const ticks = category ? categoryTicks(labels, tickWidth) : [];
       const index=/** @type {HTMLElement} */(target.querySelector(".category-index"));
@@ -399,7 +409,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         yAxis: {
           type: "value",
           name: data.unit,
-          nameTextStyle: { color: ink, align: "left", width: Math.max(100, node.clientWidth - 80), overflow: "truncate" },
+          nameTextStyle: { color: ink, align: "left", width: Math.max(100, bounds.width - 80), overflow: "truncate" },
           axisLabel: { color: ink, hideOverlap:true, formatter:(/** @type {number} */ value)=>
             Math.abs(value)>=100000?compactTick.format(value):String(value) },
           splitLine: { lineStyle: { color: theme.getPropertyValue("--line") } },
@@ -428,19 +438,49 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         })),
       }, {notMerge:true});
     };
-    drawChart();
-    window.addEventListener("harbor-theme", drawChart, { signal });
+    const bounds=()=>({width:node.clientWidth,height:node.clientHeight});
+    function drawChart(){
+      if(signal.aborted)return;
+      clear();
+      controls();
+      paint(bounds());
+    }
+    // Range controls and legends affect the remaining plot height. Complete each
+    // write and read pass across the shared response before drawing any SVG.
+    await Promise.resolve();
+    if(signal.aborted)return;
+    controls();
+    await Promise.resolve();
+    if(signal.aborted)return;
+    const initial=bounds();
+    await Promise.resolve();
+    if(signal.aborted)return;
+    const graph=engine?engine.initialize(node,initial):timeline(node);
+    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
+    signal.addEventListener("abort",()=>graph.dispose(),{once:true});
+    paint(initial);
+    window.addEventListener("harbor-theme", ()=>{
+      palette=chartPalette(w);
+      drawChart();
+    }, { signal });
     const observer = new ResizeObserver(() => {
-      const changedWidth = graph.getWidth() !== node.clientWidth;
-      if (changedWidth || graph.getHeight() !== node.clientHeight) {
-        if(changedWidth||!target.querySelector(".chart-reading.docked:not([hidden])"))clear();
-        graph.resize();
-      }
-      if((category||automatic)&&size!==autoSize()){
-        range(start,autoSize(),true);
-      }else if ((category && changedWidth) || direct() !== inline) {
-        inline = direct();
+      if(signal.aborted)return;
+      const current=bounds();
+      const changedWidth = plotWidth !== current.width;
+      if(!changedWidth && graph.getWidth()===current.width && graph.getHeight()===current.height)return;
+      plotWidth=current.width;
+      bodyHeight=target.clientHeight;
+      if(changedWidth||!target.querySelector(".chart-reading.docked:not([hidden])"))clear();
+      const automaticSize=autoSize();
+      const adjust=(category||automatic)&&size!==automaticSize;
+      const redraw=adjust || (category && changedWidth) || direct()!==inline;
+      if(!("paint" in graph))graph.resize(current);
+      if(adjust){
+        range(start,automaticSize,true);
+      }else if(redraw){
         drawChart();
+      }else if("paint" in graph){
+        graph.resize(current);
       }
     });
     observer.observe(node);
@@ -448,7 +488,6 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       "abort",
       () => {
         observer.disconnect();
-        graph.dispose();
       },
       { once: true },
     );

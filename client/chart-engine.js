@@ -15,5 +15,5 @@ echarts.use([
   SVGRenderer,
 ]);
 
-/** @param {HTMLElement} node */
-export const initialize=node=>echarts.init(node,null,{renderer:"svg"});
+/** @param {HTMLElement} node @param {{width:number,height:number}} bounds */
+export const initialize=(node,bounds)=>echarts.init(node,null,{renderer:"svg",...bounds});
