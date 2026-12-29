@@ -2,7 +2,7 @@
 // Never include generated project IDs, full request paths or filesystem details.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import {expectedLedger,assessment} from "./reference-values.mjs";
+import {expectedLedger,assessment,intersections} from "./reference-values.mjs";
 import { dirname, join } from "node:path";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
@@ -59,12 +59,26 @@ function p95(values) {
   return values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
 }
 
+const loads=run.schedule?["idle","imports","backup","both"]:["idle","imports"];
+if(run.schedule?.shared){
+  loads.push("sameProjectBoth");
+  result.sharedConditions={};
+}
 for (const mode of ["uncached", "warm"]) {
   for (const [period, limitMs] of [["ninetyDays", 2000], ["threeYears", 5000]]) {
-    for (const load of run.schedule?["idle","imports","backup","both"]:["idle","imports"]) {
+    for (const load of loads) {
       const key = [mode, period, load].join("-");
       const sample = run[key];
       assert.equal(sample.errors, 0, key);
+      if(sample.activity){
+        const {imports,backupWorkers}=sample.activity;
+        assert.deepEqual(intersections(sample.requests,imports,backupWorkers),sample.overlaps,key);
+        assert.equal(p95(sample.requests.map(page=>page.data)),sample.dataReady.p95,key);
+        if(load==="sameProjectBoth"){
+          assert.equal(sample.requests.length,run.schedule.repetitions*run.schedule.attempts*run.clients.browsers);
+          assert.ok([...sample.requests,...imports,...backupWorkers].every(v=>v.project===0),key);
+        }
+      }
       assert.equal(sample.paint.n, sample.pages.n, "Requires HARBOR_BROWSER_WAVE=1");
       assert.equal(sample.requests.length, sample.paint.n);
       assert.ok(sample.paint.n >= 30 && sample.runs.length >= 3);
@@ -105,7 +119,7 @@ for (const mode of ["uncached", "warm"]) {
           ...requests.find(r=>r[0]==="series").slice(1)])}:{}),
       };
       if(sample.uploads)entry.uploadMs=sample.uploads;
-      if (load === "both"||load==="backup"||!run.schedule&&load==="imports") {
+      if (load==="sameProjectBoth"||load === "both"||load==="backup"||!run.schedule&&load==="imports") {
         const backup = run[key + "-backup"];
         assert.equal(backup.stage, "complete");
         entry.backup = {
@@ -113,7 +127,8 @@ for (const mode of ["uncached", "warm"]) {
           elapsedMs: Math.round(backup.elapsedMs), overlap: backup.overlap,
         };
       }
-      result.conditions[key] = entry;
+      const destination=load==="sameProjectBoth"?result.sharedConditions:result.conditions;
+      destination[key] = entry;
     }
   }
 }

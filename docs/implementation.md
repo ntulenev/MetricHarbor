@@ -50,7 +50,10 @@ on the same published dashboard. It verifies all 1,800 site and date combination
 warms up once and measures six rounds. Both data arrival and visible plots must reach p95 within
 two seconds for 90 days. Raw samples are under `src/Host.Tests/bin/TestRuns/grouped`.
 Set HARBOR_GROUP_READERS to 25 or 50 for exploratory stress tests. Only the ten-reader
-profile enforces the two-second objective. For a separate load generator, set
+profile enforces the two-second objective. Add `--profile-reads` for one warm-up and
+the same number of measured waves fetching and decoding the page's series again.
+The read timings exclude navigation and rendering. With this flag, the single-reader
+recovery reload follows the read waves. For a separate load generator, set
 HARBOR_BROWSER_ENDPOINT to a Playwright Chromium server and HARBOR_BROWSER_ORIGIN
 to the address that server can use for the disposable host. Keep the fixture isolated.
 The three-year daily selection also checks that the original oversized read is followed by two

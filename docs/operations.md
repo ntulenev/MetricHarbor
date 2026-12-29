@@ -107,3 +107,19 @@ Insufficient overlap is inconclusive. The 150-dashboard rotation, 30 shared-proj
 opens and ten filtered raw reads are separate diagnostics after the timed matrix.
 They preserve the original baseline. The grouped, multi-window and civil-calendar
 regressions exercise additional shapes independently.
+
+## Contention on one project
+
+Set `HARBOR_SHARED_WAVE=1` alongside the ten-browser and backup flags above. After
+the normal eight conditions in each cache mode, the runner opens the same dashboard
+for all ten readers during a backup and repeated updates on that project. It checks
+90 days and three years separately. The updates resubmit the same 20 observations
+to keep the reference totals deterministic. Separate corrections verify changed data.
+The additional samples use the same p95 budgets and require at least ten reads
+per condition overlapping both operations on that project. Compare the four
+`sharedConditions` independently of the 16 baseline `conditions`. The report checks
+the actual intervals and project identity before accepting the overlap counts.
+
+Serve `designer-grid.js` with the other browser assets. Its fingerprint is in the
+application bundle. Editors load it when opening the designer. Reading a published
+dashboard does not require the grid module.

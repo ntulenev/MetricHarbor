@@ -69,31 +69,61 @@ await isolated(async({origin,sql})=>{
       });
     }));
     const samples=[];
+    const readsOnly=[];
     for(let n=0;n<=rounds;n++){
       await Promise.all(pages.map(page=>page.goto("about:blank")));
       const wave=await Promise.all(pages.map(async page=>{
         await page.goto(url);
         await ready(page);
         const timing=await page.evaluate(()=>{
-          const requests=performance.getEntriesByType("resource").filter(e=>e.name.includes("/series?"));
+          const resources=performance.getEntriesByType("resource");
+          const requests=resources.filter(e=>e.name.includes("/series?"));
+          const publication=resources.find(e=>e.name.includes("/dashboards/")&&!e.name.includes("/pages/"));
           return {
+            documentEnd:Math.round(performance.getEntriesByType("navigation")[0].responseEnd),
+            scriptEnd:Math.round(resources.find(e=>e.name.includes("/app.js"))?.responseEnd),
+            accountStart:Math.round(resources.find(e=>e.name.endsWith("/me"))?.startTime),
+            publicationEnd:Math.round(publication?.responseEnd),
             data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
             plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
             requests:requests.length,bytes:requests[0]?.transferSize,charts:document.querySelectorAll(".plot svg").length,
             response:Math.round(requests[0]?.responseEnd),start:Math.round(requests[0]?.startTime),
             longTasks:window.harborTasks,
             series:Object.fromEntries(requests[0]?.serverTiming.map(t=>[t.name,t.description||t.duration])??[]),
-            engines:performance.getEntriesByType("resource").filter(e=>e.name.includes("chart-engine.js")).length,
+            designer:resources.filter(e=>e.name.includes("/designer-grid.js")).length,
+            engines:resources.filter(e=>e.name.includes("chart-engine.js")).length,
             total:document.querySelector(".kpi").innerText
           };
         });
         assert.equal(timing.requests,1);
         assert.equal(timing.engines,0);
+        assert.equal(timing.designer,0);
+        for(const key of ["documentEnd","scriptEnd","accountStart","publicationEnd","start","response","data","plots"])
+          assert.ok(Number.isFinite(timing[key]),key);
         assert.equal(timing.charts,7);
         assert.equal(timing.total.trim().replace(/\s+/g," "),"22,500 orders");
         return timing;
       }));
       if(n)samples.push(...wave);
+    }
+    // Repeat the actual authorized series read on each warm page without navigation
+    // or chart rendering. Include JSON decoding and keep the result out of the page gate.
+    if(process.argv.includes("--profile-reads")){
+      for(let n=0;n<=rounds;n++){
+        const wave=await Promise.all(pages.map(page=>page.evaluate(async()=>{
+          const url=performance.getEntriesByType("resource").find(e=>e.name.includes("/series?")).name;
+          const start=performance.now();
+          const response=await fetch(url);
+          if(!response.ok)throw Error("Series request failed with "+response.status);
+          const series=Object.values(await response.json());
+          const elapsed=Math.round(performance.now()-start);
+          const metric=series.find(s=>s.points.length===1&&s.unit==="orders");
+          if(series.length!==8||metric?.points[0].value!==22500)throw Error("Wrong grouped result");
+          const timing=performance.getEntriesByName(url).at(-1);
+          return {elapsed,server:Object.fromEntries(timing.serverTiming.map(t=>[t.name,t.description||t.duration]))};
+        })));
+        if(n)readsOnly.push(...wave);
+      }
     }
     const percentile=(key,fraction)=>samples.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(samples.length*fraction)-1];
     const p95=key=>percentile(key,.95);
@@ -101,6 +131,8 @@ await isolated(async({origin,sql})=>{
       dataP50:percentile("data",.50),dataP99:percentile("data",.99),
       plotsP50:percentile("plots",.50),plotsP99:percentile("plots",.99),
       dataP95:p95("data"),plotsP95:p95("plots"),
+      requestStartP95:p95("start"),bytesP95:p95("bytes"),
+      readsOnlyP95:readsOnly.length?readsOnly.map(v=>v.elapsed).sort((a,b)=>a-b)[Math.ceil(.95*readsOnly.length)-1]:null,
       responseEndP95:p95("response"),overBudget:samples.filter(s=>s.plots>2000).length,
       remote:!!endpoint,browser:browser.version()};
     const [page,...others]=pages;
@@ -113,7 +145,7 @@ await isolated(async({origin,sql})=>{
     }));
     assert.equal((await page.locator(".kpi").innerText()).trim().replace(/\s+/g," "),"22,500 orders");
     console.log(summary,recovery);
-    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({summary,recovery,samples},null,2));
+    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({summary,recovery,samples,readsOnly},null,2));
     const reads=[];
     page.on("response",response=>{
       const url=new URL(response.url());
