@@ -36,4 +36,6 @@ Preserve v0.2.0 REST paths, scalar UUIDs, quoted ETags and camelCase bodies. Cli
 
 Use one independently configured pair of projects, race administrator changes, test mixed grants, rollback and import replay, compare all read surfaces, publish from two sessions and check narrow and wide layouts. Run three clean verification cycles. Exercise 3,288,000 observations, ten concurrent readers, eight widgets each, with and without imports. Target p95 of two seconds for 90 days and five seconds for three years by month. Keep data and recovery drills separate from the ordinary build.
 
+The three-year read above is the historical reference. From 2.3.0-rc.6, use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) for the agreed operating profile. Keep the three-year dataset, test three calendar months at ten readers and a peak of 25, and reserve two years of history for one reader, alone or with 24 quarter readers. The respective p95 budgets are two and five seconds for both data and visible plots. Report grouped charts and installation acceptance separately.
+
 Planning objectives for the single-instance profile are a daily off-volume backup, at most 24 hours of data loss and a 60-minute recovery budget. Rehearse recovery with external access isolated. Operators must set their own backup schedule and confirm these objectives for their installation.
