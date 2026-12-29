@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import {chromium} from "@playwright/test";
+import {writerStats} from "./capacity-controls.mjs";
+import {checkTotal} from "./reference-values.mjs";
+import {assignment, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
+
+async function setPeriods(api, projects) {
+  for (const project of projects) {
+    for (const {board, from, to} of Object.values(ranges)) {
+      const target = project.boards[board];
+      const current = await api(target.path + "/draft");
+      assert.equal(current.revision, target.revision);
+      const design = {...current.design, from, to};
+      const saved = await api(target.path + "/draft", design, current.revision, "PUT");
+      const published = await api(target.path + "/publish", {}, saved.revision);
+      target.revision = published.revision;
+      target.page = design.pages[0].id;
+    }
+  }
+}
+
+async function login(browser, origin, slot) {
+  const page = await browser.newPage({viewport:{width:1440, height:960}, locale:"en-US"});
+  page.setDefaultTimeout(120000);
+  await page.goto(origin);
+  await page.getByRole("link", {name:"Sign in"}).click();
+  await page.getByRole("link", {name:"reader-" + slot, exact:true}).click();
+  await page.getByRole("link", {name:"Group 0", exact:true}).waitFor();
+  return page;
+}
+
+async function open(page, origin, project, target, wave) {
+  const period = ranges[target.range];
+  const board = project.boards[period.board];
+  await page.goto(origin + "/#" + project.id + "/overview/" + board.id);
+  await page.waitForFunction(() => performance.getEntriesByName("harbor-plots").length > 0);
+  const timing = await page.evaluate(() => ({
+    origin:performance.timeOrigin,
+    data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
+    plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
+    series:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.endsWith("/series"))
+      .map(r => ({url:r.name, begin:Math.round(r.startTime), end:Math.round(r.responseEnd)}))
+  }));
+  assert.equal(timing.series.length, 1, "Expected one complete published page response");
+  const [request] = timing.series;
+  const url = new URL(request.url);
+  assert.equal(url.pathname, "/api/v1" + board.path + "/pages/" + board.page + "/series");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    from:period.from, to:period.to, publication:String(board.revision)
+  });
+  const start = timing.origin - performance.timeOrigin;
+  return {...target, wave, start, end:start + timing.plots, data:timing.data, plots:timing.plots,
+    seriesStart:request.begin, seriesEnd:request.end};
+}
+
+// Keep DOM inspection and table expansion outside every timed group of opens.
+async function validate(page, sample) {
+  const {project, range} = sample;
+  const view = await page.evaluate(() => {
+    const details = [...document.querySelectorAll(".widget-body details")];
+    details.forEach(d => d.open = true);
+    const labels = [...document.querySelectorAll(".widget-body > :is(details,.kpi) + small")];
+    return {plots:document.querySelectorAll(".plot svg").length, tables:details.length,
+      versions:labels.map(s => s.innerText.match(/\bv(\d+)\b/)?.[1]),
+      total:document.querySelector(".kpi")?.innerText};
+  });
+  assert.equal(view.plots, 7);
+  assert.equal(view.tables, 7);
+  assert.deepEqual(view.versions, Array(8).fill("1"));
+  checkTotal(view.total, readings(project, range, 0)[0][1]);
+  await page.waitForFunction(() => document.querySelectorAll(".widget-body .values table").length === 7);
+  const tables = await page.locator(".widget-body .values table").evaluateAll(all => all.map(t => ({
+    unit:t.querySelector("thead th:last-child").textContent,
+    points:[...t.querySelectorAll("tbody tr")].map(r => [
+      r.cells[0].textContent.trim(), Number(r.cells[2].textContent.trim().replaceAll(",", ""))
+    ])
+  })));
+  assert.equal(tables.length, 7);
+  for (const [index, table] of tables.entries()) {
+    assert.equal(table.unit, "events");
+    assert.deepEqual(table.points, readings(project, range, index + 1));
+  }
+}
+
+async function runCase(context, pages, scenario, key) {
+  const {origin, projects, record, snapshot, ticks, sleep, upload, rows, delivery,
+    quantiles, hostTime, busyPercent} = context;
+  const active = pages.slice(0, scenario.users);
+  const targets = active.map((_, slot) => assignment(scenario, slot));
+  const samples = [], imports = [], backups = [];
+  const clear = () => Promise.all(active.map(p => p.goto("about:blank")));
+  async function wave(index) {
+    const results = await Promise.allSettled(active.map(async (page, slot) => {
+      const target = targets[slot];
+      if (target.delay) await sleep(target.delay);
+      return open(page, origin, projects[target.project], target, index);
+    }));
+    const failed = results.filter(r => r.status === "rejected");
+    if (failed.length) {
+      record(key + "-errors", {wave:index, failed:failed.length, completed:samples.length});
+      throw failed[0].reason;
+    }
+    const batch = results.map(r => r.value);
+    await Promise.all(active.map((page, slot) => validate(page, batch[slot])));
+    if (index >= 0) samples.push(...batch);
+  }
+  await clear();
+  await wave(-1);
+  await clear();
+  let done = false;
+  async function writer() {
+    // Replace the same 20 observations on the last day of the displayed quarter.
+    const lanes = 20;
+    const finalDay = 89;
+    while (!done) {
+      const start = ticks();
+      const p = projects[targets[imports.length % targets.length].project];
+      const result = await upload(p, 1, delivery(rows(p.index, 1, finalDay * lanes, lanes)));
+      assert.equal(result.updated, lanes);
+      imports.push({start, end:ticks(), project:p.index});
+      await sleep(Math.max(0, 1000 - (ticks() - start)));
+    }
+  }
+  const combined = ["both", "sameProjectBoth"].includes(scenario.load);
+  const finish = combined || scenario.load === "backup" ? await snapshot(key, projects[0], backups) : null;
+  const before = hostTime();
+  const writing = combined || scenario.load === "imports" ? writer().catch(e => e) : null;
+  let stop, cpu;
+  try {
+    for (let index = 0; index < scenario.waves; index++) {
+      if (index) await clear();
+      await wave(index);
+    }
+  } finally {
+    done = true;
+    stop = ticks();
+    cpu = busyPercent(before, hostTime());
+    const error = await writing;
+    if (finish) await finish();
+    if (error) throw error;
+  }
+  const {peaks, metrics} = summarize(scenario, samples, imports, backups, quantiles);
+  record(key, {metrics, peaks, cpu, writer:writerStats(imports, stop), samples, imports, backups});
+  return Object.values(metrics).map(m => m.outcome);
+}
+
+export async function runUsageMatrix(context) {
+  const {api, projects, env, restart, record, origin} = context;
+  await setPeriods(api, projects);
+  const browser = await chromium.launch();
+  const outcomes = [];
+  try {
+    record("usagePlan", {browser:browser.version(), readers:peakReaders, ranges, scenarios});
+    for (const cached of [true, false]) {
+      env.Database__CacheSeries = String(cached);
+      await restart();
+      const pages = await Promise.all(Array.from({length:peakReaders}, (_, slot) => login(browser, origin, slot)));
+      for (const scenario of scenarios) {
+        const key = (cached ? "cached-" : "bypass-") + scenario.name;
+        console.log("Starting", key);
+        outcomes.push(...await runCase(context, pages, scenario, key));
+      }
+      await Promise.all(pages.map(page => page.close()));
+    }
+  } finally {
+    await browser.close();
+  }
+  const counts = Object.fromEntries(["pass", "fail", "inconclusive"].map(value =>
+    [value, outcomes.filter(outcome => outcome === value).length]));
+  record("usageOutcomes", counts);
+  // Retain every condition before signalling any latency or coverage failures to the caller.
+  if (counts.fail || counts.inconclusive) process.exitCode = 1;
+}
