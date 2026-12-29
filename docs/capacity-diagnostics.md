@@ -83,11 +83,14 @@ against the same database. Supply one or two local publish directories, for exam
 
 ```powershell
 node build/capacity.mjs --reuse --usage-matrix --compare-viewer path/to/startup path/to/read
+node build/capacity.mjs --reuse --usage-matrix --mixed-only --compare-viewer path/to/read
 ```
 
 Each restart checks the build digest, version and served JavaScript, HTML and CSS.
 Each trial signs in new browser contexts and runs the normal, single, burst-idle
-and staggered-idle cases with the default cache. Compare data, plot, pre-series
+and staggered-idle cases with the default cache. Use a separate label and
+`--mixed-only` for the 20 mixed waves per trial. This scores 24 quarter readers
+and one historical reader independently. Compare data, plot, pre-series
 and SQL command counts by trial. Inspect `viewerTrials` for the order and actual
 publish hashes. The top-level build identifies the seed host. This read-only
 comparison excludes background operations and does not replace a full matrix run.
