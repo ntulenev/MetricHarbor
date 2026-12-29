@@ -78,10 +78,42 @@ server timing. The summary records each raw sample in the order data-ready, usab
 series start, series end, bytes and server timing. Latencies are milliseconds.
 
 For separate browser hardware, use a trusted isolated Playwright server accessible at
-`HARBOR_BROWSER_ENDPOINT` with `HARBOR_BROWSER_ORIGIN` set to the forwarded test origin.
-Forward the disposable local portal and identity endpoints preserving their loopback URLs.
+`HARBOR_BROWSER_ENDPOINT`. For both capacity and grouped tests reserve two unused loopback
+ports on both machines. Set `HARBOR_BROWSER_ORIGIN` and `HARBOR_BROWSER_ISSUER` to distinct
+`http://127.0.0.1:PORT` origins with ports above 1023. On the isolated browser machine
+forward each loopback port to the corresponding loopback port on the application machine.
+The runner binds the local portal and issuer to those exact ports. The real browser login
+exercises both forwards and the callback before measurement. Omit all three settings locally.
 Keep the test network isolated. Record OS, CPU and memory limits and available storage with
 the report. Run long enough to cover the intended writer cadence and at least one full backup.
+
+## Reproducible local capacity runs
+
+Set `HARBOR_CAPACITY_LABEL` to a short identifier such as `candidate-a` for both seed
+and reuse. This selects a separate test directory with that suffix. Keep one seed per
+publish. The runner compares the entire manifest and executable before starting a restore,
+then verifies the live version. Reuse archives the previous attempt under `history`.
+Start a new label before reseeding. Preserve the raw report and counter files before cleanup.
+Only the sanitized summary belongs in release evidence.
+
+Use the same `HARBOR_SCHEDULE_SEED` for paired runs. When omitted, a random seed is
+recorded. The schedule preserves the baseline when same-project tests are enabled.
+Report the measured harness commit and hash separately from the original seed build.
+`liveHost` samples the current application process, database image and settings, guest
+limits, available memory, free space and one second of idle host activity on reuse.
+Unknown values are null. The processor-count setting is a hint, not a CPU reservation.
+Record external CPU and memory allocations separately if the platform cannot expose them.
+
+Set `HARBOR_FIRST_TOUCH=1` for a separate, untimed-by-the-gate comparison of the first
+open after a cache-enabled restart in a fresh authenticated context and a second open.
+Neither clears PostgreSQL nor OS caches. Every measured wave reports start, completion
+and validation end on the runner clock, plus reader slots and plot p95. Upload counts,
+relative starts and ends, rows per second and missed one-second ticks expose slow writers.
+The release summary requires three trials of three complete waves and checks reader
+identity, ordering, marks and activity. An overlap shortfall stays inconclusive.
+Run `node --test tests/client/capacity-controls.test.js` to recompute the 108 archived
+decisions and check deliberately corrupted evidence. The archives retain overlap counts
+but lack raw activity intervals and per-reader slots.
 
 ## RC.4 reference evidence
 

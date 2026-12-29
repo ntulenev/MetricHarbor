@@ -5,16 +5,16 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
-async function freePort() {
-  const server = createServer().listen(0, "127.0.0.1");
+async function freePort(forward) {
+  const server = createServer().listen(forward ? Number(new URL(forward).port) : 0, "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
-  server.close();
+  await new Promise(resolve=>server.close(resolve));
   return port;
 }
-export async function isolated(run, prepare) {
-  const origin = "http://127.0.0.1:" + (await freePort()),
-    issuer = "http://127.0.0.1:" + (await freePort());
+export async function isolated(run, prepare, forwards = {}) {
+  const origin = "http://127.0.0.1:" + (await freePort(forwards.portal)),
+    issuer = "http://127.0.0.1:" + (await freePort(forwards.issuer));
   const children = [];
   return withDatabase(issuer,async ({container,port,sql})=>{
     try {
@@ -51,7 +51,7 @@ export async function isolated(run, prepare) {
         const child = start("dotnet", [dll], cwd);
         for (let n = 0; n < 120 && child.exitCode === null; n++) {
           try {
-            if ((await fetch(origin + "/health/ready")).ok) return child;
+            if ((await fetch(origin + "/health/ready")).ok && child.exitCode === null) return child;
           } catch {}
           await new Promise((resolve) => setTimeout(resolve, 150));
         }
@@ -76,7 +76,7 @@ export async function isolated(run, prepare) {
       const stop=async()=>{
         if(host.exitCode===null){host.kill();await once(host,"exit");}
       };
-      await run({ origin, issuer, token, restart, sql, container, env, dll, stop });
+      await run({ origin, issuer, token, restart, sql, container, env, dll, stop, pid:host.pid });
     } finally {
       for (const child of children) if (child.exitCode === null) child.kill();
     }

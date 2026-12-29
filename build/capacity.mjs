@@ -6,8 +6,12 @@ import { cpus, totalmem, availableParallelism, platform, release } from "node:os
 import assert from "node:assert/strict";
 import { isolated } from "./isolated.mjs";
 import {expectedLedger,quantity} from "./reference-values.mjs";
+import {evidenceIdentity} from "./capacity-controls.mjs";
+import {harnessIdentity,liveHost,remoteOrigins} from "./capacity-host.mjs";
 
-const output = "src/Host.Tests/bin/TestRuns/capacity-1.1";
+const label=process.env.HARBOR_CAPACITY_LABEL;
+if(label) assert.match(label,/^[a-zA-Z0-9_-]{1,48}$/);
+const output = "src/Host.Tests/bin/TestRuns/capacity-1.1"+(label?"-"+label:"");
 mkdirSync(output, { recursive: true });
 const reuse = process.argv.includes("--reuse");
 const report = reuse
@@ -16,8 +20,13 @@ const report = reuse
 // Never combine an interrupted run with percentiles from an earlier host.
 if (reuse) {
   report.seedBuild??=report.build;
+  // Keep the previous attempt, even if a timing or correctness check failed.
+  if(report.measuredTag || report.restoreMs) {
+    mkdirSync(output+"/history",{recursive:true});
+    writeFileSync(output+"/history/"+uid()+".json",JSON.stringify(report),{flag:"wx"});
+  }
   const seed = new Set([
-    "seedBuild", "fixture",
+    "seedBuild", "fixture", "seedHarness",
     "environment", "createMs", "ingest", "relations", "replay", "backupMs",
   ]);
   for (const key of Object.keys(report)) if (!seed.has(key)) delete report[key];
@@ -32,9 +41,13 @@ else assert.equal(report.fixture,"distinct-v2","Seed the distinct reference work
 import {publishManifest} from "./publish-manifest.mjs";
 import {dirname as binaryDirectory} from "node:path";
 const binary=process.env.HARBOR_DLL||"src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll";
-record("build",{commit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",windowsHide:true}).trim(),
+const harness=harnessIdentity();
+const build={commit:reuse?report.seedBuild.commit:harness.commit,
   published:!!process.env.HARBOR_DLL,sha256:createHash("sha256").update(readFileSync(binary)).digest("hex"),
-  manifest:publishManifest(binaryDirectory(binary))});
+  manifest:publishManifest(binaryDirectory(binary))};
+if(reuse) evidenceIdentity(build,report.seedBuild);
+record(reuse?"harness":"seedHarness",harness);
+record("build",build);
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8", windowsHide: true }).trim();
 const day = 86400000;
@@ -71,7 +84,13 @@ const sizes = `select json_agg(row_to_json(s)) from (select relname,
   pg_total_relation_size(relid)-pg_relation_size(relid)-pg_indexes_size(relid) as other
   from pg_stat_user_tables order by relname) s`;
 await isolated(
-  async ({ origin, token, sql, container, restart, env }) => {
+  async ({ origin, token, sql, container, restart, env, pid }) => {
+    if(reuse) {
+      const current=(await (await fetch(origin+"/version")).json()).tag;
+      evidenceIdentity(build,report.seedBuild,report.environment.tag,current);
+      record("measuredTag",current);
+      record("liveHost",await liveHost({pid,sql,docker,container,env,output}));
+    }
     let expires = 0,
       credential;
     async function api(
@@ -122,12 +141,7 @@ await isolated(
         .split("\n")
         .at(-1),
     });
-    if (reuse)
-      record(
-        "measuredTag",
-        (await (await fetch(origin + "/version")).json()).tag,
-      );
-    else
+    if (!reuse)
       record("environment", {
         tag: (await (await fetch(origin + "/version")).json()).tag,
         dimensions,
@@ -359,4 +373,5 @@ await isolated(
         record("restoreMs", Math.round(ticks() - begin));
       }
     : undefined,
+  remoteOrigins(process.env),
 );
