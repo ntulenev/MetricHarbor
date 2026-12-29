@@ -49,9 +49,12 @@ public sealed class MetricDefinition
     /// <param name="freshnessHours">
     /// Maximum age in hours.
     /// </param>
+    /// <param name="goal">
+    /// Optional target in this revision's unit.
+    /// </param>
     public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner,
         Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
-        ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours)
+        ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours, MetricGoal? goal = null)
     {
         const int MAX_PRECISION = 12;
         if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
@@ -78,7 +81,14 @@ public sealed class MetricDefinition
         Dimensions = dimensions;
         Version = version;
         FreshnessHours = freshnessHours;
+        Goal = goal;
     }
+
+    /// <summary>
+    /// Optional shared target in the metric unit.
+    /// </summary>
+    public MetricGoal? Goal { get; }
+
     /// <summary>
     /// Id for this metric version.
     /// </summary>

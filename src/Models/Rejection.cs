@@ -55,7 +55,7 @@ public sealed class Rejection : Exception
         "immutable_key", "inactive_account", "incompatible_aggregation",
         "incompatible_grain", "invalid_code", "invalid_dashboard",
         "invalid_dimension", "invalid_field", "invalid_field_type",
-        "invalid_fields", "invalid_id", "invalid_label",
+        "invalid_fields", "invalid_goal", "invalid_id", "invalid_label",
         "invalid_members", "invalid_metric", "invalid_page",
         "invalid_period", "invalid_request", "invalid_schema",
         "invalid_section", "invalid_widget", "key_too_long",

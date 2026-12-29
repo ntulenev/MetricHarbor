@@ -104,6 +104,7 @@ internal static class MetricRoutes
         };
         if (!visitor)
         {
+            view["goal"] = metric.Goal;
             view["owner"] = metric.Owner;
             view["description"] = metric.Description;
         }

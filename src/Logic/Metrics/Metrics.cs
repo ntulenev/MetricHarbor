@@ -70,7 +70,7 @@ public sealed class Metrics : IMetrics
         Revision.Check(expected, old?.Version ?? 0);
         var metric = new MetricDefinition(old?.Id ?? new(Guid.NewGuid()), input.Key, input.Name,
             input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit,
-            input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours);
+            input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours, input.Goal);
         await _catalog.SaveAsync(metric);
         await _registry.AuditAsync(project, s.Actor, "metric.save", metric.Id.ToString(), "ok", s.Channel);
         return metric;
@@ -86,8 +86,9 @@ public sealed class Metrics : IMetrics
         var schema = await _store.GetAsync(project, input.DatasetId);
         var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description,
             input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
-            input.Dimensions, 1, input.FreshnessHours);
-        return await _catalog.QueryAsync(metric, query, _clock.Now);
+            input.Dimensions, 1, input.FreshnessHours, input.Goal);
+        var result = await _catalog.QueryAsync(metric, query, _clock.Now);
+        return result with { Goal = metric.Goal };
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
@@ -99,6 +100,8 @@ public sealed class Metrics : IMetrics
         var metric = metrics.FirstOrDefault(m => m.Key == key && (version == null || m.Version == version)) ??
             throw new Rejection("not_found");
         var series = await _catalog.QueryAsync(metric, query, _clock.Now);
+        if (actor != Actor.Visitor)
+            series = series with { Goal = metric.Goal };
         if (scope.Allowed == null && actor != Actor.Visitor)
             return series;
         var board = await _boards.FindPublicationAsync(metric, scope.Allowed);

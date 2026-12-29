@@ -5,6 +5,7 @@ import { timeline } from "./timeline.js";
 import { chartData, format, canLabelLines, groupLabel, periodLabel } from "./series.js";
 import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
+import {targetLabel,verdict} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
 /** @type {Map<string,Intl.DateTimeFormat>} */
@@ -149,6 +150,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                   <span>${data.unit}</span>
                 </div>`
               : html`<div class="table-values"></div>`}
+        ${data.goal?html`<div class="goal-line">
+          ${data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
+            <span aria-hidden="true">${data.goalMet?"✓":"!"}</span> ${verdict(data.goalMet)}</strong>`}
+          <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
           v${data.version} ${chart?html`<button class="series-options" hidden>Series</button>

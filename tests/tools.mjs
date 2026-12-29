@@ -152,6 +152,8 @@ export async function checkTools({
       await call(reader, "describe_metric", { metricKey: "volume", version: 1 })
     ).structuredContent;
     assert.deepEqual(catalog, [detail]);
+    assert.deepEqual(detail.goal,{direction:"atLeast",target:"25.00"});
+    assert.equal((await call(reader,"query_metric",q)).structuredContent.goalMet,false);
     assert.deepEqual(
       detail.schema.fields.map((f) => f.key),
       ["store"],
@@ -219,6 +221,7 @@ export async function checkTools({
         ...widget,
         id: randomUUID(),
         metricId: count.id,
+        showGoal: false,
         filterField: null,
         layout: { ...widget.layout, x: 6 },
       },

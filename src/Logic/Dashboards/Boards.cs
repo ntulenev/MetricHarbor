@@ -115,6 +115,7 @@ public sealed class Boards : IBoards
         var series = (await _catalog.ReadPageAsync([(m, w.Bind(m, query))], _clock.Now)).Single();
         return series with
         {
+            Goal = w.ShowGoal ? m.Goal : null,
             Link = preview == null
                 ? s.LinkTo(dashboard) + "/" + board.Design.Pages.Single(page =>
                     page.Sections.Any(section => section.Widgets.Any(item => item.Id == widget))).Id
@@ -164,6 +165,7 @@ public sealed class Boards : IBoards
         for (var i = 0; i < widgets.Length; i++)
             result.Add(widgets[i].Id, values[i] with
             {
+                Goal = widgets[i].ShowGoal ? readings[i].metric.Goal : null,
                 Link = link
             });
         return result.ToImmutable();

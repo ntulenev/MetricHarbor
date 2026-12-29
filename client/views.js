@@ -1,3 +1,4 @@
+import {goalSummary,verdict} from "./goals.js";
 import {Decimal} from "decimal.js";
 import {html,field,select,all} from "./ui.js";
 import {download} from "./csv.js";
@@ -86,12 +87,12 @@ export function explain(ctx,w,m,data,revision,metrics){
   function csv(){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
-        "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change"],
+        "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify(data.pageFilters||{}),JSON.stringify(data.localFilters||{}),
         JSON.stringify(data.filters||{}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
-        data.lastImportedAt,data.lastChangedAt])
+        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,verdict(data.goalMet)]:[])])
     ]);
   }
   /** @type {AbortController|undefined} */
@@ -181,6 +182,8 @@ export function explain(ctx,w,m,data,revision,metrics){
     <dialog @close=${invalidate} class="explain" aria-label=${w.title}>
     <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
+    ${data.goal?html`<p>${goalSummary(data)}${data.goalMet!=null?
+      " · Exact reading "+points[0].exactValue+" "+data.unit:""}</p>`:""}
     <p>${m.description}</p>
     <p>${data.from} to ${data.to} exclusive · ${zone} · ${filters}</p>
     ${source?html`<p>Source · ${["admin","editor"].includes(ctx.project.role)?

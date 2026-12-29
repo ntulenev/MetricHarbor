@@ -160,7 +160,9 @@ await isolated(async ({ origin, token, restart, sql }) => {
     precision: 0,
     dimensions: ["store"],
   };
-  await api(p + "/metrics", metric, 201);
+  const goal={direction:"atLeast",target:"25.00"};
+  await api(p + "/metrics", {...metric,goal:{direction:"invalid",target:"0"}},422);
+  await api(p + "/metrics", {...metric,goal}, 201);
   const query = p + "/metrics/volume/values?from=2028-02-29&to=2028-03-01";
   assert.equal((await api(query)).points[0].value, 25);
   assert.equal(
@@ -234,6 +236,7 @@ await isolated(async ({ origin, token, restart, sql }) => {
     type: "kpi",
     metricId: m.id,
     metricVersion: 1,
+    showGoal: true,
     layout: { x: 0, y: 0, width: 6, height: 3 },
     interval: "total",
     filterField: m.schema.fields[0].id,
@@ -296,6 +299,11 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal((await api(pagePath+"&publication=3&filter.store=north"))[widget.id].points[0].value,22);
   await api(widgetPath + "&publication=1", undefined, 412);
   assert.equal((await api(widgetPath)).points[0].value, 27);
+  assert.deepEqual((await api(widgetPath)).goal,goal);
+  assert.equal((await api(widgetPath)).goalMet,true);
+  assert.equal((await api(widgetPath+"&filter.store=north")).goalMet,false);
+  assert.equal((await api(widgetPath+"&filter.store=absent")).goalMet??null,null);
+  assert.equal((await api(query)).goal??null,null);
   assert.equal(
     (await api(widgetPath + "&filter.store=north")).points[0].value,
     22,
