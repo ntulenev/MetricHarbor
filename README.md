@@ -12,19 +12,21 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
-**2.3.0-rc.4** keeps dashboard totals consistent across requests during imports.
-A chart with an invalid grouping can fail while neighboring values stay available.
-Sparse bars open on measured dates, patterned keys survive high contrast and late
-comparisons cannot replace newer private notes.
+**2.3.0-rc.5** loads the drag-and-resize module only when opening the dashboard
+designer. That reduces the main JavaScript bundle by 34.8%. An interrupted
+designer download can be retried without losing access to published dashboards.
 
-Across three local runs, all 4,320 dashboard opens met the reference timing and
-value checks. In a separate grouped test, chart p95 was 1.05 seconds at ten
-readers, 2.08 seconds at 25 and 5.70 seconds at 50. See the [grouped results](docs/release-2.3.md#grouped-dashboard-on-rc4).
+**Stable 2.3.0 is blocked by latency misses.** All 5,400 measured opens returned
+the expected readings, but 1,157 exceeded their budget. The three local runs met
+25 of 48 baseline and 7 of 12 same-project p95 checks. In a separate grouped test
+the ten-reader chart p95 was 1.34 seconds. At 25 and 50 readers it was 2.90 and
+6.63 seconds. These results come from a shared development machine.
 
-Read the [release checks](docs/release-2.3.md#verification),
-[measured performance and limits](docs/release-2.3.md#capacity-results) and
-[schema 020 upgrade steps](docs/release-2.3.md#before-upgrading). This candidate
-still needs dedicated capacity measurements and site-specific recovery checks.
+[Release checks](docs/release-2.3.md#verification) ·
+[Grouped results](docs/release-2.3.md#grouped-dashboard-on-rc5) ·
+[Latency misses and raw timings](docs/release-2.3.md#capacity-results) ·
+[Stable release blockers](docs/release-2.3.md#stable-release-blockers) ·
+[Schema 020 upgrade steps](docs/release-2.3.md#before-upgrading)
 
 **2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
 conditions met the latency targets. Review the [p95 results](docs/release-2.2.md#capacity-and-recovery)
