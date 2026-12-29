@@ -7,6 +7,72 @@ off the measurement machine. Record the power settings, effective CPU allocation
 available RAM, Docker VM and storage configuration. Reuse fixed server resources
 when switching to the [separate browser profile](operations.md#measuring-published-pages).
 
+## Local usage matrix
+
+The expected maximum is 25 signed-in viewers. Use three calendar months for daily
+work and reserve two years for one viewer at a time. This test changes dashboard
+defaults through the API on a disposable restore. The database still holds all
+3,288,000 observations over three years. Concurrent three-year reads and 50-viewer
+stress tests are outside this matrix. The application date limits are unchanged.
+
+| Workload | Active viewers | Starts per wave | Waves | Opens per cache setting |
+| --- | ---: | --- | ---: | ---: |
+| Normal quarter | 10 | Together | 3 | 30 |
+| Single historical reader | 1 | Serial | 30 | 30 |
+| Peak quarter, each of five loads | 25 | Together | 3 | 75 per load |
+| Staggered quarter, each of five loads | 25 | Evenly over 5 seconds | 3 | 75 per load |
+| Mixed peak | 24 quarter and 1 history | Together | 20 | 480 quarter and 20 history |
+
+The five loads are reads alone, imports, backup, imports with backup, and imports
+with backup on the same project as all viewers. Otherwise viewers cycle across ten
+projects. A writer attempts one 20-row update per second on the quarter's final day.
+The backup worker captures the first project. A signed-in viewer has an independent
+Chromium context and viewer membership on each project. Background workers do not
+add browser sessions. Five seconds is a synthetic spread for comparison. Only the
+synchronized waves attempt to have every page in flight at once.
+
+| Period | Dates in UTC, end excluded | Chart buckets | p95 data and visible plots |
+| --- | --- | --- | --- |
+| Quarter | 2026-01-01 to 2026-04-01 | 90 days | Each at most 2,000 ms |
+| History | 2027-01-01 to 2029-01-01 | 24 months including February 2028 | Each at most 5,000 ms |
+
+In a fresh shell, use a dedicated label starting with `usage` and an immutable
+Release publish. Install the dependencies and Chromium from the
+[verification procedure](implementation.md#repeat-from-a-checkout).
+
+```powershell
+$env:HARBOR_DLL = (Resolve-Path 'src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll').Path
+$env:DOTNET_PROCESSOR_COUNT = '4'
+$env:HARBOR_CAPACITY_LABEL = 'usage25'
+node build/capacity.mjs --seed
+node build/capacity.mjs --reuse --usage-matrix
+```
+
+For an existing verified seed of the identical publish, copy only `report.json`,
+`projects.json` and `harbor.dump` from its reference directory into a fresh
+`src/Host.Tests/bin/TestRuns/capacity-1.1-usage25` directory and omit the seed step.
+The harness compares publish hashes, version and both raw and daily totals. Previous
+attempts with a restore time are saved in the label's `history` directory.
+
+Measure one warm-up wave per condition outside the samples. Time full navigations
+from the browser's navigation origin to `harbor-data` and `harbor-plots`. After
+each wave check the publication and period, KPI, seven plots, versions, units and
+all rendered dates and sums. A request or correctness failure aborts the run.
+Repeat with the series cache enabled and bypassed on separate host starts.
+Bypassing this cache leaves browser, filesystem and database caches intact.
+
+Inspect `report.json` in the label directory. Read each `metrics` entry separately,
+including the two populations in `mixed`. The nearest-rank p95 is calculated per
+condition and range. `peaks` counts overlapping navigation-to-plot intervals per wave.
+Require at least one full-width synchronized wave and ten actual overlaps with
+the requested background work. Combined loads require simultaneous overlap during
+capture. Missing coverage makes an otherwise passing result inconclusive.
+Review late counts, writer cadence and capture overlap alongside the percentiles.
+The runner exits nonzero for a miss or inadequate coverage after recording the
+remaining conditions. Check `usageReconciled` and `usageOutcomes` for completeness.
+These single-host diagnostics cannot qualify a release. Keep the earlier
+ten-reader protocol below for comparisons to older candidates.
+
 ## Prepare the candidates
 
 Follow the [reference seed procedure](operations.md#reproducing-the-capacity-check)

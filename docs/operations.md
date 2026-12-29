@@ -23,6 +23,9 @@ Source the first two fields from the migration Job and readiness checks, error p
 
 ## Reproducing the capacity check
 
+For the local 25-viewer workload, follow the [usage matrix](capacity-diagnostics.md#local-usage-matrix).
+The reference protocol below preserves the historical three-year comparison.
+
 Build Release first. Set HARBOR_DLL to the Release MetricHarbor.dll and run `node build/capacity.mjs --seed`. Start with at least 20 GiB free. This creates a disposable database, provisions ten projects, 150 datasets and 150 dashboards, sends 3,300 identified batches through REST, repeats them, verifies the totals and saves an off-volume synthetic dump under the ignored src/Host.Tests/bin/TestRuns/capacity-1.1. Run `node build/capacity.mjs --reuse` to restore into another disposable database, verify references, perform corrections and time pages. Only use dumps produced by this fixture. A later run replaces the local report. Run before cleanup.
 
 The current fixture gives each project, dataset and day a different total. The harness

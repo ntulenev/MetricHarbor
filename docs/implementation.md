@@ -44,12 +44,17 @@ Test-Standards clones the committed HEAD, checks clean CLI and available Visual 
 
 ## Portal checks
 
+Use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) to assess the
+25-viewer maximum, typical three-month dashboard and occasional two-year read.
+Keep the older grouped and reference profiles separate for regression comparisons.
+
 Run `node tests/grouped.mjs` separately on an idle host after building the portal and installing Chromium.
 It uses a disposable database with three years of observations and ten independent browser contexts
 on the same published dashboard. It verifies all 1,800 site and date combinations for orders and sales,
 warms up once and measures six rounds. Both data arrival and visible plots must reach p95 within
 two seconds for 90 days. Raw samples are under `src/Host.Tests/bin/TestRuns/grouped`.
-Set HARBOR_GROUP_READERS to 25 or 50 for exploratory stress tests. Only the ten-reader
+Set HARBOR_GROUP_READERS to 25 for grouped stress tests. The older 50-reader option
+exceeds the intended usage. Only the ten-reader
 profile enforces the two-second objective. Add `--profile-reads` for one warm-up and
 the same number of measured waves fetching and decoding the page's series again.
 The read timings exclude navigation and rendering. With this flag, the single-reader
