@@ -1,8 +1,28 @@
-# MetricHarbor 2.3.0-rc.4
+# MetricHarbor 2.3.0-rc.5
 
-Use this candidate to test the dashboard and recovery changes on schema 020. Review the
-[upgrade steps](#before-upgrading) and [operating limits](#capacity-results) before deployment.
-Stable 2.3.0 remains open pending independent capacity measurements and site acceptance.
+Use this candidate to check dashboard startup and load on a single busy project.
+The schema remains at 020. Review the [upgrade procedure](#before-upgrading)
+and [verification](#verification). **Stable 2.3.0 is blocked.** All three local
+[capacity runs](#capacity-results) missed latency targets. Independent browser
+hardware and acceptance on the target installation remain open.
+
+## Changes in rc.5
+
+- A published dashboard skips the drag-and-resize module, including when its
+  viewer has edit permission. The designer downloads it together with its draft
+  and metric definitions. Editors can recover a failed module download with
+  **Reload page** or return to the dashboard list.
+- Deploy `designer-grid.js`, `chart-engine.js`, `app.js`, `app.css` and
+  `index.html` together. The host checks the versioned URL against each module's
+  content before allowing immutable caching.
+- The [grouped dashboard test](../tests/grouped.mjs) records the time spent
+  opening the portal and can repeat the authorized series read on an already-open
+  page. Grouped read samples include JSON decoding and exclude navigation and rendering.
+- The [reference workload](operations.md#contention-on-one-project) adds four
+  optional same-project conditions. All ten readers, the writer and the backup worker
+  target a single project. The summary recomputes overlap from recorded intervals
+  and checks that the project identities agree. The original 16 conditions retain
+  their own thresholds and results.
 
 ## Changes in rc.4
 
@@ -139,6 +159,60 @@ checks the network requests, label bounds, cursor visibility and exact readings 
 desktop and phone layouts. The [measurement procedure](operations.md) describes the
 synthetic dashboard workload and the required installation rehearsal.
 
+### Release checks for rc.5
+
+Three clean cycles from `ad2dd3b` each passed 56 .NET tests, 42 client tests,
+16 browser tests and eight additional tests against the staged publish. Each
+cycle checked compilation, formatting, types, permissions, workspace operations,
+imports, migration, demo behavior and full-installation recovery. The [file
+manifests](builds-2.3.0-rc.5.json) preserve the raw hashes. Only generated HTTP
+Last-Modified timestamps are normalized when comparing builds in one checkout.
+
+The .NET CLI and Visual Studio analyzer controls passed. Checks covered migration
+entry points 005–019, a v1.3.0 package, and binary upgrade and rollback from
+v2.0.0, v2.1.0 and v2.2.0. The portal gallery was regenerated from the release
+publish and inspected at widths from 360 to 1,680 pixels in both themes.
+
+Both Linux images built. The chart passed Helm lint and template rendering. A
+disposable Kubernetes 1.34 installation passed its smoke test, HTTPS sign-in,
+key persistence, upgrade and rollback. Upgrade through fresh sign-in took 73.1 s
+and rollback through fresh sign-in took 19.2 s. The local cluster used port
+forwarding and a fixture issuer. Site ingress, issuer, keys and storage remain
+unverified. Hosted workflows remained disabled.
+
+### Grouped dashboard on rc.5
+
+The portal bundle shrank **34.8%**, from 280,322 to 182,648 uncompressed bytes.
+All 510 measured opens retrieved one series response, displayed 22,500 orders and
+seven plots, and skipped the designer module. The 10-reader profile passed. Both
+stress profiles exceeded the 2,000 ms objective. [Grouped timings and comparisons](grouped-2.3.0-rc.5.json)
+
+| Readers | Opens | Data p95 | Plots p95 | Over 2 s | Read only p95 | Single reload |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 60 | 1,142 ms | 1,343 ms | 0 | 221 ms | 256 ms |
+| 25 | 150 | 2,570 ms | 2,903 ms | 112 | 387 ms | 310 ms |
+| 50 | 300 | 5,959 ms | 6,625 ms | 293 | 702 ms | 828 ms |
+
+The read-only column repeats the actual series request in each already-open page
+and includes JSON decoding. The 50-reader profile started that request at 3,940 ms
+p95 during full navigation. Application time reached 2,189 ms p95, including pool
+wait of 887 ms p95. These components overlap. A repeated fetch avoids setup,
+metadata requests and rendering, so its time cannot isolate server cost alone.
+The single reload took place after the read waves and closing the other contexts.
+
+For a separate comparison the same RC.5 host served RC.4 and RC.5 browser assets
+in alternating order, with three measured waves per test. RC.4 HTML, CSS and module
+hashes matched the previous publish. The order and plot p95s are below.
+
+| Readers | RC.4 first | RC.5 first | RC.5 second | RC.4 second |
+| ---: | ---: | ---: | ---: | ---: |
+| 25 | 3,574 ms | 4,681 ms | 2,779 ms | 3,492 ms |
+| 50 | 9,582 ms | 17,987 ms | 11,750 ms | 23,050 ms |
+
+The smaller transfer is measurable. The timing ranges overlap, so a consistent
+latency improvement cannot be established on this shared host. Profile startup
+and connection-pool waits with a separate browser generator before tuning limits.
+
 ### Release checks for rc.4
 
 Each of three clean cycles at `6401b7e` passed 56 .NET tests, 41 client tests,
@@ -259,6 +333,99 @@ a controlled comparison. Across the three runs, the three-year daily selection r
 through one rejected request and two successful four-widget requests.
 
 ## Capacity results
+
+### Three local runs on rc.5
+
+**All three capacity runs failed the latency gate.** The 5,400 measured opens
+returned the expected values, units, versions and periods. There were no failed
+requests in the measured opens. **1,157 opens (21.4%) exceeded their time budget.**
+The script saved the measurements and failed its assertion in each run. Stable
+2.3.0 remains blocked.
+
+| Run | Baseline conditions passed | Same-project conditions passed | Late opens out of 1,800 | CPU busy across conditions |
+| --- | ---: | ---: | ---: | ---: |
+| [1](capacity-2.3.0-rc.5.json) | 9 / 16 | 3 / 4 | 289 | 95.8–100% |
+| [2](capacity-2.3.0-rc.5-run2.json) | 8 / 16 | 2 / 4 | 355 | 81.5–99.9% |
+| [3](capacity-2.3.0-rc.5-run3.json) | 8 / 16 | 2 / 4 | 513 | 95.9–100% |
+
+Each run used the same RC.5 publish and the same 3,288,000-observation dump,
+ten Chromium contexts on the application machine and PostgreSQL 17.12 in Docker.
+The host ran with `DOTNET_PROCESSOR_COUNT=4`. Each condition had a warm-up
+followed by three trials of three ten-reader waves. The last four rows target the
+same project for reading, importing and backup capture. Each had 69–90 opens
+overlapping both operations on that project, versus zero to two per combined
+baseline condition in the previous candidate. All workload coverage checks passed.
+
+Cells show **p95 data / plots in milliseconds**. Bold cells missed at least one
+limit. The time budget for each measure is 2,000 ms for 90 days and 5,000 ms
+for three years. Both must pass independently. Cache refers to the series cache.
+
+| Cache | Period | Activity | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | ---: | ---: | ---: |
+| Off | 90 days | idle | **2529 / 2670** | **5305 / 5541** | **2135 / 2345** |
+| Off | 90 days | imports | **2527 / 2778** | **2520 / 2762** | **3130 / 3495** |
+| Off | 90 days | backup | **2307 / 2641** | 1254 / 1394 | **3707 / 3873** |
+| Off | 90 days | both | **3433 / 3747** | **6800 / 7196** | **2332 / 2510** |
+| Off | 3 years | idle | 2084 / 2309 | 3000 / 3259 | 897 / 1037 |
+| Off | 3 years | imports | 1965 / 2228 | 1688 / 1883 | 3526 / 3947 |
+| Off | 3 years | backup | 3401 / 3606 | 1723 / 1986 | 2358 / 2676 |
+| Off | 3 years | both | 2176 / 2372 | 1574 / 1832 | 1517 / 1783 |
+| On | 90 days | idle | **2353 / 2602** | **2059 / 2243** | **4189 / 4506** |
+| On | 90 days | imports | **4749 / 5067** | **5599 / 5846** | **4232 / 4834** |
+| On | 90 days | backup | 1631 / 1801 | **2278 / 2468** | 1545 / 1711 |
+| On | 90 days | both | **5071 / 5714** | **3470 / 3691** | **4875 / 5247** |
+| On | 3 years | idle | 1303 / 1469 | 3320 / 3620 | 3389 / 3665 |
+| On | 3 years | imports | 2301 / 2507 | 2240 / 2365 | **5528 / 5863** |
+| On | 3 years | backup | 1706 / 1870 | **5267 / 5444** | 3935 / 4644 |
+| On | 3 years | both | 1524 / 1726 | 4327 / 4543 | 4554 / 4772 |
+| Off | 90 days | Both on one project | 1241 / 1361 | **6298 / 6620** | **2878 / 3127** |
+| Off | 3 years | Both on one project | 1619 / 1756 | **10587 / 10721** | 2597 / 2765 |
+| On | 90 days | Both on one project | **6150 / 6269** | 1579 / 1791 | **3570 / 4063** |
+| On | 3 years | Both on one project | 2410 / 2715 | 1231 / 1463 | 1948 / 2125 |
+
+The 90-day idle, import and combined cases missed the budget in every run with
+the cache both on and off. Of the 1,157 late opens, 347 started the series
+request after the deadline and 860 finished the response after the deadline.
+The latter count includes the former. Recorded application time for that request
+alone exceeded the whole budget in 14 cases. Time to data was late in 914 opens.
+Check navigation, script startup, metadata requests and rendering alongside
+database and pool timings. Host contention is a possible contributor. These
+measurements do not isolate its effect or demonstrate a causal regression.
+
+After each matrix, plot p95 across 150 different dashboards was 6,521, 2,963 and
+1,889 ms. For 30 opens of a shared dashboard it was 1,576, 1,862 and 1,020 ms.
+Ten filtered reads reached 81, 136 and 104 ms p95. These are separate diagnostics.
+
+### Data and recovery on rc.5
+
+The 3,300 batches replayed without changing the ledger. Following correction,
+reversal and an extra observation, raw and daily totals agreed on 3,288,001
+observations and a sum of 295,781,904,001. Aggregating 36 months used 55 blocks
+from daily summaries and 966 from raw records. Measured execution times were
+1.37–4.07 ms and 19.90–68.68 ms respectively.
+
+With 121 versions and 50 revoked grants, the [query diagnostic](../tests/query-cost.mjs)
+measured p95 of 37.59 ms for an editor, 41.68 ms for a service and 23.14 ms for a
+pinned lookup. A write alone took 40.53 ms at p95. Completing two concurrent
+1,000-row validations and one write took 104.51 ms at p95.
+
+All 36 project backups completed. Each run verified the final package and restored
+it to a new project. Verification took 72.6–97.0 seconds and restore through a
+checked reading took another 94.6–151.4 seconds. The restores excluded the
+post-cutoff marker with 16, 17 and 25 batches after cutoff. The highest combined
+storage sample was 5,320,331,899 bytes. It includes the database, WAL, temporary
+files, spool, packages and test files. Sampling can miss brief peaks.
+
+### Stable release blockers
+
+1. Reproduce the 90-day misses with the browser on separate hardware and fixed
+   server and database resources. Compare request start, response end and visible
+   plots under identical load. Investigate connection waits separately at 50 readers.
+2. Resolve the latency misses and repeat the [reference procedure](operations.md)
+   on one immutable publish. Require three consecutive passes of each baseline
+   and same-project condition, including values, overlap, data and plot timings.
+3. Complete [installation acceptance](deployment.md) for ingress, issuer, storage,
+   keys, alert delivery, backup custody and the site's recovery objectives.
 
 ### Three local runs on rc.4
 
