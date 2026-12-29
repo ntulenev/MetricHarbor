@@ -23,6 +23,8 @@ const keys = [
 ];
 const codes = new Map();
 const accounts = ["owner", "editor", "reader", "operator"];
+if(!process.env.CONTAINER && process.env.HARBOR_DISTINCT==="1" && process.env.HARBOR_PROBE)
+  accounts.push(...Array.from({length:10},(_,i)=>"reader-"+i));
 const sign = (sub, aud, claims) =>
   new SignJWT(claims)
     .setIssuer(issuer)

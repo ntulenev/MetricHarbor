@@ -80,10 +80,10 @@ export async function isolated(run, prepare, forwards = {}) {
     } finally {
       for (const child of children) if (child.exitCode === null) child.kill();
     }
-  });
+  },forwards.statistics);
 }
 
-export async function withDatabase(issuer,run){
+export async function withDatabase(issuer,run,statistics=false){
   const id = "mh-" + randomUUID();
   let container;
   try {
@@ -98,6 +98,7 @@ export async function withDatabase(issuer,run){
       "-p",
       "127.0.0.1::5432",
       "postgres:17-alpine",
+      ...(statistics?["-c","shared_preload_libraries=pg_stat_statements","-c","track_io_timing=on"]:[]),
     );
     const port = docker("port", container, "5432/tcp").split(":").at(-1);
     for (let n = 0; n < 100; n++) {

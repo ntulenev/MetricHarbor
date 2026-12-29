@@ -5,6 +5,10 @@ import {assessment, intersections} from "./reference-values.mjs";
 
 export const readers = 10;
 const cadence = 1000;
+export const sentinels = [
+  "uncached-ninetyDays-idle","warm-ninetyDays-imports","uncached-ninetyDays-both",
+  "uncached-threeYears-sameProjectBoth","uncached-ninetyDays-backup"
+];
 
 export function schedule({attempts, repetitions, backups, shared, fullBrowser, seed = randomBytes(8).toString("hex")}) {
   assert.match(seed, /^[a-zA-Z0-9_-]{1,48}$/);
@@ -79,6 +83,17 @@ export function checkWaves(sample, plan, key) {
   }
   const overlaps = intersections(requests,activity.imports,activity.backupWorkers);
   assert.deepEqual(overlaps,sample.overlaps);
+  if(sample.runs){
+    assert.equal(sample.runs.length,repetitions);
+    for(const [index,trial] of sample.runs.entries()){
+      const batch=requests.filter(r=>Math.floor(r.wave/attempts)===index);
+      assert.equal(trial.n,batch.length);
+      assert.equal(trial.p95,p95(batch.map(r=>r.elapsed)));
+    }
+    assert.equal(sample.dataReady.p95,p95(requests.map(r=>r.data)));
+    assert.equal(sample.paint.p95,p95(requests.map(r=>r.elapsed)));
+    assert.equal(sample.pages.p95,sample.paint.p95);
+  }
   if (load==="sameProjectBoth")
     assert.ok([...activity.imports,...activity.backupWorkers].every(x=>x.project===0));
   const result = assessment(load,key.includes("threeYears") ? 5000 : 2000,

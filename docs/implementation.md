@@ -54,8 +54,10 @@ profile enforces the two-second objective. Add `--profile-reads` for one warm-up
 the same number of measured waves fetching and decoding the page's series again.
 The read timings exclude navigation and rendering. With this flag, the single-reader
 recovery reload follows the read waves. For a separate load generator, set
-HARBOR_BROWSER_ENDPOINT to a Playwright Chromium server and HARBOR_BROWSER_ORIGIN
-to the address that server can use for the disposable host. Keep the fixture isolated.
+HARBOR_BROWSER_ENDPOINT to a Playwright Chromium server and provide both forwarded
+loopback origins as described in the [capacity protocol](operations.md#measuring-published-pages).
+Keep the fixture isolated. [Diagnostic comparisons](capacity-diagnostics.md) have a separate
+summary format and cannot qualify a release.
 The three-year daily selection also checks that the original oversized read is followed by two
 four-widget requests. This diagnostic is separate from the monthly three-year capacity profile.
 

@@ -3,6 +3,10 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {chromium} from "@playwright/test";
 import {isolated} from "../build/isolated.mjs";
 import {remoteOrigins} from "../build/capacity-host.mjs";
+import {publishManifest} from "../build/publish-manifest.mjs";
+import {dirname} from "node:path";
+import {createHash} from "node:crypto";
+import {browserProbe,clockOffset,linkRequests,replayComponents} from "../build/navigation-trace.mjs";
 
 // Twenty sites, twelve regions and seven plots. A three-year selection exceeds one page response.
 const seed=readFileSync('src/Persistence/Demo/setup.sql','utf8').replaceAll('\r','')
@@ -20,15 +24,28 @@ const seed=readFileSync('src/Persistence/Demo/setup.sql','utf8').replaceAll('\r'
 .replace("'From', '2028-02-16', 'To', '2028-03-01'","'From', '2026-01-01', 'To', '2026-04-01'");
 
 const readers=Number(process.env.HARBOR_GROUP_READERS||10);
-assert.ok([10,25,50].includes(readers));
+assert.ok([10,25,50].includes(readers)||(readers===1 && process.env.HARBOR_TRACE==="1"));
 const rounds=Number(process.env.HARBOR_GROUP_ROUNDS||6);
 assert.ok(Number.isInteger(rounds)&&rounds>=1);
-const output="src/Host.Tests/bin/TestRuns/grouped";
+const trace=process.env.HARBOR_TRACE==="1";
+const assetHash=process.env.HARBOR_ASSET_COMPARISON;
+const output="src/Host.Tests/bin/TestRuns/grouped"+(trace?"-diagnostic":"");
 mkdirSync(output,{recursive:true});
 
 await isolated(async({origin,sql})=>{
   sql(seed);
   sql("analyze observations;analyze observation_days;");
+  if(assetHash){
+    assert.ok(trace && process.env.HARBOR_DLL);
+    const manifest=publishManifest(dirname(process.env.HARBOR_DLL));
+    assert.equal(manifest.sha256,assetHash);
+    for(const file of ["app.js","app.css","index.html","chart-engine.js"]){
+      const response=await fetch(origin+"/"+file);
+      assert.equal(response.status,200);
+      const digest=createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");
+      assert.equal(digest,manifest.files.find(f=>f.path==="wwwroot/"+file).sha256);
+    }
+  }
   const endpoint=process.env.HARBOR_BROWSER_ENDPOINT;
   const address=process.env.HARBOR_BROWSER_ORIGIN;
   if(!!endpoint!==!!address)throw Error("Supply both the browser endpoint and its isolated origin.");
@@ -71,8 +88,12 @@ await isolated(async({origin,sql})=>{
     }));
     const samples=[];
     const readsOnly=[];
+    const links=[];
+    const probes=trace?await Promise.all(pages.map(browserProbe)):[];
+    const clock=trace?await clockOffset(pages[0]):undefined;
     for(let n=0;n<=rounds;n++){
       await Promise.all(pages.map(page=>page.goto("about:blank")));
+      if(trace)await Promise.all(probes.map(p=>p.begin()));
       const wave=await Promise.all(pages.map(async page=>{
         await page.goto(url);
         await ready(page);
@@ -105,6 +126,11 @@ await isolated(async({origin,sql})=>{
         assert.equal(timing.total.trim().replace(/\s+/g," "),"22,500 orders");
         return timing;
       }));
+      if(n && trace)await Promise.all(probes.map(async(probe,slot)=>{
+        wave[slot].trace=linkRequests(await probe.finish(),links);
+        wave[slot].slot=slot;
+        wave[slot].wave=n;
+      }));
       if(n)samples.push(...wave);
     }
     // Repeat the actual authorized series read on each warm page without navigation
@@ -126,6 +152,8 @@ await isolated(async({origin,sql})=>{
         if(n)readsOnly.push(...wave);
       }
     }
+    const components=trace?await replayComponents(pages,rounds):undefined;
+    if(trace)writeFileSync(output+"/private-links.json",JSON.stringify(links));
     const percentile=(key,fraction)=>samples.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(samples.length*fraction)-1];
     const p95=key=>percentile(key,.95);
     const summary={readers,rounds,count:samples.length,
@@ -146,7 +174,6 @@ await isolated(async({origin,sql})=>{
     }));
     assert.equal((await page.locator(".kpi").innerText()).trim().replace(/\s+/g," "),"22,500 orders");
     console.log(summary,recovery);
-    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({summary,recovery,samples,readsOnly},null,2));
     const reads=[];
     page.on("response",response=>{
       const url=new URL(response.url());
@@ -160,6 +187,10 @@ await isolated(async({origin,sql})=>{
     assert.equal(await page.locator(".plot svg").count(),7);
     assert.deepEqual(reads,[[422,null,null],[200,"0","4"],[200,"4","4"]]);
     console.log("Three years and 106,313 points",reads);
-    if(readers===10)assert.ok(summary.dataP95<=2000&&summary.plotsP95<=2000,"Grouped 90-day p95 exceeded 2 seconds");
+    writeFileSync(output+"/timings-"+readers+".json",JSON.stringify({assetHash,verified:true,diagnostic:trace,clock,components,summary,recovery,samples,readsOnly},null,2));
+    if(readers===10 && (summary.dataP95>2000 || summary.plotsP95>2000)){
+      if(assetHash)process.exitCode=2;
+      else assert.fail("Grouped 90-day p95 exceeded 2 seconds");
+    }
   }finally{await browser.close();}
 },undefined,remoteOrigins(process.env));
