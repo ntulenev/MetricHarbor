@@ -12,20 +12,23 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
-**2.3.0-rc.6** narrows dashboard startup to the selected project, reduces
-membership queries, batches chart layout work and processes backups in batches.
+**2.4.0-rc.1** adds versioned targets, previous-period KPI comparisons,
+percentages calculated from paired totals, and target lines on charts.
+In this example, 2,520 of 2,800 deliveries arrived on time. That is 90%,
+down 3 percentage points from the prior week and below the 95% goal.
 
-**Stable 2.3.0 remains open.** All 2,620 dashboard opens returned the expected
-readings on a shared test machine. Twelve of 28 conditions met both latency
-targets. With caching enabled, visible charts took 0.83 seconds at p95 for ten
-simultaneous three-month readers and 2.12 seconds for 25. One reader opening two
-years of history took 0.14 seconds at p95. Installation acceptance is pending.
+![Delivery targets showing weekly KPIs, the previous period and targets by route](docs/screenshots/delivery-targets.png)
 
-[Proposed feature roadmap](docs/roadmap.md) ·
-[Release checks](docs/release-2.3.md#release-checks-for-rc6) ·
-[Latency results and grouped charts](docs/release-2.3.md#capacity-on-rc6) ·
-[Stable release blockers](docs/release-2.3.md#stable-release-blockers) ·
-[Schema 020 upgrade steps](docs/release-2.3.md#before-upgrading)
+[Dark theme](docs/screenshots/delivery-targets-night.png) ·
+[Phone layout](docs/screenshots/delivery-targets-mobile.png) ·
+[Set up targets and comparisons](docs/goals.md) ·
+[2.4 release checks and upgrade guide](docs/release-2.4.md) ·
+[Feature roadmap](docs/roadmap.md)
+
+**The local latency gate remains open.** All 2,620 opens returned the expected
+readings. Sixteen of 28 conditions met both latency targets. Simultaneous peak
+reads exceeded the two-second target. Review the [2.4 timings](docs/release-2.4.md#capacity-results)
+and complete [installation acceptance](docs/deployment.md) before relying on the portal at your site.
 
 **2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
 conditions met the latency targets. Review the [p95 results](docs/release-2.2.md#capacity-and-recovery)

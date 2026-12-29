@@ -71,7 +71,7 @@ test("a goal follows the opted-in publication on both renderers and in public va
     await line.hover();
     await expect(page.locator(".chart-reading").first()).toContainText("Gap");
     await line.click();
-    await expect(page.locator(".chart-reading.docked")).toContainText("Target");
+    await expect(line.locator("..").locator(".chart-reading.docked:visible")).toContainText("Target");
     await line.press("Escape");
     await page.emulateMedia({forcedColors:"active"});
     await line.press("End");
