@@ -117,6 +117,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await button("Set default period").click();
     await button("Display").click();
     await page.getByRole("checkbox",{name:/Show target/}).check();
+    await label("Compare with previous period").check();
     await button("Apply changes").click();
     await button("Filters").click();
     await label("Linked filter").selectOption({ label: "Store" });
@@ -165,6 +166,10 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await viewer.reload();
     await expect(viewer.locator(".kpi")).toContainText("25");
     await expect(viewer.locator(".goal-line")).toContainText("Met");
+    await expect(viewer.locator(".period-change")).toContainText("No previous reading");
+    await viewer.locator(".metric-info").first().click();
+    await expect(viewer.locator(".comparison-details")).toContainText("2028-02-28 to 2028-02-29");
+    await viewer.locator("dialog.explain[open]").getByRole("button",{name:"Close"}).click();
     await button("Regions",viewer).click();
     expect(await snapshot(viewer)).toEqual(draftView);
     await button("Overview",viewer).click();

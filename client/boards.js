@@ -343,6 +343,7 @@ export async function boards(ctx) {
             w.metricVersion = next.version;
             w.type = d.type;
             if(next!==m||w.type!=="kpi")w.showGoal=false;
+            if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
               w.layout.x=0;
@@ -394,7 +395,8 @@ export async function boards(ctx) {
             )
               throw Error("Use a free position. Minimum "+minimum(w).width+" × "+minimum(w).height+" within 12 columns and height up to 40.");
             if (d.color !== shownColor) w.color = d.color;
-            Object.assign(w, { title: d.title, layout, showGoal:Boolean(d.showGoal) });
+            Object.assign(w, { title: d.title, layout, showGoal:Boolean(d.showGoal),
+              comparePrevious:Boolean(d.comparePrevious) });
           } else {
             if (!!d.from !== !!d.to || (d.from && d.to <= d.from))
               throw Error("Choose both dates for a fixed period.");
@@ -438,6 +440,9 @@ export async function boards(ctx) {
             ? html`${m.goal&&w.type==="kpi"?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
+                ${w.type==="kpi"?html`<label class="goal-option">
+                  <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
+                  Compare with previous period</label>`:""}
                 ${field("Widget title", "title", w.title)}${field(
                   "Color",
                   "color",

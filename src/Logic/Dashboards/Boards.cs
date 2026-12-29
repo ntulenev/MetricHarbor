@@ -112,10 +112,9 @@ public sealed class Boards : IBoards
         var w = board.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
-        var series = (await _catalog.ReadPageAsync([(m, w.Bind(m, query))], _clock.Now)).Single();
+        var series = (await ReadWidgetsAsync([w], [(m, w.Bind(m, query))], _clock.Now)).Single();
         return series with
         {
-            Goal = w.ShowGoal ? m.Goal : null,
             Link = preview == null
                 ? s.LinkTo(dashboard) + "/" + board.Design.Pages.Single(page =>
                     page.Sections.Any(section => section.Widgets.Any(item => item.Id == widget))).Id
@@ -158,18 +157,57 @@ public sealed class Boards : IBoards
             scope.Demand("admin editor viewer", metric.Schema.Id);
             return (metric, widget.Bind(metric, query));
         }).ToArray();
-        var values = await _catalog.ReadPageAsync(readings, now);
+        var values = await ReadWidgetsAsync(widgets, readings, now);
         if (values.Sum(series => series.Points.Length) > Series.PAGE_LIMIT)
             throw new Rejection("too_many_points");
         var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
         for (var i = 0; i < widgets.Length; i++)
             result.Add(widgets[i].Id, values[i] with
             {
-                Goal = widgets[i].ShowGoal ? readings[i].metric.Goal : null,
                 Link = link
             });
         return result.ToImmutable();
     }, false, token, snapshot: !actor.Service);
+
+    private async Task<Series[]> ReadWidgetsAsync(Widget[] widgets,
+        (MetricDefinition Metric, MetricQuery Query)[] bindings, DateTime now)
+    {
+        if (!widgets.Any(widget => widget.ComparePrevious || widget.ShowGoal))
+            return await _catalog.ReadPageAsync(bindings, now);
+        // Resolve both periods in one snapshot, through the same dataset generation and series cache.
+        var readings = await _catalog.ReadPageAsync(WithPrevious(widgets, bindings), now);
+        var previousIndex = widgets.Length;
+        var result = new Series[widgets.Length];
+        for (var index = 0; index < widgets.Length; index++)
+        {
+            var widget = widgets[index];
+            var current = readings[index];
+            result[index] = current with
+            {
+                Goal = widget.ShowGoal ? bindings[index].Metric.Goal : null,
+                Previous = widget.ComparePrevious
+                    ? PeriodComparison.Between(current, readings[previousIndex++]) : null
+            };
+        }
+        return result;
+    }
+
+    private static (MetricDefinition Metric, MetricQuery Query)[] WithPrevious(Widget[] widgets,
+        (MetricDefinition Metric, MetricQuery Query)[] bindings)
+    {
+        if (!widgets.Any(widget => widget.ComparePrevious))
+            return bindings;
+        var requests = bindings.ToList();
+        for (var index = 0; index < widgets.Length; index++)
+        {
+            if (widgets[index].ComparePrevious)
+            {
+                var (metric, query) = bindings[index];
+                requests.Add((metric, query.Previous()));
+            }
+        }
+        return [.. requests];
+    }
 
     private Task<MetricDefinition[]> DefinitionsAsync(Dashboard board, Design? changes)
     {
@@ -193,7 +231,7 @@ public sealed class Boards : IBoards
                 var metric = versions[(widget.MetricId, widget.MetricVersion)];
                 return (metric, widget.Bind(metric, range));
             }).ToArray();
-            await VerifyBatchAsync(bindings, now);
+            await VerifyBatchAsync(WithPrevious(batch, bindings), now);
         }
     }
 

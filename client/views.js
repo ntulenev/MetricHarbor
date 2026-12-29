@@ -1,3 +1,4 @@
+import {comparisonDetails} from "./period-comparison.js";
 import {goalSummary,verdict} from "./goals.js";
 import {Decimal} from "decimal.js";
 import {html,field,select,all} from "./ui.js";
@@ -87,12 +88,15 @@ export function explain(ctx,w,m,data,revision,metrics){
   function csv(){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
-        "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status"]:[])],
+        "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status"]:[]),
+        ...(data.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify(data.pageFilters||{}),JSON.stringify(data.localFilters||{}),
         JSON.stringify(data.filters||{}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
-        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,verdict(data.goalMet)]:[])])
+        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,verdict(data.goalMet)]:[]),
+        ...(data.previous?[data.previous.from,data.previous.to,data.previous.exactValue,data.previous.change,
+          data.previous.percentagePoints?"pp":data.unit,data.previous.relativePercent]:[])])
     ]);
   }
   /** @type {AbortController|undefined} */
@@ -184,6 +188,7 @@ export function explain(ctx,w,m,data,revision,metrics){
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
     ${data.goal?html`<p>${goalSummary(data)}${data.goalMet!=null?
       " · Exact reading "+points[0].exactValue+" "+data.unit:""}</p>`:""}
+    ${comparisonDetails(data)}
     <p>${m.description}</p>
     <p>${data.from} to ${data.to} exclusive · ${zone} · ${filters}</p>
     ${source?html`<p>Source · ${["admin","editor"].includes(ctx.project.role)?
