@@ -31,3 +31,16 @@ test("activity must overlap simultaneously and can be attributed to the same pro
     assert.equal(assessment("idle",2000,...args,{},90).outcome,"fail");
   assert.equal(assessment("imports",2000,1800,2000,0,{imports:20},90).outcome,"pass");
 });
+
+test("the shared project gate needs a full wave of reads during a local import and capture",()=>{
+  const interval=project=>({start:0,end:10,project});
+  const reads=Array.from({length:90},()=>interval(0));
+  const result=(project,intervals=reads)=>{
+    const coverage=intersections(intervals,[interval(0)],[interval(project)]);
+    return assessment("sameProjectBoth",2000,1100,1500,0,coverage,reads.length).outcome;
+  };
+  assert.equal(result(1),"inconclusive");
+  assert.equal(result(0,reads.slice(0,9)),"inconclusive");
+  assert.equal(result(0,reads.slice(0,10)),"pass");
+  assert.equal(result(0),"pass");
+});

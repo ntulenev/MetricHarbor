@@ -418,7 +418,13 @@ export async function measure({
     // Record execution order alongside every trial for repeatable analysis.
     const workloads=process.env.HARBOR_BACKUP_WAVE==="1"?["idle","imports","backup","both"]:["idle","imports"];
     const scenarios=shuffle([0,1].flatMap(i=>workloads.map(load=>[i,load])));
-    record("schedule",{modes,scenarios,attempts,repetitions});
+    // Append contention checks after the ordinary waves for each cache mode.
+    const shared=process.env.HARBOR_SHARED_WAVE==="1";
+    if(shared){
+      assert.ok(fullBrowser&&workloads.includes("both"),"Shared load requires browser and backup waves");
+      scenarios.push([0,"sameProjectBoth"],[1,"sameProjectBoth"]);
+    }
+    record("schedule",{modes,scenarios,attempts,repetitions,shared});
     await sampleStorage();
     const monitor=setInterval(sampleStorage,5000);
     try{
@@ -452,7 +458,9 @@ export async function measure({
           ).catch((error) => error)
         : null;
       for (const [i,load] of scenarios) {
-          const concurrent=load==="both"||load==="imports";
+          const sharedProject=load==="sameProjectBoth";
+          const readers=sharedProject?projects.map(()=>projects[0]):projects;
+          const concurrent=sharedProject||load==="both"||load==="imports";
           const key = [
             cold ? "uncached" : "warm",
             i ? "threeYears" : "ninetyDays",
@@ -464,7 +472,7 @@ export async function measure({
             paint = [],
             writes = [],
             runs = [];
-          await Promise.all(projects.map((p,n)=>open(p,i,fullBrowser || n===0,n)));
+          await Promise.all(readers.map((p,n)=>open(p,i,fullBrowser || n===0,n)));
           await validateWave();
           navigation.length=0;
           bytes = 0;
@@ -473,7 +481,7 @@ export async function measure({
           async function writer() {
             while (!done) {
               const begin = ticks();
-              const p = projects[writes.length % projects.length];
+              const p = readers[writes.length % readers.length];
               const receipt = await upload(p, 1, delivery(rows(p.index,1,1095*20,20)));
               assert.equal(receipt.updated, 20);
               imports.push({start:begin,end:ticks(),project:p.index});
@@ -481,7 +489,7 @@ export async function measure({
               await sleep(Math.max(0, 1000 - (ticks() - begin)));
             }
           }
-          const snapshotting=load==="both"||load==="backup"
+          const snapshotting=sharedProject||load==="both"||load==="backup"
             ? await snapshot(key,projects[0],backups) : null;
           const importing = concurrent ? writer() : Promise.resolve();
           const before=hostTime();
@@ -490,7 +498,7 @@ export async function measure({
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
               for (let attempt = 0; attempt < attempts; attempt++) {
-                const results = await Promise.allSettled(projects.map((p,n)=>
+                const results = await Promise.allSettled(readers.map((p,n)=>
                   open(p,i,fullBrowser || n===attempt%projects.length,n)));
                 const failed = results.filter(r=>r.status==="rejected");
                 if(failed.length){
@@ -511,6 +519,10 @@ export async function measure({
             done = true;
             await importing;
             if(snapshotting)await snapshotting();
+          }
+          if(sharedProject){
+            assert.equal(navigation.length,attempts*repetitions*readers.length);
+            assert.ok([...navigation,...imports,...backups].every(v=>v.project===projects[0].index));
           }
           const stats = {
             hostBusyPercent,
