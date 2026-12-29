@@ -11,30 +11,54 @@ public sealed class AccessTests
     [Fact]
     public async Task SnapshotRequiresCurrentMembershipAndActiveAccountAsync()
     {
-        var member = new UserId(Guid.NewGuid());
-        var project = Project.Create(new("demo"), "Demo", member);
+        var project = new ProjectId(Guid.NewGuid());
         var actor = new Actor("issuer", "reader", "Reader", false);
-        var current = new Account(member, actor.Name, false, false, 1);
         var registry = new Mock<IRegistry>(MockBehavior.Strict);
-        registry.Setup(r => r.SnapshotAsync(actor, project.Id)).ReturnsAsync(() => (current, project));
+        registry.SetupSequence(r => r.MembershipAsync(actor, project))
+            .ReturnsAsync((false, false, "viewer"))
+            .ReturnsAsync((true, false, "viewer"))
+            .ReturnsAsync((false, false, (string?)null));
         var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
             Mock.Of<IClock>());
-        Assert.Equal("admin", (await access.EnterAsync(actor, project.Id, false, false)).Role);
-        current = current with
-        {
-            Blocked = true
-        };
-        var blocked = await Assert.ThrowsAsync<Rejection>(() =>
-            access.EnterAsync(actor, project.Id, false, false));
+        var read = await access.ReportAsync(actor, project);
+        Assert.Equal(project, read.ProjectId);
+        Assert.Equal("viewer", read.Role);
+        Assert.Throws<Rejection>(() => read.Demand("admin editor"));
+        var blocked = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project));
         Assert.Equal("forbidden", blocked.Message);
-        current = current with
-        {
-            Blocked = false,
-            Id = new(Guid.NewGuid()),
-            Portal = true
-        };
-        var denied = await Assert.ThrowsAsync<Rejection>(() =>
-            access.EnterAsync(actor, project.Id, false, false));
+        var denied = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project));
+        Assert.Equal("not_found", denied.Message);
+    }
+
+    [Theory]
+    [InlineData(true, "viewer")]
+    [InlineData(false, "editor")]
+    public async Task DemoReportRequiresAnActiveViewerAsync(bool archived, string role)
+    {
+        var project = new ProjectId(Guid.NewGuid());
+        var actor = new Actor("issuer", "demo", "Demo", Channel: "demo");
+        var registry = new Mock<IRegistry>(MockBehavior.Strict);
+        registry.Setup(r => r.MembershipAsync(actor, project)).ReturnsAsync((false, archived, role));
+        var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
+            Mock.Of<IClock>());
+        var denied = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project));
+        Assert.Equal("forbidden", denied.Message);
+    }
+
+    [Fact]
+    public async Task RegistrationFallbackDoesNotGivePortalAdministratorsReportAccessAsync()
+    {
+        var project = Project.Create(new("sample"), "Sample", new(Guid.NewGuid()));
+        var actor = new Actor("issuer", "new", "New");
+        var registry = new Mock<IRegistry>(MockBehavior.Strict);
+        registry.Setup(r => r.MembershipAsync(actor, project.Id))
+            .ReturnsAsync(((bool, bool, string?)?)null);
+        registry.Setup(r => r.IdentifyAsync(actor, false))
+            .ReturnsAsync(new Account(new(Guid.NewGuid()), actor.Name, true, false, 1));
+        registry.Setup(r => r.LoadAsync(project.Id, false)).ReturnsAsync(project);
+        var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
+            Mock.Of<IClock>());
+        var denied = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project.Id));
         Assert.Equal("not_found", denied.Message);
     }
 

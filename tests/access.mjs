@@ -115,7 +115,7 @@ await isolated(async ({ origin, token, sql }) => {
   assert.deepEqual(await (await api("reader",store+"/audit?to=2000-01-01")).json(),[]);
   const dashboardRead = await api("reader", store + "/dashboards");
   assert.equal(dashboardRead.status, 200);
-  // Advisory lock, account with roster and published boards.
+  // Advisory lock, current member access and published boards.
   assert.match(dashboardRead.headers.get("server-timing"), /sql;desc="3"/);
   const meta=store+"/settings";
   const before=await (await api("reader",meta)).json();

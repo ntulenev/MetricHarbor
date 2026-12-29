@@ -18,10 +18,12 @@ Each request opens a pooled connection inside the use case. Operations acquire a
 
 Membership changes construct a new roster before touching storage. Blocking an administrator removes that assignment only when a replacement remains. Archiving revokes grants permanently and disables anonymous viewing. Restoration requires explicit new grants and a new decision about public access. Domain refusals carry a stable code and optional input position. The application stores rejected delivery receipts without partially applying the submitted observations. An exception during a database operation rolls back the transaction.
 
-Interactive reporting transactions read a registered account and the project's full
-membership roster in one statement. The access service evaluates the current role
-for every request. Initial registration, management, writes, service grants and
-anonymous reads keep their separate authorization paths. No permissions are cached.
+Interactive dashboard and metric queries read the caller's block status, project
+archive flag and current membership in the same repeatable-read transaction as the
+publication and data. A read scope carries only the authorized project, role, channel,
+sharing address and optional grant restrictions. No permissions are cached. Missing
+registrations and projects without an administrator use the full aggregate checks.
+Management, writes, service grants and anonymous reads retain their existing paths.
 
 ## Data
 

@@ -37,6 +37,19 @@ public sealed class Access : IAccess
         _bootstrap.Matches(actor));
 
     /// <inheritdoc/>
+    public async Task<ReportScope> ReportAsync(Actor actor, ProjectId project)
+    {
+        if (actor != Actor.Visitor && !actor.Service &&
+            await _registry.MembershipAsync(actor, project) is { } member)
+        {
+            var role = RequireRole(actor, member.Role, member.Blocked, member.Archived, false);
+            return new(project, role, actor.Channel, null, null);
+        }
+        var scope = await EnterAsync(actor, project, false, false);
+        return scope.ForReports();
+    }
+
+    /// <inheritdoc/>
     public async Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management)
     {
         if (actor == Actor.Visitor)
@@ -60,21 +73,24 @@ public sealed class Access : IAccess
             await _grants.TouchAsync(grant);
             return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);
         }
-        var snapshot = write || management ? null : await _registry.SnapshotAsync(actor, project);
-        var (account, state) = snapshot ??
-            (await AccountAsync(actor), await _registry.LoadAsync(project, write));
-        if (account.Blocked)
+        var account = await AccountAsync(actor);
+        var state = await _registry.LoadAsync(project, write);
+        var assigned = management && account.Portal ? "portal" : state.Role(account.Id);
+        var role = RequireRole(actor, assigned, account.Blocked, state.Archived, write);
+        return new(state, role, account.Id.ToString(), actor.Channel);
+    }
+
+    private static string RequireRole(Actor actor, string? role, bool blocked, bool archived, bool write)
+    {
+        if (blocked)
             throw new Rejection("forbidden");
-        var role = state.Role(account.Id);
-        if (management && account.Portal)
-            role = "portal";
-        if (actor.Channel == "demo" && (role != "viewer" || state.Archived || write))
+        if (actor.Channel == "demo" && (role != "viewer" || archived || write))
             throw new Rejection("forbidden");
         if (role == null)
             throw new Rejection("not_found");
-        if (state.Archived && role != "portal" && write)
+        if (archived && role != "portal" && write)
             throw new Rejection("archived");
-        return new(state, role, account.Id.ToString(), actor.Channel);
+        return role;
     }
 
     private readonly IGrantStore _grants;

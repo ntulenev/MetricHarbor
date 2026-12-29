@@ -22,6 +22,14 @@ public sealed record Scope(Project Project, string Role, string Actor, string Ch
     System.Collections.Immutable.ImmutableArray<DatasetId>? Allowed = null)
 {
     /// <summary>
+    /// Projects existing access decisions onto the read-only dashboard and metric contract.
+    /// </summary>
+    /// <returns>
+    /// Reporting authority with the same audience and dataset grant.
+    /// </returns>
+    public ReportScope ForReports() => new(Project.Id, Role, Channel, Project.PublicAddress, Allowed);
+
+    /// <summary>
     /// Checks operation and resource permissions.
     /// </summary>
     /// <param name="roles">
@@ -30,13 +38,7 @@ public sealed record Scope(Project Project, string Role, string Actor, string Ch
     /// <param name="dataset">
     /// Requested resource.
     /// </param>
-    public void Demand(string roles, DatasetId? dataset = null)
-    {
-        if (dataset != null && Allowed is { } list && !list.Contains(dataset))
-            throw new Rejection("not_found");
-        if (!roles.Split(' ').Contains(Role))
-            throw new Rejection("forbidden");
-    }
+    public void Demand(string roles, DatasetId? dataset = null) => ForReports().Demand(roles, dataset);
     /// <summary>
     /// Tests every widget against the current dataset grant.
     /// </summary>
@@ -50,9 +52,7 @@ public sealed record Scope(Project Project, string Role, string Actor, string Ch
     /// True when this scope covers the whole dashboard.
     /// </returns>
     public bool CanView(Dashboard board, IReadOnlyList<MetricDefinition> catalog) =>
-        board.ProjectId == Project.Id && (Allowed == null || board.Widgets.All(widget =>
-            catalog.Any(metric => metric.Id == widget.MetricId && metric.Version == widget.MetricVersion &&
-                Allowed.Value.Contains(metric.Schema.Id))));
+        ForReports().CanView(board, catalog);
 
     /// <summary>
     /// Builds a link in the same audience as this read.
@@ -63,7 +63,5 @@ public sealed record Scope(Project Project, string Role, string Actor, string Ch
     /// <returns>
     /// Address in the visitor or authenticated workspace.
     /// </returns>
-    public string LinkTo(DashboardId board) => Channel == "public"
-        ? $"/?view=public#{Project.PublicAddress}/overview/{board}"
-        : $"/#{Project.Id}/overview/{board}";
+    public string LinkTo(DashboardId board) => ForReports().LinkTo(board);
 }

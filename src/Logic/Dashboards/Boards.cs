@@ -49,12 +49,12 @@ public sealed class Boards : IBoards
         int offset = 0, int? limit = null)
     => _work.RunAsync(async () =>
     {
-        var s = await _access.EnterAsync(actor, project, false, false);
+        var s = await _access.ReportAsync(actor, project);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
-        var boards = await _store.ListAsync(s.Project.Id, !draft, dashboard, offset, limit, s.Allowed);
+        var boards = await _store.ListAsync(s.ProjectId, !draft, dashboard, offset, limit, s.Allowed);
         if (s.Allowed == null)
             return boards;
-        var metrics = await _catalog.PinnedAsync(s.Project.Id, boards.SelectMany(b => b.Widgets));
+        var metrics = await _catalog.PinnedAsync(s.ProjectId, boards.SelectMany(b => b.Widgets));
         return boards.Where(b => s.CanView(b, metrics)).ToArray();
     }, false, token, snapshot: !actor.Service);
 
@@ -96,9 +96,9 @@ public sealed class Boards : IBoards
         MetricQuery query, CancellationToken token, long? revision = null, Design? preview = null)
     => _work.RunAsync(async () =>
     {
-        var s = await _access.EnterAsync(actor, project, false, false);
+        var s = await _access.ReportAsync(actor, project);
         s.Demand(preview == null ? "admin editor viewer" : "admin editor");
-        var board = (await _store.ListAsync(s.Project.Id, preview == null, dashboard)).SingleOrDefault(b =>
+        var board = (await _store.ListAsync(s.ProjectId, preview == null, dashboard)).SingleOrDefault(b =>
             b.Id == dashboard)
             ?? throw new Rejection("not_found");
         var metrics = await DefinitionsAsync(board, preview);
@@ -128,9 +128,9 @@ public sealed class Boards : IBoards
         int? start = null, int? count = null, Design? preview = null)
         => _work.RunAsync(async () =>
     {
-        var scope = await _access.EnterAsync(actor, project, false, false);
+        var scope = await _access.ReportAsync(actor, project);
         scope.Demand(preview == null ? "admin editor viewer" : "admin editor");
-        var board = (await _store.ListAsync(scope.Project.Id, preview == null, dashboard)).SingleOrDefault()
+        var board = (await _store.ListAsync(scope.ProjectId, preview == null, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
         Revision.Check(revision, board.Revision);
         var metrics = await DefinitionsAsync(board, preview);

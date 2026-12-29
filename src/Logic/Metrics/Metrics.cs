@@ -81,7 +81,7 @@ public sealed class Metrics : IMetrics
         CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        var scope = await _access.EnterAsync(actor, project, false, false);
+        var scope = await _access.ReportAsync(actor, project);
         scope.Demand("admin editor");
         var schema = await _store.GetAsync(project, input.DatasetId);
         var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description,
@@ -107,11 +107,11 @@ public sealed class Metrics : IMetrics
             Link = board == null ? null : scope.LinkTo(board)
         };
     }, false, token, snapshot: !actor.Service);
-    private async Task<(Scope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
+    private async Task<(ReportScope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
         ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null,
         DatasetId? dataset = null, MetricKey? key = null, int? version = null)
     {
-        var scope = await _access.EnterAsync(actor, project, false, false);
+        var scope = await _access.ReportAsync(actor, project);
         scope.Demand("admin editor viewer");
         var published = scope.Role == "viewer" || actor.Channel == "client";
         IReadOnlyCollection<DatasetId>? allowed = scope.Allowed;
@@ -121,7 +121,7 @@ public sealed class Metrics : IMetrics
                 return (scope, []);
             allowed = [dataset];
         }
-        var catalog = await _catalog.ListAsync(scope.Project.Id, published || dashboard != null,
+        var catalog = await _catalog.ListAsync(scope.ProjectId, published || dashboard != null,
             dashboard, offset, limit, allowed, key, version);
         return (scope, catalog);
     }
