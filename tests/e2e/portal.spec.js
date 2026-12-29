@@ -12,6 +12,12 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     });
     const page = await editorContext.newPage();
     const viewer = await browser.newPage();
+    const grids = {editor:[],viewer:[]};
+    for(const [client,requests] of [[page,grids.editor],[viewer,grids.viewer]]){
+      client.on("request",r=>{
+        if(new URL(r.url()).pathname==="/designer-grid.js")requests.push(r.url());
+      });
+    }
     const button = (name, p = page) =>
       p.getByRole("button", { name, exact: true });
     const label = (name, p = page) => p.getByLabel(name, { exact: true });
@@ -91,6 +97,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await expect(button("Revise")).toHaveCount(2);
     await page.getByText("Dashboards", { exact: true }).first().click();
     await label("Dashboard name").fill("Store activity");
+    expect(grids.editor).toHaveLength(0);
     await button("Create dashboard").click();
     let tab = "Overview";
     page.on("dialog", (dialog) =>
@@ -98,6 +105,9 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     );
     await button("+ Add page").click();
     await button("+ Add widget").click();
+    await expect(page.locator(".grid-stack-item .ui-resizable-handle").first()).toBeAttached();
+    expect(grids.editor).toHaveLength(1);
+    expect(grids.editor[0]).toMatch(/designer-grid\.js\?v=[a-f0-9]{64}$/);
     await label("From").fill("2028-02-29");
     await label("Until (exclusive)").fill("2028-03-01");
     await button("Apply filters").click();
@@ -199,6 +209,9 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
       expect(snapshot.unit).toBe("orders");
     }
     await button("Edit dashboard").click();
+    await expect(button("Rename page")).toBeVisible();
+    expect(grids.editor).toHaveLength(1);
+    expect(grids.viewer).toHaveLength(0);
     tab = "Private changes";
     await button("Rename page").click();
     await button("Save draft").click();

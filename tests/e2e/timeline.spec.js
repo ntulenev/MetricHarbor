@@ -24,6 +24,7 @@ test("single timelines keep exact readings and defer the group renderer on a dee
     await expect(timelines).toHaveCount(2);
     await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(1);
     expect(requests.filter(r=>r.includes("/series?"))).toHaveLength(1);
+    expect(requests.filter(r=>r.includes("/designer-grid.js"))).toHaveLength(0);
     expect(requests.filter(r=>r.includes("/chart-engine.js"))).toHaveLength(0);
     for(const [width,theme] of [[1440,"light"],[390,"dark"]]){
       if(theme==="dark")await page.getByRole("button",{name:"Toggle theme"}).click();
