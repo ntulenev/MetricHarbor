@@ -14,6 +14,15 @@ if(label) assert.match(label,/^[a-zA-Z0-9_-]{1,48}$/);
 const output = "src/Host.Tests/bin/TestRuns/capacity-1.1"+(label?"-"+label:"");
 mkdirSync(output, { recursive: true });
 const reuse = process.argv.includes("--reuse");
+const trace=process.env.HARBOR_TRACE==="1";
+const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
+if(profile || trace){
+  assert.ok(reuse && process.env.HARBOR_BROWSER_WAVE==="1" && process.env.HARBOR_BACKUP_WAVE==="1",
+    "Diagnostics require a restored ten-reader backup workload");
+  assert.ok(["sentinels","baseline","extended"].includes(profile));
+  if(profile==="sentinels" || profile==="extended")assert.equal(process.env.HARBOR_SHARED_WAVE,"1");
+  if(profile==="baseline")assert.notEqual(process.env.HARBOR_SHARED_WAVE,"1");
+}
 const report = reuse
   ? JSON.parse(readFileSync(output + "/report.json", "utf8"))
   : {};
@@ -86,6 +95,10 @@ const sizes = `select json_agg(row_to_json(s)) from (select relname,
 await isolated(
   async ({ origin, token, sql, container, restart, env, pid }) => {
     if(reuse) {
+      if(trace || profile){
+        sql("create extension if not exists pg_stat_statements");
+        record("diagnostic",{profile,trace,identities:process.env.HARBOR_DISTINCT==="1"?10:1});
+      }
       const current=(await (await fetch(origin+"/version")).json()).tag;
       evidenceIdentity(build,report.seedBuild,report.environment.tag,current);
       record("measuredTag",current);
@@ -373,5 +386,5 @@ await isolated(
         record("restoreMs", Math.round(ticks() - begin));
       }
     : undefined,
-  remoteOrigins(process.env),
+  {...remoteOrigins(process.env),statistics:!!profile || trace},
 );

@@ -8,6 +8,7 @@ import {checkWaves, schedule, evidenceIdentity} from "./capacity-controls.mjs";
 
 const input = process.argv[2] ?? "src/Host.Tests/bin/TestRuns/capacity-1.1/report.json";
 const run = JSON.parse(readFileSync(input, "utf8"));
+assert.ok(!run.diagnostic,"Diagnostic trials cannot qualify a release");
 const { tag, dimensions, logical, schema } = run.environment;
 assert.equal(tag, run.measuredTag, "Seed and measurement versions must match");
 if(run.fixture==="distinct-v2"){

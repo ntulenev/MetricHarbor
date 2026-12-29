@@ -1,13 +1,15 @@
 import {randomBytes,randomUUID} from "node:crypto";
 import {resolve} from "node:path";
 import {cpus} from "node:os";
-import {mkdirSync} from "node:fs";
+import {mkdirSync,writeFileSync} from "node:fs";
 import {stat,readdir} from "node:fs/promises";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
-import {schedule,checkWaves,writerStats} from "./capacity-controls.mjs";
+import {schedule,checkWaves,writerStats,sentinels} from "./capacity-controls.mjs";
+import {browserProbe,clockOffset,linkRequests,replayComponents} from "./navigation-trace.mjs";
+import {collectTelemetry} from "./capacity-telemetry.mjs";
 import { invoke } from "../tests/invoke.mjs";
 import {checkReadings,reference,dayTotal,expectedLedger,checkDisplayed,checkTotal,intersections,assessment} from "./reference-values.mjs";
 
@@ -208,6 +210,24 @@ export async function measure({
   record("monthlyAggregation",{raw:planStats(JSON.parse(plan)[0]),daily:planStats(dailyPlan),
     bytes:Number(sql("select pg_total_relation_size('observation_days')"))});
   const remote=process.env.HARBOR_BROWSER_ENDPOINT;
+  const profile=process.env.HARBOR_PROBE;
+  const traced=process.env.HARBOR_TRACE==="1";
+  const distinct=process.env.HARBOR_DISTINCT==="1";
+  assert.ok(!distinct || profile,"Distinct readers require an explicit diagnostic profile");
+  if(distinct){
+    const roster=await api("/projects");
+    const revision=new Map(roster.map(p=>[p.id,p.revision]));
+    for(let n=0;n<projects.length;n++){
+      const credential=await token("reader-"+n);
+      const self=await fetch(origin+"/api/v1/me",{headers:{authorization:"Bearer "+credential}});
+      assert.equal(self.status,200);
+      const id=(await self.json()).account.id;
+      for(const p of projects){
+        const next=await api(p.p+"/members/"+id,{role:"viewer"},revision.get(p.id),"PUT");
+        revision.set(p.id,next.revision);
+      }
+    }
+  }
   const browser=remote?await chromium.connect(remote):await chromium.launch();
   if(remote&&!process.env.HARBOR_BROWSER_ORIGIN)throw Error("Supply a browser-visible isolated origin.");
   const browserOrigin=process.env.HARBOR_BROWSER_ORIGIN||origin;
@@ -221,6 +241,8 @@ export async function measure({
       screens.push(await browser.newPage({viewport:{width:1440,height:960}}));
   record("clients", { browsers:screens.length, api:projects.length-screens.length,remote:!!remote, browser:browser.version() });
   for(const client of screens)client.setDefaultTimeout(120000);
+  const probes=traced?await Promise.all(screens.map(browserProbe)):[];
+  const privateLinks=[];
   for(const client of screens)await client.addInitScript(()=>{
     window.harborLongTasks=[];
     new PerformanceObserver(list=>{
@@ -230,7 +252,8 @@ export async function measure({
   const login = async (target=screen) => {
     await target.goto(browserOrigin);
     await target.getByRole("link", { name: "Sign in" }).click();
-    await target.getByRole("link", { name: "reader", exact: true }).click();
+    const name=distinct?"reader-"+screens.indexOf(target):"reader";
+    await target.getByRole("link", { name, exact: true }).click();
     await target.getByRole("link", { name: "Group 0", exact: true }).waitFor();
   };
   const path = (p, b) => browserOrigin + "/#" + p.id + "/overview/" + b.id;
@@ -321,6 +344,7 @@ export async function measure({
     let bytes = 0;
     async function open(p, i, render, index, wave=-1, fresh=null) {
       const screen = fresh ?? screens[fullBrowser ? index : 0];
+      const probe=wave>=0?probes[index]:null;
       const b = p.boards[i];
       let begin = ticks();
       let timing,started;
@@ -373,6 +397,8 @@ export async function measure({
       const harnessMs=Math.round(ticks()-begin);
       const elapsed=timing?.plots??harnessMs;
       if(render)checks.push(async()=>{
+        const trace=probe?linkRequests(await probe.finish(),privateLinks):undefined;
+        if(trace)assert.ok(trace.plots===timing.plots && trace.data===timing.data);
         const check=await screen.evaluate(()=>{
           const tables=[...document.querySelectorAll(".widget-body details")];
           tables.forEach(d=>d.open=true);
@@ -392,7 +418,7 @@ export async function measure({
             r.cells[0].textContent.trim(),Number(r.cells[2].textContent.trim().replaceAll(",",""))
           ])));
         values.forEach((v,slot)=>checkDisplayed(v,p.index,i,slot+1));
-        navigation.push({project:p.index,board:i,slot:index,wave,start:started,end:started+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
+        navigation.push({project:p.index,board:i,slot:index,wave,trace,start:started,end:started+elapsed,elapsed,harnessMs,...timing,requests:check.requests});
       });
       return elapsed;
     }
@@ -412,6 +438,7 @@ export async function measure({
       backups:process.env.HARBOR_BACKUP_WAVE==="1",shared:process.env.HARBOR_SHARED_WAVE==="1"});
     const {modes,scenarios}=plan;
     record("schedule",plan);
+    if(traced)record("clockStart",await clockOffset(screen));
     if(process.env.HARBOR_FIRST_TOUCH==="1"){
       env.Database__CacheSeries="true";
       await restart();
@@ -438,7 +465,9 @@ export async function measure({
       const first = await open(projects[0],0,true,0);
       await validateWave();
       record(cold ? "firstPageNoCacheMs" : "firstPageAfterRestartMs",first);
-      const counters = process.env.HARBOR_COUNTERS;
+      const counters = traced?null:process.env.HARBOR_COUNTERS;
+      const stopTelemetry=traced?await collectTelemetry({container,pid,output,cold,counters:process.env.HARBOR_COUNTERS}):null;
+      try{
       const capture = counters
         ? promisify(execFile)(
             counters,
@@ -469,6 +498,7 @@ export async function measure({
             i ? "threeYears" : "ninetyDays",
             load,
           ].join("-");
+          if(profile==="sentinels" && !sentinels.includes(key))continue;
           const wal=()=>sql("select pg_current_wal_insert_lsn()");
           const initial=wal();
           const page = [],
@@ -502,6 +532,7 @@ export async function measure({
             for (let rep = 0; rep < repetitions; rep++) {
               const start = page.length;
               for (let attempt = 0; attempt < attempts; attempt++) {
+                if(traced)await Promise.all(probes.map(p=>p.begin()));
                 const index=waves.length, began=ticks();
                 const results = await Promise.allSettled(readers.map((p,n)=>
                   open(p,i,fullBrowser || n===attempt%projects.length,n,index)));
@@ -550,12 +581,22 @@ export async function measure({
           samples.push({ key, ...stats });
           record(key, stats);
           if(fullBrowser)checkWaves(stats,plan,key);
+          if(traced && load==="idle" && !i)record(key+"-components",await replayComponents(screens,attempts));
         }
       const result = await capture;
       if (result instanceof Error) throw result;
+      }finally{
+        if(stopTelemetry)record(cold?"telemetryOff":"telemetryOn",await stopTelemetry());
+      }
+    }
+    if(traced){
+      record("clockEnd",await clockOffset(screen));
+      const linkFile="private-links-"+randomUUID()+".json";
+      writeFileSync(resolve(output,linkFile),JSON.stringify(privateLinks));
+      record("localTraceLinks",linkFile);
     }
     // Separate these opens from the fixed baseline. Every dashboard has a different rotation.
-    if(fullBrowser){
+    if(fullBrowser && profile!=="sentinels"){
       const cover=async(hot)=>{
         navigation.length=0;
         const rounds=hot?3:projects[0].boards.length;
@@ -588,12 +629,18 @@ export async function measure({
     });
     assert.equal(sql(ledger),expectedLedger(1));
     assert.equal(sql(dailyLedger),expectedLedger(1));
-    if(drill)await drill();
+    if(drill && profile!=="sentinels")await drill();
     }finally{
       clearInterval(monitor);
       while(sampling)await sleep(50);
       await sampleStorage();
       record("storageHighWater",peak);
+    }
+    if(profile||traced){
+      const outcomes=samples.map(sample=>({key:sample.key,...checkWaves(sample,plan,sample.key)}));
+      record("probeOutcomes",outcomes);
+      assert.equal(outcomes.length,profile==="sentinels"?sentinels.length:scenarios.length*2);
+      return;
     }
     for (const sample of samples) {
       const limit = sample.key.includes("ninety") ? 2000 : 5000;
