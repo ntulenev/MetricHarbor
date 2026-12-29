@@ -36,11 +36,14 @@ public interface IDirectoryService
     /// <param name="limit">
     /// Maximum records to return, or null for an unbounded internal operation.
     /// </param>
+    /// <param name="project">
+    /// Optional project to look up with the same access rules as the directory.
+    /// </param>
     /// <returns>
     /// Visible summaries.
     /// </returns>
     Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token,
-        int offset = 0, int? limit = null);
+        int offset = 0, int? limit = null, ProjectId? project = null);
 
     /// <summary>
     /// Looks up registered users for role assignment.

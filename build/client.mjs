@@ -10,8 +10,8 @@ async function fingerprint(file){
   assets.set(file,file+"?v="+createHash("sha256").update(bytes).digest("hex"));
 }
 
-// Build both deferred modules first so the portal can import their fingerprinted URLs.
-for(const entry of ["chart-engine.js","designer-grid.js","app.js"]){
+// Build dependencies first. The portal and deferred tools share one UI module and project time zone.
+for(const entry of ["ui.js","workspace.js","chart-engine.js","designer-grid.js","app.js"]){
   await build({
     entryPoints:["client/"+entry],outdir,bundle:true,format:"esm",minify:true,legalComments:"inline",
     plugins:[{
