@@ -49,6 +49,7 @@ export async function measure({
   ticks,
   sleep,
   quantiles,
+  usageMatrix,
   ledger,
   env,
 }) {
@@ -215,18 +216,32 @@ export async function measure({
   const distinct=process.env.HARBOR_DISTINCT==="1";
   assert.ok(!distinct || profile,"Distinct readers require an explicit diagnostic profile");
   if(distinct){
+    const accounts=new Set();
     const roster=await api("/projects");
     const revision=new Map(roster.map(p=>[p.id,p.revision]));
-    for(let n=0;n<projects.length;n++){
+    const readers=usageMatrix?25:projects.length;
+    for(let n=0;n<readers;n++){
       const credential=await token("reader-"+n);
       const self=await fetch(origin+"/api/v1/me",{headers:{authorization:"Bearer "+credential}});
       assert.equal(self.status,200);
       const id=(await self.json()).account.id;
+      assert.ok(id && !accounts.has(id),"Each test reader must have a separate account");
+      accounts.add(id);
       for(const p of projects){
         const next=await api(p.p+"/members/"+id,{role:"viewer"},revision.get(p.id),"PUT");
         revision.set(p.id,next.revision);
       }
     }
+  }
+  if(usageMatrix){
+    assert.ok(distinct && profile==="usage");
+    const {runUsageMatrix}=await import("./usage-matrix.mjs");
+    await runUsageMatrix({origin,api,projects,env,restart,record,upload,rows,delivery,snapshot,
+      ticks,sleep,quantiles,hostTime,busyPercent});
+    assert.equal(sql(ledger),expectedLedger());
+    assert.equal(sql(dailyLedger),expectedLedger());
+    record("usageReconciled",true);
+    return;
   }
   const browser=remote?await chromium.connect(remote):await chromium.launch();
   if(remote&&!process.env.HARBOR_BROWSER_ORIGIN)throw Error("Supply a browser-visible isolated origin.");

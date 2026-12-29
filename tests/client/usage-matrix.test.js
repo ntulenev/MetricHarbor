@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {assignment, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
+import {p95} from "../../build/capacity-controls.mjs";
+
+const stats = values => ({n:values.length, p95:p95(values)});
+const example = name => scenarios.find(s => s.name === name);
+
+function samples(scenario) {
+  return Array.from({length:scenario.waves * scenario.users}, (_, i) => {
+    const wave = Math.floor(i / scenario.users);
+    const target = assignment(scenario, i % scenario.users);
+    const start = wave * 10000 + target.delay;
+    const plots = target.range === "history" ? 4500 : 1500;
+    return {...target, wave, start, end:start + plots, plots, data:plots - 10, seriesEnd:80};
+  });
+}
+
+test("the largest mixed workload reserves exactly one of 25 viewers for history", () => {
+  for (const scenario of scenarios) {
+    assert.ok(scenario.users <= 25);
+    const first = samples(scenario).filter(s => !s.wave);
+    assert.equal(first.filter(s => s.range === "history").length,
+      ["mixed", "single"].includes(scenario.name) ? 1 : 0);
+    if (scenario.load === "sameProjectBoth") assert.ok(first.every(s => s.project === 0));
+    assert.throws(() => assignment(scenario, scenario.users));
+  }
+  assert.equal(example("mixed").users, 25);
+  assert.equal(example("single").users, 1);
+});
+
+test("calendar ranges include 90 daily and 24 monthly readings with leap day", () => {
+  const daily = readings(0, "quarter", 1);
+  assert.equal(daily.length, 90);
+  assert.deepEqual(daily[0], ["2026-01-01", 24210]);
+  assert.deepEqual(daily.at(-1), ["2026-03-31", 25990]);
+  assert.deepEqual(readings(0, "quarter", 0), [["Total", 99000]]);
+  const months = readings(0, "history", 1);
+  assert.equal(months.length, 24);
+  assert.deepEqual(months[13], ["2028-02-01 – 2028-02-29", 1151590]);
+  assert.equal(months.at(-1)[0], "2028-12-01 – 2028-12-31");
+});
+
+test("a failing historical reader cannot hide behind 24 fast readers", () => {
+  const scenario = example("mixed");
+  const batch = samples(scenario);
+  const review = () => summarize(scenario, batch, [], [], stats).metrics;
+  assert.equal(review().history.outcome, "pass");
+  for (const item of batch.filter(s => s.range === "history").slice(-2)) {
+    item.end = item.start + (item.plots = 5100);
+  }
+  const metrics = review();
+  assert.equal(metrics.quarter.plots.n, 480);
+  assert.equal(metrics.quarter.outcome, "pass");
+  assert.equal(metrics.history.plots.n, 20);
+  assert.equal(metrics.history.outcome, "fail");
+  assert.equal(metrics.history.latePlots, 2);
+});
+
+test("missing and duplicate readers and invalid browser marks invalidate a wave", () => {
+  const scenario = example("burst-idle");
+  const batch = samples(scenario);
+  const review = () => summarize(scenario, batch, [], [], stats);
+  assert.equal(review().metrics.quarter.outcome, "pass");
+  batch[1].seriesEnd = 2000;
+  assert.throws(review);
+  batch[1] = batch[0];
+  assert.throws(review);
+  batch.pop();
+  assert.throws(review);
+});
+
+test("coverage requires real concurrent opens and measured overlapping work", () => {
+  assert.equal(peakOverlap([{start:0, end:10}, {start:10, end:15}]), 1);
+  const scenario = example("burst-sameProjectBoth");
+  const batch = samples(scenario);
+  const span = {start:0, end:100, project:0};
+  const review = backup => summarize(scenario, batch, [span], [backup], stats).metrics.quarter;
+  assert.equal(review(span).outcome, "pass");
+  assert.equal(review({...span, project:1}).outcome, "inconclusive");
+  assert.equal(review({...span, start:100, end:200}).outcome, "inconclusive");
+  const staggered = example("staggered-idle");
+  const reads = samples(staggered);
+  assert.equal(summarize(staggered, reads, [], [], stats).metrics.quarter.outcome, "pass");
+  assert.equal(summarize(example("burst-idle"), reads, [], [], stats).metrics.quarter.outcome, "inconclusive");
+});

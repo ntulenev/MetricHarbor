@@ -16,6 +16,14 @@ mkdirSync(output, { recursive: true });
 const reuse = process.argv.includes("--reuse");
 const trace=process.env.HARBOR_TRACE==="1";
 const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
+const usageMatrix = process.argv.includes("--usage-matrix");
+if (usageMatrix) {
+  assert.ok(reuse && process.env.HARBOR_DLL && label?.startsWith("usage") && !process.argv.includes("--seed"),
+    "Use a separate usage label with a restored seed and its published application");
+  assert.ok(!profile && !trace && !process.env.HARBOR_BROWSER_ENDPOINT, "Use a dedicated local matrix run");
+  process.env.HARBOR_PROBE = "usage";
+  process.env.HARBOR_DISTINCT = "1";
+}
 if(profile || trace){
   assert.ok(reuse && process.env.HARBOR_BROWSER_WAVE==="1" && process.env.HARBOR_BACKUP_WAVE==="1",
     "Diagnostics require a restored ten-reader backup workload");
@@ -95,6 +103,7 @@ const sizes = `select json_agg(row_to_json(s)) from (select relname,
 await isolated(
   async ({ origin, token, sql, container, restart, env, pid }) => {
     if(reuse) {
+      if (usageMatrix) record("diagnostic", {profile:"usage", trace:false, identities:25});
       if(trace || profile){
         sql("create extension if not exists pg_stat_statements");
         record("diagnostic",{profile,trace,identities:process.env.HARBOR_DISTINCT==="1"?10:1});
@@ -363,6 +372,7 @@ await isolated(
       ticks,
       sleep,
       quantiles,
+      usageMatrix,
       ledger,
       output,
       env,
