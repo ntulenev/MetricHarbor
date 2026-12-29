@@ -1,0 +1,1170 @@
+{
+  "checkout": "a2e648c47bc273d324d9141e2a09544fa734db34",
+  "tag": "v2.3.0-rc.6",
+  "sdk": "10.0.404",
+  "node": "24.22.1",
+  "method": "Three clean cycles in the same disposable checkout. Normalization covers generated Last-Modified header values only. Performance checks used the application before the version bump. Only documentation, measurements and screenshots follow this checkout.",
+  "cycles": [
+    {
+      "cycle": 1,
+      "sha256": "1182bcdeb46befcca549d49ed7e394b801f0cb5f9985265ccd97a4e8a1df042a",
+      "comparisonSha256": "c50db99d53f16521231b37146318e8856bb038392c12476847dd80a333fef184",
+      "files": [
+        {
+          "path": "MetricHarbor.Abstractions.dll",
+          "bytes": 14848,
+          "sha256": "64193cde451f748f644abc0713930a8739eceaef3712f0d7d8faa509736ce076"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.pdb",
+          "bytes": 13824,
+          "sha256": "797c004e9010fa5a773b3b5a0cdb2e3d1badc32e252c0a4aaa7508032c61f77b"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.xml",
+          "bytes": 67640,
+          "sha256": "fae93444d9db5bae39e2f1d0ab34df90ffe95e4d2bba301c47fac5bedf87255e"
+        },
+        {
+          "path": "MetricHarbor.Logic.dll",
+          "bytes": 100352,
+          "sha256": "44976e5ed89301610ca40e43b77645eee084092a9d9ac9f0e6865a3f7d0b802a"
+        },
+        {
+          "path": "MetricHarbor.Logic.pdb",
+          "bytes": 25460,
+          "sha256": "fb5d0b6dedc46d0d0dfb7563596894895df91bbd236f0bc5a0c7b81376a80925"
+        },
+        {
+          "path": "MetricHarbor.Logic.xml",
+          "bytes": 18700,
+          "sha256": "2f2719355cc348c1df8dc51b8892be4808114b453dbd33f6043d83f73d543319"
+        },
+        {
+          "path": "MetricHarbor.Models.dll",
+          "bytes": 170496,
+          "sha256": "2ae061354c6e5b9c98defb62c91cdfb5e76c02777d32d9a85b2d5c9bff26ec45"
+        },
+        {
+          "path": "MetricHarbor.Models.pdb",
+          "bytes": 44860,
+          "sha256": "b8260d6b9b7a276766379e31f7b325bffaac124dc73dee75f348b54c0fe0230c"
+        },
+        {
+          "path": "MetricHarbor.Models.xml",
+          "bytes": 169710,
+          "sha256": "de1ee0ccf84ee3d338ee431980c7e0d8968be4534f66ebb93f8e146e53f91aab"
+        },
+        {
+          "path": "MetricHarbor.Persistence.dll",
+          "bytes": 244224,
+          "sha256": "b48772658d700b4b4b49fa834cf246760f6a48d2df7abe4d861cbeb68a191fc4"
+        },
+        {
+          "path": "MetricHarbor.Persistence.pdb",
+          "bytes": 25940,
+          "sha256": "f044b9532123ceeacda99678851bbbb6ab0d41039f3bccfbec868af0651d40ce"
+        },
+        {
+          "path": "MetricHarbor.Persistence.xml",
+          "bytes": 19991,
+          "sha256": "c504008242f99a7febb141866ddd71b35b36af613e777fa118aad99ac90d3b21"
+        },
+        {
+          "path": "MetricHarbor.Transport.dll",
+          "bytes": 32768,
+          "sha256": "f21bfcdff7e685b842bd99a3b65545a4771db1f46a2f76242ee25c204ea9e03f"
+        },
+        {
+          "path": "MetricHarbor.Transport.pdb",
+          "bytes": 16636,
+          "sha256": "c46ed23dde36326ee3661e975a9b698f2201780f3e25a4e8b68569baf35ed067"
+        },
+        {
+          "path": "MetricHarbor.Transport.xml",
+          "bytes": 16376,
+          "sha256": "d21688d32574829f4a77395b0ea10c210b8a38027941e736aa145a2b023220bf"
+        },
+        {
+          "path": "MetricHarbor.deps.json",
+          "bytes": 25072,
+          "sha256": "e36ebcd375dfc9e65ad09bc07cd87b0cc0529de2d28bd654349bf8eed7d9cd79"
+        },
+        {
+          "path": "MetricHarbor.dll",
+          "bytes": 457216,
+          "sha256": "05207f7baeb3a3e7ede27da3f9e0124892274cbbc4f1ed826a00d894ca957062"
+        },
+        {
+          "path": "MetricHarbor.exe",
+          "bytes": 162304,
+          "sha256": "73fad72dce8f78bb4f73439243c5db4881a4e536f224ea14491accfa3f132e60"
+        },
+        {
+          "path": "MetricHarbor.pdb",
+          "bytes": 87696,
+          "sha256": "074fe31a22bdceb0783cc470ba432c001ed7fd69aefad1baf849273b5dcdac54"
+        },
+        {
+          "path": "MetricHarbor.runtimeconfig.json",
+          "bytes": 491,
+          "sha256": "41442586a8262bc96a1c80f82f4d9384c03bfd465d221cbf01fb3563170f9e65"
+        },
+        {
+          "path": "MetricHarbor.staticwebassets.endpoints.json",
+          "bytes": 52899,
+          "sha256": "f31c905bab170535b2c80a2ed9812fa8123a46b4a5b88d65aa9d60d764cc9b71"
+        },
+        {
+          "path": "MetricHarbor.xml",
+          "bytes": 17716,
+          "sha256": "fcc903c8a04bb260d22b49781024f5e007f655c6b784955bc2474bd519a5cf7b"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.JwtBearer.dll",
+          "bytes": 52048,
+          "sha256": "ea8bb9fe237a76dddbde5d7e7fa9674b5018b92ce69f4724cc1f08575613cbc5"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.OpenIdConnect.dll",
+          "bytes": 126760,
+          "sha256": "f5dacf4959e264a2a2255fd4857008d51f0fb21c7b288ad767415aab72037d5f"
+        },
+        {
+          "path": "Microsoft.AspNetCore.OpenApi.dll",
+          "bytes": 193320,
+          "sha256": "585592def7007bf078663e5623b6bef85a6606378bbebba525f35caeb85ea7a1"
+        },
+        {
+          "path": "Microsoft.Bcl.Cryptography.dll",
+          "bytes": 18728,
+          "sha256": "09ecb24ecbdb6c9a4cb27961661d2618e653b5f8324200c1b5b1067ec0af8ad8"
+        },
+        {
+          "path": "Microsoft.Extensions.AI.Abstractions.dll",
+          "bytes": 766776,
+          "sha256": "8c7f6cc3d9d99729814bcbd0aa7f09342a5b85177df7bae9d6a115daa212a124"
+        },
+        {
+          "path": "Microsoft.Extensions.Caching.Abstractions.dll",
+          "bytes": 43304,
+          "sha256": "e9db3f1de6931e84a4489aa8ea2ed89507747787a3d85fb5b2ded7d41968a3a2"
+        },
+        {
+          "path": "Microsoft.Extensions.Configuration.Abstractions.dll",
+          "bytes": 27472,
+          "sha256": "a083a94a907e134c6e77694220632c9951d0f39303a8de6720c1157c06006801"
+        },
+        {
+          "path": "Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+          "bytes": 68392,
+          "sha256": "69eed5507f94900426d6806488615f23fddcc455095316a9454ce3f7d0334270"
+        },
+        {
+          "path": "Microsoft.Extensions.Diagnostics.Abstractions.dll",
+          "bytes": 28456,
+          "sha256": "baaf8646d9637a323c9de3b15482da6f7cf9f26194cc18ea705f62acce83f88f"
+        },
+        {
+          "path": "Microsoft.Extensions.FileProviders.Abstractions.dll",
+          "bytes": 22312,
+          "sha256": "ad58bd715239aa3ac2c01610f1ea9f0e2d33908ffb95f24f74bd000567dc45f1"
+        },
+        {
+          "path": "Microsoft.Extensions.Hosting.Abstractions.dll",
+          "bytes": 32552,
+          "sha256": "3bc82baceda74209cbde7469a73e286cbee3fc9e7aa8d42a157b642896c8bab8"
+        },
+        {
+          "path": "Microsoft.Extensions.Logging.Abstractions.dll",
+          "bytes": 66896,
+          "sha256": "793217fdfcfa42908ae5fa35fc6b3f8a484cb1c644b78ab04dea236ebc74d6b1"
+        },
+        {
+          "path": "Microsoft.Extensions.Options.dll",
+          "bytes": 108840,
+          "sha256": "cdb9a1db86536f99260577cfc54ea368c464ed1ad21e50996b553ae2c77d5d69"
+        },
+        {
+          "path": "Microsoft.Extensions.Primitives.dll",
+          "bytes": 45864,
+          "sha256": "1a6f8d91abb8b3afd34d63b246c450fb4a6f289f2ac3993526eb66220cf4db80"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Abstractions.dll",
+          "bytes": 19256,
+          "sha256": "84a6c307fe84453c9fc3a1af45bf2302b5d2aba4d5b9bfb7d581d6a28787461f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.JsonWebTokens.dll",
+          "bytes": 172344,
+          "sha256": "4f61fd3d3f5003951a09cdd27ffdc3c4841a158d27a6d7247be3e5939e7dab32"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Logging.dll",
+          "bytes": 38200,
+          "sha256": "2bc4582ae62236f066901a7dcb2a88d04a181ad1978f2db2f4314df6ae1a50c6"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+          "bytes": 137016,
+          "sha256": "7921aef6fa1da2e563a237dda129b12407ac6c56448bb0eb7eebc59bb6c6babb"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.dll",
+          "bytes": 54112,
+          "sha256": "40ada0b98384788970117cadf63863edd99bd5bd6fb8076f6da68d65f6dbda4f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Tokens.dll",
+          "bytes": 407392,
+          "sha256": "106db045348a9b767f3002d4ec3bb582c9141f6d8e9966e1e0ad58a71ba42b8b"
+        },
+        {
+          "path": "Microsoft.OpenApi.dll",
+          "bytes": 595296,
+          "sha256": "838f23fd0b01bba85157a5bd279847213579786c80b4141b390fef39ad385c12"
+        },
+        {
+          "path": "ModelContextProtocol.AspNetCore.dll",
+          "bytes": 152576,
+          "sha256": "585800ca839ca072601c9e4ca6f5a729e1d659b47f30cd440c1fd13fbb0e9807"
+        },
+        {
+          "path": "ModelContextProtocol.Core.dll",
+          "bytes": 1310720,
+          "sha256": "0dc654e643707b60ef5313af6ca0ee556cdf924efe8c53600220346bb9185a10"
+        },
+        {
+          "path": "ModelContextProtocol.dll",
+          "bytes": 91136,
+          "sha256": "ed4187f10a6bf6015621369cca5a1ad57dfb7a92a809d6be62d7dafd024ffee2"
+        },
+        {
+          "path": "Npgsql.dll",
+          "bytes": 1478656,
+          "sha256": "8e8e3ab73fbb8a424be58647427f82172d7894a75b7ea12e374cde5c38d71beb"
+        },
+        {
+          "path": "System.Diagnostics.DiagnosticSource.dll",
+          "bytes": 208208,
+          "sha256": "3090b95cb07b52d371ef411aa5915141d15ece30a52451f253d563181c1f7bf4"
+        },
+        {
+          "path": "System.IdentityModel.Tokens.Jwt.dll",
+          "bytes": 91960,
+          "sha256": "3d55b14eabadaf18aefea2c4eb085428e0485063ae3ea91cac072e3b5f951a83"
+        },
+        {
+          "path": "appsettings.Development.json",
+          "bytes": 127,
+          "sha256": "73f95f9e0ceb205fc1c4dc50c07697fcfa29d7087868c2aef1d504cb38c771ec"
+        },
+        {
+          "path": "appsettings.json",
+          "bytes": 151,
+          "sha256": "200332b434757a0054a3d356c91cde01f2c48712be8aa2bcb0f3e973619f06e3"
+        },
+        {
+          "path": "web.config",
+          "bytes": 498,
+          "sha256": "ab7ce491ddbe5e0d4e37b59f6712a387c1c1da12c6c5cebc0dff51e23339ca33"
+        },
+        {
+          "path": "wwwroot/app.css",
+          "bytes": 26149,
+          "sha256": "f797bfa4cc67f56b7ab68e2cc46534ad9766fbb40c08e605ddac5a5a1f025757"
+        },
+        {
+          "path": "wwwroot/app.css.br",
+          "bytes": 6083,
+          "sha256": "ac9d7202a96eacc13bcce734ae59732e2f097d954858c4a9746f9d641b9a5976"
+        },
+        {
+          "path": "wwwroot/app.css.gz",
+          "bytes": 6986,
+          "sha256": "1c3531d8a2adeacd389adfc59350bbfbb7da1e86f5a0dc15155ab5468ab1cc1a"
+        },
+        {
+          "path": "wwwroot/app.js",
+          "bytes": 121963,
+          "sha256": "758ec3024eafb938083a211308ee75e0515a0b46fdbd3261380d033df0579cf0"
+        },
+        {
+          "path": "wwwroot/app.js.br",
+          "bytes": 40550,
+          "sha256": "f3058466b9ad599aa9b110bc7a1c83a6950851c1bb7303d9c459077081f70f5a"
+        },
+        {
+          "path": "wwwroot/app.js.gz",
+          "bytes": 46928,
+          "sha256": "e96689ad2f3cb980dcd230b9fbd7a4c304fa13abe53c71ca75733198cea5f92b"
+        },
+        {
+          "path": "wwwroot/chart-engine.js",
+          "bytes": 549920,
+          "sha256": "64b1166b7c143a2bc17a7255ce8ef033e05aec0504a162ce0d7105736bac63fe"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.br",
+          "bytes": 159574,
+          "sha256": "e68974cf199a609f200e5834e67309aa3fe68229f60bb13c02c70884ce4b63b2"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.gz",
+          "bytes": 190730,
+          "sha256": "b8762a1d1f7f15650806b0732752bac237fafe7f2a7d8c27947b0072552eb0ed"
+        },
+        {
+          "path": "wwwroot/designer-grid.js",
+          "bytes": 97944,
+          "sha256": "8a41d708942ab21d097cc8ee789b10d6e0abec3d34f22499d359ac4cd931212e"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.br",
+          "bytes": 24170,
+          "sha256": "9b3e8d910e76ef39edf87268d7024685bb7e736ffabce7d7e31a3823bafd59bf"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.gz",
+          "bytes": 27875,
+          "sha256": "33974c140d23210bc6b53e697efd88a9defd21d49dc9bdf074e9c01a265be915"
+        },
+        {
+          "path": "wwwroot/index.html",
+          "bytes": 601,
+          "sha256": "002c4f78bf14a35c70a31713eabc8bb058509d089b8aa7b90fe62c5bf6fe68e1"
+        },
+        {
+          "path": "wwwroot/index.html.br",
+          "bytes": 281,
+          "sha256": "8fb8dd252f9409ce4f904a17a6e85f0cc1f47a9ae1b3b3f9aebee818610c5468"
+        },
+        {
+          "path": "wwwroot/index.html.gz",
+          "bytes": 391,
+          "sha256": "67dbb88ca8429266e499906a968d34d7c4426f7ad39d1924ee1ed20ed48024c6"
+        },
+        {
+          "path": "wwwroot/robots.txt",
+          "bytes": 28,
+          "sha256": "a8f31103361fca68bef71fc69cff844b7c23bd3d64d2b872d74690cbda656bfc"
+        },
+        {
+          "path": "wwwroot/robots.txt.br",
+          "bytes": 32,
+          "sha256": "6996c488c546ec303a4a84d4279162e203b3adb12c9fb7f9f1facf993274b53e"
+        },
+        {
+          "path": "wwwroot/robots.txt.gz",
+          "bytes": 48,
+          "sha256": "9338f2b7cdc5c30d265378cacf86f4886f8474a40c6471c5f76553d240ef0630"
+        },
+        {
+          "path": "wwwroot/ui.js",
+          "bytes": 20145,
+          "sha256": "fd7baba455859978bf8074f1ad1253f5e96cbf5e6ccec66fd215d1537df0031a"
+        },
+        {
+          "path": "wwwroot/ui.js.br",
+          "bytes": 6310,
+          "sha256": "6464f766d28d8160aafa6d4bd88e47af46f672bbdfc844ba1fe517c56dfe233e"
+        },
+        {
+          "path": "wwwroot/ui.js.gz",
+          "bytes": 7178,
+          "sha256": "44a5107579d9dc1f4d54f6598844270f9afe0cb130bac8ead1c0d8a6b6db12da"
+        },
+        {
+          "path": "wwwroot/workspace.js",
+          "bytes": 54447,
+          "sha256": "ac8a1db2774a2c7a899b98e571eeeb61b754343557400c487651e1ca9799d5c0"
+        },
+        {
+          "path": "wwwroot/workspace.js.br",
+          "bytes": 17230,
+          "sha256": "9822104879dd8e2e82aa9bf9bed80a7a9121698e0adfc857130ce8c9334f7950"
+        },
+        {
+          "path": "wwwroot/workspace.js.gz",
+          "bytes": 19569,
+          "sha256": "8051a8de5931de7f22c6b3f89d5fc0c3ab97d64c285ab1a1723a5e14b48cbe9e"
+        }
+      ]
+    },
+    {
+      "cycle": 2,
+      "sha256": "7e9399dcd1d60c20d14ecec793d8b94b24a194f3025227698fff217310747aa0",
+      "comparisonSha256": "c50db99d53f16521231b37146318e8856bb038392c12476847dd80a333fef184",
+      "files": [
+        {
+          "path": "MetricHarbor.Abstractions.dll",
+          "bytes": 14848,
+          "sha256": "64193cde451f748f644abc0713930a8739eceaef3712f0d7d8faa509736ce076"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.pdb",
+          "bytes": 13824,
+          "sha256": "797c004e9010fa5a773b3b5a0cdb2e3d1badc32e252c0a4aaa7508032c61f77b"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.xml",
+          "bytes": 67640,
+          "sha256": "fae93444d9db5bae39e2f1d0ab34df90ffe95e4d2bba301c47fac5bedf87255e"
+        },
+        {
+          "path": "MetricHarbor.Logic.dll",
+          "bytes": 100352,
+          "sha256": "44976e5ed89301610ca40e43b77645eee084092a9d9ac9f0e6865a3f7d0b802a"
+        },
+        {
+          "path": "MetricHarbor.Logic.pdb",
+          "bytes": 25460,
+          "sha256": "fb5d0b6dedc46d0d0dfb7563596894895df91bbd236f0bc5a0c7b81376a80925"
+        },
+        {
+          "path": "MetricHarbor.Logic.xml",
+          "bytes": 18700,
+          "sha256": "2f2719355cc348c1df8dc51b8892be4808114b453dbd33f6043d83f73d543319"
+        },
+        {
+          "path": "MetricHarbor.Models.dll",
+          "bytes": 170496,
+          "sha256": "2ae061354c6e5b9c98defb62c91cdfb5e76c02777d32d9a85b2d5c9bff26ec45"
+        },
+        {
+          "path": "MetricHarbor.Models.pdb",
+          "bytes": 44860,
+          "sha256": "b8260d6b9b7a276766379e31f7b325bffaac124dc73dee75f348b54c0fe0230c"
+        },
+        {
+          "path": "MetricHarbor.Models.xml",
+          "bytes": 169710,
+          "sha256": "de1ee0ccf84ee3d338ee431980c7e0d8968be4534f66ebb93f8e146e53f91aab"
+        },
+        {
+          "path": "MetricHarbor.Persistence.dll",
+          "bytes": 244224,
+          "sha256": "b48772658d700b4b4b49fa834cf246760f6a48d2df7abe4d861cbeb68a191fc4"
+        },
+        {
+          "path": "MetricHarbor.Persistence.pdb",
+          "bytes": 25940,
+          "sha256": "f044b9532123ceeacda99678851bbbb6ab0d41039f3bccfbec868af0651d40ce"
+        },
+        {
+          "path": "MetricHarbor.Persistence.xml",
+          "bytes": 19991,
+          "sha256": "c504008242f99a7febb141866ddd71b35b36af613e777fa118aad99ac90d3b21"
+        },
+        {
+          "path": "MetricHarbor.Transport.dll",
+          "bytes": 32768,
+          "sha256": "f21bfcdff7e685b842bd99a3b65545a4771db1f46a2f76242ee25c204ea9e03f"
+        },
+        {
+          "path": "MetricHarbor.Transport.pdb",
+          "bytes": 16636,
+          "sha256": "c46ed23dde36326ee3661e975a9b698f2201780f3e25a4e8b68569baf35ed067"
+        },
+        {
+          "path": "MetricHarbor.Transport.xml",
+          "bytes": 16376,
+          "sha256": "d21688d32574829f4a77395b0ea10c210b8a38027941e736aa145a2b023220bf"
+        },
+        {
+          "path": "MetricHarbor.deps.json",
+          "bytes": 25072,
+          "sha256": "e36ebcd375dfc9e65ad09bc07cd87b0cc0529de2d28bd654349bf8eed7d9cd79"
+        },
+        {
+          "path": "MetricHarbor.dll",
+          "bytes": 457216,
+          "sha256": "05207f7baeb3a3e7ede27da3f9e0124892274cbbc4f1ed826a00d894ca957062"
+        },
+        {
+          "path": "MetricHarbor.exe",
+          "bytes": 162304,
+          "sha256": "73fad72dce8f78bb4f73439243c5db4881a4e536f224ea14491accfa3f132e60"
+        },
+        {
+          "path": "MetricHarbor.pdb",
+          "bytes": 87696,
+          "sha256": "074fe31a22bdceb0783cc470ba432c001ed7fd69aefad1baf849273b5dcdac54"
+        },
+        {
+          "path": "MetricHarbor.runtimeconfig.json",
+          "bytes": 491,
+          "sha256": "41442586a8262bc96a1c80f82f4d9384c03bfd465d221cbf01fb3563170f9e65"
+        },
+        {
+          "path": "MetricHarbor.staticwebassets.endpoints.json",
+          "bytes": 52899,
+          "sha256": "8c93a997257f933ae2763d44acb00f745f2ca0518d0497583286acb11f115e32"
+        },
+        {
+          "path": "MetricHarbor.xml",
+          "bytes": 17716,
+          "sha256": "fcc903c8a04bb260d22b49781024f5e007f655c6b784955bc2474bd519a5cf7b"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.JwtBearer.dll",
+          "bytes": 52048,
+          "sha256": "ea8bb9fe237a76dddbde5d7e7fa9674b5018b92ce69f4724cc1f08575613cbc5"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.OpenIdConnect.dll",
+          "bytes": 126760,
+          "sha256": "f5dacf4959e264a2a2255fd4857008d51f0fb21c7b288ad767415aab72037d5f"
+        },
+        {
+          "path": "Microsoft.AspNetCore.OpenApi.dll",
+          "bytes": 193320,
+          "sha256": "585592def7007bf078663e5623b6bef85a6606378bbebba525f35caeb85ea7a1"
+        },
+        {
+          "path": "Microsoft.Bcl.Cryptography.dll",
+          "bytes": 18728,
+          "sha256": "09ecb24ecbdb6c9a4cb27961661d2618e653b5f8324200c1b5b1067ec0af8ad8"
+        },
+        {
+          "path": "Microsoft.Extensions.AI.Abstractions.dll",
+          "bytes": 766776,
+          "sha256": "8c7f6cc3d9d99729814bcbd0aa7f09342a5b85177df7bae9d6a115daa212a124"
+        },
+        {
+          "path": "Microsoft.Extensions.Caching.Abstractions.dll",
+          "bytes": 43304,
+          "sha256": "e9db3f1de6931e84a4489aa8ea2ed89507747787a3d85fb5b2ded7d41968a3a2"
+        },
+        {
+          "path": "Microsoft.Extensions.Configuration.Abstractions.dll",
+          "bytes": 27472,
+          "sha256": "a083a94a907e134c6e77694220632c9951d0f39303a8de6720c1157c06006801"
+        },
+        {
+          "path": "Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+          "bytes": 68392,
+          "sha256": "69eed5507f94900426d6806488615f23fddcc455095316a9454ce3f7d0334270"
+        },
+        {
+          "path": "Microsoft.Extensions.Diagnostics.Abstractions.dll",
+          "bytes": 28456,
+          "sha256": "baaf8646d9637a323c9de3b15482da6f7cf9f26194cc18ea705f62acce83f88f"
+        },
+        {
+          "path": "Microsoft.Extensions.FileProviders.Abstractions.dll",
+          "bytes": 22312,
+          "sha256": "ad58bd715239aa3ac2c01610f1ea9f0e2d33908ffb95f24f74bd000567dc45f1"
+        },
+        {
+          "path": "Microsoft.Extensions.Hosting.Abstractions.dll",
+          "bytes": 32552,
+          "sha256": "3bc82baceda74209cbde7469a73e286cbee3fc9e7aa8d42a157b642896c8bab8"
+        },
+        {
+          "path": "Microsoft.Extensions.Logging.Abstractions.dll",
+          "bytes": 66896,
+          "sha256": "793217fdfcfa42908ae5fa35fc6b3f8a484cb1c644b78ab04dea236ebc74d6b1"
+        },
+        {
+          "path": "Microsoft.Extensions.Options.dll",
+          "bytes": 108840,
+          "sha256": "cdb9a1db86536f99260577cfc54ea368c464ed1ad21e50996b553ae2c77d5d69"
+        },
+        {
+          "path": "Microsoft.Extensions.Primitives.dll",
+          "bytes": 45864,
+          "sha256": "1a6f8d91abb8b3afd34d63b246c450fb4a6f289f2ac3993526eb66220cf4db80"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Abstractions.dll",
+          "bytes": 19256,
+          "sha256": "84a6c307fe84453c9fc3a1af45bf2302b5d2aba4d5b9bfb7d581d6a28787461f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.JsonWebTokens.dll",
+          "bytes": 172344,
+          "sha256": "4f61fd3d3f5003951a09cdd27ffdc3c4841a158d27a6d7247be3e5939e7dab32"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Logging.dll",
+          "bytes": 38200,
+          "sha256": "2bc4582ae62236f066901a7dcb2a88d04a181ad1978f2db2f4314df6ae1a50c6"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+          "bytes": 137016,
+          "sha256": "7921aef6fa1da2e563a237dda129b12407ac6c56448bb0eb7eebc59bb6c6babb"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.dll",
+          "bytes": 54112,
+          "sha256": "40ada0b98384788970117cadf63863edd99bd5bd6fb8076f6da68d65f6dbda4f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Tokens.dll",
+          "bytes": 407392,
+          "sha256": "106db045348a9b767f3002d4ec3bb582c9141f6d8e9966e1e0ad58a71ba42b8b"
+        },
+        {
+          "path": "Microsoft.OpenApi.dll",
+          "bytes": 595296,
+          "sha256": "838f23fd0b01bba85157a5bd279847213579786c80b4141b390fef39ad385c12"
+        },
+        {
+          "path": "ModelContextProtocol.AspNetCore.dll",
+          "bytes": 152576,
+          "sha256": "585800ca839ca072601c9e4ca6f5a729e1d659b47f30cd440c1fd13fbb0e9807"
+        },
+        {
+          "path": "ModelContextProtocol.Core.dll",
+          "bytes": 1310720,
+          "sha256": "0dc654e643707b60ef5313af6ca0ee556cdf924efe8c53600220346bb9185a10"
+        },
+        {
+          "path": "ModelContextProtocol.dll",
+          "bytes": 91136,
+          "sha256": "ed4187f10a6bf6015621369cca5a1ad57dfb7a92a809d6be62d7dafd024ffee2"
+        },
+        {
+          "path": "Npgsql.dll",
+          "bytes": 1478656,
+          "sha256": "8e8e3ab73fbb8a424be58647427f82172d7894a75b7ea12e374cde5c38d71beb"
+        },
+        {
+          "path": "System.Diagnostics.DiagnosticSource.dll",
+          "bytes": 208208,
+          "sha256": "3090b95cb07b52d371ef411aa5915141d15ece30a52451f253d563181c1f7bf4"
+        },
+        {
+          "path": "System.IdentityModel.Tokens.Jwt.dll",
+          "bytes": 91960,
+          "sha256": "3d55b14eabadaf18aefea2c4eb085428e0485063ae3ea91cac072e3b5f951a83"
+        },
+        {
+          "path": "appsettings.Development.json",
+          "bytes": 127,
+          "sha256": "73f95f9e0ceb205fc1c4dc50c07697fcfa29d7087868c2aef1d504cb38c771ec"
+        },
+        {
+          "path": "appsettings.json",
+          "bytes": 151,
+          "sha256": "200332b434757a0054a3d356c91cde01f2c48712be8aa2bcb0f3e973619f06e3"
+        },
+        {
+          "path": "web.config",
+          "bytes": 498,
+          "sha256": "ab7ce491ddbe5e0d4e37b59f6712a387c1c1da12c6c5cebc0dff51e23339ca33"
+        },
+        {
+          "path": "wwwroot/app.css",
+          "bytes": 26149,
+          "sha256": "f797bfa4cc67f56b7ab68e2cc46534ad9766fbb40c08e605ddac5a5a1f025757"
+        },
+        {
+          "path": "wwwroot/app.css.br",
+          "bytes": 6083,
+          "sha256": "ac9d7202a96eacc13bcce734ae59732e2f097d954858c4a9746f9d641b9a5976"
+        },
+        {
+          "path": "wwwroot/app.css.gz",
+          "bytes": 6986,
+          "sha256": "1c3531d8a2adeacd389adfc59350bbfbb7da1e86f5a0dc15155ab5468ab1cc1a"
+        },
+        {
+          "path": "wwwroot/app.js",
+          "bytes": 121963,
+          "sha256": "758ec3024eafb938083a211308ee75e0515a0b46fdbd3261380d033df0579cf0"
+        },
+        {
+          "path": "wwwroot/app.js.br",
+          "bytes": 40550,
+          "sha256": "f3058466b9ad599aa9b110bc7a1c83a6950851c1bb7303d9c459077081f70f5a"
+        },
+        {
+          "path": "wwwroot/app.js.gz",
+          "bytes": 46928,
+          "sha256": "e96689ad2f3cb980dcd230b9fbd7a4c304fa13abe53c71ca75733198cea5f92b"
+        },
+        {
+          "path": "wwwroot/chart-engine.js",
+          "bytes": 549920,
+          "sha256": "64b1166b7c143a2bc17a7255ce8ef033e05aec0504a162ce0d7105736bac63fe"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.br",
+          "bytes": 159574,
+          "sha256": "e68974cf199a609f200e5834e67309aa3fe68229f60bb13c02c70884ce4b63b2"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.gz",
+          "bytes": 190730,
+          "sha256": "b8762a1d1f7f15650806b0732752bac237fafe7f2a7d8c27947b0072552eb0ed"
+        },
+        {
+          "path": "wwwroot/designer-grid.js",
+          "bytes": 97944,
+          "sha256": "8a41d708942ab21d097cc8ee789b10d6e0abec3d34f22499d359ac4cd931212e"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.br",
+          "bytes": 24170,
+          "sha256": "9b3e8d910e76ef39edf87268d7024685bb7e736ffabce7d7e31a3823bafd59bf"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.gz",
+          "bytes": 27875,
+          "sha256": "33974c140d23210bc6b53e697efd88a9defd21d49dc9bdf074e9c01a265be915"
+        },
+        {
+          "path": "wwwroot/index.html",
+          "bytes": 601,
+          "sha256": "002c4f78bf14a35c70a31713eabc8bb058509d089b8aa7b90fe62c5bf6fe68e1"
+        },
+        {
+          "path": "wwwroot/index.html.br",
+          "bytes": 281,
+          "sha256": "8fb8dd252f9409ce4f904a17a6e85f0cc1f47a9ae1b3b3f9aebee818610c5468"
+        },
+        {
+          "path": "wwwroot/index.html.gz",
+          "bytes": 391,
+          "sha256": "67dbb88ca8429266e499906a968d34d7c4426f7ad39d1924ee1ed20ed48024c6"
+        },
+        {
+          "path": "wwwroot/robots.txt",
+          "bytes": 28,
+          "sha256": "a8f31103361fca68bef71fc69cff844b7c23bd3d64d2b872d74690cbda656bfc"
+        },
+        {
+          "path": "wwwroot/robots.txt.br",
+          "bytes": 32,
+          "sha256": "6996c488c546ec303a4a84d4279162e203b3adb12c9fb7f9f1facf993274b53e"
+        },
+        {
+          "path": "wwwroot/robots.txt.gz",
+          "bytes": 48,
+          "sha256": "9338f2b7cdc5c30d265378cacf86f4886f8474a40c6471c5f76553d240ef0630"
+        },
+        {
+          "path": "wwwroot/ui.js",
+          "bytes": 20145,
+          "sha256": "fd7baba455859978bf8074f1ad1253f5e96cbf5e6ccec66fd215d1537df0031a"
+        },
+        {
+          "path": "wwwroot/ui.js.br",
+          "bytes": 6310,
+          "sha256": "6464f766d28d8160aafa6d4bd88e47af46f672bbdfc844ba1fe517c56dfe233e"
+        },
+        {
+          "path": "wwwroot/ui.js.gz",
+          "bytes": 7178,
+          "sha256": "44a5107579d9dc1f4d54f6598844270f9afe0cb130bac8ead1c0d8a6b6db12da"
+        },
+        {
+          "path": "wwwroot/workspace.js",
+          "bytes": 54447,
+          "sha256": "ac8a1db2774a2c7a899b98e571eeeb61b754343557400c487651e1ca9799d5c0"
+        },
+        {
+          "path": "wwwroot/workspace.js.br",
+          "bytes": 17230,
+          "sha256": "9822104879dd8e2e82aa9bf9bed80a7a9121698e0adfc857130ce8c9334f7950"
+        },
+        {
+          "path": "wwwroot/workspace.js.gz",
+          "bytes": 19569,
+          "sha256": "8051a8de5931de7f22c6b3f89d5fc0c3ab97d64c285ab1a1723a5e14b48cbe9e"
+        }
+      ]
+    },
+    {
+      "cycle": 3,
+      "sha256": "0935afe59e8d8389358254bca76be5fd0fe864764fb9508ceba5f672b2315d6c",
+      "comparisonSha256": "c50db99d53f16521231b37146318e8856bb038392c12476847dd80a333fef184",
+      "files": [
+        {
+          "path": "MetricHarbor.Abstractions.dll",
+          "bytes": 14848,
+          "sha256": "64193cde451f748f644abc0713930a8739eceaef3712f0d7d8faa509736ce076"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.pdb",
+          "bytes": 13824,
+          "sha256": "797c004e9010fa5a773b3b5a0cdb2e3d1badc32e252c0a4aaa7508032c61f77b"
+        },
+        {
+          "path": "MetricHarbor.Abstractions.xml",
+          "bytes": 67640,
+          "sha256": "fae93444d9db5bae39e2f1d0ab34df90ffe95e4d2bba301c47fac5bedf87255e"
+        },
+        {
+          "path": "MetricHarbor.Logic.dll",
+          "bytes": 100352,
+          "sha256": "44976e5ed89301610ca40e43b77645eee084092a9d9ac9f0e6865a3f7d0b802a"
+        },
+        {
+          "path": "MetricHarbor.Logic.pdb",
+          "bytes": 25460,
+          "sha256": "fb5d0b6dedc46d0d0dfb7563596894895df91bbd236f0bc5a0c7b81376a80925"
+        },
+        {
+          "path": "MetricHarbor.Logic.xml",
+          "bytes": 18700,
+          "sha256": "2f2719355cc348c1df8dc51b8892be4808114b453dbd33f6043d83f73d543319"
+        },
+        {
+          "path": "MetricHarbor.Models.dll",
+          "bytes": 170496,
+          "sha256": "2ae061354c6e5b9c98defb62c91cdfb5e76c02777d32d9a85b2d5c9bff26ec45"
+        },
+        {
+          "path": "MetricHarbor.Models.pdb",
+          "bytes": 44860,
+          "sha256": "b8260d6b9b7a276766379e31f7b325bffaac124dc73dee75f348b54c0fe0230c"
+        },
+        {
+          "path": "MetricHarbor.Models.xml",
+          "bytes": 169710,
+          "sha256": "de1ee0ccf84ee3d338ee431980c7e0d8968be4534f66ebb93f8e146e53f91aab"
+        },
+        {
+          "path": "MetricHarbor.Persistence.dll",
+          "bytes": 244224,
+          "sha256": "b48772658d700b4b4b49fa834cf246760f6a48d2df7abe4d861cbeb68a191fc4"
+        },
+        {
+          "path": "MetricHarbor.Persistence.pdb",
+          "bytes": 25940,
+          "sha256": "f044b9532123ceeacda99678851bbbb6ab0d41039f3bccfbec868af0651d40ce"
+        },
+        {
+          "path": "MetricHarbor.Persistence.xml",
+          "bytes": 19991,
+          "sha256": "c504008242f99a7febb141866ddd71b35b36af613e777fa118aad99ac90d3b21"
+        },
+        {
+          "path": "MetricHarbor.Transport.dll",
+          "bytes": 32768,
+          "sha256": "f21bfcdff7e685b842bd99a3b65545a4771db1f46a2f76242ee25c204ea9e03f"
+        },
+        {
+          "path": "MetricHarbor.Transport.pdb",
+          "bytes": 16636,
+          "sha256": "c46ed23dde36326ee3661e975a9b698f2201780f3e25a4e8b68569baf35ed067"
+        },
+        {
+          "path": "MetricHarbor.Transport.xml",
+          "bytes": 16376,
+          "sha256": "d21688d32574829f4a77395b0ea10c210b8a38027941e736aa145a2b023220bf"
+        },
+        {
+          "path": "MetricHarbor.deps.json",
+          "bytes": 25072,
+          "sha256": "e36ebcd375dfc9e65ad09bc07cd87b0cc0529de2d28bd654349bf8eed7d9cd79"
+        },
+        {
+          "path": "MetricHarbor.dll",
+          "bytes": 457216,
+          "sha256": "05207f7baeb3a3e7ede27da3f9e0124892274cbbc4f1ed826a00d894ca957062"
+        },
+        {
+          "path": "MetricHarbor.exe",
+          "bytes": 162304,
+          "sha256": "73fad72dce8f78bb4f73439243c5db4881a4e536f224ea14491accfa3f132e60"
+        },
+        {
+          "path": "MetricHarbor.pdb",
+          "bytes": 87696,
+          "sha256": "074fe31a22bdceb0783cc470ba432c001ed7fd69aefad1baf849273b5dcdac54"
+        },
+        {
+          "path": "MetricHarbor.runtimeconfig.json",
+          "bytes": 491,
+          "sha256": "41442586a8262bc96a1c80f82f4d9384c03bfd465d221cbf01fb3563170f9e65"
+        },
+        {
+          "path": "MetricHarbor.staticwebassets.endpoints.json",
+          "bytes": 52899,
+          "sha256": "2fb23d7fa5a04f1e236d9f098a16e19d9d4d09cf1cca98ff1772ff3096927c40"
+        },
+        {
+          "path": "MetricHarbor.xml",
+          "bytes": 17716,
+          "sha256": "fcc903c8a04bb260d22b49781024f5e007f655c6b784955bc2474bd519a5cf7b"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.JwtBearer.dll",
+          "bytes": 52048,
+          "sha256": "ea8bb9fe237a76dddbde5d7e7fa9674b5018b92ce69f4724cc1f08575613cbc5"
+        },
+        {
+          "path": "Microsoft.AspNetCore.Authentication.OpenIdConnect.dll",
+          "bytes": 126760,
+          "sha256": "f5dacf4959e264a2a2255fd4857008d51f0fb21c7b288ad767415aab72037d5f"
+        },
+        {
+          "path": "Microsoft.AspNetCore.OpenApi.dll",
+          "bytes": 193320,
+          "sha256": "585592def7007bf078663e5623b6bef85a6606378bbebba525f35caeb85ea7a1"
+        },
+        {
+          "path": "Microsoft.Bcl.Cryptography.dll",
+          "bytes": 18728,
+          "sha256": "09ecb24ecbdb6c9a4cb27961661d2618e653b5f8324200c1b5b1067ec0af8ad8"
+        },
+        {
+          "path": "Microsoft.Extensions.AI.Abstractions.dll",
+          "bytes": 766776,
+          "sha256": "8c7f6cc3d9d99729814bcbd0aa7f09342a5b85177df7bae9d6a115daa212a124"
+        },
+        {
+          "path": "Microsoft.Extensions.Caching.Abstractions.dll",
+          "bytes": 43304,
+          "sha256": "e9db3f1de6931e84a4489aa8ea2ed89507747787a3d85fb5b2ded7d41968a3a2"
+        },
+        {
+          "path": "Microsoft.Extensions.Configuration.Abstractions.dll",
+          "bytes": 27472,
+          "sha256": "a083a94a907e134c6e77694220632c9951d0f39303a8de6720c1157c06006801"
+        },
+        {
+          "path": "Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+          "bytes": 68392,
+          "sha256": "69eed5507f94900426d6806488615f23fddcc455095316a9454ce3f7d0334270"
+        },
+        {
+          "path": "Microsoft.Extensions.Diagnostics.Abstractions.dll",
+          "bytes": 28456,
+          "sha256": "baaf8646d9637a323c9de3b15482da6f7cf9f26194cc18ea705f62acce83f88f"
+        },
+        {
+          "path": "Microsoft.Extensions.FileProviders.Abstractions.dll",
+          "bytes": 22312,
+          "sha256": "ad58bd715239aa3ac2c01610f1ea9f0e2d33908ffb95f24f74bd000567dc45f1"
+        },
+        {
+          "path": "Microsoft.Extensions.Hosting.Abstractions.dll",
+          "bytes": 32552,
+          "sha256": "3bc82baceda74209cbde7469a73e286cbee3fc9e7aa8d42a157b642896c8bab8"
+        },
+        {
+          "path": "Microsoft.Extensions.Logging.Abstractions.dll",
+          "bytes": 66896,
+          "sha256": "793217fdfcfa42908ae5fa35fc6b3f8a484cb1c644b78ab04dea236ebc74d6b1"
+        },
+        {
+          "path": "Microsoft.Extensions.Options.dll",
+          "bytes": 108840,
+          "sha256": "cdb9a1db86536f99260577cfc54ea368c464ed1ad21e50996b553ae2c77d5d69"
+        },
+        {
+          "path": "Microsoft.Extensions.Primitives.dll",
+          "bytes": 45864,
+          "sha256": "1a6f8d91abb8b3afd34d63b246c450fb4a6f289f2ac3993526eb66220cf4db80"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Abstractions.dll",
+          "bytes": 19256,
+          "sha256": "84a6c307fe84453c9fc3a1af45bf2302b5d2aba4d5b9bfb7d581d6a28787461f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.JsonWebTokens.dll",
+          "bytes": 172344,
+          "sha256": "4f61fd3d3f5003951a09cdd27ffdc3c4841a158d27a6d7247be3e5939e7dab32"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Logging.dll",
+          "bytes": 38200,
+          "sha256": "2bc4582ae62236f066901a7dcb2a88d04a181ad1978f2db2f4314df6ae1a50c6"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+          "bytes": 137016,
+          "sha256": "7921aef6fa1da2e563a237dda129b12407ac6c56448bb0eb7eebc59bb6c6babb"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Protocols.dll",
+          "bytes": 54112,
+          "sha256": "40ada0b98384788970117cadf63863edd99bd5bd6fb8076f6da68d65f6dbda4f"
+        },
+        {
+          "path": "Microsoft.IdentityModel.Tokens.dll",
+          "bytes": 407392,
+          "sha256": "106db045348a9b767f3002d4ec3bb582c9141f6d8e9966e1e0ad58a71ba42b8b"
+        },
+        {
+          "path": "Microsoft.OpenApi.dll",
+          "bytes": 595296,
+          "sha256": "838f23fd0b01bba85157a5bd279847213579786c80b4141b390fef39ad385c12"
+        },
+        {
+          "path": "ModelContextProtocol.AspNetCore.dll",
+          "bytes": 152576,
+          "sha256": "585800ca839ca072601c9e4ca6f5a729e1d659b47f30cd440c1fd13fbb0e9807"
+        },
+        {
+          "path": "ModelContextProtocol.Core.dll",
+          "bytes": 1310720,
+          "sha256": "0dc654e643707b60ef5313af6ca0ee556cdf924efe8c53600220346bb9185a10"
+        },
+        {
+          "path": "ModelContextProtocol.dll",
+          "bytes": 91136,
+          "sha256": "ed4187f10a6bf6015621369cca5a1ad57dfb7a92a809d6be62d7dafd024ffee2"
+        },
+        {
+          "path": "Npgsql.dll",
+          "bytes": 1478656,
+          "sha256": "8e8e3ab73fbb8a424be58647427f82172d7894a75b7ea12e374cde5c38d71beb"
+        },
+        {
+          "path": "System.Diagnostics.DiagnosticSource.dll",
+          "bytes": 208208,
+          "sha256": "3090b95cb07b52d371ef411aa5915141d15ece30a52451f253d563181c1f7bf4"
+        },
+        {
+          "path": "System.IdentityModel.Tokens.Jwt.dll",
+          "bytes": 91960,
+          "sha256": "3d55b14eabadaf18aefea2c4eb085428e0485063ae3ea91cac072e3b5f951a83"
+        },
+        {
+          "path": "appsettings.Development.json",
+          "bytes": 127,
+          "sha256": "73f95f9e0ceb205fc1c4dc50c07697fcfa29d7087868c2aef1d504cb38c771ec"
+        },
+        {
+          "path": "appsettings.json",
+          "bytes": 151,
+          "sha256": "200332b434757a0054a3d356c91cde01f2c48712be8aa2bcb0f3e973619f06e3"
+        },
+        {
+          "path": "web.config",
+          "bytes": 498,
+          "sha256": "ab7ce491ddbe5e0d4e37b59f6712a387c1c1da12c6c5cebc0dff51e23339ca33"
+        },
+        {
+          "path": "wwwroot/app.css",
+          "bytes": 26149,
+          "sha256": "f797bfa4cc67f56b7ab68e2cc46534ad9766fbb40c08e605ddac5a5a1f025757"
+        },
+        {
+          "path": "wwwroot/app.css.br",
+          "bytes": 6083,
+          "sha256": "ac9d7202a96eacc13bcce734ae59732e2f097d954858c4a9746f9d641b9a5976"
+        },
+        {
+          "path": "wwwroot/app.css.gz",
+          "bytes": 6986,
+          "sha256": "1c3531d8a2adeacd389adfc59350bbfbb7da1e86f5a0dc15155ab5468ab1cc1a"
+        },
+        {
+          "path": "wwwroot/app.js",
+          "bytes": 121963,
+          "sha256": "758ec3024eafb938083a211308ee75e0515a0b46fdbd3261380d033df0579cf0"
+        },
+        {
+          "path": "wwwroot/app.js.br",
+          "bytes": 40550,
+          "sha256": "f3058466b9ad599aa9b110bc7a1c83a6950851c1bb7303d9c459077081f70f5a"
+        },
+        {
+          "path": "wwwroot/app.js.gz",
+          "bytes": 46928,
+          "sha256": "e96689ad2f3cb980dcd230b9fbd7a4c304fa13abe53c71ca75733198cea5f92b"
+        },
+        {
+          "path": "wwwroot/chart-engine.js",
+          "bytes": 549920,
+          "sha256": "64b1166b7c143a2bc17a7255ce8ef033e05aec0504a162ce0d7105736bac63fe"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.br",
+          "bytes": 159574,
+          "sha256": "e68974cf199a609f200e5834e67309aa3fe68229f60bb13c02c70884ce4b63b2"
+        },
+        {
+          "path": "wwwroot/chart-engine.js.gz",
+          "bytes": 190730,
+          "sha256": "b8762a1d1f7f15650806b0732752bac237fafe7f2a7d8c27947b0072552eb0ed"
+        },
+        {
+          "path": "wwwroot/designer-grid.js",
+          "bytes": 97944,
+          "sha256": "8a41d708942ab21d097cc8ee789b10d6e0abec3d34f22499d359ac4cd931212e"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.br",
+          "bytes": 24170,
+          "sha256": "9b3e8d910e76ef39edf87268d7024685bb7e736ffabce7d7e31a3823bafd59bf"
+        },
+        {
+          "path": "wwwroot/designer-grid.js.gz",
+          "bytes": 27875,
+          "sha256": "33974c140d23210bc6b53e697efd88a9defd21d49dc9bdf074e9c01a265be915"
+        },
+        {
+          "path": "wwwroot/index.html",
+          "bytes": 601,
+          "sha256": "002c4f78bf14a35c70a31713eabc8bb058509d089b8aa7b90fe62c5bf6fe68e1"
+        },
+        {
+          "path": "wwwroot/index.html.br",
+          "bytes": 281,
+          "sha256": "8fb8dd252f9409ce4f904a17a6e85f0cc1f47a9ae1b3b3f9aebee818610c5468"
+        },
+        {
+          "path": "wwwroot/index.html.gz",
+          "bytes": 391,
+          "sha256": "67dbb88ca8429266e499906a968d34d7c4426f7ad39d1924ee1ed20ed48024c6"
+        },
+        {
+          "path": "wwwroot/robots.txt",
+          "bytes": 28,
+          "sha256": "a8f31103361fca68bef71fc69cff844b7c23bd3d64d2b872d74690cbda656bfc"
+        },
+        {
+          "path": "wwwroot/robots.txt.br",
+          "bytes": 32,
+          "sha256": "6996c488c546ec303a4a84d4279162e203b3adb12c9fb7f9f1facf993274b53e"
+        },
+        {
+          "path": "wwwroot/robots.txt.gz",
+          "bytes": 48,
+          "sha256": "9338f2b7cdc5c30d265378cacf86f4886f8474a40c6471c5f76553d240ef0630"
+        },
+        {
+          "path": "wwwroot/ui.js",
+          "bytes": 20145,
+          "sha256": "fd7baba455859978bf8074f1ad1253f5e96cbf5e6ccec66fd215d1537df0031a"
+        },
+        {
+          "path": "wwwroot/ui.js.br",
+          "bytes": 6310,
+          "sha256": "6464f766d28d8160aafa6d4bd88e47af46f672bbdfc844ba1fe517c56dfe233e"
+        },
+        {
+          "path": "wwwroot/ui.js.gz",
+          "bytes": 7178,
+          "sha256": "44a5107579d9dc1f4d54f6598844270f9afe0cb130bac8ead1c0d8a6b6db12da"
+        },
+        {
+          "path": "wwwroot/workspace.js",
+          "bytes": 54447,
+          "sha256": "ac8a1db2774a2c7a899b98e571eeeb61b754343557400c487651e1ca9799d5c0"
+        },
+        {
+          "path": "wwwroot/workspace.js.br",
+          "bytes": 17230,
+          "sha256": "9822104879dd8e2e82aa9bf9bed80a7a9121698e0adfc857130ce8c9334f7950"
+        },
+        {
+          "path": "wwwroot/workspace.js.gz",
+          "bytes": 19569,
+          "sha256": "8051a8de5931de7f22c6b3f89d5fc0c3ab97d64c285ab1a1723a5e14b48cbe9e"
+        }
+      ]
+    }
+  ]
+}

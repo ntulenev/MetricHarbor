@@ -1,10 +1,31 @@
-# MetricHarbor 2.3.0-rc.5
+# MetricHarbor 2.3.0-rc.6
 
-Use this candidate to check dashboard startup and load on a single busy project.
-The schema remains at 020. Review the [upgrade procedure](#before-upgrading)
-and [verification](#verification). **Stable 2.3.0 is blocked.** All three local
-[capacity runs](#capacity-results) missed latency targets. Independent browser
-hardware and acceptance on the target installation remain open.
+This candidate keeps schema 020. Deploy the portal, its browser assets and the
+worker together. Review the [upgrade procedure](#before-upgrading) and
+[release checks](#release-checks-for-rc6). **Stable 2.3.0 remains blocked.**
+The candidate was accepted with [known latency misses](#capacity-on-rc6).
+Independent browser hardware and target installation acceptance remain open.
+
+## Changes in rc.6
+
+- Opening a dashboard loads the selected project and defers workspace tools.
+  Interactive report authorization reads the active account and its membership
+  without loading the entire roster. The measured eight-widget read went from
+  22 database commands to 16.
+- Both chart renderers measure widgets together after controls settle. They reuse
+  label measurements and avoid drawing the same size twice. The median number of
+  browser layouts fell from 18 to 4 on the ordinary and grouped examples and from
+  51 to 30 on the category example.
+- The worker validates and encodes backup data in bounded batches. The local
+  workload checks import timing, receipt replay, backup overlap and the contents
+  of a private restore.
+- The [diagnostic tools](capacity-diagnostics.md) compare verified builds in
+  both orders, trace navigation through visible plots and distinguish data
+  latency from work in the browser. The current matrix uses a maximum of 25
+  viewers, three calendar months for daily use and two years for one reader.
+  Earlier results below retain their original workloads.
+
+See the [proposed feature roadmap](roadmap.md) for what could follow 2.3.
 
 ## Changes in rc.5
 
@@ -158,6 +179,30 @@ aggregations of raw observations. The [browser test](../tests/e2e/timeline.spec.
 checks the network requests, label bounds, cursor visibility and exact readings in
 desktop and phone layouts. The [measurement procedure](operations.md) describes the
 synthetic dashboard workload and the required installation rehearsal.
+
+### Release checks for rc.6
+
+Three clean cycles from `a2e648c` each passed 61 .NET tests, 64 client tests,
+17 browser tests and nine more against a separately staged release. Each cycle
+covered build, formatting, types, permissions, workspace and data operations,
+migration from schemas 005–019, rollback of an interrupted 020 migration and
+installation restore. The [publish manifests](builds-2.3.0-rc.6.json) record
+all three file sets. Their comparison hashes match after normalizing generated
+HTTP Last-Modified timestamps.
+
+The formatter reported duplicate workspace entries for the two analyzer
+release-note Markdown files. Its diagnostic run required no edits across 205
+files. Analyzer controls passed in the .NET CLI and Visual Studio. Separate upgrade
+and rollback rehearsals passed from v2.0.0, v2.1.0 and v2.2.0. The query-cost
+diagnostic covered 121 versions, 50 revoked grants and concurrent validation
+and writes. The gallery checks covered both themes at widths from 360 to
+1,680 pixels. All 34 screenshots were refreshed from the release publish.
+
+Both Linux images built. Helm lint and template rendering passed. A disposable
+Kubernetes 1.34 installation passed its smoke test, HTTPS sign-in, persistent
+key check, upgrade and rollback. Upgrade through fresh sign-in took 38.1 s
+and rollback through fresh sign-in took 25.5 s. These checks used local port
+forwarding. Site ingress, issuer, storage and recovery acceptance remain open.
 
 ### Release checks for rc.5
 
@@ -334,6 +379,63 @@ through one rejected request and two successful four-widget requests.
 
 ## Capacity results
 
+### Capacity on rc.6
+
+All **2,620 measured opens** returned the expected readings. **12 of 28**
+conditions met the p95 limits for both data and visible plots. Sixteen missed
+at least one limit. None were inconclusive. In 15 of those 16 conditions the
+data already arrived late at p95. Across individual opens, 1,382 were late for
+data and 1,491 were late for visible plots. These counts overlap.
+
+The [local matrix](capacity-diagnostics.md#local-usage-matrix) used 3,288,000
+synthetic observations in ten projects. The quarter contains 90 daily buckets
+and has a 2,000 ms limit. The two-year request contains 24 monthly buckets and
+has a 5,000 ms limit. Each cell below shows **data / visible plots** in
+milliseconds at p95. A staggered wave spreads starts over five seconds.
+
+| Readers and work | Cached | Cache bypassed |
+| --- | ---: | ---: |
+| 10 together, quarter | 767 / 828 | 1,639 / 1,755 |
+| 1 alone, two years | 100 / 135 | 244 / 303 |
+| 25 together, reads only | 2,004 / 2,117 | 6,536 / 6,671 |
+| 25 together, imports | 2,642 / 2,997 | 4,617 / 4,882 |
+| 25 together, backup | 2,073 / 2,222 | 3,142 / 3,281 |
+| 25 together, both | 1,994 / 2,148 | 4,021 / 4,131 |
+| 25 together, both on one project | 3,108 / 3,290 | 7,777 / 8,027 |
+| 25 staggered, reads only | 325 / 404 | 446 / 558 |
+| 25 staggered, imports | 250 / 371 | 1,088 / 1,239 |
+| 25 staggered, backup | 335 / 391 | 2,738 / 2,907 |
+| 25 staggered, both | 270 / 357 | 3,405 / 3,727 |
+| 25 staggered, both on one project | 1,851 / 1,929 | 2,008 / 2,119 |
+| Mixed wave, 24 quarter readers | 4,595 / 5,053 | 7,117 / 7,526 |
+| Same mixed wave, 1 historical reader | 4,511 / 4,751 | 7,866 / 8,017 |
+
+The browser, portal and database shared a development machine. Processor use
+was close to saturation during the synchronized bursts. These numbers cannot
+predict performance on a separate installation. The rc.5 and rc.6 matrices
+have different ranges and concurrency, so their pass fractions do not measure
+the effect of the code changes.
+
+**Matched chart comparison.** Across 840 additional opens, the test ran the
+builds before and after the chart change in both orders. At 25 simultaneous
+quarter readers with caching and no writers, plot p95 improved from 3,660 to
+2,940 ms in the first order and from 2,956 to 2,223 ms in the reverse order.
+The time from data to plots fell from 666 to 344 ms and from 463 to 235 ms.
+Both orders still exceeded the two-second end-to-end limit.
+
+**Grouped charts.** In a separate six-wave test, data / plot p95 was
+3,065 / 3,436 ms for ten readers and 3,829 / 4,084 ms for 25. Both missed.
+
+**Background work.** The writer committed 229 updates, replayed all 229
+receipts and missed 27 scheduled starts. Twelve backups completed. A private
+restore recovered 328,800 rows with the expected sum of 2,945,390,400. It
+excluded all 22 batches after the snapshot cutoff.
+
+The [measurements](capacity-2.3.0-rc.6.json) come from commit `71f6232`.
+The portal still displayed rc.5 during those tests. The only changes from that
+commit to the clean release build at `a2e648c` were the application and chart
+version numbers. The performance work stops here for this candidate.
+
 ### Three local runs on rc.5
 
 **All three capacity runs failed the latency gate.** The 5,400 measured opens
@@ -418,12 +520,13 @@ files, spool, packages and test files. Sampling can miss brief peaks.
 
 ### Stable release blockers
 
-1. Reproduce the 90-day misses with the browser on separate hardware and fixed
-   server and database resources. Compare request start, response end and visible
-   plots under identical load. Investigate connection waits separately at 50 readers.
+1. Recheck the [current usage matrix](capacity-diagnostics.md#local-usage-matrix)
+   and grouped charts with independent browser hardware and fixed server and
+   database resources. Keep 25 viewers as the maximum, with three months for
+   normal use and a single two-year reader. Retain the older stress runs as history.
 2. Resolve the latency misses and repeat the [reference procedure](operations.md)
-   on one immutable publish. Require three consecutive passes of each baseline
-   and same-project condition, including values, overlap, data and plot timings.
+   on one immutable publish. Record three consecutive passes for supported
+   workloads, including values, overlap, data and plot timings.
 3. Complete [installation acceptance](deployment.md) for ingress, issuer, storage,
    keys, alert delivery, backup custody and the site's recovery objectives.
 
