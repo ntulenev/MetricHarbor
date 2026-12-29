@@ -19,6 +19,20 @@ public interface IAccess
     Task<Account> AccountAsync(Actor actor);
 
     /// <summary>
+    /// Resolves read permissions in the reporting transaction for dashboard and metric queries.
+    /// </summary>
+    /// <param name="actor">
+    /// Authenticated caller or public visitor.
+    /// </param>
+    /// <param name="project">
+    /// Requested project or visitor address.
+    /// </param>
+    /// <returns>
+    /// Read authority including any restrictions on visible datasets.
+    /// </returns>
+    Task<ReportScope> ReportAsync(Actor actor, ProjectId project);
+
+    /// <summary>
     /// Locks project state and checks basic visibility.
     /// </summary>
     /// <param name="actor">

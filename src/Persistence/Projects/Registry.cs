@@ -39,35 +39,21 @@ public sealed class Registry : IRegistry
     }
 
     /// <inheritdoc/>
-    public async Task<(Account Account, Project State)?> SnapshotAsync(Actor actor, ProjectId project)
+    public async Task<(bool Blocked, bool Archived, string? Role)?> MembershipAsync(Actor actor,
+        ProjectId project)
     {
         if (!_db.Snapshot || actor.Service || actor == Actor.Visitor)
             return null;
 
-        // Both arrays use the unique member key. Keep the full aggregate, including its roster checks.
+        // A missing administrator requires the full aggregate's integrity check.
         var result = await _db.QueryAsync("""
-            select u.id,u.name,u.portal,u.blocked,u.revision,
-                p.slug,p.name,p.archived,p.revision,p.anonymous_viewer,p.public_address,
-                roster.ids,roster.roles
-            from users u cross join projects p
-            cross join lateral (
-                select array_agg(m.user_id order by m.user_id) as ids,
-                    array_agg(m.role::text order by m.user_id) as roles
-                from memberships m where m.project_id=p.project_id
-            ) roster
-            where u.issuer=$1 and u.subject=$2 and p.project_id=$3
-            """, r =>
-        {
-            var account = ReadAccount(r);
-            if (account.Blocked)
-                throw new Rejection("forbidden");
-            Guid[] ids = r.IsDBNull(11) ? [] : r.GetFieldValue<Guid[]>(11);
-            string[] roles = r.IsDBNull(12) ? [] : r.GetFieldValue<string[]>(12);
-            var members = ids.Select((id, index) => new Member(new(id), roles[index]));
-            var state = new Project(project, new(r.GetString(5)), r.GetString(6), r.GetBoolean(7),
-                r.GetInt64(8), [.. members], r.GetBoolean(9), r.IsDBNull(10) ? null : new(r.GetGuid(10)));
-            return (account, state);
-        }, actor.Issuer, actor.Subject, project.Value);
+            select u.blocked,p.archived,m.role
+            from users u join projects p on p.project_id=$3
+            left join memberships m on m.project_id=p.project_id and m.user_id=u.id
+            where u.issuer=$1 and u.subject=$2 and exists(
+                select from memberships a where a.project_id=p.project_id and a.role='admin')
+            """, r => (r.GetBoolean(0), r.GetBoolean(1), r.IsDBNull(2) ? null : r.GetString(2)),
+            actor.Issuer, actor.Subject, project.Value);
         return result.Length == 0 ? null : result.Single();
     }
 
