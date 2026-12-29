@@ -12,7 +12,10 @@ namespace MetricHarbor.Models;
 /// <param name="Value">
 /// Unrounded result.
 /// </param>
-public sealed record Point(string? Date, string? Group, decimal? Value)
+/// <param name="Rate">
+/// Optional paired totals for a ratio of sums.
+/// </param>
+public sealed record Point(string? Date, string? Group, decimal? Value, RateInputs? Rate = null)
 {
     /// <summary>
     /// Decimal text before conversion to a client floating point format.

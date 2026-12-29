@@ -19,6 +19,17 @@ public sealed class WireTests
         => Assert.Equal(allowed, FieldValue.TryNumber(token, out _));
 
     [Fact]
+    public void OrdinaryPointsKeepTheirWireSizeAndRatesHaveExactInputs()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Wire.Configure(options);
+        var point = JsonSerializer.SerializeToElement(new Point(null, null, 2), options);
+        Assert.False(point.TryGetProperty("rate", out _));
+        var rate = JsonSerializer.SerializeToElement(RateInputs.Percentage(null, null, 9, 10, 2), options);
+        Assert.Equal("9", rate.GetProperty("rate").GetProperty("numerator").GetString());
+    }
+
+    [Fact]
     public void IdentifiersStayScalarAndNumbersAreCanonical()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);

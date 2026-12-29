@@ -54,3 +54,23 @@ Set `comparePrevious: true` on a KPI to include `previous` in the widget and
 combined page response. Client MCP returns the same comparison on
 `get_widget_data`. The current and previous readings share one authorized
 snapshot. CSV includes both ranges and the unrounded changes.
+
+## Define a rate
+
+Choose an ordinary numeric **Value field** as the numerator and select
+**Ratio of sums (%)**. Pick a different ordinary numeric **Denominator field**
+from the same dataset. The unit is fixed to `%`. The preview shows the summed
+inputs, the number of excluded rows and the status of an optional percentage goal.
+
+For two routes with 1 of 2 and 8 of 8 deliveries on time, the result is 9 of 10,
+or 90%. Every filter applies to both inputs before grouping. A row missing either
+number contributes to neither sum. A missing or zero denominator has no result.
+Zero on-time deliveries out of five gives 0%. Prepared fields cannot be combined
+into a new rate. Choose decimal places for display. Targets use the underlying
+decimal reading.
+
+For REST, use `aggregation: "ratioOfSums"`, `valueField: "within"`,
+`denominatorField: "total"` and `unit: "%"` with the usual metric fields.
+A returned point includes `rate.numerator`, `rate.denominator` (exact decimal
+strings or null) and `rate.excluded` (a count). The same fields appear in Client
+MCP. Download values to review each group's inputs and exclusions.

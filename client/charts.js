@@ -5,6 +5,7 @@ import { timeline } from "./timeline.js";
 import { chartData, format, canLabelLines, groupLabel, periodLabel } from "./series.js";
 import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
+import {rateLabel} from "./rates.js";
 import {comparison} from "./period-comparison.js";
 import {targetLabel,verdict} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
@@ -115,9 +116,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           <button ?disabled=${end===points.length}
             @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
-        ${table(["Period", "Group", data.unit], subset.map((p) => [
+        ${table(["Period", "Group", data.unit,...(subset[0]?.rate?["Paired inputs"]:[])], subset.map((p) => [
           periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
-          format(p.exactValue ?? p.value, data.precision)
+          format(p.exactValue ?? p.value, data.precision),...(p.rate?[rateLabel(p.rate)]:[])
         ]))}`,slot);
     }
     const chart = ["line", "bar"].includes(w.type);
@@ -155,6 +156,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           ${data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
             <span aria-hidden="true">${data.goalMet?"✓":"!"}</span> ${verdict(data.goalMet)}</strong>`}
           <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
+        ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}
         ${comparison(data)}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·

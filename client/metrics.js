@@ -1,3 +1,4 @@
+import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
 import { format } from "./series.js";
 import { html, field, select, submit, table, heading, all } from "./ui.js";
@@ -40,15 +41,37 @@ export async function metrics(ctx) {
   /** @param {Event} event */
   function chooseCalculation(event) {
     const form = /** @type {HTMLFormElement} */ (event.currentTarget);
+    syncCalculation(form);
+  }
+  /** @param {HTMLFormElement} form */
+  function syncCalculation(form){
     const value = /** @type {HTMLSelectElement} */ (form.elements.namedItem("valueField"));
     const calc = /** @type {HTMLSelectElement} */ (form.elements.namedItem("aggregation"));
     const field = ds?.fields.find((/** @type {Item} */ f) => f.key === value.value);
+    const denominator=/** @type {HTMLSelectElement} */ (form.elements.namedItem("denominatorField"));
+    const unit=/** @type {HTMLInputElement} */ (form.elements.namedItem("unit"));
+    const available=Array.from(denominator.options).filter(option=>{
+      option.disabled=option.value===value.value;
+      return !option.disabled;
+    });
     for (const option of calc.options) {
       option.disabled = option.value !== "countRows" &&
-        (!field || field.prepared && option.value !== "prepared");
+        (!field || field.prepared && option.value !== "prepared" ||
+          option.value==="ratioOfSums"&&!available.length);
     }
     if (!calc.value || calc.selectedOptions[0].disabled)
       calc.value = field?.prepared ? "prepared" : "countRows";
+    const rate=calc.value==="ratioOfSums";
+    denominator.disabled=!rate;
+    const group=denominator.closest("fieldset");
+    if(group)group.hidden=!rate;
+    if(rate&&denominator.value===value.value)denominator.value=available[0]?.value||"";
+    if(rate&&!unit.readOnly){
+      unit.dataset.original=unit.value;
+      unit.value="%";
+    }
+    if(!rate&&unit.readOnly)unit.value=unit.dataset.original??"";
+    unit.readOnly=rate;
   }
   /** @param {string} url @param {Item} [data] */
   async function calculate(url, data) {
@@ -94,6 +117,7 @@ export async function metrics(ctx) {
                   datasetId: ds.id,
                   aggregation: d.aggregation,
                   unit: d.unit,
+                  denominatorField:d.aggregation==="ratioOfSums"?d.denominatorField:null,
                   precision: Number(d.precision),
                   dimensions: new FormData(f).getAll("dimension"),
                   valueField:
@@ -109,7 +133,8 @@ export async function metrics(ctx) {
                       (result.points.length ? format(result.points[0].exactValue ?? result.points[0].value,result.precision) : "No observations")
                       + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
                       + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places"
-                      + (result.goal?" · "+goalSummary(result):""));
+                      + (result.goal?" · "+goalSummary(result):"")
+                      + (result.points[0]?.rate?" · "+rateLabel(result.points[0].rate):""));
                     return;
                   }
                   generation++;
@@ -164,12 +189,13 @@ export async function metrics(ctx) {
                   old?.valueField,
                 )}
                   <label>Calculation<select name="aggregation" aria-label="Calculation">
-                  ${["sum","countRows","avg","min","max","last","prepared"].map(kind=>{
+                  ${["sum","countRows","avg","min","max","last","prepared","ratioOfSums"].map(kind=>{
                     const value = fields.find(f=>f.key===old?.valueField) || fields.find(f=>f.type==="number");
-                    const disabled = kind!=="countRows" && (!value || value.prepared && kind!=="prepared");
+                    const disabled = kind!=="countRows" && (!value || value.prepared && kind!=="prepared" ||
+                      kind==="ratioOfSums"&&!fields.some(f=>f.type==="number"&&!f.prepared&&f.key!==value.key));
                     const initial = old?.aggregation || (value?.prepared ? "prepared" : value ? "sum" : "countRows");
                     return html`<option value=${kind} ?selected=${initial===kind}
-                      ?disabled=${disabled}>${kind}</option>`;
+                      ?disabled=${disabled}>${kind==="ratioOfSums"?"Ratio of sums (%)":kind}</option>`;
                   })}</select></label>
                 ${field("Unit", "unit", old?.unit)}${field(
                   "Decimal places",
@@ -189,6 +215,14 @@ export async function metrics(ctx) {
                   Prepared fields allow only a single value per group or a count of rows.
                   To sum or average values, choose an ordinary numeric field.
               </p>
+              <fieldset ?hidden=${old?.aggregation!=="ratioOfSums"}>
+                <legend>Ratio of sums (%)</legend>
+                ${select("Denominator field","denominatorField",
+                  fields.filter(f=>f.type==="number"&&!f.prepared).map(f=>[f.key,f.name+" ("+f.key+")"]),
+                  old?.denominatorField)}
+                <small>The value field is the numerator. Add both fields over complete pairs only,
+                  divide the sums, then multiply by 100. A zero denominator has no result.</small>
+              </fieldset>
               <fieldset>
                 <legend>Target (optional)</legend>
                 <div class="row">
@@ -230,7 +264,7 @@ export async function metrics(ctx) {
           m.name,
           m.key,
           m.version,
-          m.aggregation,
+          m.aggregation==="ratioOfSums"?"Ratio of sums":m.aggregation,
           m.goal?html`${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
           html`<button
@@ -295,6 +329,8 @@ export async function metrics(ctx) {
           </form>`
         : ""}`,
     );
+    const calculation=document.querySelector("#content select[name=aggregation]");
+    if(calculation?.closest("form"))syncCalculation(/** @type {HTMLFormElement} */(calculation.closest("form")));
   }
   draw();
 }

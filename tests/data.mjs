@@ -1,3 +1,4 @@
+import {rateChecks} from "./rates.mjs";
 import {checkDays} from "./daily-totals.mjs";
 import { correctionChecks } from "./corrections.mjs";
 import { importChecks } from "./ingestion.mjs";
@@ -330,6 +331,7 @@ await isolated(async ({ origin, token, restart, sql }) => {
   });
   await importChecks({ api, sql, origin, bearer, p, metric });
   await correctionChecks({api, origin, project, token, sql});
+  await rateChecks(api,p);
   checkDays(sql);
   assert.equal(sql("begin; delete from observations; select count(*) from observation_days; rollback;"),"0");
   checkDays(sql);

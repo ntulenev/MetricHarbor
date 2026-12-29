@@ -47,7 +47,8 @@ public sealed class SeriesCache : ISeriesCache
         const int MAX_LABEL_CHARS = 2_000_000;
         if (!_enabled)
             return;
-        var characters = points.Sum(p => (p.Date?.Length ?? 0) + (p.Group?.Length ?? 0));
+        var characters = points.Sum(p => (p.Date?.Length ?? 0) + (p.Group?.Length ?? 0) +
+            (p.Rate?.Numerator?.Length ?? 0) + (p.Rate?.Denominator?.Length ?? 0));
         if (points.Length > MAXIMUM_POINTS || characters > MAX_LABEL_CHARS)
         {
             Record("excluded");

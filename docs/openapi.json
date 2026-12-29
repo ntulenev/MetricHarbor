@@ -10974,6 +10974,10 @@
                 "$ref": "#/components/schemas/MetricGoal"
               }
             ]
+          },
+          "denominatorField": {
+            "type": "string",
+            "description": "Optional same-dataset denominator for a percentage."
           }
         },
         "description": "Proposed catalog settings before binding to an authorized schema."
@@ -11523,6 +11527,10 @@
         ],
         "type": "object",
         "properties": {
+          "denominatorField": {
+            "type": "string",
+            "description": "Denominator field of an optional percentage calculation."
+          },
           "goal": {
             "description": "Optional shared target in the metric unit.",
             "$ref": "#/components/schemas/MetricGoal"
@@ -11752,6 +11760,17 @@
             ],
             "description": "Unrounded result.",
             "format": "double"
+          },
+          "rate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional paired totals for a ratio of sums.",
+                "$ref": "#/components/schemas/RateInputs"
+              }
+            ]
           },
           "exactValue": {
             "type": [
@@ -12127,6 +12146,40 @@
             ]
           }
         }
+      },
+      "RateInputs": {
+        "required": [
+          "numerator",
+          "denominator",
+          "excluded"
+        ],
+        "type": "object",
+        "properties": {
+          "numerator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sum of present numerators with a present denominator."
+          },
+          "denominator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sum of denominators on the same rows."
+          },
+          "excluded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of incomplete pairs excluded after filtering.",
+            "format": "int64"
+          }
+        },
+        "description": "Paired source totals for auditing one percentage without disclosing individual rows."
       },
       "Receipt": {
         "required": [
