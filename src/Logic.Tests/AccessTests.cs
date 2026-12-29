@@ -20,11 +20,19 @@ public sealed class AccessTests
         var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
             Mock.Of<IClock>());
         Assert.Equal("admin", (await access.EnterAsync(actor, project.Id, false, false)).Role);
-        current = current with { Blocked = true };
+        current = current with
+        {
+            Blocked = true
+        };
         var blocked = await Assert.ThrowsAsync<Rejection>(() =>
             access.EnterAsync(actor, project.Id, false, false));
         Assert.Equal("forbidden", blocked.Message);
-        current = current with { Blocked = false, Id = new(Guid.NewGuid()), Portal = true };
+        current = current with
+        {
+            Blocked = false,
+            Id = new(Guid.NewGuid()),
+            Portal = true
+        };
         var denied = await Assert.ThrowsAsync<Rejection>(() =>
             access.EnterAsync(actor, project.Id, false, false));
         Assert.Equal("not_found", denied.Message);
