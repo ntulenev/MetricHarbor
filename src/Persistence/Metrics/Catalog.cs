@@ -139,6 +139,9 @@ public sealed class Catalog : ICatalog
                 throw new Rejection("not_found");
             var dimensions = JsonSerializer.Serialize(query.Filters.OrderBy(f => f.Key,
                 StringComparer.Ordinal));
+            if (query.AnyOf != null)
+                dimensions += JsonSerializer.Serialize(query.AnyOf.OrderBy(f => f.Key,
+                    StringComparer.Ordinal));
             var identity = $"{project}/{schema.Id}/{metric.Id}/{metric.Version}";
             var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
             var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +
@@ -203,7 +206,8 @@ public sealed class Catalog : ICatalog
             return new Series(metric.Key, metric.Version, metric.Unit, metric.Precision, query.From,
                 query.To, metric.Schema.TimeZone, query.Interval, query.Filters, points[keys[index]],
                 info.At, stale, null, query.Empty, query.PageFilters, query.LocalFilters,
-                info.Changed ?? info.At, info.Generation, info.SourceToken);
+                info.Changed ?? info.At, info.Generation, info.SourceToken,
+                AnyOf: query.AnyOf, PageAnyOf: query.PageAnyOf);
         }).ToArray();
     }
 
@@ -220,7 +224,7 @@ public sealed class Catalog : ICatalog
         var rate = metric.Aggregation == MetricDefinition.RATIO;
         var padding = hasRates && !rate ? ",null::numeric as basis" : "";
         if (schema.TimeZone == "UTC" && query.GroupBy == null && query.Filters.Count == 0 &&
-            query.Interval != "hour" && metric.Aggregation is "sum" or "countRows")
+            query.AnyOf == null && query.Interval != "hour" && metric.Aggregation is "sum" or "countRows")
         {
             var bucket = query.Interval == "total" ? "null::timestamp" :
                 $"date_trunc({Parameter(query.Interval)},day::timestamp)";
@@ -275,6 +279,15 @@ public sealed class Catalog : ICatalog
                 ::jsonb) f where payload->f.key->>'Kind'='null'
                 or payload->f.key->>'Text' is distinct from f.value)
             """;
+        if (query.AnyOf != null)
+        {
+            var choices = Parameter(JsonSerializer.Serialize(query.AnyOf));
+            predicate += $"""
+                 and not exists(select from jsonb_each({choices}::jsonb) f
+                   where payload->f.key->>'Kind'='null'
+                   or (f.value ? (payload->f.key->>'Text')) is not true)
+                """;
+        }
         return $"""
             (with input as (select observed_at,row_key,
              case when {interval}='total' then null

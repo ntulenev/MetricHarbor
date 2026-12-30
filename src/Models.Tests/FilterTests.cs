@@ -1,0 +1,36 @@
+using System.Collections.Immutable;
+
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Models.Tests;
+
+public sealed class FilterTests
+{
+    [Fact]
+    public void OnlyTheLinkedIdentityParticipatesAndLocalRestrictionsAreIntersected()
+    {
+        var field = new Field(new(Guid.NewGuid()), new("service"), "Service", "text", true, true, []);
+        var schema = Dataset.Define(new(Guid.NewGuid()), new("runs"), "Runs", "UTC", "instant",
+            [field, new(new(Guid.NewGuid()), new("hours"), "Hours", "number", true, false, [])]);
+        var metric = new MetricDefinition(new(Guid.NewGuid()), new("duration"), "Duration", "", "Editor",
+            schema, new("hours"), "avg", "hours", 2, [field.Key], 1, null);
+        var widget = new Widget(new(Guid.NewGuid()), "kpi", "Duration", metric.Id, 1, new(0, 0, 4, 3),
+            "total", FilterField: field.Id, LocalField: field.Id, LocalValue: "Queue");
+        var choices = ImmutableDictionary<string, ImmutableArray<string>>.Empty;
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null,
+            ImmutableDictionary<string, string>.Empty, AnyOf: choices.Add(field.Id.ToString(), ["Queue", "Web"]));
+        var match = widget.Bind(metric, query);
+        Assert.False(match.Empty);
+        Assert.Equal("Queue", match.Filters["service"]);
+        Assert.Null(match.AnyOf);
+        Assert.Equal(2, match.PageAnyOf!["service"].Length);
+        var conflict = widget with { LocalValue = "Search" };
+        Assert.True(conflict.Bind(metric, query).Empty);
+        var other = field with { Id = new(Guid.NewGuid()) };
+        var unrelated = query with { AnyOf = choices.Add(other.Id.ToString(), ["Queue", "Web"]) };
+        Assert.False(conflict.Bind(metric, unrelated).Empty);
+        var excessive = query with { AnyOf = choices.Add(field.Id.ToString(),
+            [.. Enumerable.Range(1, 51).Select(n => n.ToString())]) };
+        Assert.Throws<Rejection>(() => widget.Bind(metric, excessive));
+    }
+}

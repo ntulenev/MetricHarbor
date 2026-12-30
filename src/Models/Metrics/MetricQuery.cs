@@ -29,11 +29,19 @@ namespace MetricHarbor.Models;
 /// <param name="LocalFilters">
 /// Fixed restrictions on the widget.
 /// </param>
+/// <param name="AnyOf">
+/// Alternative exact matches for a field. Each field must match at least one selection.
+/// </param>
+/// <param name="PageAnyOf">
+/// Original page alternatives before intersecting local restrictions.
+/// </param>
 public sealed record MetricQuery(
     DateOnly From, DateOnly To, string Interval, FieldKey? GroupBy,
     ImmutableDictionary<string, string> Filters, bool Empty = false,
     ImmutableDictionary<string, string>? PageFilters = null,
-    ImmutableDictionary<string, string>? LocalFilters = null)
+    ImmutableDictionary<string, string>? LocalFilters = null,
+    ImmutableDictionary<string, ImmutableArray<string>>? AnyOf = null,
+    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null)
 {
     /// <summary>
     /// Moves a total back by whole calendar months or the same count of local days.

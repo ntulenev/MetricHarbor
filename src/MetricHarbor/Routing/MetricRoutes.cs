@@ -23,8 +23,18 @@ internal static class MetricRoutes
         "yyyy-MM-dd"), DateOnly.ParseExact(q["to"].ToString(), "yyyy-MM-dd"),
         q["interval"].FirstOrDefault() ?? "total", q["groupBy"].FirstOrDefault() is string key ? new(key) :
             null,
-        q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal)).ToImmutableDictionary(x =>
-            x.Key["filter.".Length..], x => x.Value.ToString()));
+        q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal) && x.Value.Count == 1)
+            .ToImmutableDictionary(x => x.Key["filter.".Length..], x => x.Value.ToString()),
+        AnyOf: Alternatives(q));
+
+    private static ImmutableDictionary<string, ImmutableArray<string>>? Alternatives(IQueryCollection q)
+    {
+        var repeated = q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal) &&
+            x.Value.Count > 1).ToImmutableDictionary(x => x.Key["filter.".Length..],
+            x => x.Value.Select(value => value ?? string.Empty).Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal).ToImmutableArray());
+        return repeated.Count == 0 ? null : repeated;
+    }
 
     /// <summary>
     /// Maps the project metric resource.
@@ -99,7 +109,14 @@ internal static class MetricRoutes
             {
                 metric.Schema.TimeZone,
                 fields = metric.Schema.Fields.Where(field => metric.Dimensions.Contains(field.Key))
-                    .Select(field => new { field.Id, field.Key, field.Name, field.Type })
+                    .Select(field => new
+                    {
+                        field.Id,
+                        field.Key,
+                        field.Name,
+                        field.Type,
+                        allowed = visitor ? [] : field.Allowed
+                    })
             }
         };
         if (!visitor)

@@ -211,6 +211,10 @@ public sealed class MetricDefinition
     {
         if (query.To <= query.From || query.Interval is not ("total" or "day" or "week" or "month" or "hour"))
             throw new Rejection("invalid_period");
+        if (query.AnyOf != null && query.AnyOf.Any(pair => pair.Value.IsDefaultOrEmpty ||
+            pair.Value.Length > MAX_SELECTIONS || query.Filters.ContainsKey(pair.Key) ||
+            !Dimensions.Contains(new(pair.Key))))
+            throw new Rejection("invalid_dimension");
         if (query.GroupBy != null && !Dimensions.Contains(query.GroupBy) || query.Filters.Keys.Any(k =>
             !Dimensions.Contains(new(k))))
             throw new Rejection("invalid_dimension");
@@ -220,4 +224,5 @@ public sealed class MetricDefinition
     /// Aggregation that divides two sums over the same complete pairs.
     /// </summary>
     public const string RATIO = "ratioOfSums";
+    private const int MAX_SELECTIONS = 50;
 }

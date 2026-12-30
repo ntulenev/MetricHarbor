@@ -11262,6 +11262,24 @@
         },
         "description": "Editable dashboard content without authorship or server versions."
       },
+      "DetailLink": {
+        "required": [
+          "dashboard",
+          "page"
+        ],
+        "type": "object",
+        "properties": {
+          "dashboard": {
+            "description": "Stable destination dashboard in the source project.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Stable destination page within that publication.",
+            "$ref": "#/components/schemas/PageId"
+          }
+        },
+        "description": "Identifies a published page without embedding any observation or filter values."
+      },
       "Field": {
         "required": [
           "id",
@@ -12550,6 +12568,32 @@
               }
             ]
           },
+          "anyOf": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Alternative exact matches for a field. Each field must match at least one selection."
+          },
+          "pageAnyOf": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Original page alternatives before intersecting local restrictions."
+          },
           "goalMet": {
             "type": [
               "null",
@@ -12676,6 +12720,17 @@
             "type": "boolean",
             "description": "Include the previous period for an ungrouped KPI total.",
             "default": false
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional published destination for a selected calendar bucket or total.",
+                "$ref": "#/components/schemas/DetailLink"
+              }
+            ]
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."
