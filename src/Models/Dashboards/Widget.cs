@@ -83,6 +83,9 @@ namespace MetricHarbor.Models;
 /// <param name="Columns">
 /// Ordered headers for a structured group label on a record table.
 /// </param>
+/// <param name="WholeMonths">
+/// Include complete overlapping calendar months for observations reported by month.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
@@ -90,7 +93,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
     AxisBinding? RightAxis = null, string? Tab = null, ImmutableArray<FieldId>? Filters = null,
     bool Featured = false, string? Caption = null, WidgetId? Record = null,
-    ImmutableArray<string>? Columns = null)
+    ImmutableArray<string>? Columns = null, bool WholeMonths = false)
 {
     /// <summary>
     /// Enumerates the original filter and the remaining linked dimensions.
@@ -232,7 +235,25 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             local = local.Add(key, LocalValue);
             filters = filters.SetItem(key, LocalValue);
         }
-        var result = new MetricQuery(From ?? query.From, To ?? query.To, Interval, GroupBy,
+        var from = From ?? query.From;
+        var to = To ?? query.To;
+        if (WholeMonths)
+        {
+            if (Interval is not ("month" or "total") ||
+                From.HasValue && (from.Day != 1 || to.Day != 1))
+                throw new Rejection("invalid_widget");
+            if (to <= from)
+                throw new Rejection("invalid_period");
+            from = from.AddDays(1 - from.Day);
+            // The all-dates catalog validation range has no following month.
+            if (to.Day != 1 && to != DateOnly.MaxValue)
+            {
+                if (to.Year == DateOnly.MaxValue.Year && to.Month == DateOnly.MaxValue.Month)
+                    throw new Rejection("invalid_period");
+                to = to.AddDays(1 - to.Day).AddMonths(1);
+            }
+        }
+        var result = new MetricQuery(from, to, Interval, GroupBy,
             filters, empty, page, local, choices, pageChoices);
         metric.Check(result);
         return result;

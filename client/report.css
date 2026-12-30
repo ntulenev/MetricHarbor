@@ -57,7 +57,7 @@
 .report-mode .grid-stack-item-content { position:relative; }
 .report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:10px; right:10px; }
 
-.report-mode .widget-scope { font-size:11px; }
+.report-mode .widget-scope { font-size:12px; line-height:1.35; }
 .report-mode .widget-title { font-size:14px; }
 .report-mode .published-grid > div:has(.panel-tabs) { min-height:375px; }
 .report-mode .published-grid > div:has(.chart-reading:not([hidden])) { min-height:330px; }

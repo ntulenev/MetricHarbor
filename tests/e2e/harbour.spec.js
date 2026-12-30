@@ -138,7 +138,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await button("Apply filters").click();
     await expect(page.locator(".kpi").first()).toContainText("20");
     await expect(page.locator(".widget-scope").first()).toContainText("north");
-    await expect(page.locator(".widget-scope").last()).toContainText("filter off");
+    await expect(page.locator(".widget-scope").last()).toContainText("Unfiltered");
     await button("Toggle theme").click();
     await button("Regions").click();
     await expect(page.getByLabel("Store", { exact: true })).toHaveValue("north");
