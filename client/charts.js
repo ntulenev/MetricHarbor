@@ -1,3 +1,4 @@
+import {emptyReason} from "./widget-scope.js";
 import {reportTypes,isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
@@ -184,9 +185,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     render(
       html`${!points.length&&!right?.points.length
           ? html`<p>
-              ${data.emptyIntersection ? "Page and widget filters conflict" : data.anyOf||Object.keys(data.filters).length
-                ? "No matching data"
-                : "No observations in this period"}
+              ${emptyReason(data)}
             </p>`
           : chart
             ? html`${enhanced?html`<div class="advanced-chart"></div>`:html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>

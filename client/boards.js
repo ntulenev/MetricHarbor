@@ -5,6 +5,7 @@ import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibi
 import {panelEditor,panelBar} from "./panels.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
+import {coverage,scopeLabels} from "./widget-scope.js";
 import {describe,filterGroups} from "./filter-values.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
@@ -446,6 +447,7 @@ export async function boards(ctx) {
             if(d.type!=="table"||next!==m||w.groupBy!==d.group)w.columns=null;
             w.type = d.type;
             if(["table","dualAxis","quarterBar"].includes(w.type)||d.interval==="hour")w.record=null;
+            if(!["month","total"].includes(d.interval))w.wholeMonths=false;
             if(next!==m||reportTypes.includes(w.type)||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
@@ -525,6 +527,7 @@ export async function boards(ctx) {
               filters:shared.filter(f=>d["also-"+f.id]&&f.id!==d.filter).map(f=>f.id),
               localField: d.local || null,
               localValue: d.value || null,
+              wholeMonths: !!d.wholeMonths,
               from: d.from || null,
               to: d.to || null,
             });
@@ -615,7 +618,10 @@ export async function boards(ctx) {
                 w.from || "",
                 "date",
                 false,
-              )}${field("Exclusive end", "to", w.to || "", "date", false)}`}
+              )}${field("Exclusive end", "to", w.to || "", "date", false)}
+              ${["month","total"].includes(w.interval)?html`<label class="row"><input type="checkbox"
+                name="wholeMonths" .checked=${!!w.wholeMonths}> Include whole months for monthly data</label>
+                <small>Partial dates include the entire month. Fixed dates must start on month boundaries.</small>`:""}`}
         <button class="primary">Apply changes</button>
       </form>
       ${annotationEditor(w,signal,changed)}
@@ -757,17 +763,12 @@ export async function boards(ctx) {
     const bindings=filterGroups(fields,period,!!tab?.syncFilters);
     /** @param {Item} widget */
     function scope(widget){
-      const labels=[];
-      for(const [id,field] of bindings){
-        const value=period["filter."+id];
-        if(value)labels.push(field.label+(field.ids.some((/** @type {string} */ key)=>widget.filterField===key||widget.filters?.includes(key))?" = "+describe(value):" filter off"));
-      }
+      const labels=scopeLabels(widget,bindings,period);
       if(widget.localField){
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
         labels.push("Local "+(field?.name||"filter")+" = "+widget.localValue);
       }
-      if(widget.from)labels.push("Fixed "+widget.from+" until "+widget.to+" (exclusive)");
-      return labels.join(" · ");
+      return labels;
     }
     show(
       html`${heading(
@@ -895,7 +896,9 @@ export async function boards(ctx) {
               </button>`
             : ""}
         </form>
-        ${filtered?html`<small class="effective-period">Applied · ${period.from} to ${period.to} exclusive
+        ${editing?coverage(allSections.flatMap(s=>s.widgets),bindings).map(f=>html`
+          <small class="effective-period">${f.label} applies to ${f.linked} of ${f.total} widgets. Review filter links.</small>`):""}
+        ${filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}
           ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}
         </small>`:""}
         ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
@@ -1104,7 +1107,7 @@ export async function boards(ctx) {
         if(combined&&w.tab&&members[0]!==w)continue;
         const item = document.createElement("div");
         item.className = stacked||!editing ? "" : "grid-stack-item";
-        const context=combined&&w.tab?[...new Set(members.map(scope).filter(Boolean))].join(" · "):scope(w);
+        const context=combined&&w.tab?[...new Set(members.flatMap(scope))]:scope(w);
         if(!editing&&!stacked){
           const {x,y,width,height}=w.layout;
           item.style.gridColumn=(x+1)+" / span "+width;
@@ -1127,7 +1130,8 @@ export async function boards(ctx) {
           >
             <div class="widget-title">
 
-              <span>${!editing&&w.tab?s.panel?.title||w.title:w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
+              <span>${!editing&&w.tab?s.panel?.title||w.title:w.title}${context.length?html`<small class="widget-scope">
+                ${context.map(label=>html`<span>${label}</span>`)}</small>`:""}</span>
               ${!editing&&w.tab&&!combined?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
               ${editing
                 ? html`<button

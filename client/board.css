@@ -122,8 +122,17 @@
   cursor: grab;
   font-size: 14px;
 }
+.widget-scope > span {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  overflow-wrap: anywhere;
+}
 .widget-scope {
-  display: block;
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   color: var(--muted);
   font-weight: 500;
   font-size: 12px;

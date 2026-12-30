@@ -63,6 +63,7 @@ internal static class ProposalSchema
                     "tab":{"type":"string"},
                     "caption":{"type":"string","maxLength":160},
                     "featured":{"type":"boolean"},
+                    "wholeMonths":{"type":"boolean"},
                     "record":{"type":"integer","minimum":0},
                     "columns":{"type":"array","minItems":2,"maxItems":8,"items":{"type":"string"}},
                     "filters":{"type":"array","items":{"type":"string"}},
