@@ -15,7 +15,17 @@ namespace MetricHarbor.Models;
 /// <param name="Enabled">
 /// Whether to evaluate this rule.
 /// </param>
-public sealed record AlertRule(string Kind, decimal? Threshold, string Severity, bool Enabled)
+/// <param name="WindowDays">
+/// Days in the trailing baseline.
+/// </param>
+/// <param name="Consecutive">
+/// Required violation streak.
+/// </param>
+/// <param name="Recovery">
+/// Required passing streak.
+/// </param>
+public sealed record AlertRule(string Kind, decimal? Threshold, string Severity, bool Enabled,
+    int WindowDays = 1, int Consecutive = 1, int Recovery = 1)
 {
     /// <summary>
     /// Rejects inconsistent rules before installation.
@@ -25,12 +35,15 @@ public sealed record AlertRule(string Kind, decimal? Threshold, string Severity,
     /// </param>
     public void Validate(MetricGoal? goal)
     {
+        if (WindowDays is < 1 or > MAX_BASELINE || Consecutive is < 1 or > MAX_STREAK ||
+            Recovery is < 1 or > MAX_STREAK || (Kind == "baseline" ? WindowDays < 2 : WindowDays != 1))
+            throw new Rejection("invalid_request");
         if (Severity is not ("warning" or "critical") || !(Kind switch
         {
             "above" or "below" => Threshold.HasValue,
             "target" => goal != null && Threshold == null,
             "missing" => Threshold == null,
-            "change" => Threshold > 0,
+            "change" or "baseline" => Threshold > 0,
             _ => false
         }))
             throw new Rejection("invalid_request");
@@ -62,7 +75,7 @@ public sealed record AlertRule(string Kind, decimal? Threshold, string Severity,
             "above" => value > Threshold,
             "below" => value < Threshold,
             "target" => !goal?.Meets(value),
-            "change" when reference is not null and not 0 =>
+            "change" or "baseline" when reference is not null and not 0 =>
                 Moved(value.Value, reference.Value, Threshold!.Value),
             _ => null
         };
@@ -81,5 +94,7 @@ public sealed record AlertRule(string Kind, decimal? Threshold, string Severity,
         }
     }
 
+    private const int MAX_BASELINE = 60;
+    private const int MAX_STREAK = 30;
     private const int PERCENT = 100;
 }
