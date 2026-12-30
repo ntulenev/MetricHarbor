@@ -45,7 +45,7 @@ export async function readWindow(widgets,offset,request,dataset,signal){
     }catch(error){
       const failure=/** @type {Item} */(error);
       if(failure.status!==422)return {failure};
-      if(["too_many_points","incompatible_grain"].includes(failure.code)&&size>1){
+      if(["too_many_points","incompatible_grain","negative_weight"].includes(failure.code)&&size>1){
         const half=Math.floor(size/2);
         const left=await read(index,half);
         if(left.failure||signal.aborted)return left;

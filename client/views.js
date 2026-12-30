@@ -1,3 +1,4 @@
+import {calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {comparisonDetails} from "./period-comparison.js";
 import {goalSummary,pointGoal} from "./goals.js";
@@ -156,6 +157,7 @@ export function explain(ctx,w,m,data,revision,metrics){
       ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.
         ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
         Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
+      ${m.aggregation!=="ratioOfSums"&&calculationHelp(m.aggregation)?html`<p>${calculationHelp(m.aggregation)}</p>`:""}
       ${comparisonDetails(data)}
       ${m.key&&!data.emptyIntersection?html`<button type="button"
         @click=${()=>previewMetric(ctx,m,data,w)}>Preview with these filters</button>`:""}`,body);

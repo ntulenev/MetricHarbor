@@ -47,7 +47,14 @@ namespace MetricHarbor.Models;
 /// <param name="Category">
 /// Optional category for the metric catalog.
 /// </param>
+/// <param name="WeightField">
+/// Ordinary numeric column providing observation weights.
+/// </param>
+/// <param name="Condition">
+/// Optional equality condition for a conditional sum or count.
+/// </param>
 public sealed record Calculation(MetricKey Key, string Name, string Description, string Owner,
     DatasetId DatasetId, FieldKey? ValueField, string Aggregation, string Unit, int Precision,
     ImmutableArray<FieldKey> Dimensions, int? FreshnessHours = null, MetricGoal? Goal = null,
-    FieldKey? DenominatorField = null, string? Category = null);
+    FieldKey? DenominatorField = null, string? Category = null, FieldKey? WeightField = null,
+    MetricCondition? Condition = null);

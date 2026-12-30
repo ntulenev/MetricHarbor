@@ -1,9 +1,10 @@
+import {names,possible,accepts,calculationInputs,countsRows,conditional,calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {calculationLabel} from "./metric-dialog.js";
 import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
 import { format } from "./series.js";
-import { html, field, select, submit, table, heading, all, date } from "./ui.js";
+import { html, render, field, select, submit, table, heading, all, date } from "./ui.js";
 /** @import {Context,Item} from './ui.js' */
 /** @param {Context} ctx */
 export async function metrics(ctx) {
@@ -46,25 +47,44 @@ export async function metrics(ctx) {
   function syncCalculation(form){
     const value = /** @type {HTMLSelectElement} */ (form.elements.namedItem("valueField"));
     const calc = /** @type {HTMLSelectElement} */ (form.elements.namedItem("aggregation"));
-    const field = ds?.fields.find((/** @type {Item} */ f) => f.key === value.value);
-    const denominator=/** @type {HTMLSelectElement} */ (form.elements.namedItem("denominatorField"));
+    const kind=calc.value;
+    const fields=/** @type {Item[]} */ (ds?.fields||[]);
     const unit=/** @type {HTMLInputElement} */ (form.elements.namedItem("unit"));
-    const available=Array.from(denominator.options).filter(option=>{
-      option.disabled=option.value===value.value;
+    const rate=["percentOfTotal","ratioOfSums"].includes(kind);
+    const valid=Array.from(value.options).filter((option,i)=>{
+      option.disabled=!accepts(kind,fields[i]);
       return !option.disabled;
     });
-    for (const option of calc.options) {
-      option.disabled = option.value !== "countRows" &&
-        (!field || field.prepared && option.value !== "prepared" ||
-          option.value==="ratioOfSums"&&!available.length);
+    if(value.selectedOptions[0]?.disabled)value.value=valid[0]?.value||"";
+    value.disabled=countsRows(kind);
+    const label=value.closest("label");
+    if(label)label.hidden=value.disabled;
+    for(const group of form.querySelectorAll("fieldset[data-calculation]")){
+      const active=group.getAttribute("data-calculation")?.split(" ").includes(kind)??false;
+      const section=/** @type {HTMLFieldSetElement} */ (group);
+      section.hidden=section.disabled=!active;
+      if(!active)continue;
+      const select=section.querySelector("select");
+      if(!select)continue;
+      if(conditional(kind)){
+        const column=fields.find(f=>f.key===select.value);
+        const slot=section.querySelector(".condition-value");
+        if(slot&&column&&slot.getAttribute("data-key")!==column.key){
+          slot.setAttribute("data-key",column.key);
+          const initial=old?.condition?.field===column.key?old?.condition?.equalsValue:"";
+          const choices=column.allowed?.length?column.allowed:column.type==="boolean"?["true","false"]:[];
+          render(choices.length?html`<label>Equals<select name="equalsValue" required>
+            ${choices.map((/** @type {string} */ item)=>html`<option ?selected=${item===initial}>${item}</option>`)}
+          </select></label>`:field("Equals","equalsValue",initial,["number","date"].includes(column.type)?column.type:"text"),
+            /** @type {HTMLElement} */(slot));
+        }
+      }else{
+        const options=Array.from(select.options).filter(o=>!(o.disabled=o.value===value.value));
+        if(select.value===value.value||!select.value)select.value=options[0]?.value||"";
+      }
     }
-    if (!calc.value || calc.selectedOptions[0].disabled)
-      calc.value = field?.prepared ? "prepared" : "countRows";
-    const rate=calc.value==="ratioOfSums";
-    denominator.disabled=!rate;
-    const group=denominator.closest("fieldset");
-    if(group)group.hidden=!rate;
-    if(rate&&denominator.value===value.value)denominator.value=available[0]?.value||"";
+    const help=form.querySelector(".calculation-help");
+    if(help)help.textContent=calculationHelp(kind);
     if(rate&&!unit.readOnly){
       unit.dataset.original=unit.value;
       unit.value="%";
@@ -121,11 +141,9 @@ export async function metrics(ctx) {
                   datasetId: ds.id,
                   aggregation: d.aggregation,
                   unit: d.unit,
-                  denominatorField:d.aggregation==="ratioOfSums"?d.denominatorField:null,
+                  ...calculationInputs(d),
                   precision: Number(d.precision),
                   dimensions: new FormData(f).getAll("dimension"),
-                  valueField:
-                    d.aggregation === "countRows" ? null : d.valueField,
                   freshnessHours: d.freshness ? Number(d.freshness) : null,
                 };
                   if (d.intent === "preview") {
@@ -184,23 +202,15 @@ export async function metrics(ctx) {
                     )}
                   </select></label
                 >
-                ${select(
-                  "Value field",
-                  "valueField",
-                  fields
-                    .filter((f) => f.type === "number")
-                    .map((f) => [f.key, f.name + " (" + f.key + ")" + (f.prepared ? " · prepared" : "")]),
-                  old?.valueField,
-                )}
-                  <label>Calculation<select name="aggregation" aria-label="Calculation">
-                  ${["sum","countRows","avg","min","max","last","prepared","ratioOfSums"].map(kind=>{
-                    const value = fields.find(f=>f.key===old?.valueField) || fields.find(f=>f.type==="number");
-                    const disabled = kind!=="countRows" && (!value || value.prepared && kind!=="prepared" ||
-                      kind==="ratioOfSums"&&!fields.some(f=>f.type==="number"&&!f.prepared&&f.key!==value.key));
-                    const initial = old?.aggregation || (value?.prepared ? "prepared" : value ? "sum" : "countRows");
+                <label>Calculation<select name="aggregation" aria-label="Calculation">
+                  ${Object.entries(names).map(([kind,label])=>{
+                    const initial=old?.aggregation||(possible("sum",fields)?"sum":"countRows");
                     return html`<option value=${kind} ?selected=${initial===kind}
-                      ?disabled=${disabled}>${kind==="ratioOfSums"?"Ratio of sums (%)":kind}</option>`;
-                  })}</select></label>
+                      ?disabled=${!possible(kind,fields)}>${label}</option>`;
+                  })}
+                </select></label>
+                ${select("Value field","valueField",fields.map(f=>[f.key,
+                  f.name+" ("+f.key+")"+(f.prepared?" · prepared":"")]),old?.valueField)}
                 ${field("Unit", "unit", old?.unit)}${field(
                   "Decimal places",
                   "precision",
@@ -215,17 +225,22 @@ export async function metrics(ctx) {
                   false,
                 )}
               </div>
-              <p>
-                  Prepared fields allow only a single value per group or a count of rows.
-                  To sum or average values, choose an ordinary numeric field.
-              </p>
-              <fieldset ?hidden=${old?.aggregation!=="ratioOfSums"}>
-                <legend>Ratio of sums (%)</legend>
-                ${select("Denominator field","denominatorField",
-                  fields.filter(f=>f.type==="number"&&!f.prepared).map(f=>[f.key,f.name+" ("+f.key+")"]),
-                  old?.denominatorField)}
-                <small>The value field is the numerator. Add both fields over complete pairs only,
-                  divide the sums, then multiply by 100. A zero denominator has no result.</small>
+              <p class="calculation-help"></p>
+              ${["ratioOfSums","weightedAvg"].map(kind=>{
+                const weight=kind==="weightedAvg";
+                return html`<fieldset hidden disabled data-calculation=${kind}>
+                  <legend>${names[kind]}</legend>
+                  ${select(weight?"Weight field":"Denominator field",weight?"weightField":"denominatorField",
+                    fields.filter(f=>f.type==="number"&&!f.prepared).map(f=>[f.key,f.name+" ("+f.key+")"]),
+                    weight?old?.weightField:old?.denominatorField)}
+                </fieldset>`;
+              })}
+              <fieldset hidden disabled data-calculation="countIf sumIf">
+                <legend>Match observations</legend>
+                <div class="row">
+                  ${select("Field","conditionField",fields.filter(f=>!f.prepared).map(f=>[f.key,f.name]),old?.condition?.field)}
+                  <div class="condition-value"></div>
+                </div>
               </fieldset>
               <fieldset>
                 <legend>Target (optional)</legend>

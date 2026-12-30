@@ -12541,6 +12541,21 @@
               "string"
             ],
             "description": "Optional category for the metric catalog."
+          },
+          "weightField": {
+            "type": "string",
+            "description": "Ordinary numeric column providing observation weights."
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional equality condition for a conditional sum or count.",
+                "$ref": "#/components/schemas/MetricCondition"
+              }
+            ]
           }
         },
         "description": "Proposed catalog settings before binding to an authorized schema."
@@ -13631,6 +13646,24 @@
         },
         "description": "Explicit destination metric revision and dimension identifiers."
       },
+      "MetricCondition": {
+        "required": [
+          "field",
+          "equalsValue"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "description": "Source column to compare.",
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "equalsValue": {
+            "type": "string",
+            "description": "Exact value to select, interpreted using the source column type."
+          }
+        },
+        "description": "Matches a single canonical observation value within an already filtered population."
+      },
       "MetricDefinition": {
         "required": [
           "id",
@@ -13649,6 +13682,14 @@
         ],
         "type": "object",
         "properties": {
+          "weightField": {
+            "type": "string",
+            "description": "Numeric weight paired with each value before aggregation."
+          },
+          "condition": {
+            "description": "Exact match applied after the external filters.",
+            "$ref": "#/components/schemas/MetricCondition"
+          },
           "category": {
             "type": [
               "null",

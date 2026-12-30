@@ -65,6 +65,7 @@ export async function start(doc, request) {
     if (!response.ok)
       throw Object.assign(
         new Error(
+          data.code === "negative_weight" ? "Weighted averages require non-negative weights. Check the source rows." :
           data.code === "incompatible_grain" ? "A prepared metric needs one non-null value per group. Narrow the period or add a dimension." :
           data.code === "immutable_key" ? "Observation time and row keys cannot change. Create a separate row instead." :
           data.code === "schema_conflict" ? "The dataset changed. Save a copy of your input and reload its schema." :

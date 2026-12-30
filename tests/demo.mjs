@@ -1,3 +1,4 @@
+import { statistics } from "./statistics.mjs";
 import { verifySnapshots } from "./contracts.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
@@ -143,7 +144,10 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     ),
     { rest: 25, mcp: 25, dataset: orders.name },
   );
-  if (!rerun) await queryRegression(origin,token,list[1].id,store,headers);
+  if (!rerun) {
+    await queryRegression(origin,token,list[1].id,store,headers);
+    await statistics(origin,token,list[1].id,store,headers);
+  }
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
@@ -209,7 +213,8 @@ async function verify({ origin, issuer, token, restart }, rerun) {
         prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01",
       )
     ).json();
-    assert.equal(board.design.pages.length, 2);
+    const seeded=publications.find(b=>b.design.name===(project.slug==="engineering"?"Delivery overview":"Sales overview"));
+    assert.equal(seeded.design.pages.length, 2);
     assert.equal((await fetch(prefix + "/datasets")).status, 403);
     assert.equal((await fetch(prefix + "/dashboards?draft=true")).status, 403);
     assert.equal(

@@ -1,3 +1,4 @@
+import {names} from "./calculations.js";
 import {html,render,select} from "./ui.js";
 import {observedValues} from "./filter-values.js";
 import {inclusive} from "./report-period.js";
@@ -5,9 +6,7 @@ import {inclusive} from "./report-period.js";
 
 /** @param {string} calculation */
 export function calculationLabel(calculation){
-  /** @type {Record<string,string>} */
-  const labels={sum:"Sum",countRows:"Row count",avg:"Average",min:"Minimum",max:"Maximum",
-    last:"Last value",prepared:"Prepared value",ratioOfSums:"Ratio of sums"};
+  const labels=names;
   return labels[calculation]??calculation;
 }
 

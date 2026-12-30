@@ -252,6 +252,8 @@ public sealed class Catalog : ICatalog
                 var records = bySlot[slot];
                 if (records.Count() > POINT_LIMIT)
                     throw new Rejection("too_many_points");
+                if (metric.Aggregation == MetricDefinition.WEIGHTED && records.Any(row => row.Count > 0))
+                    throw new Rejection("negative_weight");
                 if (metric.Aggregation == "prepared" && records.Any(row => row.Count != 1))
                     throw new Rejection("incompatible_grain");
                 var pattern = query.Interval == "hour" ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd";
@@ -312,37 +314,27 @@ public sealed class Catalog : ICatalog
                 """;
         }
 
-        var aggregate = metric.Aggregation switch
-        {
-            "sum" => "sum(num)",
-            "countRows" => "count(*)::numeric",
-            "avg" => "avg(num)",
-            "min" => "min(num)",
-            "max" => "max(num)",
-            "last" => "num",
-            "prepared" => "max(num)",
-            MetricDefinition.RATIO => "sum(num) filter (where basis is not null)",
-            _ => throw new InvalidDataException()
-        };
-        var samples = rate
-            ? "count(*) - count(num) filter (where basis is not null), " +
-                "sum(basis) filter (where num is not null)"
-            : "count(num)";
-        var select = metric.Aggregation == "last"
-            ? "select distinct on (bucket,category) bucket,category,num,1::bigint from input " +
-                "order by bucket,category,observed_at desc,row_key collate \"C\" desc"
-            : $"select bucket,category,{aggregate},{samples} from input " +
-                "group by bucket,category order by bucket,category";
+        var fraction = MetricDefinition.Percentile(metric.Aggregation);
+        var select = fraction.HasValue ? Quantile(Parameter(fraction.Value)) : Grouped(metric.Aggregation);
         var zone = Parameter(schema.TimeZone);
         var interval = Parameter(query.Interval);
         var group = Parameter(query.GroupBy?.Value ?? "");
         var measure = Parameter(metric.ValueField?.Value ?? "");
-        var denominator = "";
-        if (rate)
+        var additional = "";
+        if ((metric.DenominatorField ?? metric.WeightField) is { } basis)
         {
-            var field = Parameter(metric.DenominatorField!.Value);
-            denominator = $",case when payload->{field}::text->>'Kind'='number' " +
+            var field = Parameter(basis.Value);
+            additional = $",case when payload->{field}::text->>'Kind'='number' " +
                 $"then (payload->{field}::text->>'Text')::numeric end as basis";
+        }
+        if (metric.Aggregation == MetricDefinition.DISTINCT)
+            additional = $",case when payload->{measure}::text->>'Kind'<>'null' " +
+                $"then payload->{measure}::text->>'Text' end as distinct_value";
+        if (metric.Condition is { } condition)
+        {
+            var field = Parameter(condition.Field.Value);
+            additional = $",payload->{field}::text->>'Kind'<>'null' and " +
+                $"payload->{field}::text->>'Text'={Parameter(condition.EqualsValue)} as matched";
         }
         var predicate = query.Filters.Count == 0 ? "" : $"""
             and not exists(select from jsonb_each_text({Parameter(JsonSerializer.Serialize(query.Filters))}
@@ -365,12 +357,64 @@ public sealed class Catalog : ICatalog
              case when payload->{group}::text->>'Kind'<>'null'
                then payload->{group}::text->>'Text' end as category,
              case when payload->{measure}::text->>'Kind'='number'
-               then (payload->{measure}::text->>'Text')::numeric end as num{denominator}
+               then (payload->{measure}::text->>'Text')::numeric end as num{additional}
              from observations where project_id={Parameter(schema.ProjectId.Value)}
                and dataset_id={Parameter(schema.Id.Value)}
                and observed_at>=({Parameter(query.From)}::date::timestamp at time zone {zone})
                and observed_at<({Parameter(query.To)}::date::timestamp at time zone {zone}) {predicate})
              select {slot} as slot, grouped.*{padding} from ({select} limit {POINT_LIMIT + 1}) grouped)
+            """;
+    }
+
+    private static string Grouped(string calculation)
+    {
+        if (calculation == "last")
+            return "select distinct on (bucket,category) bucket,category,num,1::bigint from input " +
+                "order by bucket,category,observed_at desc,row_key collate \"C\" desc";
+        var aggregate = calculation switch
+        {
+            "sum" => "sum(num)",
+            "countRows" => "count(*)::numeric",
+            "avg" => "avg(num)",
+            "min" => "min(num)",
+            "max" or "prepared" => "max(num)",
+            MetricDefinition.RATIO => "sum(num) filter (where basis is not null)",
+            MetricDefinition.DISTINCT => "count(distinct distinct_value collate \"C\")::numeric",
+            MetricDefinition.COUNT_IF => "(count(*) filter (where matched))::numeric",
+            MetricDefinition.SUM_IF => "case when count(*) filter (where matched)=0 then 0::numeric " +
+                "else sum(num) filter (where matched) end",
+            MetricDefinition.WEIGHTED =>
+                "sum(num*basis)/nullif(sum(basis) filter (where num is not null),0)",
+            MetricDefinition.PERCENT_OF_TOTAL =>
+                "sum(num)*100/nullif(sum(sum(num)) over(partition by bucket),0)",
+            _ => throw new InvalidDataException()
+        };
+        var samples = calculation switch
+        {
+            MetricDefinition.RATIO => "count(*) - count(num) filter (where basis is not null), " +
+                "sum(basis) filter (where num is not null)",
+            MetricDefinition.WEIGHTED => "count(*) filter (where basis<0 and num is not null)",
+            _ => "count(num)"
+        };
+        return $"select bucket,category,{aggregate},{samples} from input " +
+            "group by bucket,category order by bucket,category";
+    }
+
+    private static string Quantile(string fraction)
+    {
+        // Interpolate at (n - 1) * p in numeric arithmetic. The built-in continuous
+        // percentile converts numeric values to double precision before ordering.
+        return $"""
+            select bucket,category,
+              min(num) + (max(num)-min(num)) * max(position-floor(position)),count(num)
+            from (
+              select bucket,category,num,
+                row_number() over(partition by bucket,category order by num nulls last)-1 as ordinal,
+                (count(num) over(partition by bucket,category)-1)*{fraction}::numeric as position
+              from input
+            ) ranked
+            where ordinal between floor(position) and ceil(position)
+            group by bucket,category order by bucket,category
             """;
     }
 

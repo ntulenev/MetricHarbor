@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {Client} from "@modelcontextprotocol/sdk/client/index.js";
+import {StreamableHTTPClientTransport} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+// Run after the demo checks against the same disposable installation.
+export async function statistics(origin,token,projectId,root,headers){
+  async function api(path,body,status=200,method=body?"POST":"GET",version){
+    const response=await fetch(root+path,{method,headers:{...headers,...(version?{"If-Match":String(version)}:{})},
+      body:body?JSON.stringify(body):undefined});
+    const result=await response.json();
+    assert.equal(response.status,status,method+" "+path+" "+response.status+" "+result.code);
+    return result;
+  }
+  const schema=await api("/datasets",{key:"samples",name:"Samples",grain:"instant",timeZone:"UTC",
+    fields:[{key:"area",name:"Area",type:"text",keyPart:true,required:true},
+      {key:"asset",name:"Asset",type:"text",keyPart:false,required:false},
+      {key:"amount",name:"Amount",type:"number",keyPart:false,required:false},
+      {key:"weight",name:"Weight",type:"number",keyPart:false,required:false}]},201);
+  const send=rows=>api("/datasets/"+schema.id+"/imports",{batchId:randomUUID(),schemaVersion:1,mode:"upsert",rows});
+  const sample=(date,area,asset,amount,weight)=>({observedAt:"2028-"+date+":00:00Z",area,asset,amount,weight});
+  const rows=[sample("02-29T04","West","One",4,1),sample("02-29T05","West","One",8,2),
+    sample("02-29T06","East","Two",12,1),sample("02-29T07","East","Three",16,0),
+    sample("02-29T08","East",null,null,9),sample("03-01T04","East","Three",0,0),
+    sample("03-02T03","West","One",6,-1),sample("03-03T03","West",null,null,null),
+    sample("03-04T03","West","One",3,null),sample("03-05T05","West","One",999999999999999,1),
+    sample("03-05T06","West","Two",999999999999998,1)];
+  await send(rows);
+  const base={name:"Amount",owner:"Editor",description:"",datasetId:schema.id,valueField:"amount",
+    dimensions:["area","asset"],precision:2,unit:"items"};
+  const condition={field:"area",equalsValue:"West"};
+  const period={from:"2028-02-29",to:"2028-03-01"};
+  const range=new URLSearchParams(period);
+  const cases=[
+    ["countDistinct",3,{valueField:"asset"}],["median",10],["p50",10],["p75",13],
+    ["p90",14.8],["p95",15.4],["p99",15.88],["weightedAvg",8,{weightField:"weight"}],
+    ["sumIf",12,{condition}],["countIf",2,{condition,valueField:null}],
+    ["percentOfTotal",100,{unit:"%"}]
+  ];
+  const widgets=[],metrics=[];
+  for(const [aggregation,value,options] of cases){
+    const key="sample_"+aggregation.toLowerCase();
+    const definition={...base,key,aggregation,...options};
+    const proposed=await api("/metrics/preview?"+range,definition);
+    assert.equal(proposed.points[0]?.value,value,aggregation);
+    const metric=await api("/metrics",definition,201);
+    metrics.push(metric);
+    const i=widgets.length;
+    widgets.push({id:randomUUID(),type:"kpi",interval:"total",metricId:metric.id,metricVersion:1,
+      title:aggregation,filterField:schema.fields[0].id,
+      layout:{x:i%3*4,y:Math.floor(i/3)*4,width:4,height:4}});
+  }
+  const path=kind=>"/metrics/sample_"+kind.toLowerCase()+"/values?";
+  const get=async(kind,query=range)=>(await api(path(kind)+query)).points;
+  const byArea="&groupBy=area";
+  assert.deepEqual((await get("p75",range+byArea)).map(p=>p.value),[15,7]);
+  assert.deepEqual((await get("percentOfTotal",range+byArea)).map(p=>p.value),[70,30]);
+  assert.equal((await get("percentOfTotal",range+byArea+"&filter.area=East"))[0].value,100);
+  assert.equal((await get("countDistinct",range+"&filter.area=West"))[0].value,1);
+  assert.equal((await get("countIf",range+"&filter.area=East"))[0].value,0);
+  assert.equal((await get("sumIf",range+"&filter.area=East"))[0].value,0);
+  const march=day=>"from=2028-03-0"+day+"&to=2028-03-0"+(day+1);
+  assert.equal((await get("weightedAvg",march(1)))[0].value,null);
+  assert.equal((await get("weightedAvg",march(4)))[0].value,null);
+  assert.equal((await get("percentOfTotal",march(1)))[0].value,null);
+  assert.equal((await get("p50",march(3)))[0].value,null);
+  assert.equal((await get("p99",march(5)))[0].exactValue,"999999999999998.99");
+  assert.equal((await api(path("weightedAvg")+march(2),undefined,422)).code,"negative_weight");
+  assert.deepEqual((await get("p75","from=2028-02-29&to=2028-03-02&interval=month")).map(p=>p.value),[13,0]);
+  assert.equal((await api("/metrics/preview?"+range,{...base,key:"bad",aggregation:"weightedAvg",
+    weightField:"asset"},422)).code,"incompatible_aggregation");
+
+  const board=await api("/dashboards",{name:"Sample readings"},201);
+  const url="/dashboards/"+board.id;
+  const page={id:randomUUID(),name:"Report",sections:[{id:randomUUID(),name:"Readings",widgets}]};
+  await api(url+"/draft",{name:"Sample readings",pages:[page],...period},200,"PUT",1);
+  const current=(await (await fetch(origin+"/api/v1/projects",{headers})).json()).find(p=>p.id===projectId);
+  const published=await api(url+"/publish?audienceRevision="+current.revision,{},200,"POST",2);
+  const series=url+"/pages/"+page.id+"/series?publication="+published.revision+"&"+range;
+  const readings=await api(series);
+  const subject="statistics-reader";
+  await api("/integrations",{subject,profile:"viewer",datasets:[schema.id],
+    expires:new Date(Date.now()+3600000).toISOString()},201);
+  const client=new Client({name:"statistics-check",version:"0.1.0"});
+  await client.connect(new StreamableHTTPClientTransport(new URL("/mcp/client",origin),{
+    requestInit:{headers:{Authorization:"Bearer "+await token(subject,"mcp/client")}}
+  }));
+  try{
+    for(const [i,[kind,expected]] of cases.entries()){
+      const rest=await get(kind);
+      assert.equal(rest[0].value,expected);
+      assert.deepEqual(readings[widgets[i].id].points,rest);
+      const result=await client.callTool({name:"query_metric",arguments:{projectId,metricKey:metrics[i].key,...period}});
+      assert.ok(!result.isError,kind);
+      assert.deepEqual(result.structuredContent.points,rest);
+    }
+  }finally{await client.close();}
+  await send([{...rows[3],amount:20}]);
+  assert.equal((await api(series))[widgets[3].id].points[0].value,14);
+  assert.equal((await get("p75"))[0].value,14);
+  console.log("Statistical calculations, precision, filters, correction refresh and REST/MCP/widget parity passed");
+}

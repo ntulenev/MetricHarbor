@@ -59,7 +59,7 @@ public sealed class Rejection : Exception
         "invalid_members", "invalid_metric", "invalid_page",
         "invalid_period", "invalid_request", "invalid_schema",
         "invalid_section", "invalid_widget", "key_too_long",
-        "last_admin", "missing_revision", "not_allowed",
+        "last_admin", "missing_revision", "negative_weight", "not_allowed",
         "not_found", "outside_grid", "overlap",
         "required_field", "schema_conflict", "stale_revision",
         "too_large", "too_many_points", "unauthorized",
