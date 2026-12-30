@@ -65,3 +65,12 @@ export async function observedValues(api,binding,from,to,signal){
   const data=await api("/metrics/"+encodeURIComponent(binding.metric)+"/values?"+query,"GET",undefined,undefined,signal);
   return data.points.map((/** @type {Item} */ p)=>p.group).filter(Boolean);
 }
+
+/** @param {Item} metric @param {Item} range @param {Map<string,string[]>} pending @param {Item} [widget] */
+export function previewQuery(metric,range,pending,widget){
+  const query=new URLSearchParams({from:String(range.from),to:String(range.to),
+    version:String(metric.version),interval:widget?.interval||"total"});
+  if(widget?.groupBy)query.set("groupBy",widget.groupBy);
+  for(const [key,selected] of pending)for(const value of selected)query.append(key,value);
+  return "/metrics/"+encodeURIComponent(metric.key)+"/values?"+query;
+}

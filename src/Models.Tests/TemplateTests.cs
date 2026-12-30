@@ -76,6 +76,11 @@ public sealed class TemplateTests
             Layout = new(0, 6, 12, 6)
         };
         first = first with { Record = table.Id, Featured = true };
+        first.RequireRecordTable(table, metric, metric);
+        Assert.Throws<Rejection>(() => first.RequireRecordTable(
+            table with { FilterField = null }, metric, metric));
+        Assert.Throws<Rejection>(() => first.RequireRecordTable(
+            table with { From = new(2028, 1, 1), To = new(2029, 1, 1) }, metric, metric));
         section = section with { Widgets = [first, table], Visibility = "records" };
         page = page with { Sections = [section], Tables = "shown", Compact = true, SyncFilters = true };
         var source = new Dashboard(board.ProjectId, board.Id, 1, new("Example", [page]), DateTime.UtcNow);

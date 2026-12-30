@@ -101,7 +101,7 @@ export async function metrics(ctx) {
       )}
       ${edit?"":html`<p class="catalog-guide">Explore metrics used on published dashboards.
         Open a metric’s details to find its dashboards, or select Preview to calculate a value
-        with your own dates and filter. Your preview leaves the dashboards unchanged.</p>`}
+        with your own dates and filters. Your preview leaves the dashboards unchanged.</p>`}
       ${edit && id
         ? ds
           ? html`<form

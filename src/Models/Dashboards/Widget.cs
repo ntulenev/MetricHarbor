@@ -258,4 +258,29 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
         metric.Check(result);
         return result;
     }
+
+    /// <summary>
+    /// Rejects links that could broaden or override the selected point when reading records.
+    /// </summary>
+    /// <param name="table">
+    /// Record widget on the same page.
+    /// </param>
+    /// <param name="metric">
+    /// Version used by the source chart.
+    /// </param>
+    /// <param name="records">
+    /// Version used by the target table.
+    /// </param>
+    public void RequireRecordTable(Widget table, MetricDefinition metric, MetricDefinition records)
+    {
+        if (table.From != null || metric.Schema.TimeZone != records.Schema.TimeZone ||
+            table.WholeMonths && !WholeMonths ||
+            table.LocalField != null && (table.LocalField != LocalField || table.LocalValue != LocalValue))
+            throw new Rejection("invalid_widget");
+        var accepted = table.LinkedFields().ToHashSet();
+        if (LinkedFields().Any(field => !accepted.Contains(field)) ||
+            LocalField != null && LocalField != table.LocalField && !accepted.Contains(LocalField) ||
+            GroupBy != null && !metric.Schema.Fields.Any(f => f.Key == GroupBy && accepted.Contains(f.Id)))
+            throw new Rejection("invalid_dimension");
+    }
 }

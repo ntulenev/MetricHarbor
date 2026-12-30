@@ -122,7 +122,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(signal.aborted)return;
     /** @param {Item|undefined} point */
     const detail=point=>detailButton(ctx,w,m,data,point,signal);
-    const linked=(w.detail||w.record)&&!draft;
+    const linked=(!draft&&(w.detail||w.record))||(ctx.me.preview&&w.record);
     const pageSize=100;
     let order="",descending=false;
     const collator=new Intl.Collator(undefined,{numeric:true});

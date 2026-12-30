@@ -8,7 +8,7 @@ import {asList,describe,matchingOptions,selectionLimit,observedValues} from "./f
 /** @param {string} key @param {Item} field @param {Item} period @param {Api} api
  * @param {Map<string,string[]>} pending @param {AbortSignal} signal */
 export function filterControl(key,field,period,api,pending,signal){
-  const id="values-"+key;
+  const id="values-"+(field.prefix||"")+key;
   const label=field.label;
   const selected=new Set(asList(period[key]));
   const choices=/** @type {Set<string>} */ (field.choices);
@@ -77,6 +77,7 @@ export function filterControl(key,field,period,api,pending,signal){
     stage();
     draw(value);
     input.select();
+    input.dispatchEvent(new Event("change",{bubbles:true}));
   }
   /** @param {KeyboardEvent} event */
   function keydown(event){
@@ -119,7 +120,7 @@ export function filterControl(key,field,period,api,pending,signal){
           @keydown=${keydown} @blur=${close}>
         ${value?html`<button type="button" class="filter-clear" aria-label=${"Clear "+label}
           @mousedown=${keepFocus} @click=${()=>{
-            selected.clear();search="";active=-1;expanded=false;stage();draw();input.focus();
+            selected.clear();search="";active=-1;expanded=false;stage();draw();input.focus();input.dispatchEvent(new Event("change",{bubbles:true}));
           }}>×</button>`:""}
         <button type="button" class="filter-toggle" tabindex="-1" aria-label=${"Choose "+label+" values"}
           aria-expanded=${String(expanded)} aria-controls=${id}
@@ -128,8 +129,10 @@ export function filterControl(key,field,period,api,pending,signal){
             if(expanded)close();else{open();input.select();}
           }}><span aria-hidden="true"></span></button>
         <div class="filter-menu" ?hidden=${!expanded} @mousedown=${keepFocus}>
+          <div class="filter-heading">
+          <button type="button" class="filter-done" tabindex="-1" @click=${()=>{close();input.focus();}}>Done</button>
           <div class="filter-status" role="status">${message||
-            (selected.size===selectionLimit?"Selection limit reached":selected.size?selected.size+" selected":"Choose one or more")}</div>
+            (selected.size===selectionLimit?"Selection limit reached":selected.size?selected.size+" selected":"Choose one or more")}</div></div>
           <div role="listbox" id=${id} aria-label=${label+" values"} aria-multiselectable="true">
             ${expanded?options.map((option,i)=>html`
               <div role="option" id=${id+"-"+i} class=${active===i?"current-option":""}
