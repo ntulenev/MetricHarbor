@@ -58,10 +58,17 @@ public sealed class MetricDefinition
     /// <param name="category">
     /// Optional category of this revision.
     /// </param>
+    /// <param name="weightField">
+    /// Numeric weight column for weighted averages.
+    /// </param>
+    /// <param name="condition">
+    /// Equality test applied to each observation within a conditional calculation.
+    /// </param>
     public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner,
         Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
         ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours, MetricGoal? goal = null,
-        FieldKey? denominatorField = null, string? category = null)
+        FieldKey? denominatorField = null, string? category = null, FieldKey? weightField = null,
+        MetricCondition? condition = null)
     {
         const int MAX_PRECISION = 12;
         if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
@@ -72,11 +79,27 @@ public sealed class MetricDefinition
         if (aggregation == RATIO ? unit != "%" || denominatorField == valueField ||
             denominator is not { Type: "number", Prepared: false } : denominatorField != null)
             throw new Rejection("incompatible_aggregation");
-        if (aggregation is not ("sum" or "countRows" or "avg" or "min" or "max" or "last" or
-            "prepared" or RATIO) ||
-           aggregation != "countRows" && (field?.Type != "number" || field.Prepared &&
-               aggregation != "prepared"))
+        var weight = schema.Fields.FirstOrDefault(f => f.Key == weightField);
+        if (aggregation == WEIGHTED ? weightField == valueField ||
+            weight is not { Type: "number", Prepared: false } : weightField != null)
             throw new Rejection("incompatible_aggregation");
+        if ((aggregation is COUNT_IF or SUM_IF) != (condition != null) ||
+            aggregation == PERCENT_OF_TOTAL && unit != "%")
+            throw new Rejection("incompatible_aggregation");
+        var valid = aggregation switch
+        {
+            "countRows" => true,
+            COUNT_IF => valueField == null,
+            DISTINCT => field is { Prepared: false },
+            "prepared" => field?.Type == "number",
+            "sum" or "avg" or "min" or "max" or "last" or RATIO or WEIGHTED or SUM_IF or
+                PERCENT_OF_TOTAL => field is { Type: "number", Prepared: false },
+            _ => Percentile(aggregation) != null && field is { Type: "number", Prepared: false }
+        };
+        if (!valid)
+            throw new Rejection("incompatible_aggregation");
+        WeightField = weightField;
+        Condition = condition?.Bind(schema);
         if (dimensions.IsDefault || dimensions.Distinct().Count() != dimensions.Length || dimensions.Any(k =>
             !schema.Fields.Any(f => f.Key == k)))
             throw new Rejection("invalid_dimension");
@@ -97,6 +120,16 @@ public sealed class MetricDefinition
         Goal = goal;
         DenominatorField = denominatorField;
     }
+
+    /// <summary>
+    /// Numeric weight paired with each value before aggregation.
+    /// </summary>
+    public FieldKey? WeightField { get; }
+
+    /// <summary>
+    /// Exact match applied after the external filters.
+    /// </summary>
+    public MetricCondition? Condition { get; }
 
     /// <summary>
     /// Optional category shared with readers of the definition.
@@ -231,6 +264,50 @@ public sealed class MetricDefinition
             !Dimensions.Contains(new(k))))
             throw new Rejection("invalid_dimension");
     }
+
+    /// <summary>
+    /// Maps approved percentile names to a continuous quantile fraction.
+    /// </summary>
+    /// <param name="aggregation">
+    /// Calculation identifier from the metric revision.
+    /// </param>
+    /// <returns>
+    /// The quantile between zero and one, or null for a different calculation.
+    /// </returns>
+    public static decimal? Percentile(string aggregation) => aggregation switch
+    {
+        "median" or "p50" => 0.50m,
+        "p75" => 0.75m,
+        "p90" => 0.90m,
+        "p95" => 0.95m,
+        "p99" => 0.99m,
+        _ => null
+    };
+
+    /// <summary>
+    /// Counts non-null unique values in each group.
+    /// </summary>
+    public const string DISTINCT = "countDistinct";
+
+    /// <summary>
+    /// Calculates an average over complete value and weight pairs.
+    /// </summary>
+    public const string WEIGHTED = "weightedAvg";
+
+    /// <summary>
+    /// Counts rows that meet the metric's condition.
+    /// </summary>
+    public const string COUNT_IF = "countIf";
+
+    /// <summary>
+    /// Adds values from rows that meet the metric's condition.
+    /// </summary>
+    public const string SUM_IF = "sumIf";
+
+    /// <summary>
+    /// Compares the group sum with the filtered sum for its time bucket.
+    /// </summary>
+    public const string PERCENT_OF_TOTAL = "percentOfTotal";
 
     /// <summary>
     /// Aggregation that divides two sums over the same complete pairs.

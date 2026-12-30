@@ -83,7 +83,8 @@ public sealed class Metrics : IMetrics
         var metric = new MetricDefinition(old?.Id ?? new(Guid.NewGuid()), input.Key, input.Name,
             input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit,
             input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours, input.Goal,
-            input.DenominatorField, input.Category);
+            input.DenominatorField, input.Category,
+            input.WeightField, input.Condition);
         await _catalog.SaveAsync(metric);
         await _registry.AuditAsync(project, s.Actor, "metric.save", metric.Id.ToString(), "ok", s.Channel);
         return metric;
@@ -99,7 +100,8 @@ public sealed class Metrics : IMetrics
         var schema = await _store.GetAsync(project, input.DatasetId);
         var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description,
             input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
-            input.Dimensions, 1, input.FreshnessHours, input.Goal, input.DenominatorField, input.Category);
+            input.Dimensions, 1, input.FreshnessHours, input.Goal, input.DenominatorField, input.Category,
+            input.WeightField, input.Condition);
         var result = await _catalog.QueryAsync(metric, query, _clock.Now);
         return result with
         {

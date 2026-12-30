@@ -63,7 +63,16 @@ public sealed record Field(FieldId Id, FieldKey Key, string Name, string Type, b
     /// </returns>
     public bool Allows(string value) => Allowed.IsEmpty || Allowed.Any(v => Canonical(v) == value);
 
-    private string? Canonical(string choice) => Type switch
+    /// <summary>
+    /// Interprets an exact filter value in the same representation as a stored observation.
+    /// </summary>
+    /// <param name="choice">
+    /// Candidate scalar value.
+    /// </param>
+    /// <returns>
+    /// Normalized text or null when the type cannot accept the value.
+    /// </returns>
+    internal string? Canonical(string choice) => Type switch
     {
         "text" when !choice.Contains('\0') => choice,
         "number" when FieldValue.TryNumber(choice, out var number) => FieldValue.Number(number).Text,

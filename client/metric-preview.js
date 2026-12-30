@@ -1,6 +1,6 @@
 import {previewQuery} from "./filter-values.js";
 import {filterControl} from "./filters.js";
-import {html,render,field,table} from "./ui.js";
+import {html,render,field,table,select} from "./ui.js";
 import {calculationLabel,dateRange,metricDialog,dimensions} from "./metric-dialog.js";
 import {goalSummary} from "./goals.js";
 import {format} from "./series.js";
@@ -24,14 +24,15 @@ export function previewMetric(ctx,metric,reading,widget){
     const data=Object.fromEntries(new FormData(form));
     run(async current=>{
       if(data.to<=data.from)throw Error("Choose an end date after the start date.");
-      const path=previewQuery(metric,data,pending,widget);
+      const grouping={interval:widget?.interval||"total",groupBy:data.groupBy||null};
+      const path=previewQuery(metric,data,pending,grouping);
       const result=await ctx.api(path,"GET",undefined,undefined,current);
       if(current.aborted||!dialog.open)return;
       if(result.metricKey!==metric.key||result.version!==metric.version)throw Error("Reopen the metric and try again.");
       const point=result.points[0];
       const value=point?.exactValue??point?.value;
       const out=form.querySelector("output");
-      if(out&&result.points.length&&(widget?.groupBy||widget&&widget.interval!=="total")){
+      if(out&&result.points.length&&(grouping.groupBy||grouping.interval!=="total")){
         const rows=/** @type {Item[]} */(result.points);
         const results=document.createElement('div');
         out.replaceChildren(results);
@@ -57,6 +58,7 @@ export function previewMetric(ctx,metric,reading,widget){
         ${field("Until (exclusive)","to",initial.to,"date")}
       </div>
       <small class="date-range"></small>
+      ${fields.length?select("Group by","groupBy",[["","All observations"],...fields.map(f=>[f.key,f.name])],widget?.groupBy||""):""}
       <div class="metric-pair">
         ${fields.map(f=>filterControl("filter."+f.key,{
           prefix:"preview-",label:f.name,ids:[f.key],choices:new Set(f.allowed||[]),enumerated:!!f.allowed?.length,
