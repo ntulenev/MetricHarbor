@@ -23,14 +23,20 @@ namespace MetricHarbor.Models;
 /// <param name="Panel">
 /// Optional tabbed chart shared by the labeled widgets in this grid.
 /// </param>
+/// <param name="Year">
+/// Optional planning year for a section containing fixed-date charts.
+/// </param>
 public sealed record Section(SectionId Id, string Name, ImmutableArray<Widget> Widgets,
-    ImmutableArray<DashboardBlock>? Blocks = null, string? Visibility = null, ChartPanel? Panel = null)
+    ImmutableArray<DashboardBlock>? Blocks = null, string? Visibility = null, ChartPanel? Panel = null,
+    int? Year = null)
 {
     /// <summary>
     /// Checks the ordered section context independently of grid placement.
     /// </summary>
     public void RequireContent()
     {
+        if (Year.HasValue && (Year < DateOnly.MinValue.Year || Year > DateOnly.MaxValue.Year))
+            throw new Rejection("invalid_section");
         Panel?.Validate(Widgets);
         if (Panel == null && Widgets.Any(w => w.Tab != null))
             throw new Rejection("invalid_section");

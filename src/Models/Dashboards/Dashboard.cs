@@ -41,6 +41,8 @@ public sealed class Dashboard
         foreach (var page in design.Pages)
         {
             Label.Require(page.Name);
+            if (page.Subtitle != null)
+                Label.Require(page.Subtitle);
             if (page.Tables is not (null or "hidden" or "shown") ||
                 page.Id == null || !ids.Add(page.Id.Value) || page.Sections.IsDefault ||
                 page.Sections.Any(s => s == null))
@@ -56,6 +58,13 @@ public sealed class Dashboard
                 foreach (var w in section.Widgets)
                 {
                     Label.Require(w.Title);
+                    if (w.Caption != null)
+                        Label.Require(w.Caption);
+                    if (w.Record != null && (w.Detail != null || w.Interval == "hour" ||
+                        w.Type is "table" or "dualAxis" || !page.Sections.Any(s =>
+                            !s.Widgets.IsDefault && s.Widgets.Any(t =>
+                                t?.Id == w.Record && t.Type == "table"))))
+                        throw new Rejection("invalid_widget");
                     if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or
                         "line" or "bar" or "stackedBar" or "heatmap" or "dualAxis" or "table") ||
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||

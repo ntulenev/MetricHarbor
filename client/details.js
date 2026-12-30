@@ -5,7 +5,7 @@ import {groupLabel} from "./series.js";
 /** @param {Item} page @param {string} field */
 function accepts(page,field){
   return page.sections.some((/** @type {Item} */ s)=>s.widgets.some(
-    (/** @type {Item} */ w)=>w.filterField===field));
+    (/** @type {Item} */ w)=>w.filterField===field||w.filters?.includes(field)));
 }
 
 /** @param {Item[]} boards @param {Item} widget @param {Item[]} dimensions @param {string} current */
@@ -57,9 +57,12 @@ export function selection(data,point,metric,widget){
 /** @param {Context} ctx @param {Item} widget @param {Item} metric @param {Item} data
  * @param {Item|undefined} point @param {AbortSignal} signal */
 export function detailButton(ctx,widget,metric,data,point,signal){
-  if(!point||!widget.detail||ctx.page!=="overview")return "";
+  if(!point||(!widget.detail&&!widget.record)||ctx.page!=="overview")return "";
   const period=selection(data,point,metric,widget);
   if(!period)return html`<small>Missing group cannot be linked</small>`;
+  if(widget.record)return html`<button class="open-detail" @click=${()=>{
+    if(!signal.aborted)ctx.openRecords?.(widget.record,period);
+  }}>View records</button>`;
   const target=widget.detail;
   const name=widget.groupBy?" for "+groupLabel(point.group):"";
   return html`<button class="open-detail" aria-label=${"Open details"+name}

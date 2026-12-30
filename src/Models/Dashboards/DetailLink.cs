@@ -26,7 +26,7 @@ public sealed record DetailLink(DashboardId Dashboard, PageId Page)
             throw new Rejection("invalid_widget");
         var page = target.Design.Pages.SingleOrDefault(item => item.Id == Page);
         if (page == null || group != null && !page.Sections.SelectMany(section => section.Widgets)
-            .Any(widget => widget.FilterField == group))
+            .Any(widget => widget.LinkedFields().Contains(group)))
             throw new Rejection("invalid_dimension");
     }
 }

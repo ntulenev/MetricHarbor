@@ -7,6 +7,24 @@ namespace MetricHarbor.Models.Tests;
 public sealed class FilterTests
 {
     [Fact]
+    public void LocalSelectionPreservesOtherMultiValueFilters()
+    {
+        var a = new Field(new(Guid.NewGuid()), new("service"), "Service", "text", true, true, []);
+        var b = new Field(new(Guid.NewGuid()), new("region"), "Region", "text", true, true, []);
+        var schema = Dataset.Define(new(Guid.NewGuid()), new("runs"), "Runs", "UTC", "instant",
+            [a, b, new(new(Guid.NewGuid()), new("hours"), "Hours", "number", true, false, [])]);
+        var metric = new MetricDefinition(new(Guid.NewGuid()), new("duration"), "Duration", "", "Editor",
+            schema, new("hours"), "avg", "hours", 2, [a.Key, b.Key], 1, null);
+        var widget = new Widget(new(Guid.NewGuid()), "kpi", "Time", metric.Id, 1, new(0, 0, 4, 3),
+            "total", FilterField: a.Id, Filters: [b.Id], LocalField: a.Id, LocalValue: "Queue");
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null,
+            ImmutableDictionary<string, string>.Empty, AnyOf: ImmutableDictionary<string,
+                ImmutableArray<string>>.Empty.Add("service", ["Web", "Queue"]).Add("region", ["A", "B"]));
+        Assert.Equal(2, widget.Bind(metric, query).AnyOf!["region"].Length);
+        Assert.Throws<Rejection>(() => (widget with { Filters = [a.Id] }).Bind(metric, query));
+    }
+
+    [Fact]
     public void OnlyTheLinkedIdentityParticipatesAndLocalRestrictionsAreIntersected()
     {
         var field = new Field(new(Guid.NewGuid()), new("service"), "Service", "text", true, true, []);
