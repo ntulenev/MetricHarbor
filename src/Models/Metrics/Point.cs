@@ -15,7 +15,11 @@ namespace MetricHarbor.Models;
 /// <param name="Rate">
 /// Optional paired totals for a ratio of sums.
 /// </param>
-public sealed record Point(string? Date, string? Group, decimal? Value, RateInputs? Rate = null)
+/// <param name="Previous">
+/// Preceding total and change for a ranked group.
+/// </param>
+public sealed record Point(string? Date, string? Group, decimal? Value, RateInputs? Rate = null,
+    PeriodComparison? Previous = null)
 {
     /// <summary>
     /// Decimal text before conversion to a client floating point format.

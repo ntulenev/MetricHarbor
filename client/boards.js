@@ -1,4 +1,5 @@
 import { seriesPath,readPage,defaultPeriod as initialPeriod } from "./page-query.js";
+import {rankingEditor} from "./ranking.js";
 import {filterControl,describe} from "./filters.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
@@ -386,6 +387,7 @@ export async function boards(ctx) {
               w.type === "kpi" || !next.dimensions.includes(d.group)
                 ? null
                 : d.group || null;
+            if(w.type!=="table"||w.interval!=="total"||!w.groupBy)w.ranking=null;
           } else if (mode === "Display") {
             const layout = {
               x: +d.x,
@@ -412,6 +414,10 @@ export async function boards(ctx) {
               })
             )
               throw Error("Use a free position. Minimum "+minimum(w).width+" × "+minimum(w).height+" within 12 columns and height up to 40.");
+            const limit=Number(d.rowLimit);
+            if(d.ranking&&(!Number.isInteger(limit)||limit<1||limit>100))
+              throw Error("Choose a row limit between 1 and 100.");
+            w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
             const [dashboard,page]=d.detail?.split("/")??[];
             w.detail=dashboard?{dashboard,page}:null;
             if (d.color !== shownColor) w.color = d.color;
@@ -463,6 +469,7 @@ export async function boards(ctx) {
                 ${w.type==="kpi"?html`<label class="goal-option">
                   <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
                   Compare with previous period</label>`:""}
+                ${rankingEditor(w)}
                 ${detailPicker(published,w,dims,tab.id)}
                 ${field("Widget title", "title", w.title)}${field(
                   "Color",

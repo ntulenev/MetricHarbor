@@ -408,6 +408,12 @@
 .choice-list label { display:flex; flex-direction:row; gap:10px; align-items:center; padding:9px 5px; cursor:pointer; }
 .choice-list input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--accent); }
 .effective-period { display:block; margin-block:8px; overflow-wrap:anywhere; }
+.rank-controls { align-items:end; margin-bottom:5px; font-size:13px; }
+.rank-controls + small { display:block; margin-bottom:8px; }
+.rank-change { display:inline-block; padding:2px 6px; border-radius:4px; font-weight:650; }
+.rank-change.rise { background:color-mix(in srgb,var(--accent) 18%,transparent); }
+.rank-change.fall { background:color-mix(in srgb,#ed9451 25%,transparent); }
+.table-values td { font-variant-numeric:tabular-nums; }
 .reading-line strong { text-align:end; }
 .chart-range:not([hidden]) {
   display:flex;

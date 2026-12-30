@@ -24,7 +24,8 @@ public static class Wire
         {
             if (type.Type == typeof(Point))
             {
-                foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(RateInputs)))
+                foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(RateInputs) ||
+                    p.PropertyType == typeof(PeriodComparison)))
                     property.ShouldSerialize = (_, value) => value != null;
             }
         });

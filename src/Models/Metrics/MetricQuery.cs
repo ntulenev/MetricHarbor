@@ -53,7 +53,7 @@ public sealed record MetricQuery(
     public MetricQuery Previous()
     {
         const int MONTHS_PER_YEAR = 12;
-        if (Interval != "total" || GroupBy != null || From >= To)
+        if (Interval != "total" || From >= To)
             throw new Rejection("invalid_period");
         var months = (To.Year - From.Year) * MONTHS_PER_YEAR + To.Month - From.Month;
         try
