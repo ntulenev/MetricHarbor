@@ -70,3 +70,8 @@
   .report-mode .page-tabs button { font-size:13px; padding-inline:6px; }
   .report-mode .grid-stack-item-content { padding:13px; }
 }
+
+.combined-tools { font-size: 13px; overflow-wrap: anywhere; }
+.combined-tools summary { padding: 6px 0; cursor: pointer; }
+.combined-tools .row { flex-wrap: wrap; gap: 8px; padding-block: 4px; }
+.combined-tools .metric-tools { margin-inline-start: auto; }
