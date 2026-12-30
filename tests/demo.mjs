@@ -18,6 +18,7 @@ const observations = `
 let reference;
 await isolated(async (host) => {
   await seed(host.origin, host.issuer);
+  verifyReportRebinding(host.sql);
   reference = host.sql(observations);
   assert.equal(reference.split("\n").length, 84);
   assert.throws(() => host.sql(setup), /fresh local workspace/);
@@ -262,4 +263,30 @@ async function queryRegression(origin,token,projectId,store,headers){
   const api=await (await fetch(origin+"/openapi/v1.json")).json();
   delete api.servers;
   verifySnapshots(api,...tools);
+}
+
+// Exercise only the restore worker's identity mapping in a disposable session.
+function verifyReportRebinding(sql){
+  const script=readFileSync("src/Persistence/Operations/restore.sql","utf8");
+  const end=script.search(/^begin;\s*$/m);
+  assert.ok(end>0);
+  const target={Value:randomUUID()},field={Value:randomUUID()};
+  const definition={Compact:true,Sections:[{Year:2028,Widgets:[
+    {Record:target,WholeMonths:true,Filters:[field]},{Id:target,FilterField:field}
+  ]}]};
+  const item={type:"dashboard_revisions",value:{definition}};
+  const restored=JSON.parse(sql(`begin;
+    create temporary table transfer(doc jsonb);
+    insert into transfer values ('${JSON.stringify(item)}'::jsonb);
+    ${script.slice(0,end)}
+    select pg_temp.rebind(v->'definition') from parts;
+    rollback;`));
+  const [chart,table]=restored.Sections[0].Widgets;
+  assert.ok(restored.Compact&&chart.WholeMonths);
+  assert.equal(restored.Sections[0].Year,2028);
+  assert.notEqual(table.Id.Value,target.Value);
+  assert.notEqual(table.FilterField.Value,field.Value);
+  assert.ok(table.Id.Value&&table.FilterField.Value);
+  assert.deepEqual(chart.Record,table.Id);
+  assert.deepEqual(chart.Filters,[table.FilterField]);
 }

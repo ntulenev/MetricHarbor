@@ -16,7 +16,8 @@ Add at least two charts to a section and choose **Group as tabs**. Select the me
 
 Tab, arrow keys, Home and End work on the tab list. Switching a tab keeps the dates and filters. **View values** exposes the underlying readings. The report CSV includes visible source readings by default. Members can explicitly include alternate tabs and record sections for the selected year. A quarterly chart uses monthly source rows in this export.
 
-Use the same editor to combine grouped total bars or ungrouped series with matching intervals into a comparison matrix, grouped bars or category stacks. Pick a common group, matching dates and comparable units. Matching labels align across columns. A missing group stays blank. Sort a matrix by its column headings. Select **Sum matrix columns** only for additive readings, such as mutually exclusive shares of one population. Totals appear after the final row.
+Use the same editor to combine grouped total bars or ungrouped series with matching intervals into a comparison matrix, grouped bars or category stacks. Pick a common group, matching dates and comparable units. Matching labels align across columns. A missing group stays blank. Sort a matrix by its column headings. Select **Sum matrix columns** only for sums or row counts. Stacks have the same restriction. Use grouped bars to compare averages.
+The **Series details and CSV** disclosure shows each series’ freshness and actions. Totals appear after the final row.
 
 On a table grouped by a structured label, use **Record column names** to give two to eight parts their own headers. For example, enter `Code | Description` for `R-12 · Work item`. The separator is a middle dot surrounded by spaces. The last column preserves remaining text. Sort unranked tables by their headers. This uses only the already published group label.
 
@@ -40,3 +41,17 @@ Page fields are `compact`, `subtitle`, `syncFilters` and `tables` (hidden or sho
 Widget options include `featured`, `caption`, `tab`, `filters`, `columns` and `record`. Dashboard JSON uses stable field and widget IDs. Templates use portable dimension keys and a zero-based record index in template order. The scoped proposal format uses dimension keys and a zero-based record index on the proposed page. The proposal's existing single section, authorization, review and size limits apply. Display types include `ring`, `shareBar`, `availability`, `quarterBar` and `labelBar`. Old designs without these settings retain their original presentation.
 
 Use viewer preview before publishing. Measure changes with synthetic examples including sparse data, differing groups, mixed units, empty records, duplicate tab labels and a hidden secondary axis.
+
+## Calendar and filter coverage
+
+Choose **Filters → Include whole months for monthly data** for reports delivered as
+monthly observations. A selection beginning on February 15 and ending on March 1
+(exclusive) reads all of February. Set `wholeMonths` on total or month widgets only.
+Fixed ranges must use month boundaries in this mode. Keep event data on precise dates.
+An empty period with no observations has no measured value. Only a reported zero is zero.
+
+Coverage counts include hidden and alternate widgets. An **Unfiltered** label means that
+dimension does not constrain the reading. For a record link, use a table on the same
+page with no fixed dates. Bind the chart dimensions, including its grouped field and
+local filters, to the table. Use identical field identities and compatible calendar
+settings. Preview the selected point before publication.

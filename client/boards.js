@@ -1,7 +1,7 @@
 import {repeat} from "lit-html/directives/repeat.js";
 import {projectPath,publicationPath,routeNames,resolveName} from "./routes.js";
 import { seriesPath,readPage,visibleReadings,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
-import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
+import {exportWidgets,sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
 import {panelEditor,panelBar} from "./panels.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
@@ -1096,9 +1096,9 @@ export async function boards(ctx) {
     /** @param {boolean} includeHidden */
     async function report(includeHidden){
       if(!readings||draft||signalForPage.aborted)return;
-      const all=allSections.filter(s=>!s.year||s.year===year).flatMap(s=>s.widgets);
+      const all=exportWidgets(allSections,year,pageWidgets,includeHidden);
       const data=await (includeHidden?loadReadings(readingSlots(all)):readings);
-      if(!signalForPage.aborted)exportReport(includeHidden?all:pageWidgets,data,revision);
+      if(!signalForPage.aborted)exportReport(all,data,revision);
     }
     if(bindings.size)readings?.then(data=>{
       if(signalForPage.aborted)return;

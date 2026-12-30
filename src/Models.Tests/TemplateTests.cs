@@ -67,7 +67,7 @@ public sealed class TemplateTests
         var board = Source(metric);
         var page = board.Design.Pages[0];
         var section = page.Sections[0];
-        var first = section.Widgets[0];
+        var first = section.Widgets[0] with { Interval = "month", WholeMonths = true };
         var table = first with
         {
             Id = new(Guid.NewGuid()),
@@ -97,6 +97,7 @@ public sealed class TemplateTests
         Assert.Equal("records", copy.Design.Pages[0].Sections[0].Visibility);
         Assert.NotEqual(table.Id, copy.Widgets.Last().Id);
         Assert.Equal(copy.Widgets.Last().Id, copy.Widgets.First().Record);
+        Assert.All(copy.Widgets, item => Assert.True(item.WholeMonths));
     }
 
     private static Dashboard Source(MetricDefinition metric)

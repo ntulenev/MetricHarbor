@@ -1,4 +1,15 @@
-# MetricHarbor 2.11.0-rc.1
+# MetricHarbor 2.11.0-rc.2
+
+## RC.2 corrections
+
+- The designer reports partial filter coverage. Optional whole months keep monthly reports
+  meaningful across partial dates. Fixed dates and unfiltered cards carry scope labels.
+- Combined charts check groups, time zones, grain and additive operations. Review older
+  stacks of averages and matrices with percentage totals before republishing.
+- Record tables must accept the point's grouping, dates and filters. Check existing links
+  in viewer preview. Move or remove links before moving a table to another page.
+- Metric preview accepts multiple dimensions and values. The client MCP endpoint accepts
+  strings or arrays. Routine regression checks compare the REST and MCP schemas and readings.
 
 ## Changes
 
