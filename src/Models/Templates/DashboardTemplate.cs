@@ -47,7 +47,7 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
             throw new Rejection("invalid_dashboard");
         var design = board.Design;
         var pages = design.Pages.Select((p, index) => (p.Id, index)).ToDictionary(x => x.Id, x => x.index);
-        var pins = board.Widgets.GroupBy(w => (w.MetricId, w.MetricVersion)).ToArray();
+        var pins = board.Readings().GroupBy(w => (w.MetricId, w.MetricVersion)).ToArray();
         var slots = new Dictionary<(MetricId, int), int>();
         var requirements = ImmutableArray.CreateBuilder<TemplateMetric>();
         var fields = new Dictionary<(int, FieldId), FieldKey>();
@@ -81,7 +81,8 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
             return new(slot, w.Type, Portable(w.Title), w.Layout, w.Interval, w.GroupBy,
                 Field(w.FilterField), Field(w.LocalField), w.From, w.To, Palette(w.Color), w.ShowGoal,
                 w.ComparePrevious, w.Ranking, internalLink ? pages[w.Detail!.Page] : null,
-                w.Detail != null && !internalLink);
+                w.Detail != null && !internalLink,
+                w.RightAxis is { } right ? slots[(right.MetricId, right.MetricVersion)] : null);
         }
         var layout = design.Pages.Select(page => new TemplatePage(Portable(page.Name),
             [.. page.Sections.Select(section => new TemplateSection(Portable(section.Name),

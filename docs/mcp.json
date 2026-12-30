@@ -446,8 +446,28 @@
                             "kpi",
                             "bar",
                             "line",
+                            "stackedBar",
+                            "heatmap",
+                            "dualAxis",
                             "table"
                           ]
+                        },
+                        "rightAxis": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "version"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          }
                         },
                         "groupBy": {
                           "type": "string"
@@ -695,8 +715,28 @@
                             "kpi",
                             "bar",
                             "line",
+                            "stackedBar",
+                            "heatmap",
+                            "dualAxis",
                             "table"
                           ]
+                        },
+                        "rightAxis": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "version"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          }
                         },
                         "groupBy": {
                           "type": "string"

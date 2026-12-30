@@ -51,6 +51,10 @@ namespace MetricHarbor.Models;
 /// <param name="External">
 /// Whether an external detail page must be chosen in the destination.
 /// </param>
+/// <param name="RightMetric">
+/// Slot for the second metric of a dual-axis chart.
+/// </param>
 public sealed record TemplateWidget(int Metric, string Type, string Title, Layout Layout, string Interval,
     FieldKey? GroupBy, FieldKey? Filter, FieldKey? Local, DateOnly? From, DateOnly? To, string? Color,
-    bool ShowGoal, bool ComparePrevious, TableRanking? Ranking, int? DetailPage, bool External);
+    bool ShowGoal, bool ComparePrevious, TableRanking? Ranking, int? DetailPage, bool External,
+    int? RightMetric = null);

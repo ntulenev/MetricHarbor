@@ -19,7 +19,10 @@ export function validDraft(design) {
       Array.isArray(p.sections)&&p.sections.every((/** @type {Item} */ s)=>
         typeof s?.name==="string"&&Array.isArray(s.widgets)&&s.widgets.every((/** @type {Item} */ w)=>
           typeof w?.id==="string"&&typeof w.title==="string"&&typeof w.metricId==="string"&&
-          Number.isInteger(w.metricVersion)&&["kpi","bar","line","stackedBar","heatmap","table"].includes(w.type)&&
+          Number.isInteger(w.metricVersion)&&(w.type==="dualAxis")===(w.rightAxis!=null)&&
+          (!w.rightAxis||typeof w.rightAxis.id==="string"&&typeof w.rightAxis.metricId==="string"&&
+            Number.isInteger(w.rightAxis.metricVersion))&&
+          ["kpi","bar","line","stackedBar","heatmap","dualAxis","table"].includes(w.type)&&
           [w.layout?.x,w.layout?.y,w.layout?.width,w.layout?.height].every(Number.isInteger))));
 }
 
@@ -38,7 +41,8 @@ export function summary(design) {
       for(const w of s.widgets){
         const l=w.layout;
         rows.push(["Widget",w.title,w.id,[
-          w.type+" · metric "+w.metricId+" v"+w.metricVersion,
+          w.type+" · metric "+w.metricId+" v"+w.metricVersion+
+            (w.rightAxis?" · right "+w.rightAxis.metricId+" v"+w.rightAxis.metricVersion:""),
           ...(w.comparePrevious?["Compare with previous period"]:[]),
           ...(w.showGoal?["Show target"]:[]),
           w.interval+" · "+(w.from?w.from+" – "+w.to:"Page period"),

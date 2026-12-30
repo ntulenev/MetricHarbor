@@ -2,18 +2,20 @@ import {html,render} from "./ui.js";
 import {chartData,format,periodLabel} from "./series.js";
 import {chooseGroups} from "./group-picker.js";
 import {eventSpans,eventCaption} from "./event-range.js";
-import {windowOf,cellIndex,heatScale} from "./advanced-series.js";
+import {windowOf,cellIndex,heatScale,pairedScale} from "./advanced-series.js";
 import {plot} from "./advanced-plot.js";
 /** @import {Item} from "./ui.js" */
 let sequence=0;
 const maxGroups=6;
 
 /** @param {HTMLElement} stage @param {Item} widget @param {Item} metric @param {Item} data
- * @param {()=>string[]} palette @param {AbortSignal} signal @param {(point:Item|undefined)=>any} detail */
-export function advanced(stage,widget,metric,data,palette,signal,detail){
+ * @param {()=>string[]} palette @param {AbortSignal} signal @param {(point:Item|undefined)=>any} detail
+ * @param {ReturnType<typeof import("./advanced-series.js").pairSeries>} [pair] */
+export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   const prefix="harbor-advanced-"+(++sequence)+"-";
   const domain=widget.type==="heatmap"?heatScale(data.points):null;
-  const model=chartData(data,widget);
+  const model=pair??chartData(data,widget);
+  const axes=pair?pairedScale(pair.series.map(s=>s.data)):null;
   const names=model.series.map(s=>s.name);
   let picked=names.slice(0,maxGroups);
   const hidden=new Set();
@@ -53,15 +55,18 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
     render(html`<strong>${periodLabel(label,data)} · ${data.timeZone}</strong>
       ${(domain?[rows[rowIndex]]:rows).map(row=>{
         const point=model.point(row.name,label);
+        const reading=pair?.series[row.slot].data??data;
         return html`<span class="advanced-value">${swatch(row)}<span>${row.name}</span>
-          <b>${format(point?.exactValue??point?.value??null,data.precision)} ${data.unit}</b>
-          ${pinned&&point?detail(point):""}</span>`;
+          <b>${format(point?.exactValue??point?.value??null,reading.precision)} ${reading.unit}</b>
+          ${!pair&&pinned&&point?detail(point):""}</span>`;
       })}
       ${events.filter(e=>e.first<=focus&&focus<=e.last).map(e=>html`<span>${eventCaption(e.note)} · ${e.note.text}</span>`)}
       ${pinned?html`<button @click=${clear}>Unpin</button>`:""}`,output);
   }
   /** @param {Item} row */
   function swatch(row){
+    if(pair)return html`<i aria-hidden="true" class="axis-key" data-slot=${row.slot}
+      style=${"border-color:"+row.color}></i>`;
     if(domain)return html`<strong class="row-index">${row.slot+1}</strong>`;
     return html`<i aria-hidden="true" class="advanced-swatch" data-slot=${row.slot}
       style=${"background-color:"+row.color}></i>`;
@@ -146,7 +151,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
     rows=legend.filter(r=>!hidden.has(r.name)).map(row=>({...row,
       values:labels.map(label=>model.point(row.name,label)?.value??null)}));
     events=eventSpans(widget.annotations,data,labels,rows.map(r=>r.name));
-    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain});
+    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain,axes});
     rowIndex=0;
     top=frame.top;
     bottom=frame.bottom;
@@ -169,13 +174,14 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
         title=${row.name+" · Select to toggle. Shift + select to isolate."}
         @click=${(/** @type {MouseEvent} */ e)=>toggle(row.name,e.shiftKey)}>${swatch(row)}${row.name}</button>`)}
     </div>
-    <div class="advanced-caption">${metric.name} · ${data.unit} · ${rows.length} of ${names.length} groups
+    ${pair?html`<div class="advanced-caption">Separate scales · shared zero · gaps indicate missing values</div>`:
+    html`<div class="advanced-caption">${metric.name} · ${data.unit} · ${rows.length} of ${names.length} groups
       ${domain?html`<div class="heat-key">
         ${domain.low<0?html`<span>${format(-domain.extent,data.precision)}</span><i class="negative"></i>`:""}
         <span>0</span>${domain.high>0?html`<i class="positive"></i><span>${format(domain.extent,data.precision)}</span>`:""}
         <span><i class="absent"></i>Missing</span></div>`:html`
           ${rows.length<names.length?" · Partial stack":""}
-          ${rows.some(r=>r.values.includes(null))?" · Dash marks a missing reading":""}`}</div>`,controls);
+          ${rows.some(r=>r.values.includes(null))?" · Dash marks a missing reading":""}`}</div>`}`,controls);
     render(events.length?html`<details class="chart-events"><summary>Chart events (${events.length})</summary>
       ${events.map(({note})=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}</details>`:"",part(".advanced-events"));
     clear();

@@ -1,4 +1,4 @@
-import {isAdvanced} from "./advanced-series.js";
+import {isAdvanced,pairSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
@@ -108,6 +108,12 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
+    const right=w.rightAxis&&page?.[w.rightAxis.id];
+    const other=right&&metrics.find(item=>item.id===w.rightAxis.metricId&&item.version===w.rightAxis.metricVersion);
+    if(right?.failure)throw right.failure;
+    if(w.type==="dualAxis"&&(!right||!other))throw Error("Right axis unavailable. Reload the dashboard.");
+    const pair=right?pairSeries(data,right,m,other):undefined;
+    const numeric=points.some(p=>p.value!=null)||right?.points.some((/** @type {Item} */ p)=>p.value!=null);
     receivedData();
     // Let every subscriber to this response record arrival before rendering any plot.
     await Promise.resolve();
@@ -123,18 +129,23 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {
       const rows=ranking?ranking.visible():points;
-      const end=Math.min(start+pageSize,rows.length);
+      const total=pair?.labels.length??rows.length;
+      const end=Math.min(start+pageSize,total);
       const subset=rows.slice(start,end);
-      render(html`${ranking?.controls()}${rows.length>pageSize?html`
+      render(html`${ranking?.controls()}${total>pageSize?html`
         <div class="row table-navigation">
           <button ?disabled=${!start} @click=${()=>values(slot,0)}>First</button>
           <button ?disabled=${!start} @click=${()=>values(slot,start-pageSize)}>Previous</button>
-          <span aria-live="polite">${start+1}–${end} of ${rows.length}</span>
-          <button ?disabled=${end===rows.length} @click=${()=>values(slot,end)}>Next</button>
-          <button ?disabled=${end===rows.length}
-            @click=${()=>values(slot,Math.floor((rows.length-1)/pageSize)*pageSize)}>Last</button>
+          <span aria-live="polite">${start+1}–${end} of ${total}</span>
+          <button ?disabled=${end===total} @click=${()=>values(slot,end)}>Next</button>
+          <button ?disabled=${end===total}
+            @click=${()=>values(slot,Math.floor((total-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
-        ${table([ranking?"Rank":"Period", "Group", data.unit,...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
+        ${pair?table(["Period",...pair.series.map(s=>s.name)],pair.labels.slice(start,end).map(label=>
+          [periodLabel(label,data),...pair.series.map(s=>{
+            const point=s.byDate.get(label);
+            return format(point?.exactValue??point?.value??null,s.data.precision);
+          })])):table([ranking?"Rank":"Period", "Group", data.unit,...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
           ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p,i) => [
           ranking?start+i+1:periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
           format(p.exactValue ?? p.value, data.precision),
@@ -146,7 +157,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const enhanced=isAdvanced(w.type);
     const chart = enhanced||["line", "bar"].includes(w.type);
     render(
-      html`${!points.length
+      html`${!points.length&&!right?.points.length
           ? html`<p>
               ${data.emptyIntersection ? "Page and widget filters conflict" : data.anyOf||Object.keys(data.filters).length
                 ? "No matching data"
@@ -184,9 +195,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}
         ${comparison(data)}
         <small
-          >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
+          >${right?"Left · ":""}${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
           v${data.version} ${chart&&!enhanced?html`<button class="series-options" hidden>Series</button>
-              <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>`,
+              <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>
+        ${right?html`<small>Right · ${right.stale?"Stale · ":""}Last delivery ${date(right.lastImportedAt)}
+          · v${right.version} ${explain(ctx,{...w,...w.rightAxis,title:w.title+" · Right axis"},other,right,revision,metrics)}</small>`:""}`,
       target,
     );
     const slot = /** @type {HTMLElement|null} */ (target.querySelector(".table-values"));
@@ -194,7 +207,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const node = /** @type {HTMLElement|null} */ (
       target.querySelector(".plot")
     );
-    if(chart&&w.annotations?.length&&points.every(p=>p.value==null)){
+    if(chart&&w.annotations?.length&&!numeric){
       const notes=periodEvents(w.annotations,data,[...new Set(points.map(p=>groupLabel(p.group)))]);
       if(notes.length){
         const list=document.createElement("div");
@@ -203,9 +216,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
     }
     const stage=/** @type {HTMLElement|null} */(target.querySelector(".advanced-chart"));
-    if(stage&&points.some(p=>p.value!=null)){
+    if(stage&&numeric){
       const {advanced}=await import("./advanced.js");
-      if(!signal.aborted)advanced(stage,w,m,data,()=>chartPalette(w),signal,detail);
+      if(!signal.aborted)advanced(stage,w,m,data,()=>chartPalette(w),signal,detail,pair);
       return;
     }
     if(stage)stage.textContent="No numeric values. Open View values for the recorded dates and groups.";

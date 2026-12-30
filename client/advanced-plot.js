@@ -46,7 +46,48 @@ function heatmap(frame){
 }
 
 /** @param {Item} frame */
+function dualAxis(frame){
+  const {width,rows,labels,events,axes}=frame;
+  const left=width<260?50:66,span=width-left*2,pitch=span/labels.length;
+  const top=30,bottom=174,height=bottom-top;
+  /** @param {number} i */
+  const x=i=>left+pitch*(i+.5);
+  const indices=labelIndices(Math.max(0,span-88),labels.length,100);
+  const layers=rows.map((/** @type {Item} */ row)=>{
+    const axis=axes[row.slot],right=row.slot===1;
+    /** @param {number} n */
+    const y=n=>top+height*axis.position(n);
+    const anchor=right?"start":"end",edge=right?left+span+5:left-5;
+    const values=/** @type {(number|null)[]} */(row.values);
+    const line=values.map((n,i)=>n==null?"":(values[i-1]==null?"M":"L")+x(i)+" "+y(n)).join(" ");
+    return svg`<g>
+      <text x=${edge} y="14" text-anchor=${anchor} font-weight="bold">${right?"Right":"Left"}</text>
+      ${axis.ticks.map((/** @type {number} */ n)=>svg`<text x=${edge} y=${y(n)+4}
+        text-anchor=${anchor}>${tick(n)}</text>`)}
+      <path d=${line} fill="none" stroke=${row.color} stroke-width="2.5"
+        stroke-dasharray=${right?"6 4":"none"} stroke-linejoin="round"/>
+      ${values.map((n,i)=>n==null?"":right?
+        svg`<rect x=${x(i)-3} y=${y(n)-3} width="6" height="6" fill="none" stroke=${row.color} stroke-width="2"/>`:
+        svg`<circle cx=${x(i)} cy=${y(n)} r="2.7" fill=${row.color} stroke="var(--panel)"/>`)}
+    </g>`;
+  });
+  return {left,span,top,bottom,graphic:html`<svg width="100%" height="204" aria-hidden="true">
+    ${axes[0].ticks.map((/** @type {number} */ value)=>{
+      const y=top+height*axes[0].position(value);
+      return svg`<line x1=${left} x2=${left+span} y1=${y} y2=${y} stroke=${value===0?"var(--axis)":"var(--line)"}/>`;
+    })}
+    ${layers}
+    ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="10"
+      width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
+    ${indices.map(i=>svg`<text x=${x(i)} y="197" text-anchor="middle">${labels[i].slice(5)}</text>`)}
+    <rect class="bucket-cursor" width=${pitch} height=${height} y=${top}
+      fill="var(--ink)" fill-opacity=".08" stroke="var(--ink)" visibility="hidden"/>
+  </svg>`};
+}
+
+/** @param {Item} frame */
 export function plot(frame){
+  if(frame.axes)return dualAxis(frame);
   if(frame.domain)return heatmap(frame);
   const {width,rows,labels,prefix,events}=frame;
   const left=65,right=12,top=10,bottom=153;

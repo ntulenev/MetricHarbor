@@ -86,7 +86,24 @@ await isolated(async ({origin,token,sql,restart})=>{
       pages:[{name:"Overview",section:"Activity",widgets}]});
     const privateNote={kind:"incident",from:"2028-02-25",title:"Retry burst",text:"Member event"};
     const description={kind:"description",placement:"above",text:"Member description"};
-    const proposal=propose(tile,{...chart,annotations:[privateNote]});
+    const observation=await send(base+"/metrics","POST",{key:"observations",name:"Sample size",owner:"editor",
+      description:"Synthetic observations",datasetId:dataset,aggregation:"countRows",
+      unit:"rows",precision:0,dimensions:["team"]},201);
+    const dual={...tile,title:"Releases and sample size",interval:"day",comparePrevious:false,
+      type:"dualAxis",rightAxis:{key:"observations",version:1}};
+    await call(validate,{proposal:propose({...dual,rightAxis:{key:"average",version:1}})},"invalid_widget");
+    await call(validate,{proposal:propose({...dual,rightAxis:{key:"observations",version:9}})},"unknown_metric");
+    await call(validate,{proposal:propose(dual)},"unknown_metric");
+    const reference=await send(boards,"POST",{name:"Observation counts"},201);
+    const referencePath=boards+"/"+reference.id;
+    const sourceTile={id:randomUUID(),title:"Sample size",metricId:observation.id,metricVersion:1,
+      type:"kpi",interval:"total",layout:{x:0,y:0,width:4,height:3}};
+    const sourcePage={id:randomUUID(),name:"Samples",sections:[
+      {id:randomUUID(),name:"Observations",widgets:[sourceTile]}]};
+    await send(referencePath+"/draft","PUT",{name:"Observation counts",pages:[sourcePage]},200,1);
+    await send(referencePath+"/publish","POST",{},200,2);
+    const proposal=propose(tile,{...chart,annotations:[privateNote]},dual,
+      {...chart,type:"stackedBar"},{...chart,type:"heatmap"});
     proposal.pages[0].blocks=[description];
     await call(validate,{proposal:propose({...chart,annotations:[{...privateNote,public:true}]})},"invalid_request");
     const unsafe=structuredClone(proposal);
@@ -96,8 +113,8 @@ await isolated(async ({origin,token,sql,restart})=>{
     const before=await send(boards+"?draft=true");
     const result=await call(validate,{proposal});
     assert.equal(result.state,"validated");
-    assert.deepEqual(result.widgets.map(w=>w.type),["kpi","line"]);
-    assert.deepEqual(result.widgets.map(w=>w.layout.x),[0,4]);
+    assert.deepEqual(result.widgets.map(w=>w.type),["kpi","line","dualAxis","stackedBar","heatmap"]);
+    assert.deepEqual(result.widgets.slice(0,2).map(w=>w.layout.x),[0,4]);
     await call(validate,{proposal},"unknown_metric",isolatedAuthor);
     await call(validate,{proposal:propose({...chart,filters:{team:"private"}})},"invalid_request");
     await call(validate,{proposal:propose({...chart,version:99})},"unknown_metric");
@@ -132,19 +149,19 @@ await isolated(async ({origin,token,sql,restart})=>{
     assert.equal(pending.subject,subject);
     assert.equal(pending.grant,access.id);
     assert.equal(pending.dashboard,null);
-    assert.equal(pending.widgets,2);
+    assert.equal(pending.widgets,5);
     await review(undefined,428);
     const adopt={action:"adopt",audienceRevision:project.revision};
     await decide(1,adopt,403);
     const first=await review(1);
     assert.equal(first.proposal.revision,2);
-    assert.equal(first.readings.length,2);
+    assert.equal(first.readings.length,6);
     const proposedSection=first.proposal.candidate.design.pages[0].sections[0];
     assert.equal(proposedSection.blocks[0].text,description.text);
     assert.equal(proposedSection.widgets[1].annotations[0].title,privateNote.title);
     assert.ok(first.readings[0].points[0].value>0);
     assert.ok(first.readings[1].points.length>1);
-    assert.equal(first.metrics.length,1);
+    assert.equal(first.metrics.length,2);
     assert.equal(first.anonymousViewer,false);
     await review(1,412);
     await decide(2,adopt,403,editor);
@@ -183,6 +200,20 @@ await isolated(async ({origin,token,sql,restart})=>{
     setEditorRole("editor");
     const live=await send(publishConfirmed,"POST",{},200,1,editor);
     assert.equal(live.revision,2);
+    const page=live.design.pages[0];
+    const axis=page.sections[0].widgets[2];
+    const seriesPath="/pages/"+page.id+"/series?publication=2&from=2028-02-23&to=2028-03-01";
+    const series=await send(draftPath+seriesPath);
+    assert.equal(Object.keys(series).length,6);
+    assert.equal(series[axis.id].unit,"releases");
+    assert.equal(series[axis.rightAxis.id].unit,"rows");
+    assert.equal(series[axis.rightAxis.id].points.length,7);
+    const right=await send(draftPath+seriesPath+"&start=3&count=1");
+    assert.deepEqual(Object.keys(right),[axis.rightAxis.id]);
+    const publicPage=await fetch(visitor+"/dashboards/"+accepted.dashboard+seriesPath);
+    assert.equal(publicPage.status,200);
+    assert.equal((await publicPage.json())[axis.rightAxis.id].unit,"rows");
+    console.log("Stacked, heatmap and dual-axis review, publishing, paging and public readings passed");
     assert.equal((await fetch(visitor+"/dashboards/"+accepted.dashboard)).status,200);
     const published=(await send(inbox))[0];
     assert.equal(published.publishedRevision,2);

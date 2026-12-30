@@ -52,7 +52,7 @@ public readonly record struct ReportScope(ProjectId ProjectId, string Role, stri
     /// True when this scope covers the whole dashboard.
     /// </returns>
     public bool CanView(Dashboard board, IReadOnlyList<MetricDefinition> catalog) =>
-        board.ProjectId == ProjectId && (Allowed is not { } allowed || board.Widgets.All(widget =>
+        board.ProjectId == ProjectId && (Allowed is not { } allowed || board.Readings().All(widget =>
             catalog.Any(metric => metric.Id == widget.MetricId && metric.Version == widget.MetricVersion &&
                 allowed.Contains(metric.Schema.Id))));
 

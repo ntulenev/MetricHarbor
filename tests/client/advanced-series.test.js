@@ -1,6 +1,44 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {heatScale,intensity,stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
+import {readingSlots,readPage} from "../../client/page-query.js";
+import {pairSeries,pairedScale,heatScale,intensity,stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
+
+test("Dual axes align zero and dates, preserve gaps, precision and the assigned side",()=>{
+  const metric={id:"m",name:"Volume",unit:"runs",schema:{timeZone:"UTC"}};
+  const other={...metric,id:"n",name:"Time",unit:"minutes"};
+  const form={type:"dualAxis",interval:"day"};
+  checkChart(form,metric,other);
+  assert.throws(()=>checkChart(form,metric,metric));
+  assert.throws(()=>checkChart(form,metric,{...other,unit:"RUNS"}));
+  assert.throws(()=>checkChart(form,metric,{...other,schema:{timeZone:"Europe/Oslo"}}));
+  const left={...form,from:"2028-02-28",to:"2028-03-02",unit:"runs",points:[{date:"2028-02-28",value:2}]};
+  const right={...left,unit:"minutes",points:[{date:"2028-03-01",value:-150,exactValue:"-150.00"}]};
+  const model=pairSeries(left,right,metric,other);
+  assert.equal(model.labels[1],"2028-02-29");
+  assert.equal(model.point(model.series[1].name,model.labels[0]),undefined);
+  assert.equal(model.point(model.series[1].name,model.labels[2]).exactValue,"-150.00");
+  assert.throws(()=>pairSeries(left,{...right,to:"2028-03-03"},metric,other));
+  const [a,b]=pairedScale([left,right]);
+  assert.equal(a.position(0),b.position(0));
+  assert.equal(a.position(2),0);
+  assert.equal(b.position(-150),1);
+  assert.equal(pairedScale([{points:[]},left])[0].position(0),1);
+  assert.equal(pairedScale([right,right])[1].position(0),0);
+});
+
+test("A right axis can cross the page boundary and keeps its own reading ID",async()=>{
+  const widgets=Array.from({length:16},(_,i)=>({id:String(i)}));
+  widgets[15].rightAxis={id:"other"};
+  const slots=readingSlots(widgets);
+  const calls=[];
+  const data=await readPage(slots,async start=>{
+    calls.push(start);
+    return Object.fromEntries(slots.slice(start,start+16).map(w=>[w.id,{label:w.id}]));
+  },()=>"shared",new AbortController().signal);
+  assert.deepEqual(calls,[0,16]);
+  assert.equal(data.other.label,"other");
+  assert.equal(data[15].label,"15");
+});
 
 test("Signed stacks keep separate baselines and distinguish holes from zero",()=>{
   assert.deepEqual(stack([2,-3,null,0,-1,7]),{

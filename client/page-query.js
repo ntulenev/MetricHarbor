@@ -1,6 +1,12 @@
 /** @import {Api,Item} from "./ui.js" */
 export const pageLimit=16;
 
+/** Expand the dashboard's visible tiles in the same order as the server.
+ * @param {Item[]} widgets @returns {Item[]} */
+export function readingSlots(widgets){
+  return widgets.flatMap(w=>w.rightAxis?[w,w.rightAxis]:[w]);
+}
+
 /** @param {Item} design */
 export function defaultPeriod(design) {
   const now=Date.now();
@@ -24,7 +30,7 @@ export function seriesPath(path,page,period,revision,count,offset,limit,preview=
 }
 
 /**
- * Only split refusals local to a reading. The 16-widget ceiling bounds each tree to 31 calls.
+ * Only split refusals local to a reading. The 16-reading ceiling bounds each tree to 31 calls.
  * @param {Item[]} widgets @param {number} offset
  * @param {(start:number,count?:number)=>Promise<Item>} request
  * @param {(widget:Item)=>string} dataset @param {AbortSignal} signal
@@ -115,7 +121,7 @@ export function preload(api,route,signal,period){
     const pages=board.design.pages;
     const selected=pages.find((/** @type {Item} */ p)=>p.id===(sub||board.design.start))||(!sub&&pages[0]);
     if(!selected)return;
-    const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>n+s.widgets.length,0);
+    const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>n+readingSlots(s.widgets).length,0);
     if(count&&!globalThis.history?.state?.detail)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
     // Load only when this page needs the group renderer. An interrupted download is
     // handled by the widget after data arrival, so its values remain available.

@@ -64,10 +64,10 @@ export const field = (
       ?required=${required}
       step="any"
   /></label>`;
-/** @param {string} label @param {string} name @param {Array<string|string[]>} choices @param {string} [current] */
-export const select = (label, name, choices, current) =>
+/** @param {string} label @param {string} name @param {Array<string|string[]>} choices @param {string} [current] @param {boolean} [disabled] */
+export const select = (label, name, choices, current, disabled=false) =>
   html`<label
-    >${label}<select aria-label=${label} name=${name}>
+    >${label}<select aria-label=${label} name=${name} ?disabled=${disabled}>
       ${choices.map((c) => {
         const [key, title] = Array.isArray(c) ? c : [c, c];
         return html`<option value=${key} ?selected=${key === current}>

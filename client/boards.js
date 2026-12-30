@@ -1,4 +1,4 @@
-import { seriesPath,readPage,defaultPeriod as initialPeriod } from "./page-query.js";
+import { seriesPath,readPage,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl,describe} from "./filters.js";
 import {detailPicker,linkedPeriod} from "./details.js";
@@ -243,7 +243,7 @@ export async function boards(ctx) {
     /** @type {Item[]} */
     const before = live?.design.pages || [];
     const exposed = new Set();
-    for(const p of pages) for(const s of p.sections) for(const w of s.widgets)
+    for(const p of pages) for(const s of p.sections) for(const w of readingSlots(s.widgets))
       exposed.add(metric(w).name+" v"+w.metricVersion);
     const added = pages.filter((p) => !before.some((b) => b.id === p.id));
     const removed = before.filter((p) => !pages.some((b) => b.id === p.id));
@@ -273,7 +273,7 @@ export async function boards(ctx) {
           "\nRemoved — " +
           names(removed) + "\nMetric versions — " + ([...exposed].join(", ") || "None") +
           (pages.some(p=>p.sections.some((/** @type {Item} */ s)=>s.widgets.some(
-            (/** @type {Item} */ w)=>w.showGoal||w.comparePrevious||metric(w).aggregation==="ratioOfSums")))
+            (/** @type {Item} */ w)=>w.rightAxis||w.showGoal||w.comparePrevious||metric(w).aggregation==="ratioOfSums")))
             ?"\nReview the visible targets, previous readings and rate inputs before sharing.":""),
       )
     ) {
@@ -327,7 +327,10 @@ export async function boards(ctx) {
     const dims = m.schema.fields.filter((/** @type {Item} */ f) =>
       m.dimensions.includes(f.key),
     );
-    const fields = [["", "None"], ...dims.map((f) => [f.id, f.name])];
+    const second=w.rightAxis?metric(w.rightAxis):null;
+    const shared=dims.filter(f=>!second||second.dimensions.includes(f.key)&&
+      second.schema.fields.some((/** @type {Item} */ other)=>other.id===f.id));
+    const fields = [["", "None"], ...shared.map((f) => [f.id, f.name])];
     /** @type {Item[]} */
     const sections = pages.flatMap((p) => p.sections);
     /** @param {boolean} copy */
@@ -340,7 +343,7 @@ export async function boards(ctx) {
               .querySelector("#destination select")
               ?.getAttribute("data-selected"),
         ) || sections[0];
-      const moved = copy ? { ...w, id: uid() } : w;
+      const moved = copy ? { ...w, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
       if (!copy)
         section.widgets = section.widgets.filter(
           (/** @type {Item} */ x) => x.id !== w.id,
@@ -371,7 +374,14 @@ export async function boards(ctx) {
         @change=${(/** @type {Event} */ event)=>{
           const field=/** @type {HTMLSelectElement} */(event.target);
           const hint=field.form?.querySelector(".chart-hint");
-          if(field.name==="type"&&hint)hint.textContent=chartHint(field.value);
+          if(field.name==="type"&&hint&&field.form){
+            hint.textContent=chartHint(field.value);
+            const paired=field.value==="dualAxis";
+            field.form.querySelector(".right-axis")?.toggleAttribute("hidden",!paired);
+            const group=/** @type {HTMLSelectElement} */(field.form.elements.namedItem("group"));
+            if(paired)group.value="";
+            group.disabled=paired;
+          }
         }}
         @input=${() => {
           pending = true;
@@ -380,13 +390,19 @@ export async function boards(ctx) {
         @submit=${submit(ctx, async (d) => {
           if (mode === "Data") {
             const next = metrics[Number(d.metric)];
-            checkChart(d,next);
-            if(w.annotations?.length&&(next!==m||w.groupBy!==(d.group||null)||
-              w.interval!==d.interval||!["bar","line","stackedBar","heatmap"].includes(d.type))){
+            const right=d.type==="dualAxis"&&d.rightAxis?metrics[Number(d.rightAxis)]:undefined;
+            checkChart(d,next,right);
+            const resetFilters=!!right&&[w.filterField,w.localField].some(id=>id&&
+              !right.schema.fields.some((/** @type {Item} */ f)=>f.id===id&&right.dimensions.includes(f.key)));
+            if(resetFilters&&!confirm("These axes cannot share the current dimension filters. Clear them?"))return;
+            if(w.annotations?.length&&(next!==m||right?.id!==w.rightAxis?.metricId||
+              right?.version!==w.rightAxis?.metricVersion||w.groupBy!==(d.group||null)||
+              w.interval!==d.interval||!["bar","line","stackedBar","heatmap","dualAxis"].includes(d.type))){
               if(!confirm("Changing these data bindings removes this chart’s events from the draft. Continue?"))return;
               w.annotations=null;
             }
-            if (next !== m) {
+            w.rightAxis=right?{id:w.rightAxis?.id||uid(),metricId:right.id,metricVersion:right.version}:null;
+            if (next !== m||resetFilters) {
               w.filterField = null;
               w.localField = null;
               w.localValue = null;
@@ -395,7 +411,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
-            if(next!==m||w.type==="stackedBar"||w.type==="heatmap")w.showGoal=false;
+            if(next!==m||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
@@ -476,7 +492,7 @@ export async function boards(ctx) {
           ? html`${select(
               "Metric version",
               "metric",
-              metrics.map((m, i) => [String(i), m.name + " v" + m.version]),
+              metrics.map((m, i) => [String(i), m.name + " v" + m.version + " · " + m.unit]),
               String(metrics.indexOf(m)),
             )}
             ${select(
@@ -485,7 +501,13 @@ export async function boards(ctx) {
               chartChoices,
               w.type,
             )}
-            <small class="chart-hint">${chartHint(w.type)}</small>${select(
+            <small class="chart-hint">${chartHint(w.type)}</small>
+            <div class="right-axis" ?hidden=${!w.rightAxis}>
+              ${select("Right axis metric","rightAxis",[["","Choose a metric"],
+                ...metrics.map((item,i)=>[String(i),item.name+" v"+item.version+" · "+item.unit])],
+                w.rightAxis?String(metrics.indexOf(metric(w.rightAxis))):"")}
+            </div>
+            ${select(
               "Interval",
               "interval",
               ["total", "day", "week", "month", "hour"],
@@ -495,17 +517,17 @@ export async function boards(ctx) {
               "Group by",
               "group",
               [["", "None"], ...dims.map((f) => [f.key, f.name])],
-              w.groupBy,
+              w.groupBy, !!w.rightAxis,
             )}`
           : mode === "Display"
-            ? html`${m.goal&&!["stackedBar","heatmap"].includes(w.type)?html`<label class="goal-option">
+            ? html`${m.goal&&!["stackedBar","heatmap","dualAxis"].includes(w.type)?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
                 ${w.type==="kpi"?html`<label class="goal-option">
                   <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
                   Compare with previous period</label>`:""}
                 ${rankingEditor(w)}
-                ${detailPicker(published,w,dims,tab.id)}
+                ${w.rightAxis?"":detailPicker(published,w,dims,tab.id)}
                 ${field("Widget title", "title", w.title)}${field(
                   "Color",
                   "color",
@@ -865,6 +887,7 @@ export async function boards(ctx) {
         </div>`,
     );
     const pageWidgets=sections.flatMap(s=>s.widgets);
+    const slots=readingSlots(pageWidgets);
     performance.clearMarks("harbor-data");
     performance.clearMarks("harbor-plots");
     performance.clearMarks("harbor-degraded");
@@ -881,8 +904,8 @@ export async function boards(ctx) {
       }));
     };
     const pageId=tab?.id;
-    const readings=pageId?readPage(pageWidgets,(start,count)=>{
-      const url=seriesPath(path,pageId,period,revision,pageWidgets.length,start,count,draft);
+    const readings=pageId?readPage(slots,(start,count)=>{
+      const url=seriesPath(path,pageId,period,revision,slots.length,start,count,draft);
       return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
         .catch(error=>{
           if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
@@ -962,7 +985,7 @@ export async function boards(ctx) {
         const requestSignal = view.signal;
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
-              (/** @type {Item} */ s)=>s.widgets.some((/** @type {Item} */ item)=>
+              (/** @type {Item} */ s)=>readingSlots(s.widgets).some((/** @type {Item} */ item)=>
                 item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, readings,receivedData).then(plotted),
         );
       }

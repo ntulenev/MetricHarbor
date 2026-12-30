@@ -94,7 +94,7 @@ public sealed class BoardStore : IBoardStore
             throw new Rejection("stale_revision");
         await _db.ExecuteAsync("insert into dashboard_revisions values($1,$2,$3,$4::jsonb)", p, id, rev,
             JsonSerializer.Serialize(state));
-        foreach (var w in state.Widgets)
+        foreach (var w in state.Readings())
             await _db.ExecuteAsync("insert into widget_metrics values($1,$2,$3,$4,$5,$6)", p, id, rev,
                 w.Id.Value, w.MetricId.Value, w.MetricVersion);
     }

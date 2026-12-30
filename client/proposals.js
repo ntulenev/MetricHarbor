@@ -121,6 +121,7 @@ export async function proposals(ctx){
         `:""}
         <details><summary>Layout and bindings</summary>
           <ul>${inputs.map((w,i)=>html`<li>${w.title} → ${w.key} v${w.version}
+            ${w.rightAxis?" · Right axis "+w.rightAxis.key+" v"+w.rightAxis.version:""}
             · ${widgets[i].type} · ${w.interval}${w.groupBy?" by "+w.groupBy:""}
             ${w.filter?" · Filter control for "+w.filter:""}${w.showGoal?" · Show target":""}
             ${w.comparePrevious?" · Compare previous period":""}
