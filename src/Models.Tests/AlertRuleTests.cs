@@ -1,0 +1,38 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Models.Tests;
+
+public sealed class AlertRuleTests
+{
+    [Fact]
+    public void MissingDiffersFromZeroAndUnknown()
+    {
+        var rule = new AlertRule("above", 2, "critical", true);
+        rule.Validate(null);
+        Assert.True(rule.Breach(3, null, null));
+        Assert.False(rule.Breach(2, null, null));
+        Assert.Null(rule.Breach(null, null, null));
+        var missing = rule with { Kind = "missing", Threshold = null };
+        Assert.True(missing.Breach(null, null, null));
+        Assert.False(missing.Breach(0, null, null));
+        Assert.True((rule with { Kind = "below" }).Breach(-5, null, null));
+    }
+
+    [Fact]
+    public void MovementUsesAbsolutePercentageAndTargetUsesPinnedDirection()
+    {
+        var movement = new AlertRule("change", 10, "warning", true);
+        Assert.True(movement.Breach(-90, -100, null));
+        Assert.False(movement.Breach(9.1m, 10, null));
+        Assert.Null(movement.Breach(9, 0, null));
+        var target = movement with { Kind = "target", Threshold = null };
+        Assert.Throws<Rejection>(() => target.Validate(null));
+        var goal = new MetricGoal("atLeast", "20");
+        target.Validate(goal);
+        Assert.True(target.Breach(19, null, goal));
+        Assert.False(target.Breach(20, null, goal));
+        Assert.Throws<Rejection>(() => (movement with { Threshold = -1 }).Validate(null));
+        Assert.Throws<Rejection>(() => (movement with { Severity = "unknown" }).Validate(null));
+        Assert.Throws<Rejection>(() => (movement with { Kind = "unknown" }).Validate(null));
+    }
+}
