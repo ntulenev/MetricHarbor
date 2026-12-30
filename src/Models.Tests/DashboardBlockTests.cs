@@ -36,6 +36,24 @@ public sealed class DashboardBlockTests
         Assert.Throws<Rejection>(() => Design(block));
     }
 
+    [Fact]
+    public void RecordVisibilityIsOptionalAndRejectsUnknownModes()
+    {
+        var original = Design();
+        var page = original.Design.Pages.Single();
+        Assert.Null(page.Tables);
+        Dashboard Rebuild(string tables, string visibility)
+        {
+            var section = page.Sections.Single() with { Visibility = visibility };
+            var updated = page with { Tables = tables, Sections = [section] };
+            return new(original.ProjectId, original.Id, 1, new("Example", [updated]), null);
+        }
+
+        Assert.Equal("hidden", Rebuild("hidden", "records").Design.Pages.Single().Tables);
+        Assert.Throws<Rejection>(() => Rebuild("off", "records"));
+        Assert.Throws<Rejection>(() => Rebuild("shown", "off"));
+    }
+
     private static Dashboard Design(params DashboardBlock[] blocks)
     {
         var section = new Section(new(Guid.NewGuid()), "Summary", [], [.. blocks]);
