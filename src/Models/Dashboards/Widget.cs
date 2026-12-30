@@ -86,6 +86,10 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("unknown_metric");
         if (ComparePrevious && (Type != "kpi" || Interval != "total" || GroupBy != null))
             throw new Rejection("invalid_widget");
+        if (Type == "stackedBar" && (Interval == "total" || GroupBy == null || ShowGoal))
+            throw new Rejection("invalid_widget");
+        if (Type == "stackedBar" && metric.Aggregation is not ("countRows" or "sum"))
+            throw new Rejection("incompatible_aggregation");
         Ranking?.Validate(this);
         if (Detail != null && (Detail.Dashboard == null || Detail.Page == null || Interval == "hour"))
             throw new Rejection("invalid_widget");

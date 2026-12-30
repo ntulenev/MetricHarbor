@@ -1,0 +1,28 @@
+.published-grid > div:has(.advanced-chart) { min-height:440px; }
+.advanced-chart { flex:none; width:100%; min-width:0; color:var(--ink); font-size:13px;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.advanced-range,.advanced-legend { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.advanced-range { color:var(--muted); justify-content:flex-start; margin-bottom:5px; }
+.advanced-range span { margin-right:auto; }
+.advanced-chart button { padding:4px 8px; min-height:30px; min-width:30px; font-size:13px; }
+.advanced-legend button { display:flex; gap:6px; align-items:center; max-width:100%;
+  border-color:transparent; text-align:left; overflow-wrap:anywhere; white-space:normal; }
+.advanced-legend button:hover { border-color:var(--accent); }
+.advanced-legend [aria-pressed=false] { text-decoration:line-through; color:var(--muted); }
+.advanced-swatch { display:inline-block; flex:none; width:14px; height:14px; border-radius:2px; }
+.advanced-swatch[data-slot="1"] { background-image:repeating-linear-gradient(45deg,transparent 0 4px,var(--panel) 4px 5px); }
+.advanced-swatch[data-slot="2"] { background-image:repeating-linear-gradient(0deg,transparent 0 6px,var(--panel) 6px 7px); }
+.advanced-swatch[data-slot="3"] { background-image:repeating-linear-gradient(-45deg,transparent 0 4px,var(--panel) 4px 5px); }
+.advanced-swatch[data-slot="4"] { background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--panel) 6px 7px); }
+.advanced-swatch[data-slot="5"] { background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--panel) 6px 7px),
+  repeating-linear-gradient(0deg,transparent 0 6px,var(--panel) 6px 7px); }
+.advanced-caption,.inspection-hint { color:var(--muted); }
+.advanced-plot { min-width:160px; cursor:crosshair; touch-action:pan-y; }
+.advanced-plot svg { display:block; }
+.advanced-plot text { font-size:12px; fill:var(--ink); }
+.advanced-plot:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.advanced-reading { display:grid; gap:4px; background:var(--panel); padding:4px 2px; }
+.advanced-value { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.advanced-value b { margin-left:auto; }
+@media (pointer:coarse) { .advanced-chart button { min-height:40px; min-width:40px; } }
+@media (forced-colors:active) { .advanced-swatch { border:1px solid CanvasText; } }

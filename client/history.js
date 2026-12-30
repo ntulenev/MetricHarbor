@@ -19,7 +19,7 @@ export function validDraft(design) {
       Array.isArray(p.sections)&&p.sections.every((/** @type {Item} */ s)=>
         typeof s?.name==="string"&&Array.isArray(s.widgets)&&s.widgets.every((/** @type {Item} */ w)=>
           typeof w?.id==="string"&&typeof w.title==="string"&&typeof w.metricId==="string"&&
-          Number.isInteger(w.metricVersion)&&["kpi","bar","line","table"].includes(w.type)&&
+          Number.isInteger(w.metricVersion)&&["kpi","bar","line","stackedBar","table"].includes(w.type)&&
           [w.layout?.x,w.layout?.y,w.layout?.width,w.layout?.height].every(Number.isInteger))));
 }
 
