@@ -75,6 +75,30 @@ Choose `monitor` for [dataset-scoped quality events](quality.md#connect-an-exter
 
 To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
 
+## Advanced charts
+
+Use `stackedBar` or `heatmap` with `groupBy` and a dated interval. Stacks accept
+`sum` and `countRows`. For `dualAxis`, leave off the grouping, detail link and
+target. Supply the primary metric as usual and add a second binding to the widget.
+
+```json
+{
+  "rightAxis": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "metricId": "00000000-0000-4000-8000-000000000004",
+    "metricVersion": 1
+  }
+}
+```
+
+Generate a fresh reading ID when creating or copying a chart. The two metric
+IDs and units must differ. Reporting zones must match. A shared dimension
+filter must be valid on both versions. Dashboard audience and dataset grants
+apply to both. The page response uses the widget ID for the left reading and
+`rightAxis.id` for the right. Either ID also works with the widget data route
+and `get_widget_data` on MCP. Join by date and preserve missing values.
+[Proposal inputs](proposals.md#try-a-design) use keys instead of IDs.
+
 ## Preview and publication
 
 Editors can POST a calculation to `/metrics/preview?from=2028-02-29&to=2028-03-01` or a proposed design to `/dashboards/{id}/widgets/{widgetId}/preview` with that range and the draft If-Match header. Neither operation persists a definition. Published widget requests may pass `publication={revision}` to detect a changed layout and reload the page. Search audit history on the server with `/audit?search=publish&cursor=0&limit=25`.
@@ -212,7 +236,7 @@ the cause and obtain a fresh preview before resubmitting a stale request with a 
 ## Paging and retry boundaries
 
 The public and signed-in series routes require the first included date, the first excluded date and
-the published revision. Pass `filter.<field>` once per dimension. For a page over 16 widgets, send
+the published revision. Pass `filter.<field>` once per dimension. Count each dual-axis widget as two consecutive readings, left then right. For a page over 16 readings, send
 `start=0`, then advance by 16 in stored section order. Request the same revision each time. Reload on
 412. For the metric list, `dashboard` restricts the result to versions referenced by that publication.
 
@@ -234,4 +258,4 @@ If they differ, discard the combined result. The portal retries the entire page 
 A repeated change offers a manual refresh. Tokens are for equality only and grant no access.
 Each individual HTTP response uses its own snapshot. Publication revisions pin the layout.
 A prepared metric with incompatible grouping still returns 422. The portal can split a
-16-widget request to identify that chart and retain other widgets.
+16-reading request to identify that chart and retain other widgets.

@@ -121,7 +121,9 @@ export function preload(api,route,signal,period){
     const pages=board.design.pages;
     const selected=pages.find((/** @type {Item} */ p)=>p.id===(sub||board.design.start))||(!sub&&pages[0]);
     if(!selected)return;
-    const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>n+readingSlots(s.widgets).length,0);
+    const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>
+      s.widgets.reduce((/** @type {number} */ total,/** @type {Item} */ w)=>total+(w.rightAxis?1:0),
+        n+s.widgets.length),0);
     if(count&&!globalThis.history?.state?.detail)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
     // Load only when this page needs the group renderer. An interrupted download is
     // handled by the widget after data arrival, so its values remain available.

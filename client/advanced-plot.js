@@ -22,9 +22,9 @@ function heatmap(frame){
   return {left,span,top,bottom,graphic:html`<svg width="100%" height=${bottom+28} aria-hidden="true">
     <defs><pattern id=${prefix+"empty"} width="7" height="7" patternUnits="userSpaceOnUse">
       <path d="M0 7L7 0" stroke="var(--muted)" stroke-opacity=".6"/>
-    </pattern></defs>
+    </pattern><clipPath id=${prefix+"name"}><rect width=${left-4} height=${height}/></clipPath></defs>
     ${rows.map((/** @type {Item} */ row,/** @type {number} */ j)=>svg`<g transform=${"translate(0 "+(top+j*height)+")"}>
-      <text x="1" y=${height/2+4}>${row.slot+1}${clip>2?" · "+(row.name.length>clip?row.name.slice(0,clip-1)+"…":row.name):""}</text>
+      <text clip-path=${"url(#"+prefix+"name)"} x="1" y=${height/2+4}>${row.slot+1}${clip>2?" · "+(row.name.length>clip?row.name.slice(0,clip-1)+"…":row.name):""}</text>
       ${row.values.map((/** @type {number|null} */ value,/** @type {number} */ i)=>{
         const strength=intensity(value,domain.extent);
         const x=left+pitch*i;
@@ -38,7 +38,7 @@ function heatmap(frame){
     </g>`)}
     ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="1"
       width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
-    ${indices.map(i=>svg`<text x=${Math.max(left+20,Math.min(left+span-38,left+pitch*(i+.5)))}
+    ${indices.map(i=>svg`<text x=${Math.max(42,Math.min(width-42,left+pitch*(i+.5)))}
       y=${bottom+19} text-anchor="middle">${labels[i].slice(5)}</text>`)}
     <rect class="bucket-cursor" width=${pitch} height=${height} y=${top}
       fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>
@@ -48,7 +48,7 @@ function heatmap(frame){
 /** @param {Item} frame */
 function dualAxis(frame){
   const {width,rows,labels,events,axes}=frame;
-  const left=width<260?50:66,span=width-left*2,pitch=span/labels.length;
+  const left=width<220?55:66,span=width-left*2,pitch=span/labels.length;
   const top=30,bottom=174,height=bottom-top;
   /** @param {number} i */
   const x=i=>left+pitch*(i+.5);
@@ -121,8 +121,8 @@ export function plot(frame){
       <text x=${left-6} y=${y(value)+4} text-anchor="end">${tick(value)}</text>`)}
     ${marks}
     ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="1"
-      width=${Math.max(2,pitch*(b.last-b.first))} height="5" fill="var(--ink)"/>`)}
-    ${indices.map(i=>svg`<text x=${Math.max(left+28,Math.min(left+span-30,x(i)))} y="177"
+      width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
+    ${indices.map(i=>svg`<text x=${Math.max(42,Math.min(width-42,x(i)))} y="177"
       text-anchor="middle">${labels[i].length>10?labels[i].slice(5):labels[i].slice(5,10)}</text>`)}
     <rect class="bucket-cursor" width=${pitch} height=${bottom-top} y=${top}
       fill="var(--ink)" fill-opacity=".08" stroke="var(--ink)" visibility="hidden"/>

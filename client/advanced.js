@@ -2,7 +2,7 @@ import {html,render} from "./ui.js";
 import {chartData,format,periodLabel} from "./series.js";
 import {chooseGroups} from "./group-picker.js";
 import {eventSpans,eventCaption} from "./event-range.js";
-import {windowOf,cellIndex,heatScale,pairedScale} from "./advanced-series.js";
+import {windowOf,cellIndex,navigateCell,toggleSeries,heatScale,pairedScale} from "./advanced-series.js";
 import {plot} from "./advanced-plot.js";
 /** @import {Item} from "./ui.js" */
 let sequence=0;
@@ -19,7 +19,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   const names=model.series.map(s=>s.name);
   let picked=names.slice(0,maxGroups);
   const hidden=new Set();
-  let width=stage.clientWidth,start=0,size=0,focus=-1,pinned=false;
+  let width=stage.clientWidth,start=-1,size=0,focus=-1,pinned=false;
   /** @type {Item[]} */
   let rows=[];
   /** @type {string[]} */
@@ -27,16 +27,37 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   /** @type {import("./event-range.js").EventSpan[]} */
   let events=[];
   let left=0,span=1,top=0,bottom=0,rowIndex=0;
-  render(html`<div class="advanced-controls"></div>
+  render(html`<div class="advanced-surface">
+    <div class="advanced-controls"></div>
     <div class="advanced-plot" role="group" tabindex="0"
       aria-label=${widget.title+". Arrow keys inspect values. Home and End jump. Enter pins. Escape clears."}></div>
     <output class="advanced-reading" aria-live="polite"></output>
     <div class="advanced-events"></div>
-    <dialog class="series-dialog" aria-label="Choose visible groups"></dialog>`,stage);
+    <dialog class="series-dialog" aria-label="Choose visible groups">
+      <form method="dialog" class="row"><strong>Visible groups</strong><button>Close</button></form>
+      <div class="group-picker"></div>
+    </dialog></div>
+    <dialog class="chart-large" aria-label=${widget.title}><form method="dialog" class="row">
+      <strong>${widget.title}</strong><button>Close</button></form></dialog>`,stage);
   /** @param {string} selector */
   const part=selector=>/** @type {HTMLElement} */(stage.querySelector(selector));
   const controls=part(".advanced-controls"),node=part(".advanced-plot"),output=part("output");
-  const dialog=/** @type {HTMLDialogElement} */(part("dialog"));
+  const dialog=/** @type {HTMLDialogElement} */(part(".series-dialog"));
+  const large=/** @type {HTMLDialogElement} */(part(".chart-large"));
+  const surface=part(".advanced-surface");
+  function expand(){
+    large.append(surface);
+    large.showModal();
+    width=surface.clientWidth;
+    draw();
+  }
+  large.addEventListener("close",()=>{
+    if(signal.aborted)return;
+    stage.prepend(surface);
+    width=surface.clientWidth;
+    draw();
+    part(".expand-chart").focus();
+  },{signal});
 
   function clear(){
     focus=-1;
@@ -52,7 +73,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
     cursor?.setAttribute("x",String(left+focus*span/labels.length));
     if(domain)cursor?.setAttribute("y",String(top+rowIndex*(bottom-top)/rows.length));
     cursor?.setAttribute("visibility","visible");
-    render(html`<strong>${periodLabel(label,data)} · ${data.timeZone}</strong>
+    render(html`<strong>${pinned?"Pinned · ":""}${periodLabel(label,data)} · ${data.timeZone??metric.schema.timeZone}</strong>
       ${(domain?[rows[rowIndex]]:rows).map(row=>{
         const point=model.point(row.name,label);
         const reading=pair?.series[row.slot].data??data;
@@ -94,27 +115,23 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   node.addEventListener("focus",()=>{if(node.matches(":focus-visible")&&!pinned)inspect(0);},{signal});
   node.addEventListener("blur",()=>{if(!pinned)clear();},{signal});
   node.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){clear();return;}
+    if(e.key==="Escape"&&focus>=0){e.preventDefault();clear();return;}
     if(e.key==="Enter"||e.key===" "){
       e.preventDefault();
       pinned=!pinned;
       inspect(Math.max(0,focus));
       return;
     }
-    if(domain&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
-      e.preventDefault();
-      rowIndex=Math.max(0,Math.min(rows.length-1,rowIndex+(e.key==="ArrowUp"?-1:1)));
-      inspect(focus);
-      return;
-    }
-    const next=e.key==="Home"?0:e.key==="End"?labels.length-1:e.key==="ArrowLeft"?focus-1:
-      e.key==="ArrowRight"?focus+1:null;
+    const next=navigateCell(e.key,focus,rowIndex,labels.length,domain?rows.length:0);
     if(next==null)return;
     e.preventDefault();
-    inspect(next);
+    rowIndex=next.row;
+    inspect(next.column);
   },{signal});
   function choose(){
-    chooseGroups(dialog,names,picked,maxGroups,selection=>{
+    const picker=part(".group-picker");
+    render(null,picker);
+    chooseGroups(picker,names,picked,maxGroups,selection=>{
       picked=selection;
       hidden.clear();
       dialog.close();
@@ -124,13 +141,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   }
   /** @param {string} name @param {boolean} isolate */
   function toggle(name,isolate){
-    if(isolate){
-      const solo=!hidden.has(name)&&rows.length===1;
-      hidden.clear();
-      if(!solo)for(const other of picked)if(other!==name)hidden.add(other);
-    }else if(hidden.has(name))hidden.delete(name);
-    else if(rows.length>1)hidden.add(name);
-    else hidden.clear();
+    toggleSeries(picked,hidden,name,isolate);
     draw();
   }
   /** @param {number} next @param {number} count */
@@ -139,9 +150,19 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
     size=count;
     draw();
   }
+  /** @param {number} count */
+  function zoom(count){
+    const center=focus>=0?focus:Math.floor(labels.length/2);
+    move(start+center-Math.floor(count/2),count);
+  }
   function draw(){
     if(signal.aborted)return;
-    const capacity=Math.max(4,Math.min(96,Math.floor((width-78)/10)));
+    const reserved=pair?132:domain?Math.min(140,width*.29+8):78;
+    const capacity=Math.max(4,Math.min(96,Math.floor((width-reserved)/10)));
+    if(start<0){
+      const first=model.labels.findIndex(label=>picked.some(name=>model.point(name,label)?.value!=null));
+      start=first>=capacity?Math.max(0,first-1):0;
+    }
     const window=windowOf(model.labels.length,start,Math.min(size||capacity,capacity));
     start=window.start;
     const count=window.count;
@@ -161,21 +182,25 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
     render(html`<div class="advanced-range">
       ${model.labels.length>count?html`<button aria-label="Previous range" ?disabled=${start===0}
         @click=${()=>move(start-count,size)}>‹</button>`:""}
-      <span>${labels[0]}${count>1?" – "+labels.at(-1):""}</span>
+      <span aria-live="polite">${count===1?periodLabel(labels[0],data):
+        (labels[0]<data.from?data.from:labels[0])+" – "+periodLabel(labels[count-1],data).split(" – ").at(-1)}</span>
       ${model.labels.length>count?html`<button aria-label="Next range" ?disabled=${start+count>=model.labels.length}
         @click=${()=>move(start+count,size)}>›</button>`:""}
-      <button aria-label="Zoom in" ?disabled=${count<=3} @click=${()=>move(start,Math.ceil(count/2))}>+</button>
+      <button aria-label="Zoom in" ?disabled=${count<=3} @click=${()=>zoom(Math.ceil(count/2))}>+</button>
       <button aria-label="Zoom out" ?disabled=${count>=Math.min(capacity,model.labels.length)}
-        @click=${()=>move(start,count*2)}>−</button>
+        @click=${()=>zoom(count*2)}>−</button>
+      ${!large.open?html`<button class="expand-chart" @click=${expand}>Expand</button>`:""}
+      ${hidden.size?html`<button @click=${()=>{hidden.clear();draw();}}>Show all</button>`:""}
       ${names.length>maxGroups?html`<button @click=${choose}>Choose groups</button>`:""}
     </div>
     <div class="advanced-legend" role="group" aria-label="Visible series">
-      ${legend.map(row=>html`<button aria-pressed=${!hidden.has(row.name)}
+      ${legend.map(row=>legend.length===1?html`<span class="single-group">${swatch(row)}${row.name}</span>`:
+        html`<button aria-pressed=${!hidden.has(row.name)}
         title=${row.name+" · Select to toggle. Shift + select to isolate."}
         @click=${(/** @type {MouseEvent} */ e)=>toggle(row.name,e.shiftKey)}>${swatch(row)}${row.name}</button>`)}
     </div>
     ${pair?html`<div class="advanced-caption">Separate scales · shared zero · gaps indicate missing values</div>`:
-    html`<div class="advanced-caption">${metric.name} · ${data.unit} · ${rows.length} of ${names.length} groups
+    html`<div class="advanced-caption">${metric.name} · ${data.unit} · ${rows.length} of ${names.length} ${names.length===1?"group":"groups"}
       ${domain?html`<div class="heat-key">
         ${domain.low<0?html`<span>${format(-domain.extent,data.precision)}</span><i class="negative"></i>`:""}
         <span>0</span>${domain.high>0?html`<i class="positive"></i><span>${format(domain.extent,data.precision)}</span>`:""}
@@ -188,11 +213,15 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   }
   draw();
   const observer=new ResizeObserver(()=>{
-    if(width===stage.clientWidth||signal.aborted)return;
-    width=stage.clientWidth;
+    if(width===surface.clientWidth||signal.aborted)return;
+    width=surface.clientWidth;
     draw();
   });
-  observer.observe(stage);
+  observer.observe(surface);
   window.addEventListener("harbor-theme",draw,{signal});
-  signal.addEventListener("abort",()=>observer.disconnect(),{once:true});
+  signal.addEventListener("abort",()=>{
+    observer.disconnect();
+    if(dialog.open)dialog.close();
+    if(large.open)large.close();
+  },{once:true});
 }

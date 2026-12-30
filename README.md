@@ -12,6 +12,14 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
+**2.10.0-rc.1** adds stacked bars, heatmaps and dual-axis charts.
+In the designer, select a widget and open **Data** to choose a chart.
+Use **Expand** for a larger view, inspect values with the keyboard or
+pointer, and select legend entries to focus on individual groups.
+
+[Choose a chart and try the SQL demo](docs/visualizations.md) ·
+[2.10 release checks and upgrade guide](docs/release-2.10.md)
+
 **2.9.0-rc.1** adds dated chart events, section descriptions and formatted
 text blocks. In the designer, select a dated line or bar chart and choose
 **Add event**. Use **Add content** beside a section heading to explain the
@@ -371,8 +379,10 @@ Expand a section to see the full pages.
 
 Hover or tap for the values at one date. Use the arrow keys to step through periods and
 Escape to clear a reading. Select legend entries to hide or restore a series. Shift-select
-to isolate one. To compare groups across legend pages, open **Series**, select up to
+to isolate one. On standard line and bar charts, to compare groups across legend pages, open **Series**, select up to
 four groups and choose **Compare selected**. [Reading charts](docs/daily.md#reading-charts) covers zoom, filters and exports.
+
+[Stacked bars, heatmaps and dual axes](docs/visualizations.md#read-the-values) have separate controls for zoom, group selection and reading missing values.
 
 ![Daily orders with the leap-day reading pinned and both groups identified](docs/screenshots/chart-reading.png)
 

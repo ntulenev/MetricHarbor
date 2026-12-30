@@ -78,6 +78,14 @@ Immutable dashboard revisions reference exact metric versions. The current draft
 
 The browser uses checked ES modules, Lit templates with escaped text, ECharts and GridStack. The host builds the browser assets under obj and copies them into wwwroot. The entry page references app.css and app.js and preloads ui.js, shared with the deferred workspace tools. A published dashboard link loads only the selected directory entry and does not wait for the version label. Daily, weekly and monthly charts draw one SVG trace per visible series, including grouped data. Category totals and hourly plots load chart-engine.js on demand. Only URLs with the matching build digest receive immutable caching. Each deployment starts the host with its own immutable output directory. At narrow widths the grid renders in vertical reading order without mutating saved positions.
 
+[Advanced charts](visualizations.md) use the same series queries and a deferred SVG renderer.
+One dual-axis widget expands into two ordered readings. The dashboard owns the shape,
+identity, unit and time-zone constraints. Each reading passes the existing binding,
+scope and query checks and occupies its own publication index entry. The second
+reading stays inside the same tile in the design. Templates map both requirements.
+The browser expands the same order before paging, verifies generations across
+responses and joins values by bucket. Its legend and zoom state are local to the view.
+
 ## Project operations
 
 Authenticated workspace writes hold the same project lock as ordinary commands. Interactive read-only queries use a repeatable-read snapshot. Service access still locks the relevant grant. Supply a new request to observe a later revocation. The domain validates recovery and delivery transitions against locked job facts before the final SQL checks. The domain role check excludes anonymous, demonstration and service scopes. An operation

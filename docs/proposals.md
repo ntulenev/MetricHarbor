@@ -89,6 +89,13 @@ layouts and overlaps are outside the format. `showGoal` requires an existing
 goal and `comparePrevious` applies to a single KPI. See the [tool schemas](mcp.json)
 for the full list and [integration tests](../tests/proposals.mjs) for calls.
 
+From 2.10, explicit choices include `stackedBar`, `heatmap` and `dualAxis`.
+For a dual-axis proposal, supply the second published version as
+`"rightAxis":{"key":"sales","version":1}` alongside the primary key and version.
+Both must be available to the authoring grant. Each counts separately in review
+readings, with the primary first. The pair occupies one layout rectangle.
+See [choosing a chart](visualizations.md) for grouping, time and unit rules.
+
 From 2.9, a proposal can include [chart events and text blocks](dashboard-context.md).
 Use `annotations` on dated chart widgets and `blocks` on pages. Omit the
 `public`, `dashboard` and `documentation` fields. Proposals cannot share text

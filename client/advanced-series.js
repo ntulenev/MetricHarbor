@@ -96,6 +96,33 @@ export function stack(values){
   return {segments,positive,negative,complete:!values.includes(null)};
 }
 
+/** A final toggle restores every series. Never leave a blank plot.
+ * @param {string[]} names @param {Set<string>} hidden @param {string} name @param {boolean} isolate */
+export function toggleSeries(names,hidden,name,isolate){
+  if(isolate){
+    const only=hidden.size===names.length-1&&!hidden.has(name);
+    hidden.clear();
+    if(!only)for(const item of names)if(item!==name)hidden.add(item);
+  }else if(hidden.has(name))hidden.delete(name);
+  else if(hidden.size<names.length-1)hidden.add(name);
+  else hidden.clear();
+}
+
+/** @param {string} key @param {number} column @param {number} row
+ * @param {number} count @param {number} height */
+export function navigateCell(key,column,row,count,height){
+  switch(key){
+    case "ArrowUp": if(!height)return null; row--;break;
+    case "ArrowDown": if(!height)return null; row++;break;
+    case "ArrowLeft": column--;break;
+    case "ArrowRight": column++;break;
+    case "Home": column=0;break;
+    case "End": column=count-1;break;
+    default:return null;
+  }
+  return {column:Math.max(0,Math.min(column,count-1)),row:Math.max(0,Math.min(row,height-1))};
+}
+
 /** @param {number} length @param {number} start @param {number} size */
 export function windowOf(length,start,size){
   const count=Math.max(1,Math.min(length,Math.floor(size)));

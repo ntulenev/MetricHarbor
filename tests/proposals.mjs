@@ -222,6 +222,9 @@ await isolated(async ({origin,token,sql,restart})=>{
     assert.equal(sql("select count(*) from proposal_publications"),"1");
     const context=draftPath+"/context?publication=";
     const external=await connect("client","catalog-viewer");
+    const axisReading=await call("get_widget_data",{dashboardId:accepted.dashboard,widgetId:axis.rightAxis.id,
+      from:"2028-02-23",to:"2028-03-01"},null,external);
+    assert.equal(axisReading.unit,"rows");
     const publication={dashboardId:accepted.dashboard,publication:2};
     const tool="get_dashboard_context";
     const outside=async()=>await (await fetch(visitor+"/dashboards/"+accepted.dashboard)).json();
