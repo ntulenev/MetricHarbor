@@ -53,6 +53,15 @@
         "tags": [
           "MetricHarbor"
         ],
+        "parameters": [
+          {
+            "name": "returnTo",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -377,6 +386,14 @@
             "description": "Page size from 1 to 200, default 50.",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "Exact project code within the visible directory.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -9601,6 +9618,90 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/dashboards/names": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedName"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards/templates/preview": {
       "post": {
         "tags": [
@@ -12524,6 +12625,43 @@
           }
         }
       },
+      "ChartPanel": {
+        "required": [
+          "title",
+          "defaultTab"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Shared chart title."
+          },
+          "defaultTab": {
+            "type": "string",
+            "description": "Initially selected unique label."
+          },
+          "help": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional short reading instructions."
+          },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Combine grouped readings into columns, grouped bars or stacks instead of individual tabs."
+          },
+          "totals": {
+            "type": "boolean",
+            "description": "Show sums below the matrix when values are additive across its rows.",
+            "default": false
+          }
+        },
+        "description": "Groups sibling widgets in publication order into a single switchable chart."
+      },
       "ColumnInput": {
         "required": [
           "key",
@@ -12728,6 +12866,30 @@
               "$ref": "#/components/schemas/Section"
             },
             "description": "Ordered sections."
+          },
+          "tables": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional initial visibility of sections marked as records."
+          },
+          "compact": {
+            "type": "boolean",
+            "description": "Show the report with a short header and collapsed filter controls.",
+            "default": false
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional public description below the page heading."
+          },
+          "syncFilters": {
+            "type": "boolean",
+            "description": "Offer one control for compatible linked dimensions with matching keys on this page.",
+            "default": false
           }
         },
         "description": "Navigable dashboard tab."
@@ -14207,6 +14369,58 @@
               "$ref": "#/components/schemas/DashboardBlock"
             },
             "description": "Optional member-only content without outbound links."
+          },
+          "tables": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Initial record visibility."
+          },
+          "compact": {
+            "type": "boolean",
+            "description": "Use the compact presentation.",
+            "default": false
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional report introduction."
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional section disclosure."
+          },
+          "panel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional grouping instructions.",
+                "$ref": "#/components/schemas/ChartPanel"
+              }
+            ]
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Optional planning year.",
+            "format": "int32"
+          },
+          "syncFilters": {
+            "type": "boolean",
+            "description": "Offer one control for compatible linked dimensions with matching keys on this page.",
+            "default": false
           }
         },
         "description": "One named page in a proposed dashboard."
@@ -14557,6 +14771,57 @@
                 "$ref": "#/components/schemas/ProposalAxis"
               }
             ]
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Label in the shared panel."
+          },
+          "filters": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "description": "Additional dimension keys."
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Highlight this reading.",
+            "default": false
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional reading caption."
+          },
+          "record": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Zero-based table index on the same proposed page.",
+            "format": "int32"
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered headers for a structured group label on a record table."
+          },
+          "wholeMonths": {
+            "type": "boolean",
+            "description": "Include complete overlapping calendar months for observations reported by month.",
+            "default": false
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
@@ -14648,6 +14913,24 @@
             ]
           }
         }
+      },
+      "PublishedName": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable dashboard identity.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name from the current publication."
+          }
+        },
+        "description": "Identifies a published dashboard without loading its widgets or draft."
       },
       "QualityEvent": {
         "required": [
@@ -15140,6 +15423,34 @@
               "$ref": "#/components/schemas/DashboardBlock"
             },
             "description": "Optional descriptions and explanatory widgets around the grid."
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional record toggle or independent disclosure for this section."
+          },
+          "panel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional tabbed chart shared by the labeled widgets in this grid.",
+                "$ref": "#/components/schemas/ChartPanel"
+              }
+            ]
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Optional planning year for a section containing fixed-date charts.",
+            "format": "int32"
           }
         },
         "description": "Independent grid within a page."
@@ -15514,6 +15825,30 @@
               "$ref": "#/components/schemas/TemplateSection"
             },
             "description": "Ordered page sections."
+          },
+          "tables": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Initial record visibility."
+          },
+          "compact": {
+            "type": "boolean",
+            "description": "Use the compact presentation.",
+            "default": false
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional report introduction."
+          },
+          "syncFilters": {
+            "type": "boolean",
+            "description": "Offer one control for compatible linked dimensions with matching keys on this page.",
+            "default": false
           }
         },
         "description": "Ordered sections without a source page identifier."
@@ -15610,6 +15945,34 @@
               "$ref": "#/components/schemas/TemplateWidget"
             },
             "description": "Widgets in this section."
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional section disclosure."
+          },
+          "panel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional grouping instructions.",
+                "$ref": "#/components/schemas/ChartPanel"
+              }
+            ]
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Optional planning year.",
+            "format": "int32"
           }
         },
         "description": "An ordered collection of reusable widgets."
@@ -15758,6 +16121,57 @@
             ],
             "description": "Slot for the second metric of a dual-axis chart.",
             "format": "int32"
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Label in the shared panel."
+          },
+          "filters": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "description": "Additional dimension keys."
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Highlight this reading.",
+            "default": false
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional reading caption."
+          },
+          "record": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Ordinal of a record table in this design.",
+            "format": "int32"
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered headers for a structured group label on a record table."
+          },
+          "wholeMonths": {
+            "type": "boolean",
+            "description": "Include complete overlapping calendar months for observations reported by month.",
+            "default": false
           }
         },
         "description": "A reusable widget that contains no source IDs or filter values."
@@ -15921,6 +16335,52 @@
                 "$ref": "#/components/schemas/AxisBinding"
               }
             ]
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional unique label within the section chart panel."
+          },
+          "filters": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "description": "Additional dimension identities linked to the page controls."
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Emphasize the primary reading.",
+            "default": false
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional public explanation for the reading."
+          },
+          "record": {
+            "type": "string",
+            "description": "Same-page table to inspect in a dialog from a reading.",
+            "format": "uuid"
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Ordered headers for a structured group label on a record table."
+          },
+          "wholeMonths": {
+            "type": "boolean",
+            "description": "Include complete overlapping calendar months for observations reported by month.",
+            "default": false
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."
