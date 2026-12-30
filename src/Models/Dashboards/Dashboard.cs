@@ -66,7 +66,8 @@ public sealed class Dashboard
                                 t?.Id == w.Record && t.Type == "table"))))
                         throw new Rejection("invalid_widget");
                     if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or
-                        "line" or "bar" or "stackedBar" or "heatmap" or "dualAxis" or "table") ||
+                        "line" or "bar" or "stackedBar" or "heatmap" or "dualAxis" or "table" or
+                        "ring" or "shareBar" or "availability" or "quarterBar" or "labelBar") ||
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||
                        w.From.HasValue != w.To.HasValue || w.To <= w.From)
                         throw new Rejection("invalid_widget");
@@ -187,6 +188,15 @@ public sealed class Dashboard
     {
         var versions = catalog.Where(m => m.Schema.ProjectId == ProjectId)
             .ToDictionary(m => (m.Id, m.Version));
+        foreach (var section in Design.Pages.SelectMany(p => p.Sections))
+        {
+            if (section.Panel?.Mode is not ("grouped" or "stack"))
+                continue;
+            var units = section.Widgets.Where(w => w.Tab != null)
+                .Select(w => versions.GetValueOrDefault((w.MetricId, w.MetricVersion))?.Unit);
+            if (units.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                throw new Rejection("incompatible_aggregation");
+        }
         foreach (var w in Readings())
         {
             if (readable)

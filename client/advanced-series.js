@@ -1,12 +1,19 @@
 /** @import {Item} from "./ui.js" */
 import {calendar} from "./series.js";
-export const chartChoices=["kpi","line","bar",["stackedBar","Stacked bars"],["heatmap","Heatmap"],["dualAxis","Dual axis"],"table"];
+export const reportTypes=["ring","shareBar","availability","quarterBar","labelBar"];
+export const chartChoices=["kpi",["labelBar","Labeled bars"],["ring","Ring"],["shareBar","100% stacked bars"],
+  ["availability","Availability (nines)"],["quarterBar","Calendar quarters"],"line","bar",["stackedBar","Stacked bars"],["heatmap","Heatmap"],["dualAxis","Dual axis"],"table"];
 
 /** @param {string} type */
 export const isAdvanced=type=>type==="stackedBar"||type==="heatmap"||type==="dualAxis";
 
 /** @param {string} type */
 export function chartHint(type){
+  if(type==="ring")return "Choose a grouped total with additive, non-negative counts or sums.";
+  if(type==="labelBar")return "Choose a time interval without grouping.";
+  if(type==="availability")return "Choose an ungrouped percentage by period.";
+  if(type==="shareBar")return "Choose grouped counts, sums or shares of the same population by period.";
+  if(type==="quarterBar")return "Choose monthly counts or sums. Each calendar quarter combines its visible months.";
   if(type==="dualAxis")return "Choose two metrics with different units, the same time zone and a time interval. No grouping.";
   if(type==="heatmap")return "Choose a time interval and a group for the rows. Hatched cells have no observation.";
   if(type==="stackedBar")return "Choose Sum or Row count, a time interval and a group. Signs stack separately.";
@@ -15,6 +22,13 @@ export function chartHint(type){
 
 /** @param {Item} form @param {Item} metric @param {Item} [right] */
 export function checkChart(form,metric,right){
+  const additive=["countRows","sum"].includes(metric.aggregation);
+  if(form.type==="ring"&&(!additive||form.interval!=="total"||!form.group)||
+    form.type==="labelBar"&&(form.interval==="total"||form.group)||
+    form.type==="availability"&&(form.interval==="total"||form.group||metric.unit!=="%")||
+    form.type==="shareBar"&&(!form.group||form.interval==="total"||!additive&&metric.aggregation!=="ratioOfSums")||
+    form.type==="quarterBar"&&(!additive||form.interval!=="month"))
+    throw Error(chartHint(form.type));
   if(form.type==="dualAxis"){
     if(!right||right.id===metric.id||right.unit.toLowerCase()===metric.unit.toLowerCase()||
       right.schema.timeZone!==metric.schema.timeZone||form.interval==="total"||form.group)

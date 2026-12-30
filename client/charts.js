@@ -1,4 +1,4 @@
-import {isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
+import {reportTypes,isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
@@ -155,7 +155,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[]),...(linked?[detail(p)]:[])
         ]))}`,slot);
     }
-    const enhanced=isAdvanced(w.type);
+    const enhanced=isAdvanced(w.type)||reportTypes.includes(w.type);
     const chart = enhanced||["line", "bar"].includes(w.type);
     render(
       html`${!points.length&&!right?.points.length
@@ -218,6 +218,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
     }
     const stage=/** @type {HTMLElement|null} */(target.querySelector(".advanced-chart"));
+    if(stage&&numeric&&reportTypes.includes(w.type)){
+      const {reportPlot}=await import("./report-plot.js");
+      if(!signal.aborted)reportPlot(stage,w,m,data,chartPalette(w),detail);
+      return;
+    }
     if(stage&&numeric){
       const {advanced}=await import("./advanced.js");
       if(!signal.aborted)advanced(stage,w,m,data,()=>chartPalette(w),signal,detail,pair);
