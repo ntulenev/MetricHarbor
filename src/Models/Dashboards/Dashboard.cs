@@ -58,6 +58,8 @@ public sealed class Dashboard
                 foreach (var w in section.Widgets)
                 {
                     Label.Require(w.Title);
+                    if (w.EmptyDisplay is not (null or "compact" or "guidance"))
+                        throw new Rejection("invalid_widget");
                     if (w.Caption != null)
                         Label.Require(w.Caption);
                     if (w.Columns is { } columns && (w.Type != "table" || w.GroupBy == null ||

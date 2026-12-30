@@ -299,6 +299,11 @@ export async function metrics(ctx) {
               <p>Last delivery ${date(m.delivered)}${!m.delivered?" · No imports":m.freshnessHours?
                 (Date.now()-Date.parse(m.delivered)>m.freshnessHours*3600000?" · Stale":" · Fresh"):""}
                 ${m.freshnessHours?" · "+m.freshnessHours+"h limit":""}</p>
+              <ol class="reading-flow" aria-label="Metric dependencies">
+                <li>${m.grain==="instant"?"Timestamped rows":"Daily rows"}</li>
+                <li>${calculationLabel(m.aggregation)} · v${m.version}</li>
+                <li>${m.publications.length?"Published dashboards":"No published dashboards"}</li>
+              </ol>
               ${m.publications.map((/** @type {Item} */ b)=>html`<a href=${"#"+project.id+"/overview/"+b.dashboard}>${b.name}</a>`)}
             </details></div>`,
           m.key,

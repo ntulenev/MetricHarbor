@@ -606,6 +606,7 @@ export async function boards(ctx) {
               throw Error("Use two to eight distinct column names separated by |.");
             const analysis=w.rightAxis?null:readAnalysis(d,!!w.wholeMonths);
             if(d.detail&&d.record)throw Error("Choose a record table or a detail page.");
+            w.emptyDisplay=d.emptyDisplay||null;
             w.columns=columns;
             w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
             const [dashboard,page]=d.detail?.split("/")??[];
@@ -683,6 +684,8 @@ export async function boards(ctx) {
                   ${field("Exclude dates · YYYY-MM-DD, comma separated","holidays",w.analysis?.holidays?.join(", ")||"","text",false)}
                   <small>Days use the metric time zone. Moving averages use reported days within the selected period.</small>
                 </details>`}
+                ${select("When no values are available","emptyDisplay",
+                  [["","Explain why"],["compact","Compact message"],["guidance","Suggest next steps"]],w.emptyDisplay||"")}
                 ${rankingEditor(w)}
                 ${w.type==="table"&&w.groupBy?html`
                   ${field("Record column names","columns",w.columns?.join(" | ")||"","text",false)}

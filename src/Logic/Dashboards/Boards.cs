@@ -238,7 +238,7 @@ public sealed class Boards : IBoards, IDraftPreview
             return (metric, widget.Bind(metric, query));
         }).ToArray();
         var values = await ReadWidgetsAsync(widgets, readings, now);
-        if (values.Sum(series => series.Points.Length) > Series.PAGE_LIMIT)
+        if (values.Sum(ReadingCount) > Series.PAGE_LIMIT)
             throw new Rejection("too_many_points");
         var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
         for (var i = 0; i < widgets.Length; i++)
@@ -274,6 +274,9 @@ public sealed class Boards : IBoards, IDraftPreview
         }
         return result;
     }
+
+    private static int ReadingCount(Series series) =>
+        series.Points.Length + (series.Sparkline?.Length ?? 0);
 
     private static bool NeedsPrior(Widget widget) =>
         widget.ComparePrevious || widget.Ranking != null || widget.Analysis?.IsShifted() == true;
@@ -351,7 +354,7 @@ public sealed class Boards : IBoards, IDraftPreview
                 return (metric, widget.Bind(metric, period));
             }).ToArray();
             var readings = await ReadWidgetsAsync(batch, bindings, now);
-            count += readings.Sum(series => series.Points.Length);
+            count += readings.Sum(ReadingCount);
             if (count > Series.PAGE_LIMIT)
                 throw new Rejection("too_many_points");
             samples.AddRange(readings);

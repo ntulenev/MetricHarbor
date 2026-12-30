@@ -64,6 +64,7 @@ internal static class ProposalSchema
                     "caption":{"type":"string","maxLength":160},
                     "featured":{"type":"boolean"},
                     "wholeMonths":{"type":"boolean"},
+                    "emptyDisplay":{"type":"string","enum":["compact","guidance"]},
                     "analysis":{"type":"object","additionalProperties":false,"properties":{
                       "mode":{"type":"string","enum":["previousWeek","previousMonth","previousYear",
                         "rolling7","rolling30","rolling90","cumulative"]},

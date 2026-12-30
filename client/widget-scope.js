@@ -38,3 +38,14 @@ export function emptyReason(data){
   if(data.anyOf||Object.keys(data.filters||{}).length)return "No observations match these filters";
   return data.lastImportedAt?"No observations in this period":"No observations reported";
 }
+
+/** @param {Item} data @param {Item} widget */
+export function emptyMessage(data,widget){
+  const reason=data.points?.length?"No numeric values in this period":emptyReason(data);
+  if(widget.emptyDisplay==="compact")return "No data";
+  if(widget.emptyDisplay!=="guidance")return reason;
+  if(data.emptyIntersection||data.anyOf||Object.keys(data.filters||{}).length)
+    return reason+". Check linked filters and the widget filters in Info.";
+  if(!data.lastImportedAt)return reason+". Check the latest delivery with the metric owner.";
+  return reason+(widget.from?". Check the fixed dates in Info.":". Try a wider date range.");
+}

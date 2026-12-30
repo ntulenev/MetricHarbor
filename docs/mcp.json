@@ -553,6 +553,13 @@
                         "wholeMonths": {
                           "type": "boolean"
                         },
+                        "emptyDisplay": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "guidance"
+                          ]
+                        },
                         "analysis": {
                           "type": "object",
                           "additionalProperties": false,
@@ -957,6 +964,13 @@
                         },
                         "wholeMonths": {
                           "type": "boolean"
+                        },
+                        "emptyDisplay": {
+                          "type": "string",
+                          "enum": [
+                            "compact",
+                            "guidance"
+                          ]
                         },
                         "analysis": {
                           "type": "object",

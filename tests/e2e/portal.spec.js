@@ -124,7 +124,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await button("Set default period").click();
     await button("Display").click();
     await page.getByRole("checkbox",{name:/Show target/}).check();
-    await label("Compare with previous period").check();
+    await label("Compare with").selectOption("previous");
     await button("Apply changes").click();
     await button("Filters").click();
     await label("Linked filter").selectOption({ label: "Store" });
