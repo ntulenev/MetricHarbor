@@ -1,5 +1,6 @@
 import {html} from "./ui.js";
 import {content} from "./story-blocks.js";
+import {readingSlots} from "./page-query.js";
 import {fill} from "./charts.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -27,11 +28,12 @@ export function fillSamples(ctx,dashboard,widgets,local,readings,signal,edit){
   const design=dashboard.design;
   const reader={...ctx,id:dashboard.id,page:"design",signal,me:{...ctx.me,preview:true},
     project:{...ctx.project,role:"viewer"}};
-  for(const [index,w] of widgets.entries()){
+  const combined=Object.fromEntries(readingSlots(widgets).map((w,i)=>[w.id,readings[i]]));
+  for(const w of widgets){
     const target=document.getElementById("sample-"+w.id);
     const metric=local.find(m=>m.id===w.metricId&&m.version===w.metricVersion);
-    const series=readings[index];
+    const series=combined[w.id];
     if(target&&metric&&series)void fill(target,w,metric,reader,series,design,dashboard.revision,signal,
-      edit,local,Promise.resolve({[w.id]:series}));
+      edit,local,Promise.resolve(combined));
   }
 }

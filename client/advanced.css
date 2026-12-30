@@ -16,6 +16,8 @@
 .advanced-swatch[data-slot="4"] { background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--panel) 6px 7px); }
 .advanced-swatch[data-slot="5"] { background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--panel) 6px 7px),
   repeating-linear-gradient(0deg,transparent 0 6px,var(--panel) 6px 7px); }
+.axis-key { width:20px; border-top:3px solid; flex:none; }
+.axis-key[data-slot="1"] { border-top-style:dashed; }
 .advanced-caption,.inspection-hint { color:var(--muted); }
 .heat-key { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding-top:4px; }
 .heat-key i { min-width:32px; height:10px; border-radius:2px; flex:1; }

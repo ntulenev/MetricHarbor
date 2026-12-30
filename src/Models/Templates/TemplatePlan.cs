@@ -84,9 +84,18 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
                     throw new Rejection("invalid_page");
                 detail = new(board, ids[page]);
             }
+            AxisBinding? axis = null;
+            if (w.RightMetric is { } index)
+            {
+                if (index < 0 || index >= Bindings.Length)
+                    throw new Rejection("invalid_widget");
+                var pin = Bindings[index];
+                axis = new(new(Guid.NewGuid()), pin.Id, pin.Version);
+            }
             return new(new(Guid.NewGuid()), w.Type, w.Title, metric.Id, metric.Version, w.Layout,
                 w.Interval, Local(w.GroupBy)?.Key, Local(w.Filter)?.Id, local?.Id, choice.LocalValue,
-                w.From, w.To, w.Color, w.ShowGoal, w.ComparePrevious, detail, w.Ranking);
+                w.From, w.To, w.Color, w.ShowGoal, w.ComparePrevious, detail, w.Ranking,
+                RightAxis: axis);
         }
         var pages = Template.Pages.Select((page, i) => new DashboardPage(ids[i], page.Name,
             [.. page.Sections.Select(s => new Section(new(Guid.NewGuid()), s.Name,

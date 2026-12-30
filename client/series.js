@@ -59,7 +59,7 @@ export function chartData(result, widget) {
 }
 
 /** @param {string} from @param {string} to @param {string} interval */
-function calendar(from, to, interval) {
+export function calendar(from, to, interval) {
   const tick = new Date(from);
   const stop = Date.parse(to);
   if (interval === "week")

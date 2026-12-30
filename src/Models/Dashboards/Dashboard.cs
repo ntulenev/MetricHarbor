@@ -56,9 +56,15 @@ public sealed class Dashboard
                 {
                     Label.Require(w.Title);
                     if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or
-                        "line" or "bar" or "stackedBar" or "heatmap" or "table") ||
+                        "line" or "bar" or "stackedBar" or "heatmap" or "dualAxis" or "table") ||
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||
                        w.From.HasValue != w.To.HasValue || w.To <= w.From)
+                        throw new Rejection("invalid_widget");
+                    if ((w.Type == "dualAxis") != (w.RightAxis != null))
+                        throw new Rejection("invalid_widget");
+                    if (w.RightAxis is { } axis && (axis.Id == null || !ids.Add(axis.Id.Value) ||
+                        axis.MetricId == null || axis.MetricVersion < 1 || w.Interval == "total" ||
+                        w.GroupBy != null || w.ShowGoal || w.Detail != null))
                         throw new Rejection("invalid_widget");
                     if (w.Annotations is { } events)
                     {
@@ -171,16 +177,25 @@ public sealed class Dashboard
     {
         var versions = catalog.Where(m => m.Schema.ProjectId == ProjectId)
             .ToDictionary(m => (m.Id, m.Version));
-        foreach (var w in Widgets)
+        foreach (var w in Readings())
         {
             if (readable)
                 w.Layout.RequireReadable(w.Type);
             if (!versions.TryGetValue((w.MetricId, w.MetricVersion), out var metric))
                 throw new Rejection("unknown_metric");
+            w.RequireAxes(metric, versions);
             w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,
                 ImmutableDictionary<string, string>.Empty));
         }
     }
+
+    /// <summary>
+    /// Lists individual metric queries, including any secondary axes.
+    /// </summary>
+    /// <returns>
+    /// All readings in design order.
+    /// </returns>
+    public IEnumerable<Widget> Readings() => Widgets.SelectMany(w => w.Readings());
 
     /// <summary>
     /// Identifies dashboards with explanations governed by a publication audience.

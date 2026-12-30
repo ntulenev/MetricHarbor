@@ -55,16 +55,16 @@ public sealed class SourceSwitcher : ISourceSwitcher
             return all.Any(m => m.Id == widget.MetricId &&
                 m.Version == widget.MetricVersion && m.Schema.Id == pair.Previous);
         }
-        foreach (var draft in drafts.Where(d => d.Widgets.Any(UsesSource)))
+        foreach (var draft in drafts.Where(d => d.Readings().Any(UsesSource)))
         {
             if (!live.Any(b => b.Id == draft.Id && b.Revision == draft.Revision))
                 throw new Rejection("stale_revision");
-            if (draft.Widgets.Any(w => UsesSource(w) && !changes.ContainsKey(w.MetricId)))
+            if (draft.Readings().Any(w => UsesSource(w) && !changes.ContainsKey(w.MetricId)))
                 throw new Rejection("dependency");
         }
         foreach (var board in live)
         {
-            if (!board.Widgets.Any(w => changes.ContainsKey(w.MetricId)))
+            if (!board.Readings().Any(w => changes.ContainsKey(w.MetricId)))
                 continue;
             if (drafts.Single(d => d.Id == board.Id).Revision != board.Revision)
                 throw new Rejection("stale_revision");
@@ -84,7 +84,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
             var until = DateOnly.FromDateTime(now).AddDays(1);
             var range = new MetricQuery(design.From ?? until.AddDays(-DEFAULT_DAYS), design.To ?? until,
                 "total", null, ImmutableDictionary<string, string>.Empty);
-            foreach (var widget in published.Widgets)
+            foreach (var widget in published.Readings())
             {
                 var m = next.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
                 await _catalog.QueryAsync(m, widget.Bind(m, range), now);
@@ -97,6 +97,12 @@ public sealed class SourceSwitcher : ISourceSwitcher
 
     private static Widget Bind(Widget widget, Dictionary<MetricId, MetricDefinition> changes, Dataset target)
     {
+        if (widget.RightAxis is { } axis && changes.TryGetValue(axis.MetricId, out var right))
+        {
+            if (right.Version != axis.MetricVersion)
+                throw new Rejection("dependency");
+            widget = widget with { RightAxis = axis with { MetricVersion = right.Version + 1 } };
+        }
         if (!changes.TryGetValue(widget.MetricId, out var metric))
             return widget;
         if (widget.MetricVersion != metric.Version)

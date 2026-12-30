@@ -40,7 +40,9 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
             throw new Rejection("invalid_period");
         Label.Require(Name);
         var widgets = Pages.SelectMany(p => p.Widgets).ToImmutableArray();
-        if (widgets.Any(w => w == null || w.Key == null || w.Version < 1))
+        if (widgets.Any(w => w == null || w.Key == null || w.Version < 1 ||
+            (w.Type == "dualAxis") != (w.RightAxis != null) ||
+            w.RightAxis is { } axis && (axis.Key == null || axis.Version < 1)))
             throw new Rejection("invalid_widget");
         if (Pages.Any(p => p.Blocks?.Any(b => b == null || b.Public || b.Dashboard != null ||
             b.Documentation != null) == true) ||
@@ -74,7 +76,14 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
             {
                 if (!pins.TryGetValue((w.Key, w.Version), out var metric))
                     throw new Rejection("unknown_metric", index + 1, w.Key.Value);
-                return w.Bind(metric, boxes[index]);
+                AxisBinding? binding = null;
+                if (w.RightAxis is { } axis)
+                {
+                    if (!pins.TryGetValue((axis.Key, axis.Version), out var second) || second.Schema.Archived)
+                        throw new Rejection("unknown_metric", index + 1, axis.Key.Value);
+                    binding = new(new(Guid.NewGuid()), second.Id, second.Version);
+                }
+                return w.Bind(metric, boxes[index], binding);
             });
             pages.Add(new(new(Guid.NewGuid()), Label.Require(page.Name),
                 [new(new(Guid.NewGuid()), Label.Require(page.Section), [.. widgets], page.Blocks)]));

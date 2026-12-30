@@ -30,6 +30,44 @@ public sealed class AdvancedChartTests
         Assert.Throws<Rejection>(() => Build(metric, tile with { GroupBy = new("quantity") }));
     }
 
+    [Fact]
+    public void DualAxesRequireTwoAuthorizedCompatibleVersionedMetrics()
+    {
+        var metric = Definition("sum");
+        var other = Definition("avg").Schema;
+        var schema = Dataset.Define(metric.Schema.ProjectId, new("times"), "Times", "UTC", "instant",
+            other.Fields);
+        MetricDefinition Second(string unit) => new(new(Guid.NewGuid()), new("elapsed"), "Elapsed", "",
+            "editor", schema, new("quantity"), "avg", unit, 0, [new("team")], 1, null);
+        var right = Second("minutes");
+        var tile = Tile() with { Type = "dualAxis", GroupBy = null, RightAxis = new(right.Key, 1) };
+        Dashboard Pair(ProposalWidget widget, MetricDefinition second) =>
+            new ProposalDefinition(1, "Activity", [new("Summary", "Volume", [widget])], null, null)
+                .Build(metric.Schema.ProjectId, [metric, second]);
+        var board = Pair(tile, right);
+        Assert.Single(board.Widgets);
+        var published = new Dashboard(board.ProjectId, board.Id, 1, board.Design, DateTime.UtcNow);
+        var template = DashboardTemplate.Capture(published, [metric, right]);
+        Assert.Equal(2, template.Metrics.Length);
+        var plan = new TemplatePlan(template, "Imported",
+            [new(metric.Id, 1, []), new(right.Id, 1, [])], [new(null, null)]);
+        var rebound = plan.Bind(board.ProjectId, [metric, right]);
+        Assert.Equal(right.Id, rebound.Readings().Last().MetricId);
+        Assert.NotEqual(board.Readings().Last().Id, rebound.Readings().Last().Id);
+        Assert.Throws<Rejection>(() => plan.Bind(board.ProjectId, [metric]));
+        Assert.Equal([metric.Id, right.Id], board.Readings().Select(w => w.MetricId).ToArray());
+        var scope = new ReportScope(metric.Schema.ProjectId, "viewer", "api", null, [metric.Schema.Id]);
+        Assert.False(scope.CanView(board, [metric, right]));
+        var both = scope with { Allowed = [metric.Schema.Id, right.Schema.Id] };
+        Assert.True(both.CanView(board, [metric, right]));
+        Assert.Throws<Rejection>(() => Build(metric, tile));
+        Assert.Throws<Rejection>(() => Pair(tile with { RightAxis = null }, right));
+        Assert.Throws<Rejection>(() => Pair(tile with { GroupBy = new("team") }, right));
+        Assert.Throws<Rejection>(() => Pair(tile with { Interval = "total" }, right));
+        Assert.Throws<Rejection>(() => Pair(tile with { Type = "line" }, right));
+        Assert.Throws<Rejection>(() => Pair(tile, Second("runs")));
+    }
+
     private static ProposalWidget Tile() => new(new("volume"), 1, "Runs", "day", "stackedBar",
         new("team"), null, null, null, false, false);
 

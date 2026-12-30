@@ -81,7 +81,7 @@ public sealed class Boards : IBoards, IDraftPreview
         var board = (await _store.ListAsync(scope.ProjectId, true, id, allowed: scope.Allowed))
             .SingleOrDefault() ?? throw new Rejection("not_found");
         Revision.Check(revision, board.Revision);
-        var catalog = await _catalog.PinnedAsync(scope.ProjectId, board.Widgets);
+        var catalog = await _catalog.PinnedAsync(scope.ProjectId, board.Readings());
         if (!scope.CanView(board, catalog))
             throw new Rejection("not_found");
         return DashboardTemplate.Capture(board, catalog);
@@ -100,7 +100,7 @@ public sealed class Boards : IBoards, IDraftPreview
             boards = boards.Select(b => b.ForExternalReaders(actor.Service)).ToArray();
         if (s.Allowed == null)
             return boards;
-        var metrics = await _catalog.PinnedAsync(s.ProjectId, boards.SelectMany(b => b.Widgets));
+        var metrics = await _catalog.PinnedAsync(s.ProjectId, boards.SelectMany(b => b.Readings()));
         return boards.Where(b => s.CanView(b, metrics)).ToArray();
     }, false, token, snapshot: !actor.Service);
 
@@ -167,7 +167,8 @@ public sealed class Boards : IBoards, IDraftPreview
             Revision.Check(revision.Value, board.Revision);
         if (!s.CanView(board, metrics))
             throw new Rejection("not_found");
-        var w = board.Widgets.SingleOrDefault(x => x.Id == widget) ?? throw new Rejection("not_found");
+        var w = board.Readings().SingleOrDefault(x => x.Id == widget)
+            ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
         var series = (await ReadWidgetsAsync([w], [(m, w.Bind(m, query))], _clock.Now)).Single();
@@ -175,7 +176,8 @@ public sealed class Boards : IBoards, IDraftPreview
         {
             Link = preview == null
                 ? s.LinkTo(dashboard) + "/" + board.Design.Pages.Single(page =>
-                    page.Sections.Any(section => section.Widgets.Any(item => item.Id == widget))).Id
+                    page.Sections.SelectMany(s => s.Widgets).Any(item =>
+                        item.Id == widget || item.RightAxis?.Id == widget)).Id
                 : null
         };
     }, false, token, snapshot: !actor.Service);
@@ -199,7 +201,8 @@ public sealed class Boards : IBoards, IDraftPreview
             throw new Rejection("not_found");
         var selected = board.Design.Pages.SingleOrDefault(p => p.Id == page)
             ?? throw new Rejection("not_found");
-        var widgets = selected.Sections.SelectMany(s => s.Widgets).ToArray();
+        var widgets = selected.Sections.SelectMany(s => s.Widgets)
+            .SelectMany(w => w.Readings()).ToArray();
         if (start is < 0 || count is < 1 or > WIDGET_LIMIT)
             throw new Rejection("invalid_request");
         if (start.HasValue || count.HasValue)
@@ -275,7 +278,7 @@ public sealed class Boards : IBoards, IDraftPreview
     {
         var snapshot = changes == null ? board :
             new Dashboard(board.ProjectId, board.Id, board.Revision, changes, null);
-        return _catalog.PinnedAsync(snapshot.ProjectId, snapshot.Widgets);
+        return _catalog.PinnedAsync(snapshot.ProjectId, snapshot.Readings());
     }
 
     private async Task CheckLinksAsync(Dashboard board, MetricDefinition[] catalog)
@@ -317,7 +320,7 @@ public sealed class Boards : IBoards, IDraftPreview
         var versions = catalog.ToDictionary(m => (m.Id, m.Version));
         var samples = ImmutableArray.CreateBuilder<Series>();
         var count = 0;
-        foreach (var batch in draft.Widgets.Chunk(WIDGET_LIMIT))
+        foreach (var batch in draft.Readings().Chunk(WIDGET_LIMIT))
         {
             var bindings = batch.Select(widget =>
             {
@@ -346,7 +349,7 @@ public sealed class Boards : IBoards, IDraftPreview
     {
         var range = DefaultPeriod(board, now);
         var versions = catalog.ToDictionary(metric => (metric.Id, metric.Version));
-        foreach (var batch in board.Widgets.Chunk(WIDGET_LIMIT))
+        foreach (var batch in board.Readings().Chunk(WIDGET_LIMIT))
         {
             var bindings = batch.Select(widget =>
             {

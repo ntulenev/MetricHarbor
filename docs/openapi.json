@@ -12275,6 +12275,34 @@
         },
         "description": "Append-only record of a project action."
       },
+      "AxisBinding": {
+        "required": [
+          "id",
+          "metricId",
+          "metricVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Separate reading identifier in the combined page response.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "metricId": {
+            "description": "Right metric identity.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "metricVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pinned metric version.",
+            "format": "int32"
+          }
+        },
+        "description": "An independently authorized metric pin on the right axis of a chart."
+      },
       "BatchId": {
         "type": "string",
         "description": "Stable batch identity independent of its display label.",
@@ -14009,6 +14037,29 @@
         "type": "string",
         "description": "Stable project code independent of its display label."
       },
+      "ProposalAxis": {
+        "required": [
+          "key",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "description": "Published code.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Required metric version.",
+            "format": "int32"
+          }
+        },
+        "description": "A published metric requested for the right axis."
+      },
       "ProposalCheck": {
         "required": [
           "reviewer",
@@ -14495,6 +14546,17 @@
               "$ref": "#/components/schemas/ChartAnnotation"
             },
             "description": "Optional member-only chart explanations."
+          },
+          "rightAxis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional versioned second measure on a dual-axis chart.",
+                "$ref": "#/components/schemas/ProposalAxis"
+              }
+            ]
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
@@ -15686,6 +15748,16 @@
           "external": {
             "type": "boolean",
             "description": "Whether an external detail page must be chosen in the destination."
+          },
+          "rightMetric": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Slot for the second metric of a dual-axis chart.",
+            "format": "int32"
           }
         },
         "description": "A reusable widget that contains no source IDs or filter values."
@@ -15838,6 +15910,17 @@
               "$ref": "#/components/schemas/ChartAnnotation"
             },
             "description": "Optional events on dated line and bar charts."
+          },
+          "rightAxis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional second metric for two synchronized line series.",
+                "$ref": "#/components/schemas/AxisBinding"
+              }
+            ]
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."

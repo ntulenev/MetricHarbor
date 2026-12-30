@@ -1,23 +1,64 @@
 /** @import {Item} from "./ui.js" */
-export const chartChoices=["kpi","line","bar",["stackedBar","Stacked bars"],["heatmap","Heatmap"],"table"];
+import {calendar} from "./series.js";
+export const chartChoices=["kpi","line","bar",["stackedBar","Stacked bars"],["heatmap","Heatmap"],["dualAxis","Dual axis"],"table"];
 
 /** @param {string} type */
-export const isAdvanced=type=>type==="stackedBar"||type==="heatmap";
+export const isAdvanced=type=>type==="stackedBar"||type==="heatmap"||type==="dualAxis";
 
 /** @param {string} type */
 export function chartHint(type){
+  if(type==="dualAxis")return "Choose two metrics with different units, the same time zone and a time interval. No grouping.";
   if(type==="heatmap")return "Choose a time interval and a group for the rows. Hatched cells have no observation.";
   if(type==="stackedBar")return "Choose Sum or Row count, a time interval and a group. Signs stack separately.";
   return "";
 }
 
-/** @param {Item} form @param {Item} metric */
-export function checkChart(form,metric){
+/** @param {Item} form @param {Item} metric @param {Item} [right] */
+export function checkChart(form,metric,right){
+  if(form.type==="dualAxis"){
+    if(!right||right.id===metric.id||right.unit.toLowerCase()===metric.unit.toLowerCase()||
+      right.schema.timeZone!==metric.schema.timeZone||form.interval==="total"||form.group)
+      throw Error(chartHint(form.type));
+    return;
+  }
   if(!isAdvanced(form.type))return;
   if(form.interval==="total"||!form.group||!metric.dimensions.includes(form.group))
     throw Error("Choose a time interval and a dimension to group by.");
   if(form.type==="stackedBar"&&!["sum","countRows"].includes(metric.aggregation))
     throw Error("Stacked bars require a sum or a row count. Choose a different metric or chart.");
+}
+
+/** Align by calendar bucket, never by ordinal position in a sparse response.
+ * @param {Item} left @param {Item} right @param {Item} metric @param {Item} other */
+export function pairSeries(left,right,metric,other){
+  if(["from","to","timeZone","interval"].some(key=>left[key]!==right[key]))
+    throw Error("The two series cover different periods. Reload the dashboard.");
+  const labels=calendar(left.from,left.to,left.interval);
+  const series=[left,right].map((data,slot)=>{
+    const source=slot?other:metric;
+    const name=(slot?"Right":"Left")+" · "+source.name+" ("+data.unit+")";
+    const points=/** @type {Item[]} */(data.points);
+    return {name,data,byDate:new Map(points.map(p=>[p.date,p]))};
+  });
+  /** @param {string} name @param {string} date */
+  const point=(name,date)=>series.find(s=>s.name===name)?.byDate.get(date);
+  return {labels,series,point};
+}
+
+/** Keep zero aligned and both scales fixed over the full query, even when a line is hidden.
+ * @param {Item[]} readings */
+export function pairedScale(readings){
+  const bounds=readings.map(s=>heatScale(s.points));
+  const negative=bounds.some(b=>b.low<0);
+  const positive=bounds.some(b=>b.high>0)||!negative;
+  const zero=negative?(positive ? .5 : 0):1;
+  const ticks=negative?(positive?[-1,-.5,0,.5,1]:[-1,-.75,-.5,-.25,0]):[0,.25,.5,.75,1];
+  return bounds.map(({extent})=>{
+    const magnitude=extent||1;
+    /** @param {number} value */
+    const position=value=>zero-value/magnitude*(negative&&positive ? .5 : 1);
+    return {position,ticks:ticks.map(f=>f*magnitude)};
+  });
 }
 
 /** Use one domain for every zoom level, date window and group choice.

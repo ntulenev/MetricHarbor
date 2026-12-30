@@ -25,7 +25,10 @@ public sealed class ProposalStore : IProposalStore
     public Task<(MetricDefinition Metric, ProposalSource Source)[]> ResolveAsync(ProjectId project,
         ProposalDefinition input, IReadOnlyCollection<DatasetId> allowed)
     {
-        var pins = input.Requirements().Select(w => (w.Key, w.Version)).Distinct().ToArray();
+        var widgets = input.Requirements();
+        var pins = widgets.Select(w => (w.Key, w.Version))
+            .Concat(widgets.Select(w => w.RightAxis).OfType<ProposalAxis>().Select(a => (a.Key, a.Version)))
+            .Distinct().ToArray();
         return _db.QueryAsync("""
             select v.definition,v.metric_id,v.version,v.dataset_id,v.schema_version,m.code,
                    m.version,d.revision,d.last_changed_at,d.last_imported_at

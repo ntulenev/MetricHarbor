@@ -62,12 +62,58 @@ namespace MetricHarbor.Models;
 /// <param name="Annotations">
 /// Optional events on dated line and bar charts.
 /// </param>
+/// <param name="RightAxis">
+/// Optional second metric for two synchronized line series.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
     string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
-    TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null)
+    TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
+    AxisBinding? RightAxis = null)
 {
+    /// <summary>
+    /// Expands both axes in the same order used for paging, publication and authorization.
+    /// </summary>
+    /// <returns>
+    /// The primary reading followed by the optional right axis.
+    /// </returns>
+    public IEnumerable<Widget> Readings()
+    {
+        yield return this;
+        if (RightAxis is { } axis)
+            yield return this with
+            {
+                Id = axis.Id,
+                MetricId = axis.MetricId,
+                MetricVersion = axis.MetricVersion,
+                Type = "line",
+                Annotations = null,
+                RightAxis = null
+            };
+    }
+
+    /// <summary>
+    /// Checks the right axis against the primary definition and the project catalog.
+    /// </summary>
+    /// <param name="left">
+    /// Primary metric.
+    /// </param>
+    /// <param name="catalog">
+    /// Versioned project definitions.
+    /// </param>
+    public void RequireAxes(MetricDefinition left,
+        IReadOnlyDictionary<(MetricId, int), MetricDefinition> catalog)
+    {
+        if (RightAxis is not { } axis)
+            return;
+        if (!catalog.TryGetValue((axis.MetricId, axis.MetricVersion), out var right))
+            throw new Rejection("unknown_metric");
+        if (left.Id == right.Id || left.Schema.TimeZone != right.Schema.TimeZone ||
+            string.Equals(left.Unit, right.Unit, StringComparison.OrdinalIgnoreCase))
+            throw new Rejection("invalid_widget");
+    }
+
     /// <summary>
     /// Intersects linked and local filters without weakening either restriction.
     /// </summary>

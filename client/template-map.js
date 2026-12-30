@@ -17,7 +17,8 @@ export function parseTemplate(text){
         p.sections.some((/** @type {Item} */ s)=>!s.name||!Array.isArray(s.widgets))))throw Error();
     const widgets=templateWidgets(t);
     if(!widgets.length||widgets.some(w=>!Number.isInteger(w.metric)||!t.metrics[w.metric]||!w.title||
-      !w.layout||w.detailPage!=null&&!t.pages[w.detailPage]))throw Error();
+      (w.type==="dualAxis")!==(w.rightMetric!=null)||w.rightMetric!=null&&
+      (!Number.isInteger(w.rightMetric)||!t.metrics[w.rightMetric])||!w.layout||w.detailPage!=null&&!t.pages[w.detailPage]))throw Error();
     return t;
   }catch{
     throw Error("Choose a valid MetricHarbor dashboard template.");
