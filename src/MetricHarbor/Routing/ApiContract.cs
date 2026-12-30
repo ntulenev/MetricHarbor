@@ -84,7 +84,8 @@ internal static class ApiContract
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
-        if (list || resource == "quality" && leaf is "issues" or "history")
+        if (list || resource == "alerts" && leaf == "history" ||
+            resource == "quality" && leaf is "issues" or "history")
         {
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
             Parameter(op, "limit", "Page size from 1 to 200, default 50.", false, "int32");
@@ -119,6 +120,13 @@ internal static class ApiContract
                 "review" => "Revalidate the pending proposal and return a live private preview.",
                 "proposals" => "List proposals as an editor or administrator.",
                 _ => "Reject or adopt as a new draft using the reviewed audience revision."
+            };
+        if (resource == "alerts")
+            op.Description = leaf switch
+            {
+                "rule" => "Administrator policy. Use revision 1 for a new watch.",
+                "check" => "Evaluate the last completed dataset day as an editor or administrator.",
+                _ => "Private monitor state for project editors and administrators."
             };
         if (resource == "quality")
         {
@@ -165,7 +173,7 @@ internal static class ApiContract
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
-                resource is not ("me" or "workspace" or "quality") &&
+                resource is not ("me" or "workspace" or "quality" or "alerts") &&
                 !calculation && leaf != "{batchId}"
                 || get && leaf == "members"))
             {

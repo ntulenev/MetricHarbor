@@ -1,7 +1,7 @@
 namespace MetricHarbor.Models;
 
 /// <summary>
-/// Policy for a single published metric version, evaluated on completed dataset days.
+/// Policy for a single pinned metric version, evaluated on completed dataset days.
 /// </summary>
 /// <param name="Kind">
 /// Comparison operator.
