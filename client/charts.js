@@ -89,8 +89,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const key = (id) =>
       m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
     for (const [k, v] of filters)
-      if (k === "filter." + w.filterField && key(w.filterField))
-        for(const value of Array.isArray(v)?v:[v])params.append("filter."+key(w.filterField),value);
+      for(const field of [w.filterField,...(w.filters||[])])
+        if (k === "filter." + field && key(field))
+          for(const value of Array.isArray(v)?v:[v])params.append("filter."+key(field),value);
     if (!draft) params.set("publication", String(revision));
     const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
     const page=combined?await combined:null;
@@ -120,7 +121,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(signal.aborted)return;
     /** @param {Item|undefined} point */
     const detail=point=>detailButton(ctx,w,m,data,point,signal);
-    const linked=w.detail&&!draft;
+    const linked=(w.detail||w.record)&&!draft;
     const pageSize=100;
     const ranking=w.ranking&&points.length?rankControls(w.ranking,points,()=>{
       const slot=target.querySelector(".table-values");
@@ -194,7 +195,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
         ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}
         ${comparison(data)}
-        <small
+        ${w.caption?html`<div class="reading-caption">${w.caption}</div>`:""}
+        <small class=${data.stale?"delivery stale":"delivery"}
           >${right?"Left · ":""}${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
           v${data.version} ${chart&&!enhanced?html`<button class="series-options" hidden>Series</button>
               <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>

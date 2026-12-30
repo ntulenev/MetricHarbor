@@ -17,5 +17,11 @@ namespace MetricHarbor.Models;
 /// <param name="Tables">
 /// Optional initial visibility of sections marked as records.
 /// </param>
+/// <param name="Compact">
+/// Show the report with a short header and collapsed filter controls.
+/// </param>
+/// <param name="Subtitle">
+/// Optional public description below the page heading.
+/// </param>
 public sealed record DashboardPage(PageId Id, string Name, ImmutableArray<Section> Sections,
-    string? Tables = null);
+    string? Tables = null, bool Compact = false, string? Subtitle = null);

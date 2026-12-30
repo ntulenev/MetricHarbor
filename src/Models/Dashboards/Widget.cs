@@ -68,13 +68,40 @@ namespace MetricHarbor.Models;
 /// <param name="Tab">
 /// Optional unique label within the section chart panel.
 /// </param>
+/// <param name="Filters">
+/// Additional dimension identities linked to the page controls.
+/// </param>
+/// <param name="Featured">
+/// Emphasize the primary reading.
+/// </param>
+/// <param name="Caption">
+/// Optional public explanation for the reading.
+/// </param>
+/// <param name="Record">
+/// Same-page table to inspect in a dialog from a reading.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
     string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
-    AxisBinding? RightAxis = null, string? Tab = null)
+    AxisBinding? RightAxis = null, string? Tab = null, ImmutableArray<FieldId>? Filters = null,
+    bool Featured = false, string? Caption = null, WidgetId? Record = null)
 {
+    /// <summary>
+    /// Enumerates the original filter and the remaining linked dimensions.
+    /// </summary>
+    /// <returns>
+    /// Selected field identities in configuration order.
+    /// </returns>
+    public IEnumerable<FieldId> LinkedFields()
+    {
+        if (FilterField != null)
+            yield return FilterField;
+        foreach (var field in Filters ?? [])
+            yield return field;
+    }
+
     /// <summary>
     /// Expands both axes in the same order used for paging, publication and authorization.
     /// </summary>
@@ -153,16 +180,19 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
         var filters = query.Filters.Clear();
         var empty = false;
         ImmutableDictionary<string, ImmutableArray<string>>? choices = null;
-        if (FilterField != null)
+        var seen = new HashSet<FieldId>();
+        foreach (var field in LinkedFields())
         {
-            var key = Key(FilterField);
-            var id = FilterField.ToString();
+            if (field == null || !seen.Add(field))
+                throw new Rejection("invalid_dimension");
+            var key = Key(field);
+            var id = field.ToString();
             if (query.Filters.TryGetValue(id, out var selected) ||
                 query.Filters.TryGetValue(key, out selected))
                 filters = filters.Add(key, selected);
             if (query.AnyOf != null && (query.AnyOf.TryGetValue(id, out var values) ||
                 query.AnyOf.TryGetValue(key, out values)))
-                choices = query.AnyOf.Clear().Add(key, values);
+                choices = (choices ?? query.AnyOf.Clear()).Add(key, values);
         }
         var pageChoices = choices;
         if (choices != null)
@@ -183,7 +213,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             if (choices != null && choices.TryGetValue(key, out var values))
             {
                 empty = !values.Contains(LocalValue);
-                choices = null;
+                choices = choices.Count == 1 ? null : choices.Remove(key);
             }
             local = local.Add(key, LocalValue);
             filters = filters.SetItem(key, LocalValue);

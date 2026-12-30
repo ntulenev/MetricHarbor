@@ -119,6 +119,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
         {
             MetricVersion = metric.Version + 1,
             FilterField = Resolve(widget.FilterField),
+            Filters = widget.Filters is { } filters ? [.. filters.Select(field => Resolve(field)!)] : null,
             LocalField = Resolve(widget.LocalField)
         };
     }

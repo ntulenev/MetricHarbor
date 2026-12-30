@@ -10,6 +10,8 @@ import { personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
+import "./report.css";
+import {monthWindow,inclusive} from "./report-period.js";
 import {
   html,
   field,
@@ -171,7 +173,7 @@ export async function boards(ctx) {
   const compactDesigner = matchMedia("(max-width:1200px)");
   const media = matchMedia("(max-width:760px)");
   signal.addEventListener("abort", () => {
-    document.body.classList.remove("viewer-preview");
+    document.body.classList.remove("viewer-preview","report-mode");
     view.abort();
   });
   if (draft) compactDesigner.addEventListener("change", () => {if(!preview)draw();}, { signal });
@@ -398,7 +400,7 @@ export async function boards(ctx) {
             const right=d.type==="dualAxis"&&d.rightAxis?metrics[Number(d.rightAxis)]:undefined;
             checkChart(d,next,right);
             if(w.tab&&["table","kpi"].includes(d.type))throw Error("Ungroup this chart before changing its type.");
-            const resetFilters=!!right&&[w.filterField,w.localField].some(id=>id&&
+            const resetFilters=!!right&&[w.filterField,w.localField,...(w.filters||[])].some(id=>id&&
               !right.schema.fields.some((/** @type {Item} */ f)=>f.id===id&&right.dimensions.includes(f.key)));
             if(resetFilters&&!confirm("These axes cannot share the current dimension filters. Clear them?"))return;
             if(w.annotations?.length&&(next!==m||right?.id!==w.rightAxis?.metricId||
@@ -410,6 +412,7 @@ export async function boards(ctx) {
             w.rightAxis=right?{id:w.rightAxis?.id||uid(),metricId:right.id,metricVersion:right.version}:null;
             if (next !== m||resetFilters) {
               w.filterField = null;
+              w.filters = null;
               w.localField = null;
               w.localValue = null;
             }
@@ -417,6 +420,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
+            if(["table","dualAxis"].includes(w.type)||d.interval==="hour")w.record=null;
             if(next!==m||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
@@ -475,7 +479,11 @@ export async function boards(ctx) {
               throw Error("Choose a row limit between 1 and 100.");
             w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
             const [dashboard,page]=d.detail?.split("/")??[];
+            if(dashboard&&d.record)throw Error("Choose a record table or a detail page.");
             w.detail=dashboard?{dashboard,page}:null;
+            w.record=d.record||null;
+            w.featured=!!d.featured;
+            w.caption=d.caption?.trim()||null;
             if (d.color !== shownColor) w.color = d.color;
             Object.assign(w, { title: d.title, layout, showGoal:Boolean(d.showGoal),
               comparePrevious:Boolean(d.comparePrevious) });
@@ -484,6 +492,7 @@ export async function boards(ctx) {
               throw Error("Choose both dates for a fixed period.");
             Object.assign(w, {
               filterField: d.filter || null,
+              filters:shared.filter(f=>d["also-"+f.id]&&f.id!==d.filter).map(f=>f.id),
               localField: d.local || null,
               localValue: d.value || null,
               from: d.from || null,
@@ -534,6 +543,11 @@ export async function boards(ctx) {
                   Compare with previous period</label>`:""}
                 ${rankingEditor(w)}
                 ${w.rightAxis?"":detailPicker(published,w,dims,tab.id)}
+                ${w.rightAxis||w.interval==="hour"||w.type==="table"?"":select("Open record table","record",
+                  [["","None"],...tab.sections.flatMap((/** @type {Item} */ s)=>s.widgets.filter(
+                    (/** @type {Item} */ other)=>other.type==="table").map((/** @type {Item} */ other)=>[other.id,other.title]))],w.record||"")}
+                <label class="row"><input type="checkbox" name="featured" .checked=${!!w.featured}> Featured</label>
+                ${field("Caption","caption",w.caption||"","text",false)}
                 ${field("Widget title", "title", w.title)}${field(
                   "Color",
                   "color",
@@ -552,7 +566,10 @@ export async function boards(ctx) {
                 "filter",
                 fields,
                 w.filterField,
-              )}${select("Local field", "local", fields, w.localField)}
+              )}${shared.length>1?html`<details><summary>Additional linked filters</summary>
+                ${shared.map(f=>html`<label class="row"><input name=${"also-"+f.id} type="checkbox"
+                  .checked=${w.filters?.includes(f.id)||false}>${f.name}</label>`)}
+              </details>`:""}${select("Local field", "local", fields, w.localField)}
               ${field(
                 "Local value",
                 "value",
@@ -627,6 +644,7 @@ export async function boards(ctx) {
         }}>Reload dashboard</button>
       </div>`);
   }
+  let expanded=false;
   function draw() {
     if (signal.aborted) return;
     if (pending) return;
@@ -635,7 +653,7 @@ export async function boards(ctx) {
     view = new AbortController();
     const editing = draft && !preview;
     if(!draft)history.replaceState({...history.state,pin:undefined,reloadPeriod:period},"",location.href);
-    const reader = {...ctx, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
+    const reader = {...ctx, openRecords, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     restorePin=undefined;
     document.body.classList.toggle("viewer-preview",preview);
@@ -656,7 +674,32 @@ export async function boards(ctx) {
       draw();
     }
     const hideTables=!editing&&!!tab?.tables&&choice("/tables",tab.tables)==="hidden";
-    const sections=allSections.filter(s=>!hideTables||s.visibility!=="records");
+    const compact=!!tab?.compact&&!editing;
+    document.body.classList.toggle("report-mode",compact);
+    const years=[...new Set(allSections.map(s=>s.year).filter(Boolean))].sort();
+    const picked=Number(choice("/year",""));
+    const year=years.includes(picked)?picked:years[0];
+    const sections=allSections.filter(s=>(!hideTables||s.visibility!=="records")&&(editing||!s.year||s.year===year));
+    const timezone=metric(allSections.find(s=>s.widgets.length)?.widgets[0]||{}).schema.timeZone||"UTC";
+    /** @param {string} tableId @param {Item} selection */
+    function openRecords(tableId,selection){
+      const widget=allSections.flatMap(s=>s.widgets).find(w=>w.id===tableId&&w.type==="table");
+      if(!widget)return;
+      const dialog=document.createElement("dialog");
+      dialog.className="record-dialog";
+      dialog.setAttribute("aria-label",widget.title);
+      render(html`<div class="row heading"><h2>${widget.title}</h2><button @click=${()=>dialog.close()}>Close</button></div>
+        <p>${selection.from} – ${inclusive(selection.to)}</p><div class="widget-body"></div>`,dialog);
+      document.body.append(dialog);
+      const controller=new AbortController();
+      const close=()=>dialog.close();
+      const current=view.signal;
+      current.addEventListener("abort",close,{once:true});
+      dialog.onclose=()=>{controller.abort();current.removeEventListener("abort",close);dialog.remove();};
+      dialog.showModal();
+      const body=/** @type {HTMLElement} */(dialog.querySelector(".widget-body"));
+      fill(body,widget,metric(widget),reader,selection,null,revision,controller.signal,publicationChanged,metrics,null);
+    }
     /** @param {Item} s */
     const collapsed=s=>!editing&&s.visibility==="collapsed"&&choice("/open/"+s.id,"no")!=="yes";
     /** @type {Map<string,Item>} */
@@ -664,10 +707,10 @@ export async function boards(ctx) {
     /** @type {Map<string,string[]>} */
     const pendingFilters=new Map();
     for (const s of allSections)
-      for (const w of s.widgets) {
+      for (const w of s.widgets) for(const key of [w.filterField,...(w.filters||[])]) {
         const definition=metric(w);
         const f = definition.schema.fields.find(
-          (/** @type {Item} */ f) => f.id === w.filterField,
+          (/** @type {Item} */ f) => f.id === key,
         );
         if (f && (!bindings.has(f.id)||!w.from)) {
           bindings.set(f.id, {name:f.name, source:definition.schema.name||definition.name,
@@ -681,7 +724,7 @@ export async function boards(ctx) {
       const labels=[];
       for(const [id,field] of bindings){
         const value=period["filter."+id];
-        if(value)labels.push(field.label+(widget.filterField===id?" = "+describe(value):" filter off"));
+        if(value)labels.push(field.label+(widget.filterField===id||widget.filters?.includes(id)?" = "+describe(value):" filter off"));
       }
       if(widget.localField){
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
@@ -692,7 +735,7 @@ export async function boards(ctx) {
     }
     show(
       html`${heading(
-          design.name,
+          compact?tab.name:design.name,
           html`${draft && project.anonymousViewer ? html`<strong class="public-badge">Public on publication</strong>` : ""}
             <small class="status"
               >${draft
@@ -737,12 +780,40 @@ export async function boards(ctx) {
                   : ""}`,
         )}
         ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
-        ${editing&&tab?html`<label>Record tables
+        ${tab?.subtitle&&!editing?html`<p class="subtitle">${tab.subtitle}</p>`:""}
+        ${editing&&tab?html`<div class="row">
+          <label><input type="checkbox" .checked=${!!tab.compact}
+            @change=${()=>{tab.compact=!tab.compact;changed();}}> Compact report</label>
+          <label>Page description<input maxlength="160" .value=${tab.subtitle||""}
+            @change=${(/** @type {Event} */e)=>{tab.subtitle=/** @type {HTMLInputElement} */(e.target).value.trim()||null;changed();}}></label>
+          <label>Record tables
           <select .value=${tab.tables||""} @change=${(/** @type {Event} */e)=>{
             tab.tables=/** @type {HTMLSelectElement} */(e.target).value||null;changed();
           }}><option value="">Always visible</option><option value="hidden">Hidden by default</option>
-            <option value="shown">Shown by default</option></select></label>`:""}
-        <form
+            <option value="shown">Shown by default</option></select></label></div>`:""}
+        ${!editing&&years.length?html`<label>Planning year<select @change=${(/** @type {Event} */e)=>
+          choose("/year",/** @type {HTMLSelectElement} */(e.target).value)}>
+          ${years.map(y=>html`<option .selected=${year===y}>${y}</option>`)}
+        </select></label>`:""}
+        ${compact&&!years.length?html`<div class="period-tools">
+          ${[0,1,3,6].map(n=>{
+            const range=monthWindow(n,timezone);
+            return html`<button aria-pressed=${range.from===period.from&&range.to===period.to}
+              @click=${()=>{period={...period,...range};expanded=false;draw();}}>
+              ${n===0?"This month":n===1?"Last month":"Last "+n+" months"}</button>`;
+          })}
+          <button @click=${()=>{expanded=true;draw();}}>Custom range</button>
+        </div>`:""}
+        ${!editing?html`<div class="report-bar" ?hidden=${!compact&&!tab?.tables}>
+          ${compact?html`<button aria-expanded=${expanded} @click=${()=>{expanded=!expanded;draw();}}>
+            Filters ${expanded?"▴":"▾"}</button>
+            <span>${years.length?year:period.from+" – "+inclusive(period.to)}
+            ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}</span>`:""}
+          ${tab?.tables&&allSections.some(s=>s.visibility==="records")?html`
+            <label class="table-switch"><input type="checkbox" .checked=${hideTables}
+              @change=${()=>choose("/tables",hideTables?"shown":"hidden")}> Hide tables</label>`:""}
+        </div>`:""}
+        <div ?hidden=${compact&&!expanded}><form
           class="row"
           @submit=${submit(ctx, async (d) => {
             if (d.from >= d.to) throw Error("End must be after start.");
@@ -763,9 +834,7 @@ export async function boards(ctx) {
             filterControl("filter."+key,filter,period,api,pendingFilters,view.signal),
           )}
           <button class="primary">Apply filters</button>
-          ${!editing&&tab?.tables&&allSections.some(s=>s.visibility==="records")?html`
-            <label class="table-switch"><input type="checkbox" .checked=${hideTables}
-              @change=${()=>choose("/tables",hideTables?"shown":"hidden")}> Hide tables</label>`:""}
+
           ${filtered ? html`<button type="button" @click=${() => {
             period = defaultPeriod();
             draw();
@@ -787,7 +856,7 @@ export async function boards(ctx) {
           ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}
         </small>`:""}
         ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
-        ${editing
+        </div>${editing
           ? ""
           : html`<div class="tabs page-tabs">
               ${pages.map(
@@ -891,6 +960,8 @@ export async function boards(ctx) {
                       @change=${(/** @type {Event} */e)=>{s.visibility=/** @type {HTMLSelectElement} */(e.target).value||null;changed();}}>
                       <option value="">Always visible</option><option value="records">Record tables</option>
                       <option value="collapsed">Collapsible</option></select></label>`:""}
+                    ${editing?html`<label>Planning year<input type="number" min="1" max="9999" .value=${String(s.year||"")}
+                      @change=${(/** @type {Event} */e)=>{s.year=Number(/** @type {HTMLInputElement} */(e.target).value)||null;changed();}}></label>`:""}
                     ${editing?panelEditor(s,signal,changed):""}
                     ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
@@ -988,7 +1059,7 @@ export async function boards(ctx) {
           item.setAttribute("gs-" + k, String(v));
         render(
           html`<div
-            class=${"grid-stack-item-content " +
+            class=${"grid-stack-item-content " + (w.featured?"featured ":"") +
             (editing && w === selected ? "selected" : "")}
           >
             <div class="widget-title">

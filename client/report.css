@@ -1,0 +1,39 @@
+.report-mode .heading { margin-bottom:4px; }
+.report-mode h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.04em; }
+.report-mode .subtitle { margin:0 0 15px; color:var(--muted); }
+.period-tools,.report-bar { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:12px 0; }
+.period-tools button,.report-bar button { background:transparent; font-size:13px; padding:7px 11px; }
+.period-tools [aria-pressed=true] { background:var(--tint); border-color:var(--active); }
+.report-bar { border-block:1px solid var(--line); padding-block:6px; }
+.report-bar span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.report-mode .status { font-size:12px; }
+.report-mode .page-tabs { margin-block:8px; }
+.report-mode .page-tabs button { font-size:14px; padding:7px 10px; }
+.report-mode .published-grid { grid-auto-rows:minmax(54px,auto); }
+.report-mode .published-grid > [gs-h="3"]:has(.period-change,.goal-line) { min-height:172px; }
+.report-mode .published-grid > div:has(.chart-key:not([hidden])) { min-height:350px; }
+.report-mode .grid-stack-item-content { gap:6px; padding:16px 18px; }
+.report-mode .widget-body .kpi { justify-content:flex-start; text-align:left; font-size:clamp(28px,12cqi,42px); }
+.report-mode .widget-body .kpi span { font-size:.48em; }
+.report-mode .widget-body .period-change,.report-mode .widget-body .goal-line { justify-content:flex-start; }
+.report-mode .widget-body .delivery { margin-top:0; }
+.report-mode .widget-body .delivery:not(.stale) { font-size:0; }
+.report-mode .delivery .metric-info,.report-mode .delivery .series-options { font-size:12px; }
+.report-mode .widget-body:has(.kpi) { position:static; }
+.report-mode .grid-stack-item-content { position:relative; }
+.report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:12px; right:14px; }
+.report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:56px; }
+.report-mode .widget-scope { font-size:11px; }
+.report-mode .widget-title { font-size:14px; }
+.report-mode .published-grid > div:has(.panel-tabs) { min-height:375px; }
+.report-mode .published-grid > div:has(.chart-reading:not([hidden])) { min-height:330px; }
+.grid-stack-item-content.featured { background:color-mix(in srgb,var(--active) 13%,var(--panel)); border-inline-start:4px solid var(--active); }
+.reading-caption { font-size:13px; color:var(--muted); }
+.record-dialog { width:min(940px,94vw); max-height:85dvh; }
+.record-dialog .widget-body { max-height:64dvh; }
+.report-mode .canvas > .row:not(:has(button)) { display:none; }
+.report-mode .delivery .metric-info { background:var(--panel); }
+@media(max-width:760px){
+  .report-mode .page-tabs button { font-size:13px; padding-inline:6px; }
+  .report-mode .grid-stack-item-content { padding:13px; }
+}
