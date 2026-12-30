@@ -120,7 +120,7 @@ export function preload(api,route,signal,period){
     if(signal.aborted)return;
     const pages=board.design.pages;
     const selected=pages.find((/** @type {Item} */ p)=>p.id===(sub||board.design.start))||(!sub&&pages[0]);
-    if(!selected)return;
+    if(!selected||selected.sections.some((/** @type {Item} */ s)=>s.visibility||s.panel))return;
     const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>
       s.widgets.reduce((/** @type {number} */ total,/** @type {Item} */ w)=>total+(w.rightAxis?1:0),
         n+s.widgets.length),0);

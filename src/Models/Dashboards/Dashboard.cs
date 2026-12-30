@@ -41,7 +41,8 @@ public sealed class Dashboard
         foreach (var page in design.Pages)
         {
             Label.Require(page.Name);
-            if (page.Id == null || !ids.Add(page.Id.Value) || page.Sections.IsDefault ||
+            if (page.Tables is not (null or "hidden" or "shown") ||
+                page.Id == null || !ids.Add(page.Id.Value) || page.Sections.IsDefault ||
                 page.Sections.Any(s => s == null))
                 throw new Rejection("invalid_page");
             foreach (var section in page.Sections)

@@ -1,4 +1,5 @@
 import { seriesPath,readPage,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
+import {sessionChoice,rememberChoice,visibleRequest} from "./visibility.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
 import {describe,labelFilters} from "./filter-values.js";
@@ -146,6 +147,8 @@ export async function boards(ctx) {
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
   let restorePin=history.state?.pin;
+  /** @type {Map<string,string>} */
+  const choices=new Map();
   if(!draft&&history.state?.detail&&tab){
     const compatible=linkedPeriod(tab,period);
     if(history.state.requiredField&&period["filter."+history.state.requiredField]&&
@@ -639,12 +642,25 @@ export async function boards(ctx) {
     const filtered = period.from !== defaults.from || period.to !== defaults.to ||
       Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
     /** @type {Item[]} */
-    const sections = tab?.sections || [];
+    const allSections = tab?.sections || [];
+    const storageKey=["dashboard",ctx.me.id||ctx.me.name||"guest",project.id,id,tab?.id,preview].join("/");
+    /** @param {string} key @param {string} fallback */
+    const choice=(key,fallback)=>choices.get(storageKey+key)??sessionChoice(storageKey+key,fallback,draft);
+    /** @param {string} key @param {string} value */
+    function choose(key,value){
+      choices.set(storageKey+key,value);
+      rememberChoice(storageKey+key,value,draft);
+      draw();
+    }
+    const hideTables=!editing&&!!tab?.tables&&choice("/tables",tab.tables)==="hidden";
+    const sections=allSections.filter(s=>!hideTables||s.visibility!=="records");
+    /** @param {Item} s */
+    const collapsed=s=>!editing&&s.visibility==="collapsed"&&choice("/open/"+s.id,"no")!=="yes";
     /** @type {Map<string,Item>} */
     const bindings = new Map();
     /** @type {Map<string,string[]>} */
     const pendingFilters=new Map();
-    for (const s of sections)
+    for (const s of allSections)
       for (const w of s.widgets) {
         const definition=metric(w);
         const f = definition.schema.fields.find(
@@ -718,6 +734,11 @@ export async function boards(ctx) {
                   : ""}`,
         )}
         ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
+        ${editing&&tab?html`<label>Record tables
+          <select .value=${tab.tables||""} @change=${(/** @type {Event} */e)=>{
+            tab.tables=/** @type {HTMLSelectElement} */(e.target).value||null;changed();
+          }}><option value="">Always visible</option><option value="hidden">Hidden by default</option>
+            <option value="shown">Shown by default</option></select></label>`:""}
         <form
           class="row"
           @submit=${submit(ctx, async (d) => {
@@ -739,6 +760,9 @@ export async function boards(ctx) {
             filterControl("filter."+key,filter,period,api,pendingFilters,view.signal),
           )}
           <button class="primary">Apply filters</button>
+          ${!editing&&tab?.tables&&allSections.some(s=>s.visibility==="records")?html`
+            <label class="table-switch"><input type="checkbox" .checked=${hideTables}
+              @change=${()=>choose("/tables",hideTables?"shown":"hidden")}> Hide tables</label>`:""}
           ${filtered ? html`<button type="button" @click=${() => {
             period = defaultPeriod();
             draw();
@@ -858,7 +882,12 @@ export async function boards(ctx) {
             ${sections.map(
               (s) =>
                 html`<div class="row">
-                    <h2>${s.name}</h2>
+                    <h2>${!editing&&s.visibility==="collapsed"?html`<button aria-expanded=${!collapsed(s)}
+                      @click=${()=>choose("/open/"+s.id,collapsed(s)?"yes":"no")}>${collapsed(s)?"▸":"▾"} ${s.name}</button>`:s.name}</h2>
+                    ${editing?html`<label>Visibility<select .value=${s.visibility||""}
+                      @change=${(/** @type {Event} */e)=>{s.visibility=/** @type {HTMLSelectElement} */(e.target).value||null;changed();}}>
+                      <option value="">Always visible</option><option value="records">Record tables</option>
+                      <option value="collapsed">Collapsible</option></select></label>`:""}
                     ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
                       ? metrics.length
@@ -868,9 +897,9 @@ export async function boards(ctx) {
                         : html`<p>Define a metric first.</p>`
                       : ""}
                   </div>
-                  ${content(ctx,s,"above",published,editing?changed:undefined)}
+                  ${collapsed(s)?"":html`${content(ctx,s,"above",published,editing?changed:undefined)}
                   <div class="grid-stack" id=${"grid-" + s.id}></div>
-                  ${content(ctx,s,"below",published,editing?changed:undefined)}`,
+                  ${content(ctx,s,"below",published,editing?changed:undefined)}`}`,
             )}
           </div>
           ${editing
@@ -884,7 +913,8 @@ export async function boards(ctx) {
             : ""}
         </div>`,
     );
-    const pageWidgets=sections.flatMap(s=>s.widgets);
+    const allSlots=readingSlots(allSections.flatMap(s=>s.widgets));
+    const pageWidgets=sections.filter(s=>!collapsed(s)).flatMap(s=>s.widgets);
     const slots=readingSlots(pageWidgets);
     performance.clearMarks("harbor-data");
     performance.clearMarks("harbor-plots");
@@ -902,14 +932,14 @@ export async function boards(ctx) {
       }));
     };
     const pageId=tab?.id;
-    const readings=pageId?readPage(slots,(start,count)=>{
+    const readings=pageId?readPage(slots,visibleRequest(allSlots,slots,(start,count)=>{
       const url=seriesPath(path,pageId,period,revision,slots.length,start,count,draft);
       return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
         .catch(error=>{
           if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
           throw error;
         });
-    },widget=>metric(widget).schema.id,signalForPage):null;
+    }),widget=>metric(widget).schema.id,signalForPage):null;
     if(bindings.size)readings?.then(data=>{
       if(signalForPage.aborted)return;
       for(const widget of pageWidgets){
