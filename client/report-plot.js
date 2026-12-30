@@ -154,7 +154,7 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal){
       }}>
       ${Array.from({length:intervals+1},(_,i)=>html`<div class="report-rule" style=${"bottom:"+i*100/intervals+"%"}>
         <span>${tick(top*i/intervals)}</span></div>`)}
-      ${part.map(r=>html`<div class="report-column"><div class=${stack?"report-bars stack":"report-bars"}>
+      ${part.map(r=>html`<div class="report-column" data-bucket=${r.label}><div class=${stack?"report-bars stack":"report-bars"}>
         ${r.cells.map((p,i)=>!p?"":html`<button
           aria-label=${label(r.label)+" · "+names[i]+" "+value(p)}
           style=${"height:"+Math.min(100,magnitude(p)*100/top)+"%;--fill:"+color(i)}

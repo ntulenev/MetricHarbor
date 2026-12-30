@@ -1,3 +1,4 @@
+import {fragment,restoreFilters,crossFilter} from "./explore.js";
 import {repeat} from "lit-html/directives/repeat.js";
 import {projectPath,publicationPath,routeNames,resolveName} from "./routes.js";
 import { seriesPath,readPage,visibleReadings,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
@@ -164,6 +165,7 @@ export async function boards(ctx) {
   /** @param {string} pageId */
   const url=pageId=>publicationPath(project,id,ctx.boardName,
     ctx.boardName?names.get(pageId):pageId);
+  let sharedHash=!draft&&!ctx.me.publicView&&location.hash.startsWith("#view=")?location.hash:"";
   if(!draft&&ctx.boardName)ctx.replace?.(url(requested));
   let tab = pages.find((p) => p.id === (requested || design.start)) || pages[0],
     section = tab?.sections[0];
@@ -713,6 +715,19 @@ export async function boards(ctx) {
         }}>Reload dashboard</button>
       </div>`);
   }
+  /** @type {Item[]} */
+  const filterHistory=[];
+  let linkNotice="";
+  /** @param {Item} next */
+  function applyFilters(next){
+    if(!draft&&JSON.stringify(next)!==JSON.stringify(period)){
+      filterHistory.push(period);
+      if(filterHistory.length>20)filterHistory.shift();
+    }
+    period=next;
+    linkNotice="";
+    draw();
+  }
   let expanded=false;
   /** @type {Item|undefined} */
   let readingsOnScreen;
@@ -725,14 +740,14 @@ export async function boards(ctx) {
     view = new AbortController();
     const editing = draft && !preview;
     if(!draft)history.replaceState({...history.state,pin:undefined,reloadPeriod:period},"",location.href);
-    const reader = {...ctx, openRecords, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
+    const reader = {...ctx, explore:draft?undefined:explore, openRecords, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     restorePin=undefined;
     document.body.classList.toggle("viewer-preview",preview);
     const stacked = (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
-    const filtered = period.from !== defaults.from || period.to !== defaults.to ||
+    let filtered = period.from !== defaults.from || period.to !== defaults.to ||
       Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
     /** @type {Item[]} */
     const allSections = tab?.sections || [];
@@ -795,7 +810,32 @@ export async function boards(ctx) {
             enumerated:!!f.allowed?.length,choices:new Set(f.allowed||[])});
         }
       }
+    if(sharedHash){
+      const restored=restoreFilters(sharedHash,tab?.id,fields);
+      sharedHash="";
+      if(restored){period=restored;filtered=true;linkNotice="Shared filters applied.";}
+      else linkNotice="This shared view is invalid or out of date. Showing the current dashboard.";
+      history.replaceState({...history.state,reloadPeriod:period},"",location.href);
+    }
     const bindings=filterGroups(fields,period,!!tab?.syncFilters);
+    /** @param {Item} widget @param {Item} metric @param {Item} point @param {Item} range */
+    function explore(widget,metric,point,range){
+      const next=crossFilter(bindings,period,widget,metric,point,range);
+      const active=view.signal;
+      return !next?null:()=>{if(!active.aborted)applyFilters(next);};
+    }
+    async function share(){
+      if(!confirm("The link includes selected dates and filter values. Share only with authorized readers."))return;
+      const values=linkedPeriod(tab,period);
+      const hash=fragment(values,tab.id);
+      if(!restoreFilters(hash,tab.id,fields))throw Error("Choose a shorter period or fewer filters to share.");
+      const link=location.origin+url(tab.id)+hash;
+      try{
+        await navigator.clipboard.writeText(link);
+        const message=document.getElementById("share-result");
+        if(message)message.textContent="Link copied. Recipients need dashboard access.";
+      }catch{window.prompt("Copy this private link",link);}
+    }
     /** @param {Item} widget */
     function scope(widget){
       const labels=scopeLabels(widget,bindings,period);
@@ -878,7 +918,7 @@ export async function boards(ctx) {
           ${[0,1,3,6].map(n=>{
             const range=monthWindow(n,timezone);
             return html`<button aria-pressed=${range.from===period.from&&range.to===period.to}
-              @click=${()=>{period={...period,...range};expanded=false;draw();}}>
+              @click=${()=>{expanded=false;applyFilters({...period,...range});}}>
               ${n===0?"This month":n===1?"Last month":"Last "+n+" months"}</button>`;
           })}
           <button @click=${()=>{expanded=true;draw();}}>Custom range</button>
@@ -899,8 +939,7 @@ export async function boards(ctx) {
             const next=/** @type {Item} */(d);
             for(const [key,values] of pendingFilters)
               next[key]=values.length>1?values:values[0]||"";
-            period=next;
-            draw();
+            applyFilters(next);
           })}
         >
           ${field("From", "from", period.from, "date")}${field(
@@ -915,8 +954,7 @@ export async function boards(ctx) {
           <button class="primary">Apply filters</button>
 
           ${filtered ? html`<button type="button" @click=${() => {
-            period = defaultPeriod();
-            draw();
+            applyFilters(defaultPeriod());
           }}>Reset filters</button>` : ""}
           ${editing
             ? html`<button
@@ -933,11 +971,28 @@ export async function boards(ctx) {
         </form>
         ${editing?coverage(allSections.flatMap(s=>s.widgets),bindings).map(f=>html`
           <small class="effective-period">${f.label} applies to ${f.linked} of ${f.total} widgets. Review filter links.</small>`):""}
-        ${filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}
+        ${!draft?mine.view(tab?.id,period,values=>applyFilters(values)):""}
+        </div>
+        ${!draft&&tab?html`<div class="explore-row" aria-label="Current selection">
+          ${filtered&& (period.from!==defaults.from||period.to!==defaults.to)?html`<button
+            aria-label="Restore default dates" @click=${()=>applyFilters({...period,from:defaults.from,to:defaults.to})}>
+            ${period.from} – ${inclusive(period.to)} ×</button>`:""}
+          ${[...bindings].map(([key,f])=>period["filter."+key]?html`<button
+            title="Remove filter" @click=${()=>{
+              const next={...period};
+              for(const id of f.ids)delete next["filter."+id];
+              applyFilters(next);
+            }}>${f.label} · ${describe(period["filter."+key])} ×</button>`:"")}
+          ${filterHistory.length?html`<button @click=${()=>{
+            period=filterHistory.pop()||defaults;linkNotice="";draw();
+          }}>Undo filter</button>`:""}
+          ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
+          <small id="share-result" role="status">${linkNotice}</small>
+        </div>`:""}
+        ${draft&&filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}
           ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}
         </small>`:""}
-        ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
-        </div>${editing
+        ${editing
           ? ""
           : html`<div class="tabs page-tabs">
               ${pages.map(
@@ -1167,6 +1222,15 @@ export async function boards(ctx) {
 
               <span>${!editing&&w.tab?s.panel?.title||w.title:w.title}${context.length?html`<small class="widget-scope">
                 ${context.map(label=>html`<span>${label}</span>`)}</small>`:""}</span>
+              ${editing||!document.fullscreenEnabled?"":html`<button class="expand-widget"
+                aria-label=${"Toggle full screen for "+w.title} title="Full screen · Esc to exit"
+                @click=${(/** @type {MouseEvent} */ event)=>{
+                  const box=/** @type {HTMLElement} */(event.currentTarget).closest(".grid-stack-item-content");
+                  ctx.run(async()=>{
+                    if(document.fullscreenElement)await document.exitFullscreen();
+                    else await box?.requestFullscreen();
+                  });
+                }}><span aria-hidden="true">⛶</span></button>`}
               ${!editing&&w.tab&&!combined?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
               ${editing
                 ? html`<button

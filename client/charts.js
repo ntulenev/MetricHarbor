@@ -3,7 +3,8 @@ import {emptyReason} from "./widget-scope.js";
 import {reportTypes,isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
-import {detailButton} from "./details.js";
+import {highlightKey} from "./explore.js";
+import {detailButton,selection} from "./details.js";
 import {eventBands,eventCaption,eventSpans,periodEvents} from "./event-range.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
@@ -122,8 +123,18 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     await Promise.resolve();
     if(signal.aborted)return;
     /** @param {Item|undefined} point */
-    const detail=point=>detailButton(ctx,w,m,data,point,signal);
-    const linked=(!draft&&(w.detail||w.record))||(ctx.me.preview&&w.record);
+    const detail=point=>{
+      const original=detailButton(ctx,w,m,data,point,signal);
+      if(!ctx.explore||!point||w.interval==="hour"||w.type==="quarterBar"||w.type==="kpi")return original;
+      const range=selection(data,point,m,w);
+      const apply=range&&ctx.explore(w,m,point,range);
+      if(!apply)return original;
+      return html`<span class="point-actions">${original}<button class="open-detail"
+        @click=${()=>{if(!signal.aborted)apply();}}>Filter page</button></span>`;
+    };
+    const linked=(!draft&&(w.detail||w.record))||(ctx.me.preview&&w.record)||
+      (!!ctx.explore&&w.interval!=="hour"&&w.type!=="quarterBar"&&w.type!=="kpi"&&
+        (w.groupBy||!w.from&&w.interval!=="total"&&!w.wholeMonths));
     const pageSize=100;
     let order="",descending=false;
     const collator=new Intl.Collator(undefined,{numeric:true});
@@ -245,7 +256,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const stage=/** @type {HTMLElement|null} */(target.querySelector(".advanced-chart"));
     if(stage&&numeric&&reportTypes.includes(w.type)){
       const {reportPlot}=await import("./report-plot.js");
-      if(!signal.aborted)reportPlot(stage,w,m,data,chartPalette(w),detail,signal);
+      if(signal.aborted)return;
+      reportPlot(stage,w,m,data,chartPalette(w),detail,signal);
+      if(ctx.explore&&w.type!=="ring"&&w.type!=="quarterBar")
+        linkReport(stage,ctx.signal,signal,highlightKey(data,m,w));
       return;
     }
     if(stage&&numeric){
@@ -574,7 +588,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(signal.aborted)return;
     const graph=engine?engine.initialize(node,initial):timeline(node);
     const clear=reader(node,graph,()=>({series,labels,hidden,palette,events}),data,exact,signal,
-      linked?(group,date)=>detail(model.point(group,date)):undefined);
+      linked?(group,date)=>detail(model.point(group,date)):undefined,
+      ctx.explore?ctx.signal:undefined,highlightKey(data,m,w));
     signal.addEventListener("abort",()=>graph.dispose(),{once:true});
     paint(initial);
     if(pinnedIndex>=0)clear.restore(labels.indexOf(pinnedLabel));
@@ -642,4 +657,23 @@ function trend(points){
   return html`<div class="daily-trend" title=${plot.from+" – "+plot.to}>
     <svg aria-hidden="true" viewBox="0 0 120 32"><path d=${plot.path}></path></svg>
     ${plot.trend} · first to last day</div>`;
+}
+
+/** @param {HTMLElement} node @param {AbortSignal} channel @param {AbortSignal} signal
+ * @param {string|null} key */
+function linkReport(node,channel,signal,key){
+  /** @param {Event} event */
+  const broadcast=event=>{
+    const bar=event.target instanceof Element?event.target.closest("[data-bucket]"):null;
+    const label=event.type==="pointerleave"||event.type==="focusout"?null:bar?.getAttribute("data-bucket");
+    channel.dispatchEvent(new CustomEvent("inspect-bucket",{detail:{key,label,node}}));
+  };
+  for(const name of ["pointerover","pointerleave","focusin","focusout"])
+    node.addEventListener(name,broadcast,{signal});
+  channel.addEventListener("inspect-bucket",event=>{
+    const incoming=/** @type {CustomEvent} */(event).detail;
+    if(incoming.key!==key||incoming.node===node)return;
+    for(const column of node.querySelectorAll("[data-bucket]"))
+      column.classList.toggle("linked-bucket",column.getAttribute("data-bucket")===incoming.label);
+  },{signal});
 }

@@ -46,3 +46,22 @@ unique holiday dates in the metric time zone before aggregation. It applies to
 both comparison periods. Whole-month reporting, combined charts, paired axes
 and drill-downs have restrictions to keep the selection consistent. In widget
 JSON the optional analysis object accepts mode, sparkline, weekdays and holidays.
+
+## Explore a published page
+
+Click a chart point or pin it with Enter. Choose **Filter page** to narrow the
+dates and any linked dimension, including synchronized fields. A fixed period
+does not change page dates. Existing record and detail links remain available.
+Use a selection chip to remove a filter, or **Undo filter** to step back through
+up to 20 changes. The history lasts until you leave the page.
+
+On standard charts, matching visible buckets are highlighted across charts
+with the same time interval and time zone or the same category field. Use the
+legend to isolate series, range controls to zoom long series and the expand
+button for full screen where the browser supports it. Escape exits full screen.
+
+While signed in, choose **Copy filtered link** to share the page with another
+authorized reader. The address fragment contains dates and filter values.
+Treat the URL as sensitive. Sign in before opening it. A link does not grant
+access, preserve a snapshot or share private notes. Changed or removed filter
+bindings can invalidate it.
