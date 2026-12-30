@@ -208,7 +208,7 @@ public sealed class Dashboard
                 panel.Mode != "matrix" && definitions.Any(m => !string.Equals(m.Unit,
                     definitions[0].Unit, StringComparison.OrdinalIgnoreCase)) ||
                 (panel.Totals || panel.Mode == "stack") &&
-                definitions.Any(m => m.Aggregation is not ("sum" or "countRows")))
+                definitions.Any(m => !m.IsAdditive()))
                 throw new Rejection("incompatible_aggregation");
         }
         foreach (var page in Design.Pages)

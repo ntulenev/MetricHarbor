@@ -95,3 +95,15 @@ test("Range paging and pointer inspection stay inside visible buckets",()=>{
   assert.equal(cellIndex(100,300,3),1);
   assert.equal(cellIndex(301,300,3),2);
 });
+
+test("conditional sums and counts are additive and shares stay separate from ordinary stacks",()=>{
+  const metric={dimensions:["area"]};
+  const form={type:"stackedBar",interval:"day",group:"area"};
+  for(const aggregation of ["countIf","sumIf"]){
+    assert.doesNotThrow(()=>checkChart(form,{...metric,aggregation}));
+    assert.doesNotThrow(()=>checkChart({...form,type:"ring",interval:"total"},{...metric,aggregation}));
+  }
+  for(const aggregation of ["countDistinct","p95","percentOfTotal"])
+    assert.throws(()=>checkChart(form,{...metric,aggregation}));
+  assert.doesNotThrow(()=>checkChart({...form,type:"shareBar"},{...metric,aggregation:"percentOfTotal"}));
+});

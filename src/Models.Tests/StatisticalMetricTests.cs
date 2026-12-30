@@ -55,6 +55,31 @@ public sealed class StatisticalMetricTests
         Assert.Throws<Rejection>(() => Define("sumIf", condition: new(new("summary"), "1")));
     }
 
+    [Fact]
+    public void ConditionalTotalsStackButPercentilesAndDistinctCountsDoNot()
+    {
+        var condition = new MetricCondition(new("region"), "North");
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "day", null,
+            System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+        MetricQuery Chart(MetricDefinition metric, string type)
+        {
+            var widget = new Widget(new(Guid.NewGuid()), type, "Totals", metric.Id, metric.Version,
+                new(0, 0, 6, 6), "day", new("region"));
+            return widget.Bind(metric, query);
+        }
+        foreach (var kind in new[] { "sumIf", "countIf" })
+        {
+            var metric = Define(kind, kind == "countIf" ? null : "amount", condition: condition);
+            Assert.Equal("day", Chart(metric, "stackedBar").Interval);
+            Assert.Equal("day", Chart(metric, "shareBar").Interval);
+        }
+        var percentage = Define("percentOfTotal", unit: "%");
+        Assert.Equal("day", Chart(percentage, "shareBar").Interval);
+        Assert.Throws<Rejection>(() => Chart(percentage, "stackedBar"));
+        Assert.Throws<Rejection>(() => Chart(Define("p95"), "stackedBar"));
+        Assert.Throws<Rejection>(() => Chart(Define("countDistinct"), "shareBar"));
+    }
+
     private static MetricDefinition Define(string kind, string? value = "amount", string unit = "items",
         string? weight = null, MetricCondition? condition = null)
     {

@@ -1,3 +1,4 @@
+import {isAdditive} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
 import {calendar} from "./series.js";
 export const reportTypes=["ring","shareBar","availability","quarterBar","labelBar"];
@@ -16,17 +17,17 @@ export function chartHint(type){
   if(type==="quarterBar")return "Choose monthly counts or sums. Each calendar quarter combines its visible months.";
   if(type==="dualAxis")return "Choose two metrics with different units, the same time zone and a time interval. No grouping.";
   if(type==="heatmap")return "Choose a time interval and a group for the rows. Hatched cells have no observation.";
-  if(type==="stackedBar")return "Choose Sum or Row count, a time interval and a group. Signs stack separately.";
+  if(type==="stackedBar")return "Choose a sum or count (including conditional), a time interval and a group. Signs stack separately.";
   return "";
 }
 
 /** @param {Item} form @param {Item} metric @param {Item} [right] */
 export function checkChart(form,metric,right){
-  const additive=["countRows","sum"].includes(metric.aggregation);
+  const additive=isAdditive(metric.aggregation);
   if(form.type==="ring"&&(!additive||form.interval!=="total"||!form.group)||
     form.type==="labelBar"&&(form.interval==="total"||form.group)||
     form.type==="availability"&&(form.interval==="total"||form.group||metric.unit!=="%")||
-    form.type==="shareBar"&&(!form.group||form.interval==="total"||!additive&&metric.aggregation!=="ratioOfSums")||
+    form.type==="shareBar"&&(!form.group||form.interval==="total"||!additive&&!["ratioOfSums","percentOfTotal"].includes(metric.aggregation))||
     form.type==="quarterBar"&&(!additive||form.interval!=="month"))
     throw Error(chartHint(form.type));
   if(form.type==="dualAxis"){
@@ -38,7 +39,7 @@ export function checkChart(form,metric,right){
   if(!isAdvanced(form.type))return;
   if(form.interval==="total"||!form.group||!metric.dimensions.includes(form.group))
     throw Error("Choose a time interval and a dimension to group by.");
-  if(form.type==="stackedBar"&&!["sum","countRows"].includes(metric.aggregation))
+  if(form.type==="stackedBar"&&!additive)
     throw Error("Stacked bars require a sum or a row count. Choose a different metric or chart.");
 }
 

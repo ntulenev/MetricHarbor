@@ -19,6 +19,26 @@ public sealed class TimeAnalysisTests
         Assert.Throws<Rejection>(() => analysis.Reference(query with { From = DateOnly.MinValue }));
     }
 
+    [Theory]
+    [InlineData("previousMonth", "2028-02-29", "2028-03-01", "2028-01-29", "2028-01-30")]
+    [InlineData("previousMonth", "2028-03-31", "2028-04-01", "2028-02-29", "2028-03-01")]
+    [InlineData("previousMonth", "2028-02-01", "2028-03-01", "2028-01-01", "2028-02-01")]
+    [InlineData("previousYear", "2029-02-28", "2029-03-01", "2028-02-28", "2028-02-29")]
+    [InlineData("previousYear", "2029-02-01", "2029-03-01", "2028-02-01", "2028-03-01")]
+    [InlineData("previousWeek", "2028-03-01", "2028-03-03", "2028-02-23", "2028-02-25")]
+    public void ReferencePreservesSingleDaysAndCompleteMonths(string mode, string from, string to,
+        string earlier, string until)
+    {
+        var query = new MetricQuery(DateOnly.Parse(from), DateOnly.Parse(to), "total", null,
+            ImmutableDictionary<string, string>.Empty, Weekdays: [1, 2]);
+        var analysis = new TimeAnalysis(mode);
+        var prior = analysis.Reference(query);
+        Assert.Equal(DateOnly.Parse(earlier), prior.From);
+        Assert.Equal(DateOnly.Parse(until), prior.To);
+        Assert.Equal(query.Weekdays, prior.Weekdays);
+        Assert.Throws<Rejection>(() => analysis.Reference(query with { To = query.From }));
+    }
+
     [Fact]
     public void WindowsUseElapsedDaysAndKeepGroupsAndNullsSeparate()
     {
