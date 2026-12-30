@@ -37,9 +37,12 @@ export async function integrations(ctx) {
           ${field("Subject", "subject")}${select("Profile", "profile", [
             ["viewer", "Viewer"],
             ["writer", "Data writer"],
+            ["monitor", "Quality monitor"],
           ])}
           ${field("Expires (local time)", "expires", "", "datetime-local")}
         </div>
+        <p>Quality monitor receives delivery events for selected datasets. It cannot read observations,
+          dashboards, assignments or private notes.</p>
         <h2>Allowed datasets</h2>
         <div class="row">
           ${sets

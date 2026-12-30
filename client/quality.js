@@ -1,3 +1,4 @@
+import {reportingRule} from "./reporting.js";
 import {html,select,submit,date} from "./ui.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -20,11 +21,9 @@ export function ruleEditor(ctx,dataset,saved,manage){
       · due ${date(last.window.due)} · ${last.rows} of ${rule.minimumRows} minimum rows</p>
       ${last.missing.length?html`<p>Missing ${rule.groupField} · ${last.missing.join(", ")}</p>`:""}`:""}
     ${manage?html`<form class="row" @submit=${submit(ctx,async d=>{
-      const enabled=d.period!=="off";
-      const groups=enabled?d.groups.split(/\r?\n/).map(x=>x.trim()).filter(Boolean):[];
-      if(enabled&&!!d.groupField!==!!groups.length)throw Error("Choose a text field and enter at least one group.");
-      await ctx.api("/quality/rules/"+dataset.id,"PUT",{period:d.period,graceHours:enabled?Number(d.grace):0,
-        minimumRows:enabled?Number(d.minimum):1,groupField:enabled&&d.groupField||null,groups},saved?.revision||1);
+      const input=reportingRule(d);
+      if(saved?.latest&&input.period==="off"&&!confirm("Turn off this rule and retire its active issues?"))return;
+      await ctx.api("/quality/rules/"+dataset.id,"PUT",input,saved?.revision||1);
       ctx.refresh();
     })}>
       ${select("Report period","period",[["off","Off"],["daily","Daily"],["weekly","Weekly · starts Monday"]],rule?.period||"off")}

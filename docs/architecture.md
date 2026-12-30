@@ -25,6 +25,19 @@ sharing address and optional grant restrictions. No permissions are cached. Miss
 registrations and projects without an administrator use the full aggregate checks.
 Management, writes, service grants and anonymous reads retain their existing paths.
 
+## Delivery quality
+
+Quality rules use dataset calendar boundaries and elapsed grace hours. The server
+checks deadlines on startup and once per minute. PostgreSQL transition tables
+queue changed periods inside the observation transaction. Evaluation takes a
+project write lock, applies domain decisions and commits the issue, timeline
+and progress together. A failed transaction leaves work pending.
+
+A dataset and rule revision can have only one issue per period. The project
+lock serializes event creation before the feed cursor advances. The read path
+filters lifecycle events by the current grant before paging and omits notes,
+assignees, authors, receipts and observed values. See [delivery quality](quality.md).
+
 ## Data
 
 Schema 020 derives exact UTC day counts and numeric sums from observation statement

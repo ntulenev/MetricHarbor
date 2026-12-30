@@ -1756,11 +1756,102 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/quality/events": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Read authorized changes after cursor (default 0, limit 1–200). Requires an editor, administrator or scoped monitor grant.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityFeed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/quality/check": {
       "post": {
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Check due and corrected periods as editor or administrator.",
         "parameters": [
           {
             "name": "projectId",
@@ -1829,6 +1920,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Private quality inbox for project editors and administrators.",
         "parameters": [
           {
             "name": "projectId",
@@ -1920,6 +2012,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Private quality inbox for project editors and administrators.",
         "parameters": [
           {
             "name": "projectId",
@@ -2013,6 +2106,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Private quality inbox for project editors and administrators.",
         "parameters": [
           {
             "name": "projectId",
@@ -2114,6 +2208,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Read private delivery schedules as editor or administrator.",
         "parameters": [
           {
             "name": "projectId",
@@ -2182,6 +2277,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Set a reporting rule as administrator. Use If-Match 1 on first save.",
         "parameters": [
           {
             "name": "projectId",
@@ -13396,6 +13492,77 @@
             ]
           }
         }
+      },
+      "QualityEvent": {
+        "required": [
+          "id",
+          "issue",
+          "dataset",
+          "period",
+          "at",
+          "kind",
+          "finding"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Persistent decimal sequence as an exact cursor."
+          },
+          "issue": {
+            "description": "Identity shared by the opening and subsequent transitions.",
+            "$ref": "#/components/schemas/QualityIssueId"
+          },
+          "dataset": {
+            "description": "Dataset authorized for this reader.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "period": {
+            "type": "string",
+            "description": "First local reporting date.",
+            "format": "date"
+          },
+          "at": {
+            "type": "string",
+            "description": "UTC event time.",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Lifecycle transition."
+          },
+          "finding": {
+            "type": "string",
+            "description": "Reason for the transition."
+          }
+        },
+        "description": "A notification-safe delivery change without private triage or observation values."
+      },
+      "QualityFeed": {
+        "required": [
+          "events",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityEvent"
+            },
+            "description": "Visible changes after the requested cursor."
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Last delivered sequence, unchanged on an empty page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether another visible change exists."
+          }
+        },
+        "description": "A bounded page of delivery events in commit order for one project."
       },
       "QualityHistory": {
         "required": [

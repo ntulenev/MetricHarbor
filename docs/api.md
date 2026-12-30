@@ -51,7 +51,7 @@ Only a project administrator can create a grant through `POST /integrations`. Re
 }
 ```
 
-Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
+Choose `monitor` for [dataset-scoped quality events](quality.md#connect-an-external-notifier). The monitor profile reads only delivery changes through REST. Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
 
 To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
 

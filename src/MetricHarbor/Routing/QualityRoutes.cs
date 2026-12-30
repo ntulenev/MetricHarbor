@@ -17,6 +17,10 @@ internal static class QualityRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var group = api.MapGroup("/projects/{projectId:guid}/quality");
+        const int DEFAULT_PAGE = 50;
+        group.MapGet("/events", (Guid projectId, long? cursor, int? limit, HttpContext c, IQuality quality,
+            CancellationToken t) => quality.EventsAsync(c.Caller(), new(projectId), cursor ?? 0,
+            limit ?? DEFAULT_PAGE, t));
         group.MapPost("/check", (Guid projectId, HttpContext c, IQuality quality, CancellationToken t) =>
             quality.CheckAsync(c.Caller(), new(projectId), t));
         group.MapGet("/issues", (Guid projectId, bool? closed, HttpContext c, IQuality quality,
