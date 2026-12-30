@@ -1,6 +1,7 @@
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
+import {eventBands,eventCaption,eventSpans} from "./event-range.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
@@ -147,6 +148,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           : chart
             ? html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
                 <div class="category-index" hidden></div>
+                ${w.annotations?.length?html`<div class="event-index" hidden></div>`:""}
           <div class="chart-key" role="group" aria-label="Series" hidden></div>
                 <div class="plot" role="group" tabindex="0"
                   aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."+(linked?" Press Enter to choose details.":"")}></div>
@@ -203,6 +205,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     })();
     if(!model)return;
     const { labels:allLabels, series: groups, exact } = model;
+    const eventIndex=/** @type {HTMLElement|null} */(target.querySelector(".event-index"));
+    /** @type {import("./event-range.js").EventSpan[]} */
+    let events=[];
     const category=data.interval==="total";
     const simple=!category&&data.interval!=="hour";
     const engine=simple?null:await import("./chart-engine.js");
@@ -319,6 +324,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
       inline=direct();
       const active=series.filter(s=>!hidden.has(s.name));
+      if(eventIndex){
+        events=eventSpans(w.annotations,data,labels,active.map(s=>s.name));
+        eventIndex.hidden=!events.length;
+        render(html`<details class="chart-events"><summary>Chart events (${events.length})</summary>
+          ${events.map(({note})=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}
+        </details>`,eventIndex);
+      }
       const hasValues=active.some(s=>s.data.some(value=>value!=null));
       const allZero=hasValues&&active.every(s=>s.data.every(value=>value==null||value===0));
       dense=w.type==="bar"?!category&&size>autoSize():labels.length>Math.max(15,plotWidth/10);
@@ -388,9 +400,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     /** @param {{width:number,height:number}} bounds */
     function paint(bounds){
       if(!node||signal.aborted)return;
+      const bands=eventBands(events);
       if("paint" in graph){
         const traces=series.map((s,slot)=>({...s,slot,color:palette[slot]})).filter(s=>!hidden.has(s.name));
-        graph.paint({traces,labels,inline,calendar:dayLabel,
+        graph.paint({traces,labels,inline,bands,calendar:dayLabel,
           unit:data.unit,bar:w.type==="bar",goal:data.goal?Number(data.goal.target):undefined},bounds);
         return;
       }
@@ -452,10 +465,15 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         },
         series: series.map((s, i) => ({
           ...s,
-          markLine: goal!=null&&i===visible?{
+          markArea: i===visible&&bands.some(b=>b.last>b.first)?{
+            silent:true,label:{show:false},itemStyle:{color:ink,opacity:0.09},
+            data:bands.filter(b=>b.last>b.first).map(b=>[{xAxis:b.first},{xAxis:b.last}])
+          }:undefined,
+          markLine: (goal!=null||bands.length)&&i===visible?{
             silent:true, symbol:"none", animation:false, label:{show:false},
             lineStyle:{color:theme.getPropertyValue("--ink").trim(),width:2,type:[10,3,2,3]},
-            data:[{name:"Target",yAxis:goal}]
+            data:[...(goal==null?[]:[{name:"Target",yAxis:goal}]),
+              ...bands.map(b=>({xAxis:b.first,lineStyle:{color:ink,width:1.5,type:"dashed"}}))]
           }:undefined,
           emphasis: {focus:"series",scale:1.6},
           showSymbol: !dense || s.data.some((_,index)=>isolatedPoint(s.data,index)),
@@ -497,7 +515,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     await Promise.resolve();
     if(signal.aborted)return;
     const graph=engine?engine.initialize(node,initial):timeline(node);
-    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal,
+    const clear=reader(node,graph,()=>({series,labels,hidden,palette,events}),data,exact,signal,
       linked?(group,date)=>detail(model.point(group,date)):undefined);
     signal.addEventListener("abort",()=>graph.dispose(),{once:true});
     paint(initial);

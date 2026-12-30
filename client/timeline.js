@@ -4,7 +4,7 @@ import {isolatedPoint} from "./chart-style.js";
 
 /** @typedef {{name:string,data:(number|null)[],color:string,slot:number}} Trace */
 /** @typedef {{traces:Trace[],labels:string[],unit:string,bar:boolean,inline:boolean,
- * calendar:Intl.DateTimeFormat,goal?:number}} Frame */
+ * bands:{first:number,last:number}[],calendar:Intl.DateTimeFormat,goal?:number}} Frame */
 
 const compact=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
 let nextChart=0;
@@ -112,6 +112,12 @@ export function timeline(node){
         <line x1=${left} x2=${right} y1=${y(value)} y2=${y(value)}
           stroke=${value===0?"var(--axis)":"var(--line)"}/>
         <text x=${left-9} y=${y(value)+4} text-anchor="end">${ticks[i]}</text>`)}
+      ${next.bands.map(b=>svg`<g pointer-events="none">
+        ${b.last>b.first?svg`<rect x=${x(b.first)} y=${top} width=${x(b.last)-x(b.first)}
+          height=${bottom-top} fill="var(--ink)" opacity="0.09"/>`:""}
+        <line class="event-line" x1=${x(b.first)} x2=${x(b.first)} y1=${top} y2=${bottom}
+          stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      </g>`)}
       ${traces.map(trace)}
       ${next.goal==null?"":svg`<line class="target-rule" x1=${left} x2=${right}
         y1=${y(next.goal)} y2=${y(next.goal)} stroke="var(--ink)" stroke-width="2"

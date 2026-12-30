@@ -59,11 +59,14 @@ namespace MetricHarbor.Models;
 /// <param name="Ranking">
 /// Optional ranked view of a grouped total.
 /// </param>
+/// <param name="Annotations">
+/// Optional events on dated line and bar charts.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
     string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
-    TableRanking? Ranking = null)
+    TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null)
 {
     /// <summary>
     /// Intersects linked and local filters without weakening either restriction.

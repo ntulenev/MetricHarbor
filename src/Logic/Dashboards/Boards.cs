@@ -96,6 +96,8 @@ public sealed class Boards : IBoards, IDraftPreview
         var s = await _access.ReportAsync(actor, project);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
         var boards = await _store.ListAsync(s.ProjectId, !draft, dashboard, offset, limit, s.Allowed);
+        if (actor == Actor.Visitor || actor.Service || actor.Channel == "demo")
+            boards = boards.Select(b => b.ForExternalReaders()).ToArray();
         if (s.Allowed == null)
             return boards;
         var metrics = await _catalog.PinnedAsync(s.ProjectId, boards.SelectMany(b => b.Widgets));

@@ -19,6 +19,8 @@ import {
 } from "./ui.js";
 import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
+import {annotationEditor} from "./annotations.js";
+import "./story.css";
 const uid = () => crypto.randomUUID();
 /** @param {Context} ctx */
 export async function boards(ctx) {
@@ -369,6 +371,11 @@ export async function boards(ctx) {
         @submit=${submit(ctx, async (d) => {
           if (mode === "Data") {
             const next = metrics[Number(d.metric)];
+            if(w.annotations?.length&&(next!==m||w.groupBy!==(d.group||null)||
+              w.interval!==d.interval||!["bar","line"].includes(d.type))){
+              if(!confirm("Changing these data bindings removes this chart’s events from the draft. Continue?"))return;
+              w.annotations=null;
+            }
             if (next !== m) {
               w.filterField = null;
               w.localField = null;
@@ -522,6 +529,7 @@ export async function boards(ctx) {
               )}${field("Exclusive end", "to", w.to || "", "date", false)}`}
         <button class="primary">Apply changes</button>
       </form>
+      ${annotationEditor(w,signal,changed)}
       <hr />
       <div
         id="destination"
