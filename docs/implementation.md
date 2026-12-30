@@ -60,7 +60,7 @@ node tests/quality.mjs
 node tests/proposals.mjs
 node tests/upgrade.mjs
 node tests/recovery.mjs
-# Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1 and v2.8.0-rc.1
+# Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1
 node tests/legacy.mjs
 node tests/predecessor.mjs v2.0.0
 node tests/predecessor.mjs v2.1.0
@@ -71,6 +71,8 @@ node tests/predecessor.mjs v2.5.0-rc.1
 node tests/predecessor.mjs v2.6.0-rc.1
 node tests/predecessor.mjs v2.7.0-rc.1
 node tests/predecessor.mjs v2.8.0-rc.1
+node tests/predecessor.mjs v2.9.0-rc.1
+node tests/predecessor.mjs v2.10.0-rc.1
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -162,7 +164,7 @@ checks published values, anonymous scope, legends, keyboard, mouse and forced co
 | Workspace | [Browser workflows](../tests/e2e/workspace.spec.js) exercise settings conflicts, delivery review, health and draft restoration. [Workspace tests](../tests/workspace.mjs) cover backup policy, interrupted operations and [source reconciliation](../tests/migrate-source.mjs). |
 | Discovery | [Search and impact](../tests/e2e/discovery.spec.js) covers visible versions, owner privacy, publication links, paging and narrow layouts. |
 | Dashboard reuse | [Domain rules](../src/Models.Tests/TemplateTests.cs), [client validation](../tests/client/template-map.test.js) and [browser and REST checks](../tests/e2e/templates.spec.js) cover redaction, grant scope, mismatches, local data, publication, rollback and simultaneous retries. |
-| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1 and v2.8.0-rc.1 and restores the original database and executable. |
+| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1 and restores the original database and executable. |
 | Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 022, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
