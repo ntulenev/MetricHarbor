@@ -21,6 +21,8 @@ import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
 import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
+import {checkChart,chartChoices,chartHint} from "./advanced-series.js";
+import "./advanced.css";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -366,6 +368,11 @@ export async function boards(ctx) {
         )}
       </div>
       <form
+        @change=${(/** @type {Event} */ event)=>{
+          const field=/** @type {HTMLSelectElement} */(event.target);
+          const hint=field.form?.querySelector(".chart-hint");
+          if(field.name==="type"&&hint)hint.textContent=chartHint(field.value);
+        }}
         @input=${() => {
           pending = true;
           document.querySelector(".status")?.classList.add("unapplied");
@@ -373,8 +380,9 @@ export async function boards(ctx) {
         @submit=${submit(ctx, async (d) => {
           if (mode === "Data") {
             const next = metrics[Number(d.metric)];
+            checkChart(d,next);
             if(w.annotations?.length&&(next!==m||w.groupBy!==(d.group||null)||
-              w.interval!==d.interval||!["bar","line"].includes(d.type))){
+              w.interval!==d.interval||!["bar","line","stackedBar"].includes(d.type))){
               if(!confirm("Changing these data bindings removes this chart’s events from the draft. Continue?"))return;
               w.annotations=null;
             }
@@ -387,7 +395,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
-            if(next!==m)w.showGoal=false;
+            if(next!==m||w.type==="stackedBar")w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
@@ -474,9 +482,10 @@ export async function boards(ctx) {
             ${select(
               "Widget type",
               "type",
-              ["kpi", "line", "bar", "table"],
+              chartChoices,
               w.type,
-            )}${select(
+            )}
+            <small class="chart-hint">${chartHint(w.type)}</small>${select(
               "Interval",
               "interval",
               ["total", "day", "week", "month", "hour"],
@@ -489,7 +498,7 @@ export async function boards(ctx) {
               w.groupBy,
             )}`
           : mode === "Display"
-            ? html`${m.goal?html`<label class="goal-option">
+            ? html`${m.goal&&w.type!=="stackedBar"?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
                 ${w.type==="kpi"?html`<label class="goal-option">

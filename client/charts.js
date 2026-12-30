@@ -1,3 +1,4 @@
+import {isAdvanced} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
@@ -61,7 +62,7 @@ function categoryTicks(labels, width) {
 /** @param {Item} widget */
 function chartPalette(widget) {
   const theme=getComputedStyle(document.documentElement);
-  const first=widget.type==="bar"?"--chart-bar":"--chart-line";
+  const first=widget.type==="bar"||widget.type==="stackedBar"?"--chart-bar":"--chart-line";
   const colors=[first,"--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar","--chart-teal"];
   return paletteFor(theme.getPropertyValue("--panel").trim(),
     [widget.color||"",...colors.map(key=>theme.getPropertyValue(key).trim())]);
@@ -142,7 +143,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[]),...(linked?[detail(p)]:[])
         ]))}`,slot);
     }
-    const chart = ["line", "bar"].includes(w.type);
+    const enhanced=isAdvanced(w.type);
+    const chart = enhanced||["line", "bar"].includes(w.type);
     render(
       html`${!points.length
           ? html`<p>
@@ -151,13 +153,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                 : "No observations in this period"}
             </p>`
           : chart
-            ? html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
+            ? html`${enhanced?html`<div class="advanced-chart"></div>`:html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
                 <div class="category-index" hidden></div>
                 ${w.annotations?.length?html`<div class="event-index" hidden></div>`:""}
           <div class="chart-key" role="group" aria-label="Series" hidden></div>
                 <div class="plot" role="group" tabindex="0"
                   aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."+(linked?" Press Enter to choose details.":"")}></div>
-                <output class="chart-reading" aria-live="polite" hidden></output>
+                <output class="chart-reading" aria-live="polite" hidden></output>`}
                 <details @toggle=${(/** @type {Event} */ event) => {
                   const panel = /** @type {HTMLDetailsElement} */ (event.currentTarget);
                   const slot = panel.querySelector(".values");
@@ -183,7 +185,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         ${comparison(data)}
         <small
           >${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
-          v${data.version} ${chart?html`<button class="series-options" hidden>Series</button>
+          v${data.version} ${chart&&!enhanced?html`<button class="series-options" hidden>Series</button>
               <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>`,
       target,
     );
@@ -200,6 +202,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         target.prepend(list);
       }
     }
+    const stage=/** @type {HTMLElement|null} */(target.querySelector(".advanced-chart"));
+    if(stage&&points.some(p=>p.value!=null)){
+      const {advanced}=await import("./advanced.js");
+      if(!signal.aborted)advanced(stage,w,m,data,()=>chartPalette(w),signal,detail);
+      return;
+    }
+    if(stage)stage.textContent="No numeric values. Open View values for the recorded dates and groups.";
     if (!node) return;
     if(points.every(p=>p.value==null)){
       node.replaceWith(Object.assign(document.createElement("p"),{
@@ -570,7 +579,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     }
     if(signal.aborted)return;
     target.dataset.degraded="true";
-    const plot=target.querySelector(".plot");
+    const plot=target.querySelector(".plot,.advanced-chart");
     if(plot){
       const message=document.createElement("p");
       render(html`Chart unavailable. View the values below.
