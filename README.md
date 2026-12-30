@@ -61,6 +61,12 @@ before sizing an installation.
 
 The release targets PostgreSQL 17 and a single web replica. The running version appears on the sign-in page, in the navigation and at `/version`. Run the migration job before serving traffic. New projects are private. The Helm chart disables anonymous viewing installation-wide unless explicitly enabled.
 
+### Routine testing
+
+Run `npm test` for the .NET and client unit tests and regression integrations
+against disposable databases. See [local verification](docs/implementation.md#current-default)
+for prerequisites and optional suites. Performance tests run only on request.
+
 ## Start locally
 
 Use Docker Compose v2.24.4 or newer with Linux containers. From the repository root run

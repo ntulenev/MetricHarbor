@@ -1,6 +1,30 @@
 # Release verification
 
-The release uses schema version 020. A release candidate runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+## Current default
+
+Run `npm test` once for a routine build. Use the working tree with the .NET 10 SDK,
+Node 24 and Docker running Linux containers. Run `npm ci` on a fresh checkout
+or when the lockfile changes. The [quick runner](../build/quick.mjs) stops on
+the first failing suite and runs only unit and regression integration tests.
+
+- `dotnet test src/MetricHarbor.slnx` builds the solution with its analyzers
+  and runs all .NET test projects, including disposable database tests.
+- Node runs the client unit tests, including calculations with synthetic
+  timing samples. These tests generate no browser load.
+- The [demo integration check](../tests/demo.mjs) exercises the local Debug
+  host with disposable PostgreSQL databases. It compares SQL and REST seeds,
+  checks REST and MCP access, and verifies read-only restrictions.
+
+Keep this default until full verification is requested again. The sections
+below describe optional checks. Skip repeated builds, browser suites, upgrade
+and recovery rehearsals, deployment tests and separate analyzer controls in
+routine builds. Run performance tests **only on explicit request**, including
+the usage matrix, grouped charts, query timings and capacity diagnostics.
+Restoring full functional coverage does not automatically request load tests.
+
+## Full release verification
+
+The release uses schema version 020. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
@@ -47,7 +71,7 @@ Test-Standards clones the committed HEAD, checks clean CLI and available Visual 
 
 ## Portal checks
 
-Use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) to assess the
+For an explicitly requested performance run, use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) to assess the
 25-viewer maximum, typical three-month dashboard and occasional two-year read.
 Keep the older grouped and reference profiles separate for regression comparisons.
 
@@ -141,6 +165,9 @@ Run `./build/Test-Candidate.ps1` from committed source to execute three verifica
 The supported profile uses one replica and persistent keys. Restarting requires sign-in. Use external collectors for recurring delivery. The worker handles backup schedules. Use the import wizard for CSV mapping and the designer to recover prior publications. The portal excludes arbitrary formulas, SQL dashboards and multi-replica sessions. Treat the [measured profile](release-2.2.md#capacity-and-recovery) as a reference environment and validate larger volumes independently.
 
 ## Local release checklist
+
+Use this checklist for full verification when requested. Steps 2 and 3 include
+performance measurements that require a separate explicit request.
 
 1. Run `node build/check-release.mjs` to check the application and chart versions.
    Run the candidate cycles from committed source. Preserve raw and normalized manifests.
