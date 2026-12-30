@@ -1,6 +1,6 @@
 # MetricHarbor feature roadmap
 
-**2.4 is in release candidate testing.** See the [goals guide](goals.md) and [verification record](release-2.4.md). The roadmap starts with a question a dashboard reader asks every week. *Did we hit our target, what changed, and where should I look next?* The first release answers the first two parts on one KPI. The second takes the reader from that KPI to the relevant breakdown.
+**2.5 is in release candidate testing.** See the [exploration guide](exploration.md) and [2.5 verification record](release-2.5.md). The [goals guide](goals.md) covers the earlier [2.4 candidate](release-2.4.md). The roadmap starts with a question a dashboard reader asks every week. *Did we hit our target, what changed, and where should I look next?* The first release answers the first two parts on one KPI. The second takes the reader from that KPI to the relevant breakdown.
 
 Release numbers below describe a proposed order. They are not delivery dates or a decision to promote a release candidate to stable. The [2.3 release notes](release-2.3.md) track installation acceptance and the known latency misses separately.
 

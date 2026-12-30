@@ -1,0 +1,1543 @@
+{
+  "profile": "Local usage matrix on a shared browser, server and database host. Timings are milliseconds. Grouped charts are reported separately.",
+  "tag": "v2.5.0-rc.1",
+  "commit": "9016d87657be8de06d2be94e44f3c1171b1c047c",
+  "appManifest": "f39c575d6b8ed971b5543384932119792b0d3f4c8a0d1bb0c0f89e3b3cf35d53",
+  "harness": {
+    "commit": "9016d87657be8de06d2be94e44f3c1171b1c047c",
+    "sha256": "e242650d3d041a99a49fbad774b4fbf7d15e408a632caaed64f7a961e55e1047",
+    "dirty": false
+  },
+  "usagePlan": {
+    "browser": "161.0.8219.4",
+    "readers": 25,
+    "ranges": {
+      "quarter": {
+        "from": "2026-01-01",
+        "to": "2026-04-01",
+        "board": 0,
+        "limit": 2000
+      },
+      "history": {
+        "from": "2027-01-01",
+        "to": "2029-01-01",
+        "board": 1,
+        "limit": 5000
+      }
+    },
+    "scenarios": [
+      {
+        "name": "normal",
+        "users": 10,
+        "waves": 3,
+        "spread": 0,
+        "load": "idle"
+      },
+      {
+        "name": "single",
+        "users": 1,
+        "waves": 30,
+        "spread": 0,
+        "load": "idle"
+      },
+      {
+        "name": "burst-idle",
+        "users": 25,
+        "waves": 3,
+        "spread": 0,
+        "load": "idle"
+      },
+      {
+        "name": "burst-imports",
+        "users": 25,
+        "waves": 3,
+        "spread": 0,
+        "load": "imports"
+      },
+      {
+        "name": "burst-backup",
+        "users": 25,
+        "waves": 3,
+        "spread": 0,
+        "load": "backup"
+      },
+      {
+        "name": "burst-both",
+        "users": 25,
+        "waves": 3,
+        "spread": 0,
+        "load": "both"
+      },
+      {
+        "name": "burst-sameProjectBoth",
+        "users": 25,
+        "waves": 3,
+        "spread": 0,
+        "load": "sameProjectBoth"
+      },
+      {
+        "name": "staggered-idle",
+        "users": 25,
+        "waves": 3,
+        "spread": 5000,
+        "load": "idle"
+      },
+      {
+        "name": "staggered-imports",
+        "users": 25,
+        "waves": 3,
+        "spread": 5000,
+        "load": "imports"
+      },
+      {
+        "name": "staggered-backup",
+        "users": 25,
+        "waves": 3,
+        "spread": 5000,
+        "load": "backup"
+      },
+      {
+        "name": "staggered-both",
+        "users": 25,
+        "waves": 3,
+        "spread": 5000,
+        "load": "both"
+      },
+      {
+        "name": "staggered-sameProjectBoth",
+        "users": 25,
+        "waves": 3,
+        "spread": 5000,
+        "load": "sameProjectBoth"
+      },
+      {
+        "name": "mixed",
+        "users": 25,
+        "waves": 20,
+        "spread": 0,
+        "load": "idle"
+      }
+    ],
+    "workloadReview": false
+  },
+  "usageReconciled": true,
+  "verdicts": {
+    "pass": 22,
+    "fail": 6,
+    "inconclusive": 0
+  },
+  "restore": {
+    "excludedMarker": true,
+    "verifyMs": 57044,
+    "usableMs": 60131,
+    "batchesAfterCutoff": 21,
+    "restoredBatches": 389,
+    "copyLedger": "328800|2945390400",
+    "private": true
+  },
+  "opens": 2620,
+  "lateData": 324,
+  "latePlots": 560,
+  "writes": 186,
+  "replays": 186,
+  "missed": 0,
+  "backups": 12,
+  "groups": [
+    {
+      "key": "cached-normal",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 30,
+            "p50": 591,
+            "p95": 881,
+            "p99": 884
+          },
+          "plots": {
+            "n": 30,
+            "p50": 709,
+            "p95": 1023,
+            "p99": 1033
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        10,
+        10,
+        10
+      ],
+      "cpu": 92.7,
+      "opens": 30,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-single",
+      "metrics": {
+        "history": {
+          "limit": 5000,
+          "data": {
+            "n": 30,
+            "p50": 85,
+            "p95": 99,
+            "p99": 105
+          },
+          "plots": {
+            "n": 30,
+            "p50": 115,
+            "p95": 138,
+            "p99": 148
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "cpu": 38.5,
+      "opens": 30,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-burst-idle",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1452,
+            "p95": 1746,
+            "p99": 1774
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1561,
+            "p95": 1846,
+            "p99": 1886
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 93.3,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-burst-imports",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1451,
+            "p95": 1667,
+            "p99": 1810
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1606,
+            "p95": 1799,
+            "p99": 1875
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 11,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 92.2,
+      "opens": 75,
+      "writes": 10,
+      "replays": 10,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-burst-backup",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1422,
+            "p95": 1662,
+            "p99": 1679
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1535,
+            "p95": 1757,
+            "p99": 1792
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 75,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 93.6,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-burst-both",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1500,
+            "p95": 1730,
+            "p99": 1745
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1663,
+            "p95": 1926,
+            "p99": 1985
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 75,
+            "both": 75,
+            "sameProjectImports": 15,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 95.7,
+      "opens": 75,
+      "writes": 10,
+      "replays": 10,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-burst-sameProjectBoth",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1514,
+            "p95": 1674,
+            "p99": 1709
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1641,
+            "p95": 1807,
+            "p99": 1877
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 75,
+            "both": 75,
+            "sameProjectImports": 75,
+            "sameProjectBackup": 75,
+            "sameProjectBoth": 75
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 93.4,
+      "opens": 75,
+      "writes": 10,
+      "replays": 10,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-staggered-idle",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 87,
+            "p95": 124,
+            "p99": 154
+          },
+          "plots": {
+            "n": 75,
+            "p50": 116,
+            "p95": 162,
+            "p99": 221
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        1,
+        2
+      ],
+      "cpu": 44.5,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-staggered-imports",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 106,
+            "p95": 133,
+            "p99": 170
+          },
+          "plots": {
+            "n": 75,
+            "p50": 146,
+            "p95": 187,
+            "p99": 222
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 15,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 2,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        2,
+        2,
+        1
+      ],
+      "cpu": 54.2,
+      "opens": 75,
+      "writes": 20,
+      "replays": 20,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "cached-staggered-backup",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 180,
+            "p95": 256,
+            "p99": 303
+          },
+          "plots": {
+            "n": 75,
+            "p50": 264,
+            "p95": 356,
+            "p99": 401
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 75,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        2,
+        2
+      ],
+      "cpu": 81,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-staggered-both",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 167,
+            "p95": 253,
+            "p99": 305
+          },
+          "plots": {
+            "n": 75,
+            "p50": 239,
+            "p95": 355,
+            "p99": 405
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 26,
+            "backupWorkers": 75,
+            "both": 25,
+            "sameProjectImports": 3,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        2,
+        3
+      ],
+      "cpu": 79.7,
+      "opens": 75,
+      "writes": 21,
+      "replays": 21,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-staggered-sameProjectBoth",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 180,
+            "p95": 365,
+            "p99": 442
+          },
+          "plots": {
+            "n": 75,
+            "p50": 268,
+            "p95": 504,
+            "p99": 583
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 31,
+            "backupWorkers": 74,
+            "both": 30,
+            "sameProjectImports": 31,
+            "sameProjectBackup": 74,
+            "sameProjectBoth": 30
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        3,
+        3
+      ],
+      "cpu": 84,
+      "opens": 75,
+      "writes": 21,
+      "replays": 21,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "cached-mixed",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 480,
+            "p50": 1929,
+            "p95": 2315,
+            "p99": 2432
+          },
+          "plots": {
+            "n": 480,
+            "p50": 2125,
+            "p95": 2518,
+            "p99": 2621
+          },
+          "lateData": 189,
+          "latePlots": 310,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": false,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        },
+        "history": {
+          "limit": 5000,
+          "data": {
+            "n": 20,
+            "p50": 2078,
+            "p95": 2486,
+            "p99": 2633
+          },
+          "plots": {
+            "n": 20,
+            "p50": 2207,
+            "p95": 2562,
+            "p99": 2696
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "cpu": 95.3,
+      "opens": 500,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-normal",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 30,
+            "p50": 705,
+            "p95": 892,
+            "p99": 927
+          },
+          "plots": {
+            "n": 30,
+            "p50": 820,
+            "p95": 1016,
+            "p99": 1018
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        10,
+        10,
+        10
+      ],
+      "cpu": 95.4,
+      "opens": 30,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-single",
+      "metrics": {
+        "history": {
+          "limit": 5000,
+          "data": {
+            "n": 30,
+            "p50": 102,
+            "p95": 138,
+            "p99": 139
+          },
+          "plots": {
+            "n": 30,
+            "p50": 136,
+            "p95": 189,
+            "p99": 191
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "cpu": 49.2,
+      "opens": 30,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-burst-idle",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1805,
+            "p95": 2087,
+            "p99": 2182
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1940,
+            "p95": 2234,
+            "p99": 2267
+          },
+          "lateData": 13,
+          "latePlots": 27,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": false,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 95.5,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-burst-imports",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1656,
+            "p95": 1987,
+            "p99": 2041
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1812,
+            "p95": 2170,
+            "p99": 2245
+          },
+          "lateData": 2,
+          "latePlots": 14,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 17,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 94.4,
+      "opens": 75,
+      "writes": 11,
+      "replays": 11,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-burst-backup",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1992,
+            "p95": 2561,
+            "p99": 2721
+          },
+          "plots": {
+            "n": 75,
+            "p50": 2119,
+            "p95": 2691,
+            "p99": 2815
+          },
+          "lateData": 34,
+          "latePlots": 53,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 75,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": false,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 95.6,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-burst-both",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 1514,
+            "p95": 1831,
+            "p99": 2005
+          },
+          "plots": {
+            "n": 75,
+            "p50": 1687,
+            "p95": 1975,
+            "p99": 2074
+          },
+          "lateData": 1,
+          "latePlots": 2,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 75,
+            "both": 75,
+            "sameProjectImports": 13,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 3
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 93.8,
+      "opens": 75,
+      "writes": 10,
+      "replays": 10,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-burst-sameProjectBoth",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 2004,
+            "p95": 2258,
+            "p99": 2423
+          },
+          "plots": {
+            "n": 75,
+            "p50": 2169,
+            "p95": 2477,
+            "p99": 2509
+          },
+          "lateData": 38,
+          "latePlots": 51,
+          "overlaps": {
+            "imports": 75,
+            "backupWorkers": 75,
+            "both": 75,
+            "sameProjectImports": 75,
+            "sameProjectBackup": 75,
+            "sameProjectBoth": 75
+          },
+          "dataPass": false,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25
+      ],
+      "cpu": 95.3,
+      "opens": 75,
+      "writes": 13,
+      "replays": 13,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-staggered-idle",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 90,
+            "p95": 127,
+            "p99": 157
+          },
+          "plots": {
+            "n": 75,
+            "p50": 120,
+            "p95": 174,
+            "p99": 199
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        2,
+        1,
+        1
+      ],
+      "cpu": 44.7,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-staggered-imports",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 82,
+            "p95": 125,
+            "p99": 211
+          },
+          "plots": {
+            "n": 75,
+            "p50": 111,
+            "p95": 160,
+            "p99": 269
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 13,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 2,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        1,
+        2
+      ],
+      "cpu": 42.8,
+      "opens": 75,
+      "writes": 19,
+      "replays": 19,
+      "missed": 0,
+      "backups": 0
+    },
+    {
+      "key": "bypass-staggered-backup",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 163,
+            "p95": 240,
+            "p99": 325
+          },
+          "plots": {
+            "n": 75,
+            "p50": 230,
+            "p95": 331,
+            "p99": 404
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 75,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 9,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        2,
+        2,
+        2
+      ],
+      "cpu": 79.6,
+      "opens": 75,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-staggered-both",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 165,
+            "p95": 253,
+            "p99": 311
+          },
+          "plots": {
+            "n": 75,
+            "p50": 246,
+            "p95": 349,
+            "p99": 428
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 27,
+            "backupWorkers": 74,
+            "both": 26,
+            "sameProjectImports": 2,
+            "sameProjectBackup": 8,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        1,
+        2,
+        3
+      ],
+      "cpu": 78.8,
+      "opens": 75,
+      "writes": 20,
+      "replays": 20,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-staggered-sameProjectBoth",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 75,
+            "p50": 175,
+            "p95": 390,
+            "p99": 595
+          },
+          "plots": {
+            "n": 75,
+            "p50": 249,
+            "p95": 495,
+            "p99": 709
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 31,
+            "backupWorkers": 74,
+            "both": 30,
+            "sameProjectImports": 31,
+            "sameProjectBackup": 74,
+            "sameProjectBoth": 30
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        2,
+        4,
+        2
+      ],
+      "cpu": 84.1,
+      "opens": 75,
+      "writes": 21,
+      "replays": 21,
+      "missed": 0,
+      "backups": 1
+    },
+    {
+      "key": "bypass-mixed",
+      "metrics": {
+        "quarter": {
+          "limit": 2000,
+          "data": {
+            "n": 480,
+            "p50": 1606,
+            "p95": 2240,
+            "p99": 2295
+          },
+          "plots": {
+            "n": 480,
+            "p50": 1724,
+            "p95": 2340,
+            "p99": 2512
+          },
+          "lateData": 47,
+          "latePlots": 103,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": false,
+          "plotsPass": false,
+          "coverage": true,
+          "withinLimit": false,
+          "outcome": "fail"
+        },
+        "history": {
+          "limit": 5000,
+          "data": {
+            "n": 20,
+            "p50": 1690,
+            "p95": 2249,
+            "p99": 2253
+          },
+          "plots": {
+            "n": 20,
+            "p50": 1764,
+            "p95": 2331,
+            "p99": 2488
+          },
+          "lateData": 0,
+          "latePlots": 0,
+          "overlaps": {
+            "imports": 0,
+            "backupWorkers": 0,
+            "both": 0,
+            "sameProjectImports": 0,
+            "sameProjectBackup": 0,
+            "sameProjectBoth": 0
+          },
+          "dataPass": true,
+          "plotsPass": true,
+          "coverage": true,
+          "withinLimit": true,
+          "outcome": "pass"
+        }
+      },
+      "peaks": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "cpu": 93.7,
+      "opens": 500,
+      "writes": 0,
+      "replays": 0,
+      "missed": 0,
+      "backups": 0
+    }
+  ],
+  "grouped": [
+    {
+      "summary": {
+        "readers": 10,
+        "rounds": 6,
+        "count": 60,
+        "dataP50": 887,
+        "dataP99": 1054,
+        "plotsP50": 983,
+        "plotsP99": 1171,
+        "dataP95": 1025,
+        "plotsP95": 1149,
+        "requestStartP95": 660,
+        "bytesP95": 716651,
+        "readsOnlyP95": 189,
+        "responseEndP95": 996,
+        "overBudget": 0,
+        "remote": false,
+        "browser": "161.0.8219.4"
+      },
+      "recovery": {
+        "data": 237,
+        "plots": 319
+      },
+      "verified": true
+    },
+    {
+      "summary": {
+        "readers": 25,
+        "rounds": 6,
+        "count": 150,
+        "dataP50": 1969,
+        "dataP99": 2857,
+        "plotsP50": 2105,
+        "plotsP99": 3056,
+        "dataP95": 2785,
+        "plotsP95": 2945,
+        "requestStartP95": 1758,
+        "bytesP95": 716651,
+        "readsOnlyP95": 372,
+        "responseEndP95": 2712,
+        "overBudget": 101,
+        "remote": false,
+        "browser": "161.0.8219.4"
+      },
+      "recovery": {
+        "data": 296,
+        "plots": 342
+      },
+      "verified": true
+    }
+  ]
+}

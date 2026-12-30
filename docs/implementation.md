@@ -95,6 +95,14 @@ The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real T
 
 ## Acceptance coverage
 
+The [exploration fixture](../build/explore-demo.mjs) publishes two synthetic dashboards.
+The [detail test](../tests/e2e/details.spec.js) checks a partial week, keyboard and touch,
+anonymous access, a retired page, Back and revocation. The
+[filter test](../tests/e2e/filters.spec.js) delays a read while the user changes a selection.
+The [ranked table test](../tests/e2e/ranking.spec.js) compares the limited table with the
+complete CSV and checks the prior reading and alternate sort. Run all three with
+`npx playwright test details.spec.js filters.spec.js ranking.spec.js`.
+
 The [target dashboard fixture](../build/goals-demo.mjs) creates a separate project in
 the disposable installation. The gallery and workspace recovery test use it to
 compare the original publication with restored KPIs, target lines and paired totals.
