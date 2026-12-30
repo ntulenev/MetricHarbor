@@ -8,6 +8,156 @@ namespace MetricHarbor.Abstractions;
 public interface IQualityStore
 {
     /// <summary>
+    /// Selects projects with due windows or changed data.
+    /// </summary>
+    /// <returns>
+    /// Active projects requiring review.
+    /// </returns>
+    Task<ProjectId[]> DueAsync();
+
+    /// <summary>
+    /// Consumes queued changes under the project lock.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="dataset">
+    /// Monitored dataset.
+    /// </param>
+    /// <param name="discard">
+    /// Clear all queued periods after rule replacement.
+    /// </param>
+    /// <returns>
+    /// Periods to evaluate.
+    /// </returns>
+    Task<DateOnly[]> ChangedAsync(ProjectId project, DatasetId dataset, bool discard);
+
+    /// <summary>
+    /// Reads the unique finding for a period.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="dataset">
+    /// Monitored dataset.
+    /// </param>
+    /// <param name="revision">
+    /// Rule revision.
+    /// </param>
+    /// <param name="start">
+    /// First local date.
+    /// </param>
+    /// <returns>
+    /// Matching finding or null.
+    /// </returns>
+    Task<QualityIssue?> CurrentAsync(ProjectId project, DatasetId dataset, long revision, DateOnly start);
+
+    /// <summary>
+    /// Reads a finding in the current project.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="id">
+    /// Issue identifier.
+    /// </param>
+    /// <returns>
+    /// Current issue.
+    /// </returns>
+    Task<QualityIssue> FindAsync(ProjectId project, QualityIssueId id);
+
+    /// <summary>
+    /// Reads unresolved issues for a replaced schedule.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="dataset">
+    /// Monitored dataset.
+    /// </param>
+    /// <returns>
+    /// Active issues.
+    /// </returns>
+    Task<QualityIssue[]> OutstandingAsync(ProjectId project, DatasetId dataset);
+
+    /// <summary>
+    /// Reads recent issues in state order.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="closed">
+    /// Include only resolved or retired issues.
+    /// </param>
+    /// <param name="offset">
+    /// Number of records to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return.
+    /// </param>
+    /// <returns>
+    /// Visible findings.
+    /// </returns>
+    Task<QualityIssue[]> IssuesAsync(ProjectId project, bool closed, int offset, int limit);
+
+    /// <summary>
+    /// Lists private changes on one issue.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="id">
+    /// Issue identifier.
+    /// </param>
+    /// <param name="offset">
+    /// Number of records to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum records to return.
+    /// </param>
+    /// <returns>
+    /// Most recent changes first.
+    /// </returns>
+    Task<QualityHistory[]> HistoryAsync(ProjectId project, QualityIssueId id, int offset, int limit);
+
+    /// <summary>
+    /// Persists the finding and its event together.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="issue">
+    /// Result of the transition.
+    /// </param>
+    /// <param name="kind">
+    /// Event name.
+    /// </param>
+    /// <param name="user">
+    /// Author for manual actions.
+    /// </param>
+    /// <param name="note">
+    /// Optional private note.
+    /// </param>
+    /// <returns>
+    /// A task that completes after the operation.
+    /// </returns>
+    Task RecordAsync(ProjectId project, QualityIssue issue, string kind, UserId? user, string? note);
+
+    /// <summary>
+    /// Tests current membership and account state.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="user">
+    /// Proposed assignee.
+    /// </param>
+    /// <returns>
+    /// True for an active editor or administrator.
+    /// </returns>
+    Task<bool> EligibleAsync(ProjectId project, UserId user);
+
+    /// <summary>
     /// Reads schedules within a project.
     /// </summary>
     /// <param name="project">
@@ -27,10 +177,13 @@ public interface IQualityStore
     /// <param name="schedule">
     /// Current rule and latest result.
     /// </param>
+    /// <param name="next">
+    /// First future deadline or null for a disabled rule.
+    /// </param>
     /// <returns>
     /// A task that completes after the operation.
     /// </returns>
-    Task SaveAsync(ProjectId project, DeliverySchedule schedule);
+    Task SaveAsync(ProjectId project, DeliverySchedule schedule, DateTime? next);
 
     /// <summary>
     /// Reads counts, required groups and the associated delivery.
