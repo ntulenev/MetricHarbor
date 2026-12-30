@@ -106,7 +106,7 @@ export async function boards(ctx) {
   const pages = design.pages;
   if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
     show(html`${heading("Page unavailable")}
-      ${history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
+      ${history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
       <p role="alert">This page is no longer available in this dashboard.</p>
       <button @click=${() => go(page + "/" + id)}>Open start page</button>`);
     return;
@@ -129,7 +129,7 @@ export async function boards(ctx) {
        !compatible["filter."+history.state.requiredField]){
       show(html`${heading("Detail filters changed")}
         <p role="alert">The published page no longer accepts this selection.</p>
-        <button @click=${()=>history.back()}>Back to source</button>`);
+        <button class="back-source" @click=${()=>history.back()}>Back to source</button>`);
       return;
     }
     period=compatible;
@@ -656,7 +656,7 @@ export async function boards(ctx) {
                     </button>`
                   : ""}`,
         )}
-        ${!draft&&history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
+        ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
         <form
           class="row"
           @submit=${submit(ctx, async (d) => {

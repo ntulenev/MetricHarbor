@@ -288,6 +288,12 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     const open=button("Open details for Platform").first();
     await open.waitFor();
     await capture("weekly-detail",1440,940);
+    await button("Toggle theme").click();
+    await button("Choose Team values").click();
+    await expect(page.getByRole("checkbox",{name:"Product"})).toBeVisible();
+    await capture("filter-selection",1280,920);
+    await button("Cancel").click();
+    await button("Toggle theme").click();
     await weekly.press("End");
     await open.click();
     await expect(page.locator(".rank-controls")).toContainText("1 of 2 groups");
@@ -295,9 +301,6 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await capture("service-ranking-night",1440,1100);
     await button("Toggle theme").click();
     await capture("service-ranking",1440,1100);
-    await button("Choose Team values").click();
-    await capture("filter-selection",1280,920);
-    await button("Cancel").click();
     await button("Toggle theme").click();
 
     const goals=await goalsDemo(origin,token);

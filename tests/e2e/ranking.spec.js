@@ -35,6 +35,9 @@ test("the first ranked group, complete list and exported prior totals agree",asy
     expect(await order()).toEqual([...values].reverse());
     await ranked.getByLabel("Sort groups").selectOption("changeDesc");
     await expect(ranked).toContainText("2 of 2 groups");
+    await page.setViewportSize({width:360,height:900});
+    await expect.poll(()=>ranked.locator(".overflow").evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await expect(ranked.getByLabel("Sort groups")).toBeVisible();
     await button("Show first 1").click();
     await expect(ranked.locator("tbody tr")).toHaveCount(1);
     await button("Back to source").click();
