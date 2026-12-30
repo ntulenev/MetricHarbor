@@ -36,6 +36,7 @@ import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
 import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
+import {monitored,relevant} from "./alert-markers.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -133,10 +134,12 @@ export async function boards(ctx) {
       if(error.status!==404)throw error;
       return undefined;
     }) : undefined;
-  const [board,metrics,designer] = await Promise.all([
+  const [board,metrics,designer,signals] = await Promise.all([
     api(path + (draft ? "/draft" : "")),
     all(api,draft?"/metrics":"/metrics?dashboard="+id),
     draft ? import("./designer-grid.js").catch(()=>null) : null,
+    draft||ctx.me.demo||ctx.me.publicView||project.archived?[]:
+      api("/alerts/markers/"+id,"GET",undefined,undefined,signal).catch(()=>null),
   ]);
   if (signal.aborted) return;
   if (draft && !designer) {
@@ -873,7 +876,7 @@ export async function boards(ctx) {
       dialog.onclose=()=>{controller.abort();current.removeEventListener("abort",close);dialog.remove();};
       dialog.showModal();
       const body=/** @type {HTMLElement} */(dialog.querySelector(".widget-body"));
-      fill(body,widget,metric(widget),reader,selection,draft?design:null,revision,controller.signal,publicationChanged,metrics,null);
+      fill(body,monitored(widget,signals||[]),metric(widget),reader,selection,draft?design:null,revision,controller.signal,publicationChanged,metrics,null);
     }
     /** @param {Item} s */
     const collapsed=s=>!editing&&s.visibility==="collapsed"&&choice("/open/"+s.id,"no")!=="yes";
@@ -935,6 +938,12 @@ export async function boards(ctx) {
       }
       return labels;
     }
+    const changes=relevant(signals||[],readingSlots(tab?.sections.flatMap((/** @type {Item} */s)=>s.widgets)||[]));
+    const incidents=changes.filter(m=>m.kind==="active");
+    const past=changes.filter(m=>m.kind!=="active").sort((a,b)=>b.day.localeCompare(a.day));
+    /** @param {Item} m */
+    const changeLabel=m=>html`<li><strong>${metrics.find(x=>x.id===m.metric&&x.version===m.version)?.name} v${m.version}</strong>
+      · ${m.severity} · ${m.kind==="active"?"active since":m.kind==="resolve"?"resolved":m.kind} ${m.day}</li>`;
     show(
       html`${heading(
           compact?tab.name:design.name,
@@ -984,6 +993,15 @@ export async function boards(ctx) {
                     </button>`
                   : ""}`,
         )}
+        ${signals===null?html`<small role="status">Alert status unavailable. Reload to try again.</small>`:""}
+        ${changes.length?html`<details class="monitor-summary">
+          <summary>${incidents.length?html`<strong class="incident-count">${incidents.length} active</strong>`:""}
+            Metric alerts · ${past.length} recent changes</summary>
+          <p>All groups on this page, independent of dashboard filters. Latest 25 changes per metric.</p>
+          ${incidents.length?html`<h3>Active incidents</h3><ul>${incidents.map(changeLabel)}</ul>`:""}
+          ${past.length?html`<h3>Recent changes</h3><ul>${past.map(changeLabel)}</ul>`:""}
+          ${edit?html`<a href=${"#"+project.id+"/health/alerts"}>Open alert center</a>`:""}
+        </details>`:""}
         ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
         ${compact&&!draft&&!ctx.me.publicView?html`<details class="report-download">
           <summary>Export report</summary><div class="row">
@@ -1410,7 +1428,7 @@ export async function boards(ctx) {
           continue;
         }
         queueMicrotask(() =>
-          !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
+          !requestSignal.aborted && fill(body, monitored(w,signals||[]), metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
               (/** @type {Item} */ s)=>readingSlots(s.widgets).some((/** @type {Item} */ item)=>
                 item.metricId===m.id&&item.metricVersion===m.version)))) : metrics, readings,receivedData).then(plotted),
         );

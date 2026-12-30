@@ -38,8 +38,11 @@ public sealed class Alerts : IAlerts
     /// <param name="data">
     /// Current dataset state.
     /// </param>
+    /// <param name="markers">
+    /// Published projection.
+    /// </param>
     public Alerts(IWork work, IAccess access, ICatalog catalog, IAlertStore store, IQualityStore directory,
-        IRegistry registry, IClock clock, IDataStore data)
+        IRegistry registry, IClock clock, IDataStore data, IMarkerStore markers)
     {
         _work = work;
         _access = access;
@@ -49,7 +52,21 @@ public sealed class Alerts : IAlerts
         _registry = registry;
         _clock = clock;
         _data = data;
+        _markers = markers;
     }
+
+    /// <inheritdoc/>
+    public Task<AlertMarker[]> MarkersAsync(Actor actor, ProjectId project, DashboardId board,
+        CancellationToken token) => _work.RunAsync(async () =>
+    {
+        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        var scope = await _access.EnterAsync(actor, project, false, false);
+        scope.Demand("admin editor viewer");
+        if (scope.Allowed != null || scope.Project.Archived)
+            throw new Rejection("forbidden");
+        return await _markers.MarkersAsync(project, board);
+    }, false, token);
 
     /// <inheritdoc/>
     public Task<AlertWatch[]> ListAsync(Actor actor, ProjectId project, CancellationToken token) =>
@@ -226,4 +243,5 @@ public sealed class Alerts : IAlerts
     private readonly IRegistry _registry;
     private readonly IClock _clock;
     private readonly IDataStore _data;
+    private readonly IMarkerStore _markers;
 }

@@ -133,7 +133,7 @@ export async function alerts(ctx){
   ctx.show(html`${heading("Alert center",html`<a href=${"#"+ctx.project.id+"/health"}>Project health</a>
     ${ctx.project.archived?"":html`<button @click=${()=>ctx.run(check)}>Check now</button>`}`)}
     <p>Checks use the last complete day in each dataset’s time zone, across all groups.</p>
-    ${admin&&available.length?html`<section class="panel">${form()}</section>`:""}
+    ${admin&&available.length?html`<section class="panel quality-rule">${form()}</section>`:""}
     ${admin?html`<details class="panel"><summary>Notifications · ${channels.filter(c=>c.subscription.enabled).length} subscribed</summary>
       ${channels.length?html`<p>Grouped incident changes only. Equal hours disable quiet time.</p>
         ${channels.map(subscription)}`:html`<p>No delivery destinations. A host operator can configure email and HTTPS webhooks.</p>`}

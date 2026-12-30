@@ -195,7 +195,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const enhanced=isAdvanced(w.type)||reportTypes.includes(w.type);
     const chart = enhanced||["line", "bar"].includes(w.type);
     render(
-      html`${!points.length&&!right?.points.length
+      html`${w.incidents?.map((/** @type {Item} */m)=>html`<span class="incident-count">
+          ${m.severity} alert · since ${m.day} · all groups</span>`)}
+        ${!points.length&&!right?.points.length
           ? html`<p>
               ${emptyMessage(data,w)}
             </p>`

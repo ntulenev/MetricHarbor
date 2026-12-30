@@ -60,6 +60,7 @@ internal static class Composition
             }).RemoveAllLoggers();
         services.AddScoped<IAlertSubscriptions, AlertSubscriptions>();
         services.AddScoped<INotifications, Notifications>();
+        services.AddScoped<IMarkerStore, MarkerStore>();
         services.AddScoped<IAlerts, Alerts>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IQualityStore, QualityStore>();

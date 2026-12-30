@@ -18,6 +18,9 @@ internal static class AlertRoutes
     {
         const int DEFAULT_PAGE = 50;
         var group = api.MapGroup("/projects/{projectId:guid}/alerts");
+        group.MapGet("/markers/{board:guid}", (Guid projectId, Guid board, HttpContext c,
+            IAlerts service, CancellationToken t) =>
+            service.MarkersAsync(c.Caller(), new(projectId), new(board), t));
         group.MapGet("/subscriptions", (Guid projectId, HttpContext c, INotifications service,
             CancellationToken t) => service.ListAsync(c.Caller(), new(projectId), t));
         group.MapPut("/subscriptions/{alias}", async (Guid projectId, string alias, AlertSubscription input,
