@@ -88,6 +88,25 @@ public sealed class Boards : IBoards, IDraftPreview
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
+    public async Task<PublishedName[]> NamesAsync(Actor actor, ProjectId project, int offset, int limit,
+        CancellationToken token)
+    {
+        if (actor.Service || actor == Actor.Visitor)
+        {
+            var visible = await ListAsync(actor, project, false, token, offset: offset, limit: limit);
+            return [.. visible.Select(board => new PublishedName(board.Id, board.Design.Name))];
+        }
+        return await _work.RunAsync(async () =>
+        {
+            var scope = await _access.ReportAsync(actor, project);
+            scope.Demand("admin editor viewer");
+            if (scope.Allowed != null)
+                throw new Rejection("forbidden");
+            return await _store.NamesAsync(scope.ProjectId, offset, limit);
+        }, false, token, snapshot: true);
+    }
+
+    /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(
         Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null,
         int offset = 0, int? limit = null)

@@ -147,7 +147,7 @@ internal static class Composition
             using var stream = asset.CreateReadStream();
             assets.Add(path, Convert.ToHexStringLower(SHA256.HashData(stream)));
         }
-        app.UseStaticFiles(new StaticFileOptions
+        var staticFiles = new StaticFileOptions
         {
             OnPrepareResponse = file =>
             {
@@ -158,7 +158,9 @@ internal static class Composition
                 else
                     file.Context.Response.Headers.CacheControl = "no-cache";
             }
-        });
+        };
+        app.UseStaticFiles(staticFiles);
+        app.MapFallbackToFile(WORKSPACE_PATH, "index.html", staticFiles);
         app.MapGet("/health/live", () => Results.Ok());
         app.MapGet("/health/ready", async (CancellationToken token) =>
             await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() :
@@ -187,7 +189,7 @@ internal static class Composition
                     if (!System.Text.RegularExpressions.Regex.IsMatch(path.Value ?? "",
                        @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metric-discovery|" +
                         @"metrics(/[a-z0-9_]+(/values)?)?|" +
-                        @"dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data|" +
+                        @"dashboards(/names|/[0-9a-f-]+(/widgets/[0-9a-f-]+/data|" +
                         @"/pages/[0-9a-f-]+/series)?)?))?)?)$") ||
                        context.Request.Query.ContainsKey("draft"))
                         throw new Rejection("forbidden");
@@ -201,8 +203,13 @@ internal static class Composition
         }
         else
             app.UseAuthentication();
-        app.MapGet("/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" },
-            ["oidc"]));
+        app.MapGet("/login", (string? returnTo) =>
+        {
+            var destination = returnTo != null && System.Text.RegularExpressions.Regex.IsMatch(
+                returnTo, RETURN_PATH, System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+                ? returnTo : "/";
+            return Results.Challenge(new AuthenticationProperties { RedirectUri = destination }, ["oidc"]);
+        });
         app.Use(async (context, next) =>
         {
             var request = context.Request;
@@ -324,4 +331,10 @@ internal static class Composition
                 o.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
             });
     }
+
+    private const string WORKSPACE_PATH =
+        "/{project:regex(^(?!(api|public|mcp|login|logout|signin-oidc|health|version|openapi)$)" +
+        "[a-z][a-z0-9_-]*$)}" +
+        "/{**path:nonfile}";
+    private const string RETURN_PATH = @"\A/(?:#)?[a-z0-9_-]+(?:/[a-zA-Z0-9_~-]+){0,4}/?\z";
 }

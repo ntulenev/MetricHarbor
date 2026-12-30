@@ -39,11 +39,14 @@ public interface IDirectoryService
     /// <param name="project">
     /// Optional project to look up with the same access rules as the directory.
     /// </param>
+    /// <param name="slug">
+    /// Optional stable address code to resolve within the visible directory.
+    /// </param>
     /// <returns>
     /// Visible summaries.
     /// </returns>
     Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token,
-        int offset = 0, int? limit = null, ProjectId? project = null);
+        int offset = 0, int? limit = null, ProjectId? project = null, ProjectSlug? slug = null);
 
     /// <summary>
     /// Looks up registered users for role assignment.

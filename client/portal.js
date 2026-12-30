@@ -1,3 +1,4 @@
+import {parseRoute,projectPath,routeNames,resolveName} from "./routes.js";
 import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
 import { boards } from "./boards.js";
@@ -76,13 +77,15 @@ export async function start(doc, request) {
   let me;
   const sessionRequest=publicView?null:api("/me");
   sessionRequest?.catch(()=>{});
-  const initialRoute=location.hash;
+  const address=()=>location.pathname+location.search+location.hash;
+  const initialRoute=address();
+  const destination=location.hash?"/"+location.hash:location.pathname;
   // History traversal restores the analysis. An explicit browser reload opens the
   // published defaults, including newly published dates and filter bindings.
   const navigation=performance.getEntriesByType("navigation")[0];
   if(history.state?.reloadPeriod&&navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
     history.replaceState(null,"",location.href);
-  let opening=preload(api,initialRoute,controller.signal,history.state?.reloadPeriod);
+  let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod);
   /** @param {boolean} publication */
   function projectsForRoute(publication){
     const pid=location.hash.slice(1).split("/")[0];
@@ -107,7 +110,7 @@ export async function start(doc, request) {
         <div class="welcome">
           <h1>Project dashboards</h1>
           <p>Sign in to open your workspace.</p>
-          <a class="button" href="/login">Sign in ${icon("chevron-right")}</a>
+          <a class="button" href=${destination==="/"?"/login":"/login?returnTo="+encodeURIComponent(destination)}>Sign in ${icon("chevron-right")}</a>
           <small>${tag}</small>
         </div>
       </section>`,
@@ -126,25 +129,35 @@ export async function start(doc, request) {
   doc.addEventListener("keydown", (event) => {
     if (event.key === "Escape") showMenu(false);
   });
-  let lastRoute = location.hash;
+  let lastRoute = address();
+  /** @param {string} url */
+  function replace(url){
+    history.replaceState(history.state,"",url);
+    lastRoute=address();
+  }
+  /** @param {string} url */
+  function visit(url){
+    if(!mayLeave())return;
+    mayLeave=()=>true;
+    history.pushState(null,"",url);
+    void refresh();
+  }
   /** @type {() => boolean} */
   let mayLeave = () => true;
   async function refresh() {
     if (!mayLeave()) {
-      if (location.hash !== lastRoute) history.replaceState(null, "", lastRoute);
+      if (address() !== lastRoute) history.replaceState(null, "", lastRoute);
       return;
     }
     mayLeave = () => true;
-    lastRoute = location.hash;
+    lastRoute = address();
     const first=opening.size>0&&initialRoute===lastRoute;
     if(!first)controller.abort();
     const previous=doc.getElementById("content");
     if(previous)render(html`<p role="status">Loading…</p>`,previous);
     if(!first)controller = new AbortController();
     const { signal } = controller;
-    const [pid = "", page = "overview", id = "", sub = ""] = location.hash
-      .slice(1)
-      .split("/");
+    const route=parseRoute(location.pathname,location.hash,publicView);
     /** @param {any} e */
     function error(e) {
       if (signal.aborted) return;
@@ -180,12 +193,34 @@ export async function start(doc, request) {
       );
     }
     try {
-      if (publicView && !/^[0-9a-f-]{36}$/i.test(pid)) throw { status: 404 };
-      const early=first?opening:preload(api,lastRoute,signal,history.state?.reloadPeriod);
+      if(publicView&&(!route||!/^[0-9a-f-]{36}$/i.test(route.pid)))throw {status:404};
+      const unavailable=()=>{
+        render(html`<section class="panel"><h1>Link unavailable</h1>
+          <p>Check the address or choose a project you can access.</p><a href="/">Projects</a></section>`,root);
+      };
+      if(!route)return unavailable();
+      const {page,sub,slug,alias}=route;
+      let id=route.id;
+      let early=first?opening:preload(api,location.hash,signal,history.state?.reloadPeriod);
       opening=new Map();
-      const projects=await (first&&initialProjects||projectsForRoute(early.size>0));
+      const projects=await (slug?api("/projects?slug="+slug):first&&initialProjects||projectsForRoute(early.size>0));
       if (signal.aborted) return;
-      const project = projects.find((p) => p.id === pid);
+      const project = projects.find((p) => slug?p.slug===slug:p.id===route.pid);
+      if(!project&&(slug||route.pid&&route.pid!=="admin"))return unavailable();
+      const pid=project?.id||route.pid;
+      let boardName="";
+      if(project&&!publicView){
+        if(page==="overview"&&(alias||id&&id!=="templates"&&id!=="proposals")){
+          const names=routeNames(await all(api,"/projects/"+pid+"/dashboards/names"),project.slug);
+          if(signal.aborted)return;
+          if(alias)id=resolveName(names,alias);
+          boardName=names.get(id)||"";
+          if(!boardName)return unavailable();
+          if(!early.size)early=preload(api,"#"+pid+"/overview/"+id+"/"+sub,signal,history.state?.reloadPeriod,!!alias);
+        }else{
+          replace(projectPath(project.slug,[page,id,sub].filter(Boolean).join("/")));
+        }
+      }else if(!publicView)replace("/"+pid);
       projectZone(project?.zone);
       const role = project?.role;
       const manage = role === "admin" || account.portal,
@@ -217,7 +252,7 @@ export async function start(doc, request) {
         list.map(
           ([path, symbol, label]) =>
             html`<a
-              href="${prefix + path}"
+              href="${prefix==="#"?"/"+path:publicView?prefix+path:projectPath(project.slug,path)}"
               aria-current=${(prefix === "#" ? pid : section) === path ? "page" : "false"}
               >${icon(symbol)}${label}</a
             >`,
@@ -265,7 +300,7 @@ export async function start(doc, request) {
               >
                 ${icon("menu")}
               </button>
-              <a href=${publicView ? "/" : "#"}>Workspace</a>${icon("chevron-right")}<b
+              <a href="/">Workspace</a>${icon("chevron-right")}<b
                 >${project?.name || "Projects"}</b
               ><span class="spacer"></span
               ><small>${role || (account.portal ? "Portal admin" : "")}</small
@@ -286,13 +321,16 @@ export async function start(doc, request) {
         page,
         id,
         sub,
+        boardName,
+        namedPage:!!alias,
+        replace,
         signal,
         me: account,
         project: project || {},
       refresh,
       guard: check => { if (!signal.aborted) mayLeave = check; },
         go: (path) => {
-          location.hash = pid + "/" + path;
+          visit(publicView?"#"+pid+"/"+path:projectPath(project.slug,path));
         },
         api: (path, ...args) => {
           const pending=early.get(path);
@@ -329,7 +367,7 @@ export async function start(doc, request) {
             html`${heading(
                 admin ? "Portal administration" : "Projects",
                 account.portal && !admin
-                  ? html`<a class="button" href="#admin"
+                  ? html`<a class="button" href="/admin"
                       >${icon("plus")} New project</a
                     >`
                   : "",
@@ -344,7 +382,7 @@ export async function start(doc, request) {
                     class="panel row"
                     @submit=${submit(ctx, async (d) => {
                       const p = await api("/projects", "POST", d);
-                      location.hash = p.id + "/members";
+                      visit(projectPath(p.slug,"members"));
                     })}
                   >
                     ${field("Project name", "name")}${field(
@@ -381,10 +419,7 @@ export async function start(doc, request) {
                       .filter((p) => p.name.toLowerCase().includes(q))
                       .map((p) => [
                         html`<a
-                          href="${"#" +
-                          p.id +
-                          "/" +
-                          (p.role ? "overview" + (p.landing ? "/" + p.landing : "") : "members")}"
+                          href=${projectPath(p.slug,p.role?p.landing?"overview/"+p.landing:"":"members")}
                           >${p.name}</a
                         >`,
                         p.role || "Unassigned",
@@ -392,7 +427,7 @@ export async function start(doc, request) {
                         date(p.lastImportedAt),
                         p.archived ? "Archived" : p.anonymousViewer ? "Public viewer" : "Active",
                         admin
-                          ? html`<div class="row"><a class="button" href=${"#"+p.id+"/settings"}>Edit</a><button
+                          ? html`<div class="row"><a class="button" href=${projectPath(p.slug,"settings")}>Edit</a><button
                               @click=${() =>
                                 ctx.run(async () => {
                                   if (
@@ -583,7 +618,16 @@ export async function start(doc, request) {
     }
   }
 
-  window.addEventListener("hashchange", refresh);
+  // Keep normal browser behavior for downloads, external links and opening a new tab.
+  doc.addEventListener("click",event=>{
+    if(publicView||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const link=event.target instanceof Element?event.target.closest("a"):null;
+    if(!(link instanceof HTMLAnchorElement)||link.target||link.hasAttribute("download")||
+      link.origin!==location.origin||link.search||link.pathname==="/login")return;
+    event.preventDefault();
+    visit(link.pathname+link.hash);
+  });
+  window.addEventListener("popstate",refresh);
   await refresh();
 }
 

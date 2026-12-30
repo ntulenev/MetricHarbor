@@ -73,7 +73,7 @@ internal static class ApiContract
         var leaf = segments[^1];
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
-            or "metrics" or "dashboards" or "integrations" or "rows" or "imports" or "proposals";
+            or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
         var calculation = leaf is "values" or "data" or "preview" or "series";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
@@ -89,6 +89,8 @@ internal static class ApiContract
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
             Parameter(op, "limit", "Page size from 1 to 200, default 50.", false, "int32");
         }
+        if (get && leaf == "projects")
+            Parameter(op, "slug", "Exact project code within the visible directory.");
         if (get && leaf == "users" && segments.Length > 1)
             Parameter(op, "id", "Exact active invitee lookup. Omit for current members.", false, "uuid");
         if (get && leaf is "audit" or "rows")

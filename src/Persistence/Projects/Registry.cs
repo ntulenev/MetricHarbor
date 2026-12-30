@@ -75,7 +75,7 @@ public sealed class Registry : IRegistry
 
     /// <inheritdoc/>
     public Task<ProjectInfo[]> ListAsync(Account account,
-        int offset = 0, int? limit = null, ProjectId? project = null)
+        int offset = 0, int? limit = null, ProjectId? project = null, ProjectSlug? slug = null)
     => _db.QueryAsync("""
         select p.project_id,slug,p.name,archived,revision,m.role,
         array(select u.name from memberships a join users u on a.user_id=u.id where
@@ -95,12 +95,13 @@ public sealed class Registry : IRegistry
                     where p.preferences->>'landing'=d.id::text||'/'||(page#>>'{Id,Value}')))
             ) as valid) dest
         where ($2 or m.role is not null) and ($5::uuid is null or p.project_id=$5)
+        and ($6::text is null or p.slug=$6)
         order by p.name,p.project_id offset $3 limit $4::int
         """, r => new ProjectInfo(new(r.GetGuid(0)), new(r.GetString(1)), r.GetString(2), r.GetBoolean(3),
             r.GetInt64(4), r.IsDBNull(5) ? null : r.GetString(5), [.. r.GetFieldValue<string[]>(6)],
             r.IsDBNull(7) ? null : r.GetDateTime(7), r.GetBoolean(8), r.IsDBNull(9) ? null :
             new ProjectId(r.GetGuid(9)), r.GetString(10), r.GetString(11), r.GetBoolean(12)),
-            account.Id.Value, account.Portal, offset, limit, project?.Value);
+            account.Id.Value, account.Portal, offset, limit, project?.Value, slug?.Value);
 
     /// <inheritdoc/>
     public async Task<Project> LoadSharedAsync(ProjectId address)

@@ -30,9 +30,9 @@ test("single timelines keep exact readings and defer the group renderer on a dee
       await expect(timelines).toHaveCount(2);
       await expect.poll(()=>page.evaluate(()=>performance.getEntriesByName("harbor-plots").length)).toBe(1);
       const paths=requests.map(url=>new URL(url).pathname);
-      const project=new URL(page.url()).hash.slice(1).split("/")[0];
-      expect(paths.filter(path=>path==="/api/v1/projects/"+project)).toHaveLength(1);
-      expect(paths).not.toContain("/api/v1/projects");
+      expect(new URL(page.url()).pathname).toBe("/online-store/sales-overview");
+      const directory=requests.map(url=>new URL(url)).filter(u=>u.pathname==="/api/v1/projects");
+      expect(directory.map(u=>u.searchParams.get("slug"))).toEqual(["online-store"]);
       expect(paths).not.toContain("/workspace.js");
     } finally {
       version.resolve();

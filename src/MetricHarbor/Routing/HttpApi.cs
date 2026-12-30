@@ -234,7 +234,9 @@ internal static class HttpApi
         api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var (offset, limit) = c.Window();
-            return await d.ListAsync(c.Caller(), t, offset, limit);
+            var slug = c.Request.Query.TryGetValue("slug", out var value)
+                ? new ProjectSlug(value.ToString()) : null;
+            return await d.ListAsync(c.Caller(), t, offset, limit, slug: slug);
         });
         api.MapPost("/projects", async (ProjectInput input, HttpContext c, IDirectoryService d,
             CancellationToken t) =>

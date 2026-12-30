@@ -22,6 +22,15 @@ public sealed class BoardStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public Task<PublishedName[]> NamesAsync(ProjectId project, int offset, int limit)
+    => _db.QueryAsync("""
+        select d.id,r.definition#>>'{Design,Name}'
+        from dashboards d join dashboard_revisions r on r.project_id=d.project_id
+        and r.dashboard_id=d.id and r.revision=d.published
+        where d.project_id=$1 order by d.id offset $2 limit $3
+        """, row => new PublishedName(new(row.GetGuid(0)), row.GetString(1)), project.Value, offset, limit);
+
+    /// <inheritdoc/>
     public async Task<Dashboard?> AppliedAsync(ProjectId project, TemplateId template)
     {
         var ids = await _db.QueryAsync("""

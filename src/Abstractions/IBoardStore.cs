@@ -10,6 +10,23 @@ namespace MetricHarbor.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Lists published dashboard names for resolving readable workspace links.
+    /// </summary>
+    /// <param name="project">
+    /// Project whose published names are requested.
+    /// </param>
+    /// <param name="offset">
+    /// Number of names to skip in dashboard identifier order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of names to return.
+    /// </param>
+    /// <returns>
+    /// Visible publications without their definitions.
+    /// </returns>
+    Task<PublishedName[]> NamesAsync(ProjectId project, int offset, int limit);
+
+    /// <summary>
     /// Finds the latest draft for an applied template, including any later edits.
     /// </summary>
     /// <param name="project">

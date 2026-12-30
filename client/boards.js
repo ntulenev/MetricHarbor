@@ -1,3 +1,4 @@
+import {projectPath,publicationPath,routeNames,resolveName} from "./routes.js";
 import { seriesPath,readPage,visibleReadings,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
 import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
 import {panelEditor,panelBar} from "./panels.js";
@@ -51,6 +52,7 @@ export async function boards(ctx) {
   const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
+    const names=ctx.me.publicView?new Map():routeNames(published.map(b=>({id:b.id,name:b.design.name})),project.slug);
     show(
       html`${heading("Dashboards")}
         ${project.landingUnavailable?html`<p role="status">Your start page is no longer published. Choose a dashboard.</p>`:""}
@@ -76,12 +78,7 @@ export async function boards(ctx) {
               return html`<div class="row board-link">
                 ${mine.star(b)}
                 <a
-                  href=${"#" +
-                  project.id +
-                  "/" +
-                  (live ? "overview" : "design") +
-                  "/" +
-                  b.id}
+                  href=${live?publicationPath(project,b.id,names.get(b.id)):projectPath(project.slug,"design/"+b.id)}
                   >${b.design.name}</a
                 >
                 <small
@@ -123,7 +120,7 @@ export async function boards(ctx) {
       <h2>The dashboard designer could not load</h2>
       <p>Check your connection and reload the page to try again.</p>
       <button @click=${()=>location.reload()}>Reload page</button>
-      <a href=${"#"+project.id+"/overview"}>Back to dashboards</a>
+      <a href=${projectPath(project.slug)}>Back to dashboards</a>
     </section>`);
     return;
   }
@@ -132,14 +129,20 @@ export async function boards(ctx) {
   const recovery=archive(ctx,board);
   /** @type {Item[]} */
   const pages = design.pages;
-  if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
+  const names=routeNames(pages);
+  const requested=ctx.namedPage&&ctx.sub?resolveName(names,ctx.sub):ctx.sub;
+  if (ctx.sub && !pages.some(p => p.id === requested)) {
     show(html`${heading("Page unavailable")}
       ${history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
       <p role="alert">This page is no longer available in this dashboard.</p>
       <button @click=${() => go(page + "/" + id)}>Open start page</button>`);
     return;
   }
-  let tab = pages.find((p) => p.id === (ctx.sub || design.start)) || pages[0],
+  /** @param {string} pageId */
+  const url=pageId=>publicationPath(project,id,ctx.boardName,
+    ctx.boardName?names.get(pageId):pageId);
+  if(!draft&&ctx.boardName)ctx.replace?.(url(requested));
+  let tab = pages.find((p) => p.id === (requested || design.start)) || pages[0],
     section = tab?.sections[0];
   /** @type {Item|undefined} */
   let selected,
@@ -198,7 +201,7 @@ export async function boards(ctx) {
   function switchPage(p) {
     if (!draft) {
       if (tab === p) return;
-      history.pushState({reloadPeriod:period}, "", "#" + project.id + "/overview/" + id + "/" + p.id);
+      history.pushState({reloadPeriod:period}, "", url(p.id));
     }
     tab = p;
     section = p.sections[0];
