@@ -142,7 +142,8 @@ internal static class ApiContract
                 schema = ArrayOf(new OpenApiSchemaReference("PublishedMetric", doc));
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
-            if (!visitor && (created || revision || get && !list && resource is not ("me" or "workspace") &&
+            if (!visitor && (created || revision || get && !list &&
+                resource is not ("me" or "workspace" or "quality") &&
                 !calculation && leaf != "{batchId}"
                 || get && leaf == "members"))
             {

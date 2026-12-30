@@ -49,6 +49,8 @@ internal static class Composition
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());
         services.AddScoped<ISourceSwitcher, SourceSwitcher>();
+        services.AddScoped<IQualityStore, QualityStore>();
+        services.AddScoped<IQuality, Quality>();
         services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         services.AddScoped<IWorkspace, Workspace>();
         services.AddScoped<IRegistry, Registry>();
@@ -240,6 +242,7 @@ internal static class Composition
                     uri.Scheme == Uri.UriSchemeHttp);
         }
 
+        QualityRoutes.Map(api);
         WorkspaceRoutes.Map(api);
         DataRoutes.Map(api);
         MetricRoutes.Map(api);
