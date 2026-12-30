@@ -38,6 +38,11 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
 
 ## Reading charts
 
+For [stacked bars, heatmaps and dual axes](visualizations.md) use **Expand**
+to make more room for dates. On grouped advanced charts **Choose groups**
+supports up to six selections. Use Up and Down on a heatmap to change rows.
+On dual-axis charts look at the unit next to each metric before comparing trends.
+
 Move the pointer over a line or bar to compare values in the same period. Select a point to
 keep the reading open and select it again to dismiss. With the chart focused, use Left and Right,
 Home, End and Escape. Missing data is labelled separately from zero. The full table remains

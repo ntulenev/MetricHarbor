@@ -1,4 +1,4 @@
-import {isAdvanced,pairSeries} from "./advanced-series.js";
+import {isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
@@ -300,9 +300,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       render(html`<form method="dialog" class="row"><strong>Visible series</strong><button>Close</button></form>
         ${series.map(s=>html`<div class="series-choice">
           <button aria-pressed=${!hidden.has(s.name)} @click=${()=>{
-            if(hidden.has(s.name))hidden.delete(s.name);
-            else if(hidden.size<series.length-1)hidden.add(s.name);
-            else hidden.clear();
+            toggleSeries(series.map(item=>item.name),hidden,s.name,false);
             drawChart(); choices();
           }}>${s.name}</button>
           <button @click=${()=>{
@@ -415,14 +413,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             @pointerenter=${()=>emphasize(i,true)} @pointerleave=${()=>emphasize(i,false)}
             @focus=${()=>emphasize(i,true)} @blur=${()=>emphasize(i,false)}
             @click=${(/** @type {MouseEvent} */ event) => {
-              if(event.shiftKey){
-                const isolated=hidden.size===series.length-1&&!hidden.has(s.name);
-                hidden.clear();
-                if(!isolated)series.filter(x=>x!==s).forEach(x=>hidden.add(x.name));
-              }
-              else if (hidden.has(s.name)) hidden.delete(s.name);
-              else if (hidden.size < series.length - 1) hidden.add(s.name);
-              else hidden.clear();
+              toggleSeries(series.map(item=>item.name),hidden,s.name,event.shiftKey);
               drawChart();
             }}>
             <span class=${w.type === "bar" ? "bar-key" : "line-key"}

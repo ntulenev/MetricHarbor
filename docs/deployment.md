@@ -67,7 +67,7 @@ Use this offline procedure only with independent authorization and a verified ba
 
 ## Recovery and rollback
 
-Version 2.9 retains ledger 024. See the [2.9 upgrade and rollback steps](release-2.9.md#upgrade-and-rollback). Stop writers during migration, including any schema 020 daily totals backfill. Supported predecessor ledgers 005 through 023 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
+Version 2.10 retains ledger 024. See the [2.10 upgrade and rollback steps](release-2.10.md#upgrade-and-rollback). Stop writers during migration, including any schema 020 daily totals backfill. Supported predecessor ledgers 005 through 023 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
 
 **Predecessor rollback.** Preserve an untouched copy of the pre-upgrade backup. Restore a separate copy, quarantine it and validate it with the matching earlier image. Keep the network isolated. Leave its ledger unchanged and reconcile writes after cutoff separately. The matching issuer and key versions must be available before reopening.
 

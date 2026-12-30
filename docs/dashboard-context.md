@@ -26,7 +26,7 @@ remain separate.
 
 ## Reading a chart
 
-- Dated line and bar charts support releases, incidents, maintenance and
+- Dated line, bar, stacked bar, heatmap and dual-axis charts support releases, incidents, maintenance and
   general notes. Hover a bucket, use the arrow keys on a focused chart or
   tap to pin the reading. Home and End select the extremes. Escape closes
   the reading. **Chart events** lists the full explanations in the visible

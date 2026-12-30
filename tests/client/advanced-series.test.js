@@ -1,7 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readingSlots,readPage} from "../../client/page-query.js";
-import {pairSeries,pairedScale,heatScale,intensity,stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
+import {navigateCell,toggleSeries,pairSeries,pairedScale,heatScale,intensity,stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
+
+test("Legend isolation is reversible and cannot hide the final reading",()=>{
+  const names=["north","east","south"];
+  const hidden=new Set();
+  toggleSeries(names,hidden,"east",true);
+  assert.deepEqual([...hidden],["north","south"]);
+  toggleSeries(names,hidden,"east",true);
+  assert.equal(hidden.size,0);
+  for(const name of names)toggleSeries(names,hidden,name,false);
+  assert.equal(hidden.size,0);
+  toggleSeries(names,hidden,"east",false);
+  toggleSeries(names,hidden,"east",false);
+  assert.equal(hidden.size,0);
+});
+
+test("Heatmap navigation clamps columns and rows without trapping unrelated keys",()=>{
+  assert.deepEqual(navigateCell("ArrowUp",0,0,4,2),{column:0,row:0});
+  assert.deepEqual(navigateCell("ArrowDown",1,0,4,2),{column:1,row:1});
+  assert.deepEqual(navigateCell("ArrowRight",3,1,4,2),{column:3,row:1});
+  assert.deepEqual(navigateCell("Home",2,1,4,2),{column:0,row:1});
+  assert.deepEqual(navigateCell("End",0,1,4,2),{column:3,row:1});
+  assert.equal(navigateCell("ArrowDown",2,0,4,0),null);
+  assert.equal(navigateCell("Tab",2,1,4,2),null);
+});
 
 test("Dual axes align zero and dates, preserve gaps, precision and the assigned side",()=>{
   const metric={id:"m",name:"Volume",unit:"runs",schema:{timeZone:"UTC"}};

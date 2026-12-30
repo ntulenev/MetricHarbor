@@ -20,7 +20,10 @@ the first failing suite and runs only unit and regression integration tests.
   layout validation, replay, review, changed sources, audience changes,
   adoption, publication attribution, revocation and restart. It also checks
   chart annotations, formatted content, unsafe links, audience filtering and
-  published context through REST and MCP.
+  published context through REST and MCP. The same check publishes
+  stacked bars, heatmaps and a dual-axis chart, reads a secondary axis by
+  offset and verifies the public series response. The [chart unit tests](../tests/client/advanced-series.test.js)
+  exercise signed data, sparse calendars, scale alignment and selection.
 
 Keep this default until full verification is requested again. The sections
 below describe optional checks. Skip repeated builds, browser suites, upgrade

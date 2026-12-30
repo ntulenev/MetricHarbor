@@ -30,6 +30,11 @@ test("only prefetch the active publication and include the selected page, filter
   assert.equal(early.size,3);
   assert.ok(early.has(url));
   assert.match(url,/publication=12&filter.store=north&start=0$/);
+  board.design.pages[1].sections[0].widgets=Array.from({length:16},(_,i)=>
+    i===15?{type:"dualAxis",rightAxis:{id:"second"}}:{type:"kpi"});
+  const paired=preload(api,route,controller.signal,period);
+  await paired.get(path);
+  assert.ok(paired.has(url));
   const missing=preload(api,route.replace("chosen","unknown"),controller.signal,period);
   await missing.get(path);
   assert.equal(missing.size,2);
