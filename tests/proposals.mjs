@@ -105,7 +105,7 @@ await isolated(async ({origin,token,sql,restart})=>{
     const proposal=propose(tile,{...chart,annotations:[privateNote]},dual,
       {...chart,type:"stackedBar"},{...chart,type:"heatmap"});
     proposal.pages[0].blocks=[description];
-    const report=propose({...chart,type:"shareBar",tab:"Share"},{...chart,type:"ring",interval:"total",tab:"Totals"});
+    const report=propose({...chart,type:"shareBar",interval:"month",wholeMonths:true,tab:"Share"},{...chart,type:"ring",interval:"total",tab:"Totals"});
     Object.assign(report.pages[0],{compact:true,tables:"hidden",panel:{title:"Composition",defaultTab:"Share"}});
     assert.equal((await call(validate,{proposal:report})).state,"validated");
     report.pages[0].panel.defaultTab="Missing";

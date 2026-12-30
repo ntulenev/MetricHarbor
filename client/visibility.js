@@ -39,7 +39,17 @@ export function visibleRequest(all,visible,request){
       else spans.push({start,size:1});
     }
     const data={};
-    for(const span of spans)Object.assign(data,await request(span.start,span.size));
+    // Bound disjoint reads per window without requesting hidden data.
+    const parallel=2;
+    for(let i=0;i<spans.length;i+=parallel){
+      const parts=await Promise.all(spans.slice(i,i+parallel).map(s=>request(s.start,s.size)));
+      for(const part of parts)Object.assign(data,part);
+    }
     return data;
   };
+}
+
+/** @param {Item[]} sections @param {number|undefined} year @param {Item[]} visible @param {boolean} hidden */
+export function exportWidgets(sections,year,visible,hidden){
+  return hidden?sections.filter(s=>!s.year||s.year===year).flatMap(s=>s.widgets):visible;
 }

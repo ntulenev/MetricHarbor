@@ -13,7 +13,9 @@ the first failing suite and runs only unit and regression integration tests.
   timing samples. These tests generate no browser load.
 - The [demo integration check](../tests/demo.mjs) exercises the local Debug
   host with disposable PostgreSQL databases. It compares SQL and REST seeds,
-  checks REST and MCP access, and verifies read-only restrictions.
+  checks REST and MCP access, compares selected readings and contract snapshots, and
+  verifies read-only restrictions. After intentional contract changes, run the demo
+  regression with `UPDATE_CONTRACTS=1` once, inspect the diffs, then run normally.
 - The [quality integration check](../tests/quality.mjs) covers reporting windows,
   private triage, correction isolation, restart, scoped events and revocation.
 - The [proposal integration check](../tests/proposals.mjs) covers MCP scope,

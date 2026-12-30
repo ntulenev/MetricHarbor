@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {visibleRequest,panelWidgets} from "../../client/visibility.js";
+import {exportWidgets,visibleRequest,panelWidgets} from "../../client/visibility.js";
 import {visibleReadings} from "../../client/page-query.js";
 
 test("switching tabs reads newly shown slots and refreshes peers on source changes",async()=>{
@@ -36,4 +36,12 @@ test("hidden rows leave gaps in publication offsets, including paired axes",asyn
   assert.deepEqual(await read(0),{b:true,d:true,e:true});
   assert.deepEqual(calls,[[1,1],[3,2]]);
   assert.deepEqual(await read(1,1),{d:true});
+});
+
+test("report exports preserve year boundaries even when including tabs and records",()=>{
+  const visible=[{id:"selected"}],alternates=[...visible,{id:"other"}];
+  const sections=[{year:2028,widgets:alternates},{visibility:"records",widgets:[{id:"rows"}]},
+    {year:2029,widgets:[{id:"later"}]}];
+  assert.deepEqual(exportWidgets(sections,2028,visible,false),visible);
+  assert.deepEqual(exportWidgets(sections,2028,visible,true),[...alternates,{id:"rows"}]);
 });

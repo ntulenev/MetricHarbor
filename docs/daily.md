@@ -36,7 +36,10 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
 - **Metrics** lets readers search the versions used on published dashboards. Expand **Details** for
   dashboard links, dimensions and delivery time. **Preview** opens a read-only calculation for the
   chosen version. It starts with the last three complete calendar months, across all values.
-  To reproduce a filtered chart total, match its dates and filter before selecting **Calculate**.
+  Choose several values per dimension, press **Done**, then **Calculate**. Values within
+  a dimension are alternatives. Selections across dimensions must all match.
+  From a widget, **Info → Preview with these filters** starts with its effective dates,
+  dimensions, version and grouping. Grouped previews display up to 100 readings.
   The **Until** date is excluded. A preview never changes dashboard settings or observations.
 - **Info** (ⓘ) shows a widget’s calculation, dates, effective filters and delivery time.
   The **Actions** menu (…) offers **Download CSV** for returned points. Import as text to keep
