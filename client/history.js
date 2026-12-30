@@ -22,7 +22,7 @@ export function validDraft(design) {
           Number.isInteger(w.metricVersion)&&(w.type==="dualAxis")===(w.rightAxis!=null)&&
           (!w.rightAxis||typeof w.rightAxis.id==="string"&&typeof w.rightAxis.metricId==="string"&&
             Number.isInteger(w.rightAxis.metricVersion))&&
-          ["kpi","bar","line","stackedBar","heatmap","dualAxis","table"].includes(w.type)&&
+          ["kpi","bar","line","stackedBar","heatmap","dualAxis","table","ring","shareBar","availability","quarterBar","labelBar"].includes(w.type)&&
           [w.layout?.x,w.layout?.y,w.layout?.width,w.layout?.height].every(Number.isInteger))));
 }
 
@@ -30,9 +30,9 @@ export function validDraft(design) {
 export function summary(design) {
   const rows=[["Dashboard",design.name,design.start,design.from+" – "+design.to]];
   for(const [i,p] of design.pages.entries()){
-    rows.push(["Page "+(i+1),p.name,p.id,p.id===design.start?"Start page":""]);
+    rows.push(["Page "+(i+1),p.name,p.id,[p.id===design.start?"Start page":"",p.compact?"Compact":"",p.subtitle,p.tables,p.syncFilters?"Shared filters":""].filter(Boolean).join(" · ")]);
     for(const [j,s] of p.sections.entries()){
-      rows.push(["Section "+(j+1),s.name,s.id,""]);
+      rows.push(["Section "+(j+1),s.name,s.id,[s.visibility,s.year,s.panel?.title,s.panel?.mode,s.panel?.totals?"Totals":"",s.panel?.help,s.panel?.defaultTab].filter(Boolean).join(" · ")]);
       for(const [index,b] of (s.blocks||[]).entries()){
         rows.push(["Content",b.kind,s.id+"/content/"+(index+1),
           [b.placement,b.public?"Public if shared":"Members",b.text,b.dashboard,b.documentation]
@@ -43,6 +43,7 @@ export function summary(design) {
         rows.push(["Widget",w.title,w.id,[
           w.type+" · metric "+w.metricId+" v"+w.metricVersion+
             (w.rightAxis?" · right "+w.rightAxis.metricId+" v"+w.rightAxis.metricVersion:""),
+          ...[w.tab,w.caption,w.featured?"Featured":"",w.record,...(w.columns||[]),...(w.filters||[])].filter(Boolean),
           ...(w.comparePrevious?["Compare with previous period"]:[]),
           ...(w.showGoal?["Show target"]:[]),
           w.interval+" · "+(w.from?w.from+" – "+w.to:"Page period"),

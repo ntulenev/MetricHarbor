@@ -34,6 +34,29 @@ export function matchingOptions(choices,selected,query){
   return {options,custom,truncated:matches.length>resultLimit};
 }
 
+/** Coalesce only dimensions with the same key, type, permitted values and current selection.
+ * @param {Map<string,Item>} fields @param {Item} period @param {boolean} sync */
+export function filterGroups(fields,period,sync){
+  /** @type {Map<string,Item>} */
+  const result=new Map(), first=new Map();
+  for(const [id,f] of fields){
+    const signature=JSON.stringify([f.key,f.type,f.enumerated?[...f.choices].sort():null,
+      asList(period["filter."+id]).slice().sort()]);
+    const primary=sync&&first.get(signature);
+    if(primary){
+      primary.ids.push(id);
+      primary.sources.push(f);
+      f.choices=primary.choices;
+    }else{
+      const group={...f,ids:[id],sources:[f]};
+      result.set(id,group);
+      first.set(signature,group);
+    }
+  }
+  labelFilters(result);
+  return result;
+}
+
 /** Load grouped labels through the same versioned metric query available to this viewer.
  * @param {Api} api @param {Item} binding @param {string} from @param {string} to
  * @param {AbortSignal} signal @returns {Promise<string[]>} */

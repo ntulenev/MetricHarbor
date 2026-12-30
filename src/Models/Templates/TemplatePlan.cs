@@ -58,6 +58,7 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
             .ToArray();
         var board = new DashboardId(Guid.NewGuid());
         var ids = Template.Pages.Select(_ => new PageId(Guid.NewGuid())).ToArray();
+        var widgetIds = Widgets.Select(_ => new WidgetId(Guid.NewGuid())).ToArray();
         var position = 0;
         Widget Map(TemplateWidget w)
         {
@@ -92,14 +93,21 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
                 var pin = Bindings[index];
                 axis = new(new(Guid.NewGuid()), pin.Id, pin.Version);
             }
-            return new(new(Guid.NewGuid()), w.Type, w.Title, metric.Id, metric.Version, w.Layout,
+            if (w.Record is int slot && (slot < 0 || slot >= widgetIds.Length))
+                throw new Rejection("invalid_widget");
+            return new(widgetIds[position - 1], w.Type, w.Title, metric.Id, metric.Version, w.Layout,
                 w.Interval, Local(w.GroupBy)?.Key, Local(w.Filter)?.Id, local?.Id, choice.LocalValue,
                 w.From, w.To, w.Color, w.ShowGoal, w.ComparePrevious, detail, w.Ranking,
-                RightAxis: axis);
+                RightAxis: axis, Tab: w.Tab,
+                Filters: w.Filters is { } extra ? [.. extra.Select(key => Local(key)?.Id ??
+                    throw new Rejection("invalid_dimension"))] : null,
+                Featured: w.Featured, Caption: w.Caption, Record: w.Record is int i ? widgetIds[i] : null,
+                Columns: w.Columns);
         }
         var pages = Template.Pages.Select((page, i) => new DashboardPage(ids[i], page.Name,
             [.. page.Sections.Select(s => new Section(new(Guid.NewGuid()), s.Name,
-                [.. s.Widgets.Select(Map)]))])).ToImmutableArray();
+                [.. s.Widgets.Select(Map)], Visibility: s.Visibility, Panel: s.Panel, Year: s.Year))],
+            page.Tables, page.Compact, page.Subtitle, page.SyncFilters)).ToImmutableArray();
         if (position != Widgets.Length)
             throw new Rejection("invalid_widget");
         var design = new Design(Label.Require(Name), pages, ids[Template.Start], Template.From, Template.To);

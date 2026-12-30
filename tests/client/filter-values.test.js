@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {asList,describe,matchingOptions,observedValues,labelFilters,resultLimit} from "../../client/filter-values.js";
+import {asList,describe,matchingOptions,observedValues,labelFilters,resultLimit,filterGroups} from "../../client/filter-values.js";
+
+test("shared controls require explicit opt in, matching dimensions and matching active selections",()=>{
+  const field={key:"area",name:"Region",type:"text",enumerated:true,choices:new Set(["West","East"])};
+  const fields=new Map([["a",field],["b",{...field,choices:new Set(["East","West"])}],
+    ["c",{...field,key:"store"}],["d",{...field,type:"number"}],["e",{...field,choices:new Set(["West"])}]]);
+  assert.equal(filterGroups(fields,{},false).size,5);
+  assert.deepEqual(filterGroups(fields,{},true).get("a").ids,["a","b"]);
+  assert.equal(filterGroups(fields,{"filter.b":"East"},true).size,5);
+});
 
 test("filter labels disambiguate duplicate field names without internal identifiers",()=>{
   const bindings=new Map([

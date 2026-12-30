@@ -59,7 +59,7 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
             var dimensions = ImmutableArray.CreateBuilder<TemplateField>();
             foreach (var field in metric.Schema.Fields)
             {
-                if (!group.Any(w => w.FilterField == field.Id || w.LocalField == field.Id ||
+                if (!group.Any(w => w.LinkedFields().Contains(field.Id) || w.LocalField == field.Id ||
                     w.GroupBy == field.Key))
                     continue;
                 fields.Add((slot, field.Id), field.Key);
@@ -69,6 +69,12 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
                 metric.Schema.Grain, group.Any(w => w.ShowGoal) ? metric.Goal : null,
                 dimensions.ToImmutable()));
         }
+        var indexes = board.Widgets.Select((w, index) => (w.Id, index)).ToDictionary(x => x.Id, x => x.index);
+        string? Text(string? value) => value == null ? null : Portable(value);
+        ChartPanel? Panel(ChartPanel? panel) => panel == null ? null :
+            new(Portable(panel.Title), Portable(panel.DefaultTab), Text(panel.Help), panel.Mode,
+                panel.Totals);
+
         TemplateWidget Copy(Widget w)
         {
             var slot = slots[(w.MetricId, w.MetricVersion)];
@@ -82,11 +88,15 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
                 Field(w.FilterField), Field(w.LocalField), w.From, w.To, Palette(w.Color), w.ShowGoal,
                 w.ComparePrevious, w.Ranking, internalLink ? pages[w.Detail!.Page] : null,
                 w.Detail != null && !internalLink,
-                w.RightAxis is { } right ? slots[(right.MetricId, right.MetricVersion)] : null);
+                w.RightAxis is { } right ? slots[(right.MetricId, right.MetricVersion)] : null,
+                Text(w.Tab), w.Filters is { } extra ? [.. extra.Select(id => Field(id)!)] : null,
+                w.Featured, Text(w.Caption), w.Record == null ? null : indexes[w.Record],
+                w.Columns is { } headers ? [.. headers.Select(Portable)] : null);
         }
         var layout = design.Pages.Select(page => new TemplatePage(Portable(page.Name),
             [.. page.Sections.Select(section => new TemplateSection(Portable(section.Name),
-                [.. section.Widgets.Select(Copy)]))]));
+                [.. section.Widgets.Select(Copy)], section.Visibility, Panel(section.Panel), section.Year))],
+            page.Tables, page.Compact, Text(page.Subtitle), page.SyncFilters));
         return new(new(Guid.NewGuid()), Portable(design.Name), requirements.ToImmutable(), [.. layout],
             design.Start == null ? 0 : pages[design.Start], design.From, design.To);
     }

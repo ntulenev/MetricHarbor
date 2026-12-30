@@ -1,7 +1,7 @@
 import {comparisonDetails} from "./period-comparison.js";
 import {goalSummary,pointGoal} from "./goals.js";
 import {Decimal} from "decimal.js";
-import {html,field,select,all} from "./ui.js";
+import {html,field,select,all,date} from "./ui.js";
 import {download} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -192,6 +192,8 @@ export function explain(ctx,w,m,data,revision,metrics){
     <dialog @close=${invalidate} class="explain" aria-label=${w.title}>
     <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
+    <p>Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt&&data.lastChangedAt!==data.lastImportedAt?
+      " · Edited "+date(data.lastChangedAt):""}</p>
     ${data.goal?html`<p>${goalSummary(data)}${w.type==="kpi"&&data.goalMet!=null?
       " · Exact reading "+points[0].exactValue+" "+data.unit:""}</p>`:""}
     ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.

@@ -1,6 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {visibleRequest,panelWidgets} from "../../client/visibility.js";
+import {visibleReadings} from "../../client/page-query.js";
+
+test("switching tabs reads newly shown slots and refreshes peers on source changes",async()=>{
+  const slots=[{id:"a"},{id:"b"}],requests=[];
+  const controller=new AbortController();
+  const read=previous=>visibleReadings(slots,previous,async batch=>{
+    requests.push(batch.map(w=>w.id));
+    return Object.fromEntries(batch.map(w=>[w.id,{generation:2}]));
+  },()=>"shared",controller.signal);
+  const data=await read({a:{generation:2},c:{generation:2}});
+  assert.deepEqual(data,{a:{generation:2},b:{generation:2}});
+  assert.deepEqual(requests,[["b"]]);
+  assert.deepEqual(await read({a:{generation:1},b:{failure:true}}),data);
+  assert.deepEqual(requests,[["b"],["b"],["a","b"]]);
+  controller.abort();
+  assert.deepEqual(await read(data),{});
+});
 
 test("the selected tab shares a stable position without mutating draft placements",()=>{
   const a={id:"a",layout:{x:1,y:0},tab:"First"},b={id:"b",layout:{x:2,y:6},tab:"Other"};

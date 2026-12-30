@@ -15,7 +15,7 @@ export function joinRows(series){
   const rows=new Map();
   series.forEach((s,i)=>{
     for(const point of s.points){
-      const key=groupLabel(point.group);
+      const key=point.group==null&&point.date?point.date:groupLabel(point.group);
       const cells=rows.get(key)||Array(series.length).fill(null);
       cells[i]=point;
       rows.set(key,cells);
@@ -39,6 +39,7 @@ export function plotRows(points,type,rate,unit){
     if(type!=="shareBar"||p.value>0)keys.add(group);
   }
   const names=[...keys].sort();
+  if(names.length*buckets.size>200000)throw Error("Filter to fewer groups before displaying this chart.");
   let invalid=false;
   const rows=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([label,entries])=>{
     const total=[...entries.values()].reduce((sum,p)=>sum+p.value,0);

@@ -1,6 +1,14 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {joinRows,plotRows,nines,percentLabel} from "../../client/report-data.js";
+import {recordParts} from "../../client/series.js";
+
+test("configured record columns preserve the complete published label and absent values",()=>{
+  assert.deepEqual(recordParts("Item · Open · Notes · Extra",3),["Item","Open","Notes · Extra"]);
+  assert.deepEqual(recordParts(null,2),["(Missing)",""]);
+  assert.deepEqual(recordParts("Item",3),["Item","",""]);
+});
+
 const points=[{group:"A",date:"2028-01-01",value:2},{group:"B",date:"2028-01-01",value:3},
   {group:"A",date:"2028-03-01",value:1},{group:"C",date:"2028-04-01",value:0}];
 test("shares use complete buckets and never convert missing data to zero",()=>{
@@ -15,6 +23,9 @@ test("quarter boundaries, keyed comparisons and availability labels",()=>{
   assert.deepEqual(rows.map(r=>r.label),["2028 Q1","2028 Q2"]);
   assert.equal(rows[0].cells[0].value,3);
   assert.equal(joinRows([{points:[points[1]]},{points:[points[0]]}])[0].cells[0],null);
+  const trend=joinRows([{points:[{date:"2028-04-01",value:12}]},{points:[{date:"2028-01-01",value:2}]}]);
+  assert.deepEqual(trend.map(r=>r.label),["2028-01-01","2028-04-01"]);
+  assert.equal(trend[0].cells[0],null);
   assert.equal(nines(100),6);
   assert.notEqual(percentLabel(99.999999),percentLabel(100));
 });
