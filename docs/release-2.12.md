@@ -1,4 +1,10 @@
-# MetricHarbor 2.12.0
+# MetricHarbor 2.12.1
+
+The patch keeps empty months visible in monthly report charts, including the first
+and last month of a range. A dash means no observations. A measured zero stays zero.
+Quarterly charts preserve entirely missing quarters in the same way.
+
+## 2.12.0
 
 This stable release extends the 2.11 reporting and reader workflows. The
 [analytics guide](analytics.md) describes the calculations, controls and limits.
