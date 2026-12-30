@@ -3,6 +3,7 @@ import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
 import { boards } from "./boards.js";
 import "./data.css";
+import "./metric-dialog.css";
 import {
   html,
   render,
