@@ -3,7 +3,7 @@
   "tag": "v2.6.0-rc.1",
   "sdk": "10.0.404",
   "node": "24.22.1",
-  "method": "Three clean cycles in the same disposable checkout. Normalization covers generated Last-Modified header values only. The local performance checks use a separate publish of this version. Only documentation, measurements and screenshots follow this checkout.",
+  "method": "Three clean cycles in the same disposable checkout. Normalization covers generated Last-Modified header values only. The local performance checks use a separate publish of this version. Subsequent changes cover documentation, measurements, screenshots and a separate quick test command. Application sources are unchanged.",
   "cycles": [
     {
       "cycle": 1,

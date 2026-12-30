@@ -87,6 +87,12 @@ normalizing generated HTTP Last-Modified timestamps. The formatter reported
 duplicate analyzer release-note entries while loading the workspace. All
 format checks passed and all three clean builds had zero warnings and errors.
 
+After the full run, the default local command changed to `npm test`.
+It passed in 70 seconds on this machine with the 83 .NET tests, 69
+client tests and disposable SQL, REST, MCP and read-only regression checks.
+The application code stayed unchanged. The measurements below come from
+the earlier run. Future performance checks require an explicit request.
+
 The [verification guide](implementation.md) lists repeatable commands.
 Hosted workflows remain disabled. The [installation checklist](deployment.md)
 still requires independent testing of ingress, identity, storage, backup
