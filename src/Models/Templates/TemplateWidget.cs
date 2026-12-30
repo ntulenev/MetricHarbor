@@ -77,9 +77,12 @@ namespace MetricHarbor.Models;
 /// <param name="WholeMonths">
 /// Include complete overlapping calendar months for observations reported by month.
 /// </param>
+/// <param name="Analysis">
+/// Optional time analysis and working calendar.
+/// </param>
 public sealed record TemplateWidget(int Metric, string Type, string Title, Layout Layout, string Interval,
     FieldKey? GroupBy, FieldKey? Filter, FieldKey? Local, DateOnly? From, DateOnly? To, string? Color,
     bool ShowGoal, bool ComparePrevious, TableRanking? Ranking, int? DetailPage, bool External,
     int? RightMetric = null, string? Tab = null, ImmutableArray<FieldKey>? Filters = null,
     bool Featured = false, string? Caption = null, int? Record = null,
-    ImmutableArray<string>? Columns = null, bool WholeMonths = false);
+    ImmutableArray<string>? Columns = null, bool WholeMonths = false, TimeAnalysis? Analysis = null);

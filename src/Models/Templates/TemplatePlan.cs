@@ -102,7 +102,7 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
                 Filters: w.Filters is { } extra ? [.. extra.Select(key => Local(key)?.Id ??
                     throw new Rejection("invalid_dimension"))] : null,
                 Featured: w.Featured, Caption: w.Caption, Record: w.Record is int i ? widgetIds[i] : null,
-                Columns: w.Columns, WholeMonths: w.WholeMonths);
+                Columns: w.Columns, WholeMonths: w.WholeMonths, Analysis: w.Analysis);
         }
         var pages = Template.Pages.Select((page, i) => new DashboardPage(ids[i], page.Name,
             [.. page.Sections.Select(s => new Section(new(Guid.NewGuid()), s.Name,

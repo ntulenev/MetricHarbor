@@ -665,3 +665,8 @@
 .metric-preview .filter-control { width:100%; }
 .metric-preview .filter-menu { position:static; margin-top:6px; max-height:12rem; }
 .metric-preview .filter-toggle, .metric-preview .filter-clear { bottom:auto; height:40px; }
+
+.work-days, .daily-trend { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.daily-trend { font-size:.85rem; justify-content:center; }
+.daily-trend svg { width:110px; height:32px; }
+.daily-trend path { stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; }

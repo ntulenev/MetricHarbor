@@ -35,13 +35,20 @@ namespace MetricHarbor.Models;
 /// <param name="PageAnyOf">
 /// Original page alternatives before intersecting local restrictions.
 /// </param>
+/// <param name="Weekdays">
+/// Included ISO weekdays.
+/// </param>
+/// <param name="Holidays">
+/// Dates excluded in the reporting time zone.
+/// </param>
 public sealed record MetricQuery(
     DateOnly From, DateOnly To, string Interval, FieldKey? GroupBy,
     ImmutableDictionary<string, string> Filters, bool Empty = false,
     ImmutableDictionary<string, string>? PageFilters = null,
     ImmutableDictionary<string, string>? LocalFilters = null,
     ImmutableDictionary<string, ImmutableArray<string>>? AnyOf = null,
-    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null)
+    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null,
+    ImmutableArray<int>? Weekdays = null, ImmutableArray<DateOnly>? Holidays = null)
 {
     /// <summary>
     /// Moves a total back by whole calendar months or the same count of local days.

@@ -5,6 +5,7 @@ import {exportWidgets,sessionChoice,rememberChoice,visibleRequest,panelWidgets} 
 import {panelEditor,panelBar} from "./panels.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
+import {days,analysisChoices,readAnalysis} from "./time-analysis.js";
 import {coverage,scopeLabels} from "./widget-scope.js";
 import {describe,filterGroups} from "./filter-values.js";
 import {detailPicker,linkedPeriod} from "./details.js";
@@ -459,6 +460,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             if(d.type!=="table"||next!==m||w.groupBy!==d.group)w.columns=null;
+            if(next!==m||w.type!==d.type||w.interval!==d.interval)w.analysis=null;
             w.type = d.type;
             if(["table","dualAxis","quarterBar"].includes(w.type)||d.interval==="hour")w.record=null;
             if(!["month","total"].includes(d.interval))w.wholeMonths=false;
@@ -522,6 +524,8 @@ export async function boards(ctx) {
             if(columns&&(columns.length<2||columns.length>8||columns.includes("")||
               new Set(columns.map((/** @type {string} */ c)=>c.toLowerCase())).size!==columns.length))
               throw Error("Use two to eight distinct column names separated by |.");
+            const analysis=w.rightAxis?null:readAnalysis(d,!!w.wholeMonths);
+            if(d.detail&&d.record)throw Error("Choose a record table or a detail page.");
             w.columns=columns;
             w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
             const [dashboard,page]=d.detail?.split("/")??[];
@@ -532,8 +536,10 @@ export async function boards(ctx) {
             w.caption=d.caption?.trim()||null;
             if (d.color !== shownColor) w.color = d.color;
             Object.assign(w, { title: d.title, layout, showGoal:Boolean(d.showGoal),
-              comparePrevious:Boolean(d.comparePrevious) });
+              analysis, comparePrevious:d.analysis==="previous" });
           } else {
+            if(d.wholeMonths&&(w.analysis?.weekdays||w.analysis?.holidays||w.analysis?.sparkline))
+              throw Error("Remove the reporting calendar and sparkline before selecting whole months.");
             if (!!d.from !== !!d.to || (d.from && d.to <= d.from))
               throw Error("Choose both dates for a fixed period.");
             Object.assign(w, {
@@ -585,9 +591,18 @@ export async function boards(ctx) {
             ? html`${m.goal&&![...reportTypes,"stackedBar","heatmap","dualAxis"].includes(w.type)?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
+                ${analysisChoices(w,m).length?select(w.type==="kpi"?"Compare with":"Time calculation",
+                  "analysis",[["","None"],...analysisChoices(w,m)],w.comparePrevious?"previous":w.analysis?.mode||""):""}
                 ${w.type==="kpi"?html`<label class="goal-option">
-                  <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
-                  Compare with previous period</label>`:""}
+                  <input type="checkbox" name="sparkline" .checked=${!!w.analysis?.sparkline}>
+                  Daily trend</label>`:""}
+                ${w.rightAxis?"":html`<details><summary>Reporting calendar</summary>
+                  <div class="work-days">${days.map((day,i)=>html`<label class="goal-option">
+                    <input type="checkbox" name=${"day"+i} .checked=${!w.analysis?.weekdays||w.analysis.weekdays.includes(i+1)}>
+                    ${day}</label>`)}</div>
+                  ${field("Exclude dates · YYYY-MM-DD, comma separated","holidays",w.analysis?.holidays?.join(", ")||"","text",false)}
+                  <small>Days use the metric time zone. Moving averages use reported days within the selected period.</small>
+                </details>`}
                 ${rankingEditor(w)}
                 ${w.type==="table"&&w.groupBy?html`
                   ${field("Record column names","columns",w.columns?.join(" | ")||"","text",false)}

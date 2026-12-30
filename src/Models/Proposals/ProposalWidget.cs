@@ -65,12 +65,15 @@ namespace MetricHarbor.Models;
 /// <param name="WholeMonths">
 /// Include complete overlapping calendar months for observations reported by month.
 /// </param>
+/// <param name="Analysis">
+/// Optional time analysis and working calendar.
+/// </param>
 public sealed record ProposalWidget(MetricKey Key, int Version, string Title, string Interval,
     string Type, FieldKey? GroupBy, FieldKey? Filter, string? Calculation, Layout? Layout, bool ShowGoal,
     bool ComparePrevious, ImmutableArray<ChartAnnotation>? Annotations = null, ProposalAxis? RightAxis = null,
     string? Tab = null, ImmutableArray<FieldKey>? Filters = null, bool Featured = false,
     string? Caption = null, int? Record = null,
-    ImmutableArray<string>? Columns = null, bool WholeMonths = false)
+    ImmutableArray<string>? Columns = null, bool WholeMonths = false, TimeAnalysis? Analysis = null)
 {
     /// <summary>
     /// Resolves the requested chart from the time bucket and grouping.
@@ -109,7 +112,7 @@ public sealed record ProposalWidget(MetricKey Key, int Version, string Title, st
         return new(new(Guid.NewGuid()), ResolveType(), Label.Require(Title), metric.Id, Version,
             position, Interval, GroupBy, field, ShowGoal: ShowGoal, ComparePrevious: ComparePrevious,
             Annotations: Annotations, RightAxis: rightAxis, Tab: Tab, Featured: Featured, Caption: Caption,
-            Columns: Columns, WholeMonths: WholeMonths,
+            Columns: Columns, WholeMonths: WholeMonths, Analysis: Analysis,
             Filters: Filters is { } extra ? [.. extra.Select(key => metric.Schema.Fields
                 .SingleOrDefault(f => f.Key == key && metric.Dimensions.Contains(f.Key))?.Id ??
                 throw new Rejection("invalid_dimension"))] : null);

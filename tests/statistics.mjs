@@ -70,14 +70,32 @@ export async function statistics(origin,token,projectId,root,headers){
   assert.equal((await api("/metrics/preview?"+range,{...base,key:"bad",aggregation:"weightedAvg",
     weightField:"asset"},422)).code,"incompatible_aggregation");
 
+  const analyzed=(analysis,x)=>({...widgets[8],id:randomUUID(),analysis,layout:{x,y:16,width:4,height:5}});
+  const trend=analyzed({mode:"previousYear",sparkline:true,weekdays:[2]},0);
+  const closed=analyzed({holidays:[period.from]},4);
+  const rolling={...analyzed({mode:"rolling7"},8),type:"line",interval:"day"};
+  widgets.push(trend,closed,rolling);
   const board=await api("/dashboards",{name:"Sample readings"},201);
   const url="/dashboards/"+board.id;
   const page={id:randomUUID(),name:"Report",sections:[{id:randomUUID(),name:"Readings",widgets}]};
   await api(url+"/draft",{name:"Sample readings",pages:[page],...period},200,"PUT",1);
+  for(const analysis of [{weekdays:[]},{weekdays:[1,1]},{mode:"rolling7"},{mode:"unknown"}]){
+    const invalid={...page,sections:[{...page.sections[0],widgets:[analyzed(analysis,0)]}]};
+    await api(url+"/draft",{name:"Sample readings",pages:[invalid],...period},422,"PUT",2);
+  }
   const current=(await (await fetch(origin+"/api/v1/projects",{headers})).json()).find(p=>p.id===projectId);
   const published=await api(url+"/publish?audienceRevision="+current.revision,{},200,"POST",2);
   const series=url+"/pages/"+page.id+"/series?publication="+published.revision+"&"+range;
   const readings=await api(series);
+  assert.equal(readings[trend.id].previous.from,"2027-02-28");
+  assert.equal(readings[trend.id].sparkline[0].value,12);
+  assert.equal(readings[closed.id].points[0]?.value??null,null);
+  assert.equal(readings[rolling.id].points[0].value,12);
+  await send([{...rows[6],weight:1}]);
+  const extended=await api(series.replace("2028-03-01","2028-03-03"));
+  assert.equal(extended[trend.id].points[0].value,12);
+  assert.equal(extended[rolling.id].points.at(-1).value,6);
+  assert.equal(extended[closed.id].points[0].value,6);
   const subject="statistics-reader";
   await api("/integrations",{subject,profile:"viewer",datasets:[schema.id],
     expires:new Date(Date.now()+3600000).toISOString()},201);

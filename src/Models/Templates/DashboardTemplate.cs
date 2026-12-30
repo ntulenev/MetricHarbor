@@ -91,7 +91,7 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
                 w.RightAxis is { } right ? slots[(right.MetricId, right.MetricVersion)] : null,
                 Text(w.Tab), w.Filters is { } extra ? [.. extra.Select(id => Field(id)!)] : null,
                 w.Featured, Text(w.Caption), w.Record == null ? null : indexes[w.Record],
-                w.Columns is { } headers ? [.. headers.Select(Portable)] : null, w.WholeMonths);
+                w.Columns is { } headers ? [.. headers.Select(Portable)] : null, w.WholeMonths, w.Analysis);
         }
         var layout = design.Pages.Select(page => new TemplatePage(Portable(page.Name),
             [.. page.Sections.Select(section => new TemplateSection(Portable(section.Name),

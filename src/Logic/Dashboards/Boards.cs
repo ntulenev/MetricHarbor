@@ -252,7 +252,7 @@ public sealed class Boards : IBoards, IDraftPreview
     private async Task<Series[]> ReadWidgetsAsync(Widget[] widgets,
         (MetricDefinition Metric, MetricQuery Query)[] bindings, DateTime now)
     {
-        if (!widgets.Any(widget => NeedsPrior(widget) || widget.ShowGoal))
+        if (!widgets.Any(widget => NeedsPrior(widget) || widget.ShowGoal || widget.Analysis != null))
             return await _catalog.ReadPageAsync(bindings, now);
         // Resolve both periods in one snapshot, through the same dataset generation and series cache.
         var readings = await _catalog.ReadPageAsync(WithPrevious(widgets, bindings), now);
@@ -261,34 +261,38 @@ public sealed class Boards : IBoards, IDraftPreview
         for (var index = 0; index < widgets.Length; index++)
         {
             var widget = widgets[index];
-            var current = readings[index];
+            var current = widget.Analysis?.Transform(readings[index]) ?? readings[index];
             if (widget.Ranking != null)
                 current = PeriodComparison.ByGroup(current, readings[previousIndex++]);
             result[index] = current with
             {
                 Goal = widget.ShowGoal ? bindings[index].Metric.Goal : null,
-                Previous = widget.ComparePrevious
-                    ? PeriodComparison.Between(current, readings[previousIndex++]) : null
+                Previous = widget.ComparePrevious || widget.Analysis?.IsShifted() == true
+                    ? PeriodComparison.Between(current, readings[previousIndex++]) : null,
+                Sparkline = widget.Analysis?.Sparkline == true ? readings[previousIndex++].Points : null
             };
         }
         return result;
     }
 
-    private static bool NeedsPrior(Widget widget) => widget.ComparePrevious || widget.Ranking != null;
+    private static bool NeedsPrior(Widget widget) =>
+        widget.ComparePrevious || widget.Ranking != null || widget.Analysis?.IsShifted() == true;
 
     private static (MetricDefinition Metric, MetricQuery Query)[] WithPrevious(Widget[] widgets,
         (MetricDefinition Metric, MetricQuery Query)[] bindings)
     {
-        if (!widgets.Any(NeedsPrior))
+        if (!widgets.Any(w => NeedsPrior(w) || w.Analysis?.Sparkline == true))
             return bindings;
         var requests = bindings.ToList();
         for (var index = 0; index < widgets.Length; index++)
         {
-            if (NeedsPrior(widgets[index]))
-            {
-                var (metric, query) = bindings[index];
-                requests.Add((metric, query.Previous()));
-            }
+            var widget = widgets[index];
+            var (metric, query) = bindings[index];
+            if (NeedsPrior(widget))
+                requests.Add((metric, widget.Analysis?.IsShifted() == true
+                    ? widget.Analysis.Reference(query) : query.Previous()));
+            if (widget.Analysis?.Sparkline == true)
+                requests.Add((metric, query with { Interval = "day" }));
         }
         return [.. requests];
     }

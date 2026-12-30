@@ -14863,6 +14863,17 @@
             "type": "boolean",
             "description": "Include complete overlapping calendar months for observations reported by month.",
             "default": false
+          },
+          "analysis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional time analysis and working calendar.",
+                "$ref": "#/components/schemas/TimeAnalysis"
+              }
+            ]
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
@@ -15730,6 +15741,16 @@
             },
             "description": "Original page alternatives before intersecting local restrictions."
           },
+          "sparkline": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Daily observations for a KPI trend, in the same snapshot as the main value."
+          },
           "goalMet": {
             "type": [
               "null",
@@ -16213,9 +16234,64 @@
             "type": "boolean",
             "description": "Include complete overlapping calendar months for observations reported by month.",
             "default": false
+          },
+          "analysis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional time analysis and working calendar.",
+                "$ref": "#/components/schemas/TimeAnalysis"
+              }
+            ]
           }
         },
         "description": "A reusable widget that contains no source IDs or filter values."
+      },
+      "TimeAnalysis": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional moving window, cumulative sum or shifted comparison."
+          },
+          "sparkline": {
+            "type": "boolean",
+            "description": "Request daily observations alongside the KPI.",
+            "default": false
+          },
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Included ISO weekdays, Monday through Sunday. Null includes all days."
+          },
+          "holidays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Excluded dates in the metric time zone."
+          }
+        },
+        "description": "Calendar selection, reference dates and transformations for a versioned reading."
       },
       "UserId": {
         "type": "string",
@@ -16422,6 +16498,17 @@
             "type": "boolean",
             "description": "Include complete overlapping calendar months for observations reported by month.",
             "default": false
+          },
+          "analysis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional time analysis and working calendar.",
+                "$ref": "#/components/schemas/TimeAnalysis"
+              }
+            ]
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."
