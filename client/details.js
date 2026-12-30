@@ -57,7 +57,7 @@ export function selection(data,point,metric,widget){
 /** @param {Context} ctx @param {Item} widget @param {Item} metric @param {Item} data
  * @param {Item|undefined} point @param {AbortSignal} signal */
 export function detailButton(ctx,widget,metric,data,point,signal){
-  if(!point||(!widget.detail&&!widget.record)||ctx.page!=="overview")return "";
+  if(!point||(!widget.detail&&!widget.record)||(ctx.page!=="overview"&&!(ctx.me.preview&&widget.record)))return "";
   const period=selection(data,point,metric,widget);
   if(!period)return html`<small>Missing group cannot be linked</small>`;
   if(widget.record)return html`<button class="open-detail" @click=${()=>{

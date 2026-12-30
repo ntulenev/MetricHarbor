@@ -366,6 +366,13 @@ export async function boards(ctx) {
     const fields = [["", "None"], ...shared.map((f) => [f.id, f.name])];
     /** @type {Item[]} */
     const sections = pages.flatMap((p) => p.sections);
+    function hasDependents(){
+      const linked=tab.sections.flatMap((/** @type {Item} */ s)=>s.widgets)
+        .filter((/** @type {Item} */ item)=>item.record===w.id);
+      if(!linked.length)return false;
+      alert("Unlink this table first in "+linked.map((/** @type {Item} */ item)=>item.title).join(", ")+".");
+      return true;
+    }
     /** @param {boolean} copy */
     function transfer(copy) {
       const target =
@@ -376,11 +383,16 @@ export async function boards(ctx) {
               .querySelector("#destination select")
               ?.getAttribute("data-selected"),
         ) || sections[0];
+      if(!tab.sections.includes(target)){
+        if(!copy&&hasDependents())return;
+        if(w.record&&!confirm("The linked table is on this page. Continue without the record link?"))return;
+      }
       const moved = copy ? { ...w, tab:null, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
       if (!copy)
         section.widgets = section.widgets.filter(
           (/** @type {Item} */ x) => x.id !== w.id,
         );
+      if(!tab.sections.includes(target))moved.record=null;
       moved.layout = { ...w.layout, y: bottom(target) };
       target.widgets.push(moved);
       tab = pages.find((p) => p.sections.includes(target)) || tab;
@@ -425,6 +437,7 @@ export async function boards(ctx) {
             const next = metrics[Number(d.metric)];
             const right=d.type==="dualAxis"&&d.rightAxis?metrics[Number(d.rightAxis)]:undefined;
             checkChart(d,next,right);
+            if(w.type==="table"&&(d.type!=="table"||next!==m)&&hasDependents())return;
             if(w.tab&&["table","kpi"].includes(d.type))throw Error("Ungroup this chart before changing its type.");
             const resetFilters=!!right&&[w.filterField,w.localField,...(w.filters||[])].some(id=>id&&
               !right.schema.fields.some((/** @type {Item} */ f)=>f.id===id&&right.dimensions.includes(f.key)));
@@ -650,6 +663,7 @@ export async function boards(ctx) {
       ><button @click=${() => transfer(true)}>Copy widget</button>
       <button ?disabled=${!!w.tab}
         @click=${() => {
+          if(hasDependents())return;
           section.widgets = section.widgets.filter(
             (/** @type {Item} */ x) => x !== w,
           );
@@ -728,6 +742,11 @@ export async function boards(ctx) {
     function openRecords(tableId,selection){
       const widget=allSections.flatMap(s=>s.widgets).find(w=>w.id===tableId&&w.type==="table");
       if(!widget)return;
+      const allowed=new Set([widget.filterField,...(widget.filters||[]),widget.localField]);
+      if(widget.from||Object.keys(selection).some(key=>key.startsWith("filter.")&&!allowed.has(key.slice(7)))){
+        ctx.error(Error("The table cannot show this selection. Review its period and linked filters."));
+        return;
+      }
       const dialog=document.createElement("dialog");
       dialog.className="record-dialog";
       dialog.setAttribute("aria-label",widget.title);
@@ -741,7 +760,7 @@ export async function boards(ctx) {
       dialog.onclose=()=>{controller.abort();current.removeEventListener("abort",close);dialog.remove();};
       dialog.showModal();
       const body=/** @type {HTMLElement} */(dialog.querySelector(".widget-body"));
-      fill(body,widget,metric(widget),reader,{...period,...selection},null,revision,controller.signal,publicationChanged,metrics,null);
+      fill(body,widget,metric(widget),reader,selection,draft?design:null,revision,controller.signal,publicationChanged,metrics,null);
     }
     /** @param {Item} s */
     const collapsed=s=>!editing&&s.visibility==="collapsed"&&choice("/open/"+s.id,"no")!=="yes";

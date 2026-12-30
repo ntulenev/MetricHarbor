@@ -17,3 +17,17 @@ test("distinguish absent data, empty selections and conflicting filters",()=>{
   assert.match(emptyReason({filters:{region:"West"}}),/filters/);
   assert.match(emptyReason({emptyIntersection:true}),/conflict/);
 });
+
+import {previewQuery} from "../../client/filter-values.js";
+test("widget preview preserves grouping, version and multiple effective filters",()=>{
+  const metric={key:"volume",version:2}, dates={from:"2028-01-01",to:"2028-02-01"};
+  const pending=new Map([["filter.region",["North","South"]],["filter.kind",["A&B"]]]);
+  const url=previewQuery(metric,dates,pending,{interval:"month",groupBy:"region"});
+  const query=new URL(url,"https://example.invalid").searchParams;
+  assert.equal(query.get("version"),"2");
+  assert.equal(query.get("interval"),"month");
+  assert.equal(query.get("groupBy"),"region");
+  assert.deepEqual(query.getAll("filter.region"),["North","South"]);
+  assert.equal(query.get("filter.kind"),"A&B");
+  assert.match(previewQuery(metric,dates,new Map()),/interval=total$/);
+});

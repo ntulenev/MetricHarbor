@@ -208,6 +208,20 @@ public sealed class Dashboard
                 definitions.Any(m => m.Aggregation is not ("sum" or "countRows")))
                 throw new Rejection("incompatible_aggregation");
         }
+        foreach (var page in Design.Pages)
+        {
+            var widgets = page.Sections.SelectMany(s => s.Widgets).ToDictionary(w => w.Id);
+            foreach (var source in widgets.Values)
+            {
+                if (source.Record is not { } target)
+                    continue;
+                var table = widgets[target];
+                if (!versions.TryGetValue((source.MetricId, source.MetricVersion), out var metric) ||
+                    !versions.TryGetValue((table.MetricId, table.MetricVersion), out var records))
+                    throw new Rejection("unknown_metric");
+                source.RequireRecordTable(table, metric, records);
+            }
+        }
         foreach (var w in Readings())
         {
             if (readable)

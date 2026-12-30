@@ -650,3 +650,18 @@
 .timeline { display:block; overflow:hidden; }
 .timeline text { font:12px system-ui; fill:var(--muted); }
 .timeline .endpoint { font-size:13px; font-weight:600; fill:var(--ink); }
+
+.filter-heading {
+  position:sticky; top:-4px; background:var(--panel); display:flex;
+  align-items:center; justify-content:space-between; flex-direction:row-reverse;
+}
+.filter-field .filter-done {
+  position:static; width:auto; padding:6px 12px; color:var(--accent); font-weight:600;
+}
+@media(max-width:720px) {
+  .filter-field .filter-menu { position:static; margin-top:6px; max-height:min(35dvh,18rem); }
+  .filter-field .filter-toggle, .filter-field .filter-clear { bottom:auto; height:40px; }
+}
+.metric-preview .filter-control { width:100%; }
+.metric-preview .filter-menu { position:static; margin-top:6px; max-height:12rem; }
+.metric-preview .filter-toggle, .metric-preview .filter-clear { bottom:auto; height:40px; }

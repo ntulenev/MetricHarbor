@@ -1,3 +1,4 @@
+import {previewMetric} from "./metric-preview.js";
 import {comparisonDetails} from "./period-comparison.js";
 import {goalSummary,pointGoal} from "./goals.js";
 import {html,render,date} from "./ui.js";
@@ -155,7 +156,9 @@ export function explain(ctx,w,m,data,revision,metrics){
       ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.
         ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
         Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
-      ${comparisonDetails(data)}`,body);
+      ${comparisonDetails(data)}
+      ${m.key&&!data.emptyIntersection?html`<button type="button"
+        @click=${()=>previewMetric(ctx,m,data,w)}>Preview with these filters</button>`:""}`,body);
   }
   return html`<span class="metric-tools">
     <button class="metric-info" type="button" aria-haspopup="dialog"
