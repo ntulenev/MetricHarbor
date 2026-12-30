@@ -8685,6 +8685,194 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/dashboards/templates/preview": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/dashboards/templates/apply": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards/{id}/template": {
       "get": {
         "tags": [
@@ -11310,6 +11498,11 @@
             "description": "Dashboard identity.",
             "$ref": "#/components/schemas/DashboardId"
           },
+          "template": {
+            "type": "string",
+            "description": "Template application identity retained when the draft is edited or published.",
+            "format": "uuid"
+          },
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -11823,6 +12016,34 @@
           }
         },
         "description": "Local assignment for an account."
+      },
+      "MetricBinding": {
+        "required": [
+          "id",
+          "version",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Selected destination metric.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pinned destination revision.",
+            "format": "int32"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Destination fields in requirement order."
+          }
+        },
+        "description": "Explicit destination metric revision and dimension identifiers."
       },
       "MetricDefinition": {
         "required": [
@@ -13049,6 +13270,81 @@
         },
         "description": "Ordered sections without a source page identifier."
       },
+      "TemplatePlan": {
+        "required": [
+          "template",
+          "name",
+          "bindings",
+          "widgets"
+        ],
+        "type": "object",
+        "properties": {
+          "template": {
+            "description": "Layout without live references.",
+            "$ref": "#/components/schemas/DashboardTemplate"
+          },
+          "name": {
+            "type": "string",
+            "description": "New dashboard title."
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricBinding"
+            },
+            "description": "Destination metrics in requirement order."
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WidgetBinding"
+            },
+            "description": "Local values and external links in widget order."
+          }
+        },
+        "description": "Combines a reusable layout with explicit selections in the destination project."
+      },
+      "TemplateReview": {
+        "required": [
+          "dashboard",
+          "readings",
+          "existing",
+          "audienceRevision",
+          "anonymousViewer"
+        ],
+        "type": "object",
+        "properties": {
+          "dashboard": {
+            "description": "Existing dashboard or an independent draft.",
+            "$ref": "#/components/schemas/Dashboard"
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Series"
+            },
+            "description": "Destination readings in widget order, populated only for unsaved previews."
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether the project already has a dashboard for this template."
+          },
+          "audienceRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Project revision at review time.",
+            "format": "int64"
+          },
+          "anonymousViewer": {
+            "type": "boolean",
+            "description": "Whether publishing would share the layout with anonymous visitors."
+          }
+        },
+        "description": "The proposed local dashboard or the previously saved draft for the same template."
+      },
       "TemplateSection": {
         "required": [
           "name",
@@ -13349,6 +13645,34 @@
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."
+      },
+      "WidgetBinding": {
+        "required": [
+          "localValue",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "localValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Explicit replacement for a removed local filter value."
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Selected destination publication for an external link.",
+                "$ref": "#/components/schemas/DetailLink"
+              }
+            ]
+          }
+        },
+        "description": "Destination-only restrictions and actions kept outside the portable layout."
       },
       "WidgetId": {
         "type": "string",

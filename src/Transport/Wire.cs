@@ -22,6 +22,11 @@ public static class Wire
         var resolver = options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
         options.TypeInfoResolver = resolver.WithAddedModifier(type =>
         {
+            if (type.Type == typeof(Dashboard))
+            {
+                foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(TemplateId)))
+                    property.ShouldSerialize = (_, _) => false;
+            }
             if (type.Type == typeof(Point))
             {
                 foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(RateInputs) ||

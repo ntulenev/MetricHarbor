@@ -10,6 +10,20 @@ namespace MetricHarbor.Abstractions;
 public interface IBoardStore
 {
     /// <summary>
+    /// Finds the latest draft for an applied template, including any later edits.
+    /// </summary>
+    /// <param name="project">
+    /// Destination project.
+    /// </param>
+    /// <param name="template">
+    /// Independent template identifier.
+    /// </param>
+    /// <returns>
+    /// Current draft if the operation has already completed.
+    /// </returns>
+    Task<Dashboard?> AppliedAsync(ProjectId project, TemplateId template);
+
+    /// <summary>
     /// Loads active dashboard snapshots.
     /// </summary>
     /// <param name="project">

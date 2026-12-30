@@ -44,6 +44,35 @@ public sealed class Boards : IBoards
     }
 
     /// <inheritdoc/>
+    public Task<TemplateReview> ReviewAsync(Actor actor, ProjectId project, TemplatePlan plan,
+        long? audience, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await _access.EnterAsync(actor, project, audience.HasValue, false);
+        scope.Demand("admin editor");
+        plan.Validate();
+        var revision = scope.Project.Revision;
+        var shared = scope.Project.AnonymousViewer;
+        var existing = await _store.AppliedAsync(project, plan.Template.Id);
+        if (existing != null)
+            return new TemplateReview(existing, [], true, revision, shared);
+        if (audience.HasValue)
+            Revision.Check(audience.Value, revision);
+        var catalog = await _catalog.ResolveAsync(project, plan.Bindings);
+        foreach (var metric in catalog)
+            scope.Demand("admin editor", metric.Schema.Id);
+        var draft = plan.Bind(project, catalog);
+        await CheckLinksAsync(draft, catalog);
+        var values = await PreviewTemplateAsync(draft, catalog);
+        if (!audience.HasValue)
+            return new TemplateReview(draft, values, false, revision, shared);
+
+        await _store.SaveAsync(draft);
+        await _registry.AuditAsync(project, scope.Actor, "dashboard.template", draft.Id.ToString(),
+            "ok", scope.Channel);
+        return new TemplateReview(draft, [], false, revision, shared);
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<DashboardTemplate> ExportAsync(Actor actor, ProjectId project, DashboardId id,
         long revision, CancellationToken token) => _work.RunAsync(async () =>
     {
@@ -94,6 +123,8 @@ public sealed class Boards : IBoards
             var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ??
                 throw new Rejection("not_found");
             Revision.Check(expected, old.Revision);
+            if (input == null && old.Template != null && audience == null)
+                throw new Rejection("missing_revision");
             var catalog = await DefinitionsAsync(old, input);
             var now = _clock.Now;
             board = old.Advance(expected, input, catalog, now);
@@ -241,7 +272,8 @@ public sealed class Boards : IBoards
         var links = board.Widgets.Where(widget => widget.Detail != null);
         foreach (var group in links.GroupBy(widget => widget.Detail!.Dashboard))
         {
-            var target = (await _store.ListAsync(board.ProjectId, true, group.Key)).SingleOrDefault();
+            var target = group.Key == board.Id && board.Template != null ? board :
+                (await _store.ListAsync(board.ProjectId, true, group.Key)).SingleOrDefault();
             foreach (var widget in group)
             {
                 var metric = catalog.Single(m => m.Id == widget.MetricId &&
@@ -260,13 +292,42 @@ public sealed class Boards : IBoards
         }
     }
 
-    private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
+    private async Task<ImmutableArray<Series>> PreviewTemplateAsync(Dashboard draft,
+        MetricDefinition[] catalog)
+    {
+        var now = _clock.Now;
+        var period = DefaultPeriod(draft, now);
+        var versions = catalog.ToDictionary(m => (m.Id, m.Version));
+        var samples = ImmutableArray.CreateBuilder<Series>();
+        var count = 0;
+        foreach (var batch in draft.Widgets.Chunk(WIDGET_LIMIT))
+        {
+            var bindings = batch.Select(widget =>
+            {
+                var metric = versions[(widget.MetricId, widget.MetricVersion)];
+                return (metric, widget.Bind(metric, period));
+            }).ToArray();
+            var readings = await ReadWidgetsAsync(batch, bindings, now);
+            count += readings.Sum(series => series.Points.Length);
+            if (count > Series.PAGE_LIMIT)
+                throw new Rejection("too_many_points");
+            samples.AddRange(readings);
+        }
+        return samples.ToImmutable();
+    }
+
+    private static MetricQuery DefaultPeriod(Dashboard board, DateTime now)
     {
         const int DEFAULT_DAYS = 30;
         var until = DateOnly.FromDateTime(now).AddDays(1);
-        var range = new MetricQuery(board.Design.From ?? until.AddDays(-DEFAULT_DAYS),
+        return new MetricQuery(board.Design.From ?? until.AddDays(-DEFAULT_DAYS),
             board.Design.To ?? until, "total", null,
-            System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+            ImmutableDictionary<string, string>.Empty);
+    }
+
+    private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)
+    {
+        var range = DefaultPeriod(board, now);
         var versions = catalog.ToDictionary(metric => (metric.Id, metric.Version));
         foreach (var batch in board.Widgets.Chunk(WIDGET_LIMIT))
         {

@@ -1,4 +1,5 @@
 import {html,select,heading,all} from "./ui.js";
+import {review} from "./template-review.js";
 import {targetLabel} from "./goals.js";
 import {parseTemplate,templateWidgets,mismatches,compatibleFields} from "./template-map.js";
 import "./templates.css";
@@ -55,6 +56,28 @@ export async function templates(ctx){
     /** @param {Event} event */
     const value=event=>/** @type {HTMLInputElement} */(event.target).value;
 
+    let pending=false;
+    async function preview(){
+      if(signal.aborted||pending)return;
+      pending=true;
+      const ticket=generation;
+      const local=rows.map(r=>r.metric);
+      const plan=structuredClone({template,name,widgets:choices,bindings:rows.map(r=>({
+        id:r.metric.id,version:r.metric.version,fields:r.fields
+      }))});
+      draw();
+      try{
+        const result=await api("/dashboards/templates/preview","POST",plan,undefined,signal);
+        if(!signal.aborted&&ticket===generation){
+          pending=false;
+          review(ctx,plan,result,local,draw);
+          window.scrollTo(0,0);
+          return;
+        }
+      }finally{
+        if(pending&&!signal.aborted){pending=false;draw();}
+      }
+    }
     function draw(){
       if(signal.aborted)return;
       const issues=[];
@@ -117,6 +140,7 @@ export async function templates(ctx){
       });
       if(!name.trim())issues.push("Enter a dashboard name.");
       show(html`${heading("Map a template",html`<button @click=${cancel}>Cancel</button>`)}
+        <fieldset class="template-options" ?disabled=${pending}>
         <section class="panel template-intro">
           <p>${template.name} → ${project.name} · ${template.pages.length} pages · ${widgets.length} widgets</p>
           <p>Choose each local version explicitly. A matching code can mean something different here.</p>
@@ -124,7 +148,10 @@ export async function templates(ctx){
             @input=${(/** @type {Event} */ e)=>{name=value(e);draw();}}></label>
         </section>
         ${cards}${restrictions}
+        </fieldset>
         <div class="row template-next">
+          <button class="primary" ?disabled=${pending||issues.length>0}
+            @click=${()=>run(preview)}>${pending?"Loading preview…":"Preview draft"}</button>
           <strong role="status">${issues.length?issues.length+" unresolved":"All selections ready"}</strong>
         </div>`);
     }

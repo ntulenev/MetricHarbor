@@ -11,6 +11,20 @@ namespace MetricHarbor.Abstractions;
 public interface ICatalog
 {
     /// <summary>
+    /// Resolves selected local versions for template review.
+    /// </summary>
+    /// <param name="project">
+    /// Destination project.
+    /// </param>
+    /// <param name="bindings">
+    /// Explicit destination versions.
+    /// </param>
+    /// <returns>
+    /// Matching definitions in this project only.
+    /// </returns>
+    Task<MetricDefinition[]> ResolveAsync(ProjectId project, IEnumerable<MetricBinding> bindings);
+
+    /// <summary>
     /// Finds accessible metrics and publications before applying the page window.
     /// </summary>
     /// <param name="scope">
