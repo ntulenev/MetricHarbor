@@ -20,14 +20,20 @@ namespace MetricHarbor.Models;
 /// <param name="Visibility">
 /// Optional record toggle or independent disclosure for this section.
 /// </param>
+/// <param name="Panel">
+/// Optional tabbed chart shared by the labeled widgets in this grid.
+/// </param>
 public sealed record Section(SectionId Id, string Name, ImmutableArray<Widget> Widgets,
-    ImmutableArray<DashboardBlock>? Blocks = null, string? Visibility = null)
+    ImmutableArray<DashboardBlock>? Blocks = null, string? Visibility = null, ChartPanel? Panel = null)
 {
     /// <summary>
     /// Checks the ordered section context independently of grid placement.
     /// </summary>
     public void RequireContent()
     {
+        Panel?.Validate(Widgets);
+        if (Panel == null && Widgets.Any(w => w.Tab != null))
+            throw new Rejection("invalid_section");
         if (Visibility is not (null or "records" or "collapsed"))
             throw new Rejection("invalid_section");
         if (Blocks is not { } blocks)

@@ -65,12 +65,15 @@ namespace MetricHarbor.Models;
 /// <param name="RightAxis">
 /// Optional second metric for two synchronized line series.
 /// </param>
+/// <param name="Tab">
+/// Optional unique label within the section chart panel.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
     string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
-    AxisBinding? RightAxis = null)
+    AxisBinding? RightAxis = null, string? Tab = null)
 {
     /// <summary>
     /// Expands both axes in the same order used for paging, publication and authorization.
