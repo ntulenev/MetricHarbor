@@ -19,7 +19,7 @@ export function filterControl(key,label,period,choices,apply,signal){
   const multiple=selected.length>1;
   /** @param {MouseEvent} e */
   function show(e){
-    const button=/** @type {HTMLButtonElement} */(e.currentTarget);
+    const button=/** @type {HTMLElement} */(e.currentTarget);
     const input=button.closest(".filter-control")?.querySelector("input");
     const values=new Set(multiple?selected:asList(input?.value||""));
     const options=new Set([...values,...choices]);

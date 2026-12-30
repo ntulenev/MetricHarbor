@@ -24,13 +24,25 @@ public sealed class FilterTests
         Assert.Equal("Queue", match.Filters["service"]);
         Assert.Null(match.AnyOf);
         Assert.Equal(2, match.PageAnyOf!["service"].Length);
-        var conflict = widget with { LocalValue = "Search" };
+        var conflict = widget with
+        {
+            LocalValue = "Search"
+        };
         Assert.True(conflict.Bind(metric, query).Empty);
-        var other = field with { Id = new(Guid.NewGuid()) };
-        var unrelated = query with { AnyOf = choices.Add(other.Id.ToString(), ["Queue", "Web"]) };
+        var other = field with
+        {
+            Id = new(Guid.NewGuid())
+        };
+        var unrelated = query with
+        {
+            AnyOf = choices.Add(other.Id.ToString(), ["Queue", "Web"])
+        };
         Assert.False(conflict.Bind(metric, unrelated).Empty);
-        var excessive = query with { AnyOf = choices.Add(field.Id.ToString(),
-            [.. Enumerable.Range(1, 51).Select(n => n.ToString())]) };
+        var excessive = query with
+        {
+            AnyOf = choices.Add(field.Id.ToString(),
+            [.. Enumerable.Range(1, 51).Select(n => n.ToString())])
+        };
         Assert.Throws<Rejection>(() => widget.Bind(metric, excessive));
     }
 }

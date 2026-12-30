@@ -29,7 +29,9 @@ public sealed class RankingTests
             [new(null, "", 3), new(null, null, 2), new(null, "New", 4)], null, false, null);
         var prior = current with
         {
-            From = new(2028, 2, 1), To = current.From, Points = [new(null, null, 1), new(null, "", 9)]
+            From = new(2028, 2, 1),
+            To = current.From,
+            Points = [new(null, null, 1), new(null, "", 9)]
         };
         var result = PeriodComparison.ByGroup(current, prior);
         Assert.Equal("-6", result.Points[0].Previous!.Change);
