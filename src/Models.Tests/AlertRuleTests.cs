@@ -32,6 +32,19 @@ public sealed class AlertRuleTests
     }
 
     [Fact]
+    public void QuietHoursAreHalfOpenAndWrapMidnight()
+    {
+        var policy = new AlertSubscription(true, false, 21, 7);
+        var day = new DateTime(2028, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.False(policy.CanSend(day));
+        Assert.False(policy.CanSend(day.AddHours(21)));
+        Assert.True(policy.CanSend(day.AddHours(7)));
+        Assert.True((policy with { QuietFrom = 7 }).CanSend(day));
+        Assert.False((policy with { Enabled = false }).CanSend(day.AddHours(12)));
+        Assert.Throws<Rejection>(() => (policy with { QuietUntil = 24 }).Validate());
+    }
+
+    [Fact]
     public void MissingDiffersFromZeroAndUnknown()
     {
         var rule = new AlertRule("above", 2, "critical", true);

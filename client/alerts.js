@@ -9,6 +9,7 @@ export async function alerts(ctx){
   const admin=ctx.project.role==="admin"&&!ctx.project.archived;
   const [list,health,metrics]=await Promise.all([ctx.api("/alerts"),ctx.api("/workspace/health"),
     admin?all(ctx.api,"/metrics"):[]]);
+  const channels=/** @type {Item[]} */(admin?await ctx.api("/alerts/subscriptions"):[]);
   const watches=/** @type {Item[]} */(list);
   const owners=/** @type {Item[]} */(health.owners);
   const available=metrics.filter(m=>m.aggregation!=="percentOfTotal"&&!m.schema.archived&&
@@ -110,11 +111,33 @@ export async function alerts(ctx){
       }}><summary>History</summary><div aria-live="polite">Loading…</div></details>
     </article>`;
   }
+  /** @param {Item} channel */
+  function subscription(channel){
+    const s=channel.subscription;
+    const hours=Array.from({length:24},(_,i)=>[String(i),String(i).padStart(2,"0")+":00"]);
+    return html`<form class="row" @submit=${submit(ctx,async d=>{
+      await ctx.api("/alerts/subscriptions/"+channel.alias,"PUT",{enabled:d.enabled==="on",
+        criticalOnly:d.critical==="on",quietFrom:Number(d.from),quietUntil:Number(d.until)},channel.revision);
+      ctx.refresh();
+    })}>
+      <strong>${channel.alias} · ${channel.kind}</strong>
+      <label><input type="checkbox" name="enabled" .checked=${s.enabled}> Subscribe</label>
+      <label><input type="checkbox" name="critical" .checked=${s.criticalOnly}> Critical only</label>
+      ${select("Quiet from (UTC)","from",hours,String(s.quietFrom))}
+      ${select("Until (UTC)","until",hours,String(s.quietUntil))}
+      <button>Save subscription</button>
+      <small>${channel.retrying?"Delivery pending":channel.lastSent?"Last sent "+date(channel.lastSent):"No deliveries yet"}</small>
+    </form>`;
+  }
   const active=watches.filter(w=>w.since).sort((a,b)=>a.rule.severity.localeCompare(b.rule.severity));
   ctx.show(html`${heading("Alert center",html`<a href=${"#"+ctx.project.id+"/health"}>Project health</a>
     ${ctx.project.archived?"":html`<button @click=${()=>ctx.run(check)}>Check now</button>`}`)}
     <p>Checks use the last complete day in each dataset’s time zone, across all groups.</p>
     ${admin&&available.length?html`<section class="panel">${form()}</section>`:""}
+    ${admin?html`<details class="panel"><summary>Notifications · ${channels.filter(c=>c.subscription.enabled).length} subscribed</summary>
+      ${channels.length?html`<p>Grouped incident changes only. Equal hours disable quiet time.</p>
+        ${channels.map(subscription)}`:html`<p>No delivery destinations. A host operator can configure email and HTTPS webhooks.</p>`}
+    </details>`:""}
     <h3>Active incidents · ${active.length}</h3>
     ${active.length?active.map(card):html`<p>No open incidents.</p>`}
     <h3>Other rules</h3>${watches.filter(w=>!w.since).map(card)}`);

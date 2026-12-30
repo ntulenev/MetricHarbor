@@ -1792,6 +1792,176 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/alerts/subscriptions": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator notification settings.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertChannel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/alerts/subscriptions/{alias}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator notification settings.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSubscription"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/alerts": {
       "get": {
         "tags": [
@@ -12696,6 +12866,52 @@
         },
         "description": "One operator action against a current incident."
       },
+      "AlertChannel": {
+        "required": [
+          "alias",
+          "kind",
+          "subscription",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Operator configured alias."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Email or webhook."
+          },
+          "subscription": {
+            "description": "Project preference.",
+            "$ref": "#/components/schemas/AlertSubscription"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Configuration revision.",
+            "format": "int64"
+          },
+          "lastSent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Most recent successful delivery.",
+            "format": "date-time"
+          },
+          "retrying": {
+            "type": "boolean",
+            "description": "Whether a retry is pending.",
+            "default": false
+          }
+        },
+        "description": "Public configuration view with destination secrets excluded."
+      },
       "AlertEvent": {
         "required": [
           "at",
@@ -12856,7 +13072,45 @@
             "default": 1
           }
         },
-        "description": "Policy for a single published metric version, evaluated on completed dataset days."
+        "description": "Policy for a single pinned metric version, evaluated on completed dataset days."
+      },
+      "AlertSubscription": {
+        "required": [
+          "enabled",
+          "criticalOnly",
+          "quietFrom",
+          "quietUntil"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Opt in flag."
+          },
+          "criticalOnly": {
+            "type": "boolean",
+            "description": "Limit delivery to critical incidents."
+          },
+          "quietFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "First quiet hour in UTC.",
+            "format": "int32"
+          },
+          "quietUntil": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "First nonquiet hour in UTC.",
+            "format": "int32"
+          }
+        },
+        "description": "Project choice for one operator approved destination."
       },
       "AlertWatch": {
         "required": [

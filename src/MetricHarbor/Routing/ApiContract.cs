@@ -124,6 +124,7 @@ internal static class ApiContract
         if (resource == "alerts")
             op.Description = leaf switch
             {
+                "subscriptions" or "{alias}" => "Project administrator notification settings.",
                 "rule" => "Administrator policy. Use revision 1 for a new watch.",
                 "check" => "Evaluate the last completed dataset day as an editor or administrator.",
                 _ => "Private monitor state for project editors and administrators."
