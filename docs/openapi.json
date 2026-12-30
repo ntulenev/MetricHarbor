@@ -8685,6 +8685,101 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/dashboards/{id}/template": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards": {
       "get": {
         "tags": [
@@ -11280,6 +11375,68 @@
         },
         "description": "Navigable dashboard tab."
       },
+      "DashboardTemplate": {
+        "required": [
+          "id",
+          "name",
+          "metrics",
+          "pages",
+          "start",
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Independent identity assigned on export.",
+            "$ref": "#/components/schemas/TemplateId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Dashboard label."
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateMetric"
+            },
+            "description": "Required calculations and dimensions."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplatePage"
+            },
+            "description": "Portable layout in page order."
+          },
+          "start": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Zero-based start page.",
+            "format": "int32"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional default period start.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional exclusive end.",
+            "format": "date"
+          }
+        },
+        "description": "A portable projection of an approved publication with no project-specific bindings."
+      },
       "Dataset": {
         "required": [
           "projectId",
@@ -12789,6 +12946,267 @@
           }
         },
         "description": "Initial ordering and visible row count for a grouped total."
+      },
+      "TemplateField": {
+        "required": [
+          "key",
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "description": "Template dimension code.",
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Published dimension label."
+          },
+          "type": {
+            "type": "string",
+            "description": "Required data type."
+          }
+        },
+        "description": "A dimension needed by the layout, with no private values or source identities."
+      },
+      "TemplateId": {
+        "type": "string",
+        "description": "Identifies a saved template independently of its source and destination projects.",
+        "format": "uuid"
+      },
+      "TemplateMetric": {
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "aggregation",
+          "grain",
+          "goal",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "description": "Informational metric code, never a binding.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Published metric label."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Expected measurement unit."
+          },
+          "aggregation": {
+            "type": "string",
+            "description": "Expected calculation."
+          },
+          "grain": {
+            "type": "string",
+            "description": "Expected temporal grain."
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Target shown by the publication, if any.",
+                "$ref": "#/components/schemas/MetricGoal"
+              }
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateField"
+            },
+            "description": "Only the dimensions referenced by layout bindings."
+          }
+        },
+        "description": "Describes the calculation and compatible dimensions a layout slot needs."
+      },
+      "TemplatePage": {
+        "required": [
+          "name",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Page title."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateSection"
+            },
+            "description": "Ordered page sections."
+          }
+        },
+        "description": "Ordered sections without a source page identifier."
+      },
+      "TemplateSection": {
+        "required": [
+          "name",
+          "widgets"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Section heading."
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateWidget"
+            },
+            "description": "Widgets in this section."
+          }
+        },
+        "description": "An ordered collection of reusable widgets."
+      },
+      "TemplateWidget": {
+        "required": [
+          "metric",
+          "type",
+          "title",
+          "layout",
+          "interval",
+          "groupBy",
+          "filter",
+          "local",
+          "from",
+          "to",
+          "color",
+          "showGoal",
+          "comparePrevious",
+          "ranking",
+          "detailPage",
+          "external"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Index into the template metric requirements.",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "description": "Presentation type."
+          },
+          "title": {
+            "type": "string",
+            "description": "Published widget heading."
+          },
+          "layout": {
+            "description": "Position and size.",
+            "$ref": "#/components/schemas/Layout"
+          },
+          "interval": {
+            "type": "string",
+            "description": "Calendar bucket."
+          },
+          "groupBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Required grouping field.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Linked filter field.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "local": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Field requiring a replacement local restriction.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional fixed start.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional exclusive end.",
+            "format": "date"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Series color."
+          },
+          "showGoal": {
+            "type": "boolean",
+            "description": "Include the destination target."
+          },
+          "comparePrevious": {
+            "type": "boolean",
+            "description": "Include the previous period."
+          },
+          "ranking": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional ranking settings.",
+                "$ref": "#/components/schemas/TableRanking"
+              }
+            ]
+          },
+          "detailPage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Internal destination page index.",
+            "format": "int32"
+          },
+          "external": {
+            "type": "boolean",
+            "description": "Whether an external detail page must be chosen in the destination."
+          }
+        },
+        "description": "A reusable widget that contains no source IDs or filter values."
       },
       "UserId": {
         "type": "string",

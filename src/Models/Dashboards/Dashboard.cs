@@ -131,18 +131,32 @@ public sealed class Dashboard
     {
         Models.Revision.Check(expected, Revision);
         var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design, draft == null ? now : null);
+        next.RequireBindings(catalog, draft != null);
+        return next;
+    }
+
+    /// <summary>
+    /// Validates the pinned definitions and layout for a new or revised dashboard.
+    /// </summary>
+    /// <param name="catalog">
+    /// Available definitions within the project.
+    /// </param>
+    /// <param name="readable">
+    /// Enforce minimum dimensions for new designs.
+    /// </param>
+    public void RequireBindings(IReadOnlyList<MetricDefinition> catalog, bool readable)
+    {
         var versions = catalog.Where(m => m.Schema.ProjectId == ProjectId)
             .ToDictionary(m => (m.Id, m.Version));
-        foreach (var w in next.Widgets)
+        foreach (var w in Widgets)
         {
-            if (draft != null)
+            if (readable)
                 w.Layout.RequireReadable(w.Type);
             if (!versions.TryGetValue((w.MetricId, w.MetricVersion), out var metric))
                 throw new Rejection("unknown_metric");
             w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,
                 ImmutableDictionary<string, string>.Empty));
         }
-        return next;
     }
 
     private const int MAX_PAGES = 50;

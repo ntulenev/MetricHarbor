@@ -174,7 +174,8 @@ internal static class Composition
                 if (path.StartsWithSegments("/api"))
                 {
                     if (!System.Text.RegularExpressions.Regex.IsMatch(path.Value ?? "",
-                       @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metrics(/[a-z0-9_]+(/values)?)?|" +
+                       @"^/api/v1/(me|projects(/[0-9a-f-]+(/(metric-discovery|" +
+                        @"metrics(/[a-z0-9_]+(/values)?)?|" +
                         @"dashboards(/[0-9a-f-]+(/widgets/[0-9a-f-]+/data|" +
                         @"/pages/[0-9a-f-]+/series)?)?))?)?)$") ||
                        context.Request.Query.ContainsKey("draft"))

@@ -44,6 +44,21 @@ public sealed class Boards : IBoards
     }
 
     /// <inheritdoc/>
+    public Task<DashboardTemplate> ExportAsync(Actor actor, ProjectId project, DashboardId id,
+        long revision, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await _access.ReportAsync(actor, project);
+        scope.Demand("admin editor");
+        var board = (await _store.ListAsync(scope.ProjectId, true, id, allowed: scope.Allowed))
+            .SingleOrDefault() ?? throw new Rejection("not_found");
+        Revision.Check(revision, board.Revision);
+        var catalog = await _catalog.PinnedAsync(scope.ProjectId, board.Widgets);
+        if (!scope.CanView(board, catalog))
+            throw new Rejection("not_found");
+        return DashboardTemplate.Capture(board, catalog);
+    }, false, token, snapshot: !actor.Service);
+
+    /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(
         Actor actor, ProjectId project, bool draft, CancellationToken token, DashboardId? dashboard = null,
         int offset = 0, int? limit = null)

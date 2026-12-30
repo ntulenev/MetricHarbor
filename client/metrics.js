@@ -271,7 +271,7 @@ export async function metrics(ctx) {
         <datalist id="catalog-terms">${[...suggestions].map(value=>html`<option value=${value}></option>`)}</datalist>
         <button class="primary">Search</button>
         ${search?html`<button type="button" @click=${()=>run(async()=>{search="";await move(0);})}>Clear search</button>`:""}
-        <small role="status">${metrics.length}${more?"+":""} visible versions${search?" matching “"+search+"”":""}</small>
+        <small role="status">${metrics.length}${more?"+":""} visible ${metrics.length===1?"version":"versions"}${search?" matching “"+search+"”":""}</small>
       </form>`:""}
       ${table(
         ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
@@ -280,7 +280,8 @@ export async function metrics(ctx) {
             <details class="metric-usage"><summary>${m.grain==="instant"?"Instant":"Day"} · ${m.publications.length} published</summary>
               <p>${m.timeZone} · ${m.grain==="instant"?"Timestamp":"Calendar day"}</p>
               <p>Group by ${m.dimensions.map((/** @type {Item} */ f)=>f.name+" ("+f.type+")").join(", ")||"no dimensions"}</p>
-              <p>Last delivery ${date(m.delivered)}
+              <p>Last delivery ${date(m.delivered)}${!m.delivered?" · No imports":m.freshnessHours?
+                (Date.now()-Date.parse(m.delivered)>m.freshnessHours*3600000?" · Stale":" · Fresh"):""}
                 ${m.freshnessHours?" · "+m.freshnessHours+"h limit":""}</p>
               ${m.publications.map((/** @type {Item} */ b)=>html`<a href=${"#"+project.id+"/overview/"+b.dashboard}>${b.name}</a>`)}
             </details>`,
