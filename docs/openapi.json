@@ -1756,6 +1756,359 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/quality/check": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliverySchedule"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/quality/issues": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "closed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QualityIssue"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/quality/issues/{id}/history": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QualityHistory"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/quality/issues/{id}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityIssue"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/quality/rules": {
       "get": {
         "tags": [
@@ -12260,6 +12613,39 @@
         "description": "Stable integration identity independent of its display label.",
         "format": "uuid"
       },
+      "IssueChange": {
+        "required": [
+          "action",
+          "assignee",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Acknowledge, assign, or comment."
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Active editor or administrator, or null to unassign.",
+                "$ref": "#/components/schemas/UserId"
+              }
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Private note for a comment action."
+          }
+        },
+        "description": "A private triage action on one delivery issue."
+      },
       "JsonElement": {},
       "Layout": {
         "required": [
@@ -13010,6 +13396,154 @@
             ]
           }
         }
+      },
+      "QualityHistory": {
+        "required": [
+          "revision",
+          "at",
+          "kind",
+          "actor",
+          "assignee",
+          "comment",
+          "finding"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Issue revision after this transition.",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "description": "UTC event time.",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Action or detection type."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Member who performed a manual action.",
+                "$ref": "#/components/schemas/UserId"
+              }
+            ]
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Assigned member after the transition.",
+                "$ref": "#/components/schemas/UserId"
+              }
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Private comment when applicable."
+          },
+          "finding": {
+            "type": "string",
+            "description": "Period status at the time of this action."
+          }
+        },
+        "description": "One immutable private event in the issue timeline."
+      },
+      "QualityIssue": {
+        "required": [
+          "id",
+          "dataset",
+          "ruleRevision",
+          "rule",
+          "evidence",
+          "state",
+          "assignee",
+          "revision",
+          "opened",
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Persistent issue identity.",
+            "$ref": "#/components/schemas/QualityIssueId"
+          },
+          "dataset": {
+            "description": "Affected dataset.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "ruleRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version active when the issue opened.",
+            "format": "int64"
+          },
+          "rule": {
+            "description": "Requirements at detection.",
+            "$ref": "#/components/schemas/DeliveryRule"
+          },
+          "evidence": {
+            "description": "Latest check for this period.",
+            "$ref": "#/components/schemas/DeliveryAssessment"
+          },
+          "state": {
+            "type": "string",
+            "description": "Open, acknowledged, resolved or retired."
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Responsible project member.",
+                "$ref": "#/components/schemas/UserId"
+              }
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version guarding concurrent changes.",
+            "format": "int64"
+          },
+          "opened": {
+            "type": "string",
+            "description": "First detected in UTC.",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "description": "Last transition in UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "One finding for one rule version and local period, retained across retries and repairs."
+      },
+      "QualityIssueId": {
+        "type": "string",
+        "description": "Stable identity for a delivery finding.",
+        "format": "uuid"
       },
       "RateInputs": {
         "required": [

@@ -59,16 +59,132 @@ public sealed class Quality : IQuality
         rule.Validate(schema);
         var previous = (await _store.RulesAsync(project)).SingleOrDefault(x => x.Dataset == dataset);
         Revision.Check(expected, previous?.Revision ?? INITIAL_REVISION);
+        if (previous != null && previous.Rule with { Groups = rule.Groups } == rule &&
+            previous.Rule.Groups.ToHashSet(StringComparer.Ordinal).SetEquals(rule.Groups))
+            return previous;
         var now = _clock.Now;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(schema.TimeZone);
         var latest = rule.Latest(now, zone);
         var result = latest == null ? null : await EvaluateAsync(project, dataset, rule, latest, now);
         var schedule = new DeliverySchedule(dataset, expected + 1, rule, result);
-        await _store.SaveAsync(project, schedule);
+        await _store.ChangedAsync(project, dataset, true);
+        foreach (var prior in await _store.OutstandingAsync(project, dataset))
+            await _store.RecordAsync(project, prior.Retire(now), "retired",
+                new(Guid.Parse(scope.Actor)), null);
+        await _store.SaveAsync(project, schedule, latest == null ? null : rule.Next(latest, zone).Due);
+        if (result != null)
+            await ReconcileAsync(project, schedule, result, now);
         await _registry.AuditAsync(project, scope.Actor, "quality.configure", dataset.ToString(),
             "ok", scope.Channel);
         return schedule;
     }, false, token);
+
+    /// <inheritdoc/>
+    public async Task ScanAsync(CancellationToken token)
+    {
+        var projects = await _work.RunAsync(_store.DueAsync, false, token);
+        foreach (var project in projects)
+        {
+            await _work.RunAsync(async () =>
+            {
+                var current = await _registry.LoadAsync(project, true);
+                if (!current.Archived)
+                    await CheckProjectAsync(project);
+                return true;
+            }, false, token);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task<DeliverySchedule[]> CheckAsync(Actor actor, ProjectId project, CancellationToken token) =>
+        _work.RunAsync(async () =>
+        {
+            await AuthorizeAsync(actor, project, true);
+            return await CheckProjectAsync(project);
+        }, false, token);
+
+    /// <inheritdoc/>
+    public Task<QualityIssue[]> IssuesAsync(Actor actor, ProjectId project, bool closed, int offset,
+        int limit, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        await AuthorizeAsync(actor, project, false);
+        return await _store.IssuesAsync(project, closed, offset, limit);
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<QualityHistory[]> HistoryAsync(Actor actor, ProjectId project, QualityIssueId id,
+        int offset, int limit, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        await AuthorizeAsync(actor, project, false);
+        await _store.FindAsync(project, id);
+        return await _store.HistoryAsync(project, id, offset, limit);
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<QualityIssue> ChangeAsync(Actor actor, ProjectId project, QualityIssueId id,
+        IssueChange input, long expected, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await AuthorizeAsync(actor, project, true);
+        var issue = await _store.FindAsync(project, id);
+        var next = issue.Change(input, expected, _clock.Now);
+        if (input.Assignee != null && !await _store.EligibleAsync(project, input.Assignee))
+            throw new Rejection("invalid_members");
+        await _store.RecordAsync(project, next, input.Action, new(Guid.Parse(scope.Actor)), input.Comment);
+        await _registry.AuditAsync(project, scope.Actor, "quality." + input.Action, id.ToString(),
+            "ok", scope.Channel);
+        return next;
+    }, false, token);
+
+    private async Task<DeliverySchedule[]> CheckProjectAsync(ProjectId project)
+    {
+        var schedules = await _store.RulesAsync(project);
+        var now = _clock.Now;
+        for (var index = 0; index < schedules.Length; index++)
+        {
+            var schedule = schedules[index];
+            if (schedule.Latest == null)
+                continue;
+            var schema = await _data.GetAsync(project, schedule.Dataset);
+            if (schema.Archived)
+                continue;
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(schema.TimeZone);
+            var rule = schedule.Rule;
+            var current = schedule.Latest.Window;
+            var periods = (await _store.ChangedAsync(project, schedule.Dataset, false)).ToHashSet();
+            periods.Add(current.Start);
+            var next = rule.Next(current, zone);
+            for (var count = 0; next.Due <= now && count < CATCH_UP_LIMIT; count++)
+            {
+                current = next;
+                periods.Add(current.Start);
+                next = rule.Next(current, zone);
+            }
+            foreach (var start in periods.Order())
+            {
+                var evidence = await EvaluateAsync(project, schedule.Dataset, rule,
+                    rule.Window(start, zone), now);
+                await ReconcileAsync(project, schedule, evidence, now);
+                if (start == current.Start)
+                    schedule = schedule with { Latest = evidence };
+            }
+            schedules[index] = schedule;
+            await _store.SaveAsync(project, schedule, next.Due);
+        }
+        return schedules;
+    }
+
+    private async Task ReconcileAsync(ProjectId project, DeliverySchedule schedule,
+        DeliveryAssessment evidence, DateTime now)
+    {
+        var prior = await _store.CurrentAsync(project, schedule.Dataset, schedule.Revision,
+            evidence.Window.Start);
+        var next = QualityIssue.Reconcile(schedule, evidence, prior, now);
+        if (next == null || next == prior)
+            return;
+        var kind = prior == null ? "opened" : next.State == "resolved" ? "resolved" :
+            prior.State == "resolved" ? "reopened" : "updated";
+        await _store.RecordAsync(project, next, kind, null, null);
+    }
 
     private async Task<DeliveryAssessment> EvaluateAsync(ProjectId project, DatasetId dataset,
         DeliveryRule rule, ReportingWindow window, DateTime now) =>
@@ -83,6 +199,7 @@ public sealed class Quality : IQuality
         return scope;
     }
 
+    private const int CATCH_UP_LIMIT = 14;
     private const int INITIAL_REVISION = 1;
     private readonly IWork _work;
     private readonly IAccess _access;

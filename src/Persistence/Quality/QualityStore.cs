@@ -27,14 +27,17 @@ public sealed class QualityStore : IQualityStore
             r => JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!, project.Value);
 
     /// <inheritdoc/>
-    public async Task SaveAsync(ProjectId project, DeliverySchedule schedule)
+    public async Task SaveAsync(ProjectId project, DeliverySchedule schedule, DateTime? next)
     {
         await _db.ExecuteAsync("""
-            insert into quality_rules(project_id,dataset_id,definition,checked_at)
-            values ($1,$2,$3::jsonb,clock_timestamp())
+            insert into quality_rules(project_id,dataset_id,definition,checked_at,next_due,first_period)
+            values ($1,$2,$3::jsonb,clock_timestamp(),$4,$5)
             on conflict(project_id,dataset_id) do update set
-                definition=excluded.definition,checked_at=excluded.checked_at
-            """, project.Value, schedule.Dataset.Value, JsonSerializer.Serialize(schedule));
+                definition=excluded.definition,checked_at=excluded.checked_at,next_due=excluded.next_due,
+                first_period=case when quality_rules.definition->'Revision'=excluded.definition->'Revision'
+                    then quality_rules.first_period else excluded.first_period end
+            """, project.Value, schedule.Dataset.Value, JsonSerializer.Serialize(schedule), next,
+            schedule.Latest?.Window.Start);
     }
 
     /// <inheritdoc/>
@@ -62,5 +65,99 @@ public sealed class QualityStore : IQualityStore
         return result.Single();
     }
 
+    /// <inheritdoc/>
+    public Task<ProjectId[]> DueAsync() => _db.QueryAsync("""
+        select distinct r.project_id from quality_rules r join projects p using(project_id)
+        join datasets d on d.project_id=r.project_id and d.id=r.dataset_id
+        where not p.archived and not (d.definition->>'Archived')::boolean and r.next_due is not null
+            and (r.next_due<=now() or d.last_imported_at>r.checked_at or exists(
+                select from quality_pending w where w.project_id=r.project_id and w.dataset_id=r.dataset_id))
+        order by r.project_id
+        """, r => new ProjectId(r.GetGuid(0)));
+
+    /// <inheritdoc/>
+    public async Task<DateOnly[]> ChangedAsync(ProjectId project, DatasetId dataset, bool discard)
+    {
+        if (discard)
+        {
+            await _db.ExecuteAsync("delete from quality_pending where project_id=$1 and dataset_id=$2",
+                project.Value, dataset.Value);
+            return [];
+        }
+        return await _db.QueryAsync("""
+            delete from quality_pending where project_id=$1 and dataset_id=$2 and period in (
+                select period from quality_pending where project_id=$1 and dataset_id=$2
+                order by period limit $3)
+            returning period
+            """, r => r.GetFieldValue<DateOnly>(0), project.Value, dataset.Value, CHANGE_BATCH);
+    }
+
+    /// <inheritdoc/>
+    public async Task<QualityIssue?> CurrentAsync(ProjectId project, DatasetId dataset, long revision,
+        DateOnly start) => (await _db.QueryAsync("""
+        select definition from quality_issues where project_id=$1 and dataset_id=$2
+            and rule_revision=$3 and period=$4
+        """, Read, project.Value, dataset.Value, revision, start)).SingleOrDefault();
+
+    /// <inheritdoc/>
+    public async Task<QualityIssue> FindAsync(ProjectId project, QualityIssueId id) =>
+        (await _db.QueryAsync("select definition from quality_issues where project_id=$1 and id=$2",
+            Read, project.Value, id.Value)).SingleOrDefault() ?? throw new Rejection("not_found");
+
+    /// <inheritdoc/>
+    public Task<QualityIssue[]> OutstandingAsync(ProjectId project, DatasetId dataset) =>
+        _db.QueryAsync("""
+            select definition from quality_issues where project_id=$1 and dataset_id=$2
+                and state in ('open','acknowledged') order by period
+            """, Read, project.Value, dataset.Value);
+
+    /// <inheritdoc/>
+    public Task<QualityIssue[]> IssuesAsync(ProjectId project, bool closed, int offset, int limit) =>
+        _db.QueryAsync("""
+            select definition from quality_issues where project_id=$1 and
+                (state in ('resolved','retired'))=$2 order by updated_at desc,id offset $3 limit $4
+            """, Read, project.Value, closed, offset, limit);
+
+    /// <inheritdoc/>
+    public Task<QualityHistory[]> HistoryAsync(ProjectId project, QualityIssueId id, int offset, int limit) =>
+        _db.QueryAsync("""
+            select revision,at,kind,actor,assignee,note,finding from quality_events
+            where project_id=$1 and issue_id=$2 order by revision desc offset $3 limit $4
+            """, r => new QualityHistory(r.GetInt64(0), r.GetDateTime(1), r.GetString(2),
+                r.IsDBNull(3) ? null : new(r.GetGuid(3)), r.IsDBNull(4) ? null : new(r.GetGuid(4)),
+                r.IsDBNull(5) ? null : r.GetString(5), r.GetString(6)), project.Value, id.Value,
+            offset, limit);
+
+    /// <inheritdoc/>
+    public async Task RecordAsync(ProjectId project, QualityIssue issue, string kind, UserId? user,
+        string? note)
+    {
+        await _db.ExecuteAsync("""
+            insert into quality_issues(project_id,dataset_id,id,rule_revision,period,state,updated_at,
+                definition)
+            values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+            on conflict(project_id,id) do update set state=excluded.state,updated_at=excluded.updated_at,
+                definition=excluded.definition
+            """, project.Value, issue.Dataset.Value, issue.Id.Value, issue.RuleRevision,
+            issue.Evidence.Window.Start, issue.State, issue.Updated, JsonSerializer.Serialize(issue));
+        await _db.ExecuteAsync("""
+            insert into quality_events(project_id,dataset_id,issue_id,revision,period,kind,at,finding,
+                actor,assignee,note)
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            """, project.Value, issue.Dataset.Value, issue.Id.Value, issue.Revision,
+            issue.Evidence.Window.Start, kind, issue.Updated, issue.Evidence.Status, user?.Value,
+            issue.Assignee?.Value, note);
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> EligibleAsync(ProjectId project, UserId user) => (await _db.QueryAsync("""
+        select exists(select from memberships m join users u on u.id=m.user_id
+            where m.project_id=$1 and m.user_id=$2 and m.role in ('admin','editor') and not u.blocked)
+        """, r => r.GetBoolean(0), project.Value, user.Value)).Single();
+
+    private static QualityIssue Read(Npgsql.NpgsqlDataReader reader) =>
+        JsonSerializer.Deserialize<QualityIssue>(reader.GetString(0))!;
+
+    private const int CHANGE_BATCH = 32;
     private readonly ISql _db;
 }

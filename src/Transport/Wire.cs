@@ -37,6 +37,7 @@ public static class Wire
         options.RespectNullableAnnotations = true;
         options.AllowDuplicateProperties = false;
         options.Converters.Add(new ScalarConverter<ProjectId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<QualityIssueId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<UserId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<DatasetId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<FieldId>(s => new(Guid.Parse(s))));

@@ -83,7 +83,7 @@ internal static class ApiContract
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
-        if (list)
+        if (list || resource == "quality" && leaf is "issues" or "history")
         {
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
             Parameter(op, "limit", "Page size from 1 to 200, default 50.", false, "int32");

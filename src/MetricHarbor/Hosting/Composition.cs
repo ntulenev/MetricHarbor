@@ -97,6 +97,12 @@ internal static class Composition
         builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MAX_BODY_BYTES);
         if (!config.Demo)
             ConfigureAuthentication(services, config, dev);
+        if (!config.Demo)
+            services.AddHostedService(provider => new QualityMonitor(async token =>
+            {
+                await using var scope = provider.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token);
+            }, provider.GetRequiredService<ILogger<QualityMonitor>>()));
         services.AddSingleton<IClock, Clock>();
         services.AddScoped<IDataStore, DataStore>();
         services.AddScoped<IDataService, DataService>();

@@ -123,6 +123,21 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
         return new(window, status, coverage.Rows, missing, coverage.Batch);
     }
 
+    /// <summary>
+    /// Advances by one local calendar period.
+    /// </summary>
+    /// <param name="previous">
+    /// Previously checked window.
+    /// </param>
+    /// <param name="zone">
+    /// Dataset time zone.
+    /// </param>
+    /// <returns>
+    /// The next period with the applicable daylight saving offset.
+    /// </returns>
+    public ReportingWindow Next(ReportingWindow previous, TimeZoneInfo zone) =>
+        Window(previous.Start.AddDays(Days), zone);
+
     private int Days => Period == "weekly" ? DAYS_PER_WEEK : 1;
 
     private const int DAYS_PER_WEEK = 7;

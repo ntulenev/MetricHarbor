@@ -1,9 +1,11 @@
 import {html,render,field,heading,select,submit,table,all,date} from "./ui.js";
+import {inbox} from "./inbox.js";
 import {ruleEditor} from "./quality.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
 export async function health(ctx){
+  if(ctx.id==="inbox")return inbox(ctx);
   const admin=ctx.project.role==="admin", active=!ctx.project.archived;
   const [report,impact,sets,review,rules]=await Promise.all([
     ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"+(ctx.id?"?dataset="+ctx.id:"")),all(ctx.api,"/datasets"),
@@ -78,7 +80,7 @@ export async function health(ctx){
       page=next;
       show();
     });
-    const show=()=>ctx.show(html`${heading("Project health")}
+    const show=()=>ctx.show(html`${heading("Project health",html`<a class="button" href=${path+"health/inbox"}>Quality inbox</a>`)}
       ${report.datasets.length?report.datasets.map(status):html`<p>No active datasets.</p>`}
       <section class="panel work-form"><h2>Correction history</h2><div class="row">
         <button ?disabled=${!page} @click=${()=>history(page-1)}>Newer</button>
