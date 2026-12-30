@@ -19,6 +19,17 @@ public sealed class AdvancedChartTests
             Assert.Throws<Rejection>(() => Build(Definition("avg"), tile)).Code);
     }
 
+    [Fact]
+    public void HeatmapsAcceptAveragesAndRequireAGroupAndATimeBucket()
+    {
+        var metric = Definition("avg");
+        var tile = Tile() with { Type = "heatmap" };
+        Assert.Equal("heatmap", Build(metric, tile).Widgets.Single().Type);
+        Assert.Throws<Rejection>(() => Build(metric, tile with { GroupBy = null }));
+        Assert.Throws<Rejection>(() => Build(metric, tile with { Interval = "total" }));
+        Assert.Throws<Rejection>(() => Build(metric, tile with { GroupBy = new("quantity") }));
+    }
+
     private static ProposalWidget Tile() => new(new("volume"), 1, "Runs", "day", "stackedBar",
         new("team"), null, null, null, false, false);
 

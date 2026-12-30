@@ -5,7 +5,7 @@ import {eventCaption} from "./event-range.js";
 
 /** @param {Item} w @param {AbortSignal} signal @param {()=>void} changed */
 export function annotationEditor(w,signal,changed){
-  if(!["bar","line","stackedBar"].includes(w.type)||w.interval==="total")return "";
+  if(!["bar","line","stackedBar","heatmap"].includes(w.type)||w.interval==="total")return "";
   /** @type {Item[]} */
   const notes=w.annotations||[];
   /** @param {number} index */

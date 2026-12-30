@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
+import {heatScale,intensity,stack,windowOf,cellIndex,checkChart} from "../../client/advanced-series.js";
 
 test("Signed stacks keep separate baselines and distinguish holes from zero",()=>{
   assert.deepEqual(stack([2,-3,null,0,-1,7]),{
@@ -13,6 +13,17 @@ test("Signed stacks keep separate baselines and distinguish holes from zero",()=
   checkChart(form,metric);
   assert.throws(()=>checkChart(form,{...metric,aggregation:"avg"}));
   assert.throws(()=>checkChart({...form,interval:"total"},metric));
+});
+
+test("Heatmaps use a consistent signed scale and separate missing measurements from zero",()=>{
+  const domain=heatScale([{value:-10},{value:5},{value:0},{value:null}]);
+  assert.deepEqual(domain,{low:-10,high:5,extent:10});
+  assert.equal(intensity(null,10),null);
+  assert.equal(intensity(0,0),0);
+  assert.equal(intensity(-10,10),-1);
+  assert.equal(intensity(5,10),-intensity(-5,10));
+  assert.ok(intensity(5,10)>intensity(2,10));
+  checkChart({type:"heatmap",interval:"month",group:"area"},{aggregation:"avg",dimensions:["area"]});
 });
 
 test("Range paging and pointer inspection stay inside visible buckets",()=>{

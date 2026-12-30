@@ -382,7 +382,7 @@ export async function boards(ctx) {
             const next = metrics[Number(d.metric)];
             checkChart(d,next);
             if(w.annotations?.length&&(next!==m||w.groupBy!==(d.group||null)||
-              w.interval!==d.interval||!["bar","line","stackedBar"].includes(d.type))){
+              w.interval!==d.interval||!["bar","line","stackedBar","heatmap"].includes(d.type))){
               if(!confirm("Changing these data bindings removes this chart’s events from the draft. Continue?"))return;
               w.annotations=null;
             }
@@ -395,7 +395,7 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
-            if(next!==m||w.type==="stackedBar")w.showGoal=false;
+            if(next!==m||w.type==="stackedBar"||w.type==="heatmap")w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
@@ -498,7 +498,7 @@ export async function boards(ctx) {
               w.groupBy,
             )}`
           : mode === "Display"
-            ? html`${m.goal&&w.type!=="stackedBar"?html`<label class="goal-option">
+            ? html`${m.goal&&!["stackedBar","heatmap"].includes(w.type)?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
                 ${w.type==="kpi"?html`<label class="goal-option">
