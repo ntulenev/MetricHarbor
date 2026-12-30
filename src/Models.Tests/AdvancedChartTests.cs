@@ -68,6 +68,19 @@ public sealed class AdvancedChartTests
         Assert.Throws<Rejection>(() => Pair(tile, Second("runs")));
     }
 
+    [Fact]
+    public void ReportChartsRejectIncompatibleInputs()
+    {
+        var metric = Definition("sum");
+        var tile = Tile();
+        Build(metric, tile with { Type = "ring", Interval = "total" });
+        Build(metric, tile with { Type = "shareBar" });
+        Build(metric, tile with { Type = "quarterBar", Interval = "month" });
+        Assert.Throws<Rejection>(() => Build(metric, tile with { Type = "availability" }));
+        Assert.Throws<Rejection>(() => Build(metric, tile with { Type = "ring" }));
+        Assert.Throws<Rejection>(() => Build(Definition("avg"), tile with { Type = "shareBar" }));
+    }
+
     private static ProposalWidget Tile() => new(new("volume"), 1, "Runs", "day", "stackedBar",
         new("team"), null, null, null, false, false);
 

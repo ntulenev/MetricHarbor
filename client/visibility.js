@@ -4,7 +4,7 @@
 export function panelWidgets(section,selected){
   /** @type {Item[]} */
   const widgets=section.widgets;
-  if(!section.panel)return widgets;
+  if(!section.panel||section.panel.mode)return widgets;
   const tabs=widgets.filter(w=>w.tab);
   const anchor=[...tabs].sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x)[0];
   const current=tabs.find(w=>w.id===selected)||tabs.find(w=>w.tab===section.panel.defaultTab)||anchor;

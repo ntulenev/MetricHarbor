@@ -166,6 +166,16 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("invalid_widget");
         if (Type == "stackedBar" && metric.Aggregation is not ("countRows" or "sum"))
             throw new Rejection("incompatible_aggregation");
+        if (Type == "ring" && (Interval != "total" || GroupBy == null) ||
+            Type == "shareBar" && (GroupBy == null || Interval == "total") ||
+            Type == "availability" && (Interval == "total" || GroupBy != null || metric.Unit != "%") ||
+            Type == "labelBar" && (Interval == "total" || GroupBy != null) ||
+            Type == "quarterBar" && (Interval != "month" || Detail != null || Record != null) ||
+            ShowGoal && Type is "ring" or "shareBar" or "availability" or "labelBar" or "quarterBar")
+            throw new Rejection("invalid_widget");
+        if (Type is "quarterBar" or "ring" && metric.Aggregation is not ("sum" or "countRows") ||
+            Type == "shareBar" && metric.Aggregation is not ("sum" or "countRows" or "ratioOfSums"))
+            throw new Rejection("incompatible_aggregation");
         Ranking?.Validate(this);
         if (Detail != null && (Detail.Dashboard == null || Detail.Page == null || Interval == "hour"))
             throw new Rejection("invalid_widget");

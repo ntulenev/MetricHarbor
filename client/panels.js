@@ -8,9 +8,15 @@ export function panelEditor(s,signal,changed){
   const charts=s.widgets.filter((/** @type {Item} */ w)=>!["table","kpi"].includes(w.type));
   if(!s.panel&&charts.length<2)return "";
   function edit(){
-    storyDialog("Group charts as tabs",html`
+    storyDialog("Combine charts",html`
       ${field("Panel heading","heading",s.panel?.title||s.name)}
       ${field("Help text","help",s.panel?.help||"","text",false)}
+      <label>Presentation<select name="mode">
+        <option value="">Tabs</option>
+        ${[["matrix","Comparison matrix"],["grouped","Grouped bars"],["stack","Stacked categories"]].map(
+          ([key,name])=>html`<option value=${key} .selected=${s.panel?.mode===key}>${name}</option>`)}
+      </select></label>
+      <p>For combined views choose grouped total bar charts with matching dates. Use the same unit for bars.</p>
       <p>Check at least two charts. They share the topmost selected chart’s position. Give each a label, order and one default.</p>
       ${charts.map((w,i)=>html`<fieldset><legend>${w.title}</legend><div class="row">
         <label><input type="checkbox" name=${"use"+i} .checked=${s.panel?!!w.tab:true}> Include</label>
@@ -25,11 +31,13 @@ export function panelEditor(s,signal,changed){
       if(!start||chosen.length<2||chosen.some(t=>!t.name)||!data.heading.trim()||
         new Set(chosen.map(t=>t.name.toLowerCase())).size!==chosen.length)
         throw Error("Select at least two charts with distinct labels and choose a default among them.");
+      if(data.mode&&chosen.some(({w})=>w.type!=="bar"||w.interval!=="total"||!w.groupBy||w.detail||w.record||w.showGoal))
+        throw Error("Combine grouped total bars without targets or links.");
       for(const w of s.widgets)w.tab=null;
       for(const t of chosen)t.w.tab=t.name;
       let next=0;
       s.widgets=s.widgets.map((/** @type {Item} */ w)=>w.tab?chosen[next++].w:w);
-      s.panel={title:data.heading.trim(),help:data.help.trim()||null,defaultTab:start.name};
+      s.panel={mode:data.mode||null,title:data.heading.trim(),help:data.help.trim()||null,defaultTab:start.name};
       changed();
     },null);
   }

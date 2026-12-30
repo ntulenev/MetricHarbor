@@ -26,7 +26,7 @@ import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
 import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
-import {checkChart,chartChoices,chartHint} from "./advanced-series.js";
+import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -420,8 +420,8 @@ export async function boards(ctx) {
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
-            if(["table","dualAxis"].includes(w.type)||d.interval==="hour")w.record=null;
-            if(next!==m||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
+            if(["table","dualAxis","quarterBar"].includes(w.type)||d.interval==="hour")w.record=null;
+            if(next!==m||reportTypes.includes(w.type)||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
             if(w.type!=="kpi")w.comparePrevious=false;
             if (w.type !== "kpi" && w.layout.width < minimum(w).width) {
               w.layout.width=minimum(w).width;
@@ -535,7 +535,7 @@ export async function boards(ctx) {
               w.groupBy, !!w.rightAxis,
             )}`
           : mode === "Display"
-            ? html`${m.goal&&!["stackedBar","heatmap","dualAxis"].includes(w.type)?html`<label class="goal-option">
+            ? html`${m.goal&&![...reportTypes,"stackedBar","heatmap","dualAxis"].includes(w.type)?html`<label class="goal-option">
                   <input type="checkbox" name="showGoal" .checked=${!!w.showGoal}>
                   Show target · ${targetLabel(m.goal,m.unit)}</label>`:""}
                 ${w.type==="kpi"?html`<label class="goal-option">
@@ -1038,10 +1038,13 @@ export async function boards(ctx) {
       const widgets = [...visible(s)].sort(
         (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
       );
+      const combined=!editing&&s.panel?.mode;
+      const members=widgets.filter(w=>w.tab);
       for (const w of widgets) {
+        if(combined&&w.tab&&members[0]!==w)continue;
         const item = document.createElement("div");
         item.className = stacked||!editing ? "" : "grid-stack-item";
-        const context=scope(w);
+        const context=combined&&w.tab?[...new Set(members.map(scope).filter(Boolean))].join(" · "):scope(w);
         if(!editing&&!stacked){
           const {x,y,width,height}=w.layout;
           item.style.gridColumn=(x+1)+" / span "+width;
@@ -1065,7 +1068,7 @@ export async function boards(ctx) {
             <div class="widget-title">
 
               <span>${!editing&&w.tab?s.panel.title:w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
-              ${!editing&&w.tab?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
+              ${!editing&&w.tab&&!combined?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
               ${editing
                 ? html`<button
                     @click=${() => {
@@ -1088,7 +1091,7 @@ export async function boards(ctx) {
         const body = /** @type {HTMLElement} */ (
           item.querySelector(".widget-body")
         );
-        if(!editing&&w.tab){
+        if(!editing&&w.tab&&!combined){
           body.id="panel-"+s.id;
           body.setAttribute("role","tabpanel");
           body.setAttribute("aria-labelledby","tab-"+w.id);
@@ -1099,6 +1102,17 @@ export async function boards(ctx) {
           }
         }
         const requestSignal = view.signal;
+        if(combined&&w.tab&&readings){
+          const ordered=visible(s).filter(w=>w.tab);
+          body.classList.add("combined-report");
+          Promise.all([readings,import("./report-plot.js")]).then(([data,plot])=>{
+            if(requestSignal.aborted)return;
+            try{plot.combine(body,s.panel,ordered,data,widgetColor);}
+            catch{body.textContent="Cannot combine these readings. Check the filters and period.";body.dataset.degraded="true";}
+            for(const member of ordered){receivedData();plotted();}
+          });
+          continue;
+        }
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(
               (/** @type {Item} */ s)=>readingSlots(s.widgets).some((/** @type {Item} */ item)=>

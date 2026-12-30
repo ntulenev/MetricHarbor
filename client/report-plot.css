@@ -1,0 +1,32 @@
+.report-plot { flex:1 0 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }
+.report-graph { margin:22px 4px 36px var(--axis); min-height:130px; flex:auto; display:flex; position:relative; }
+.report-rule { position:absolute; width:100%; border-top:1px dashed var(--line); pointer-events:none; }
+.report-rule span { position:absolute; right:calc(100% + 6px); color:var(--muted); font-size:11px; transform:translateY(-55%); }
+.report-column { flex:1; position:relative; min-width:0; }
+.report-column > span { position:absolute; top:calc(100% + 9px); width:100%; text-align:center; font-size:12px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+.report-bars { position:absolute; inset:0 12%; display:flex; align-items:flex-end; justify-content:center; gap:4px; }
+.report-bars.stack { flex-direction:column-reverse; gap:0; justify-content:flex-start; align-items:center; }
+.report-bars button { position:relative; width:100%; max-width:56px; padding:0; min-height:0; border:0;
+  background:var(--fill); border-radius:3px 3px 0 0; flex-shrink:1; }
+.report-bars.stack button { border-radius:0; }
+.report-bars button::after { content:""; position:absolute; inset:-3px 0; }
+.report-bars button:is(:hover,:focus-visible) { outline:2px solid var(--ink); outline-offset:1px; }
+.report-bars button b { position:absolute; bottom:calc(100% + 5px); font-size:11px; white-space:nowrap; color:var(--ink); }
+.report-key { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.report-key span,.report-plot output { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.report-key i,.ring-legend i { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:6px; }
+.report-plot output:not(:empty) { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.ring-layout { flex:1; display:flex; align-items:center; justify-content:space-evenly; gap:10px; flex-wrap:wrap; }
+.ring-figure { display:grid; place-items:center; width:min(155px,100%); aspect-ratio:1; border-radius:50%; }
+.ring-figure output { border-radius:50%; width:72%; aspect-ratio:1; background:var(--panel); font-weight:bold;
+  display:flex; justify-content:center; text-align:center; font-size:16px; color:var(--ink); }
+.ring-legend { min-width:0; max-width:100%; }
+.ring-legend button { font-size:12px; background:transparent; padding:4px; border:none; overflow-wrap:anywhere; text-align:left; }
+.ring-legend button:hover { background:var(--tint); }
+.published-grid > div:has(.report-plot) .widget-body { flex-basis:auto; }
+.published-grid > div:has(.report-plot) .values { max-height:40vh; overflow:auto; }
+.matrix th button { background:transparent; color:var(--ink); font-size:13px; padding:3px; border:none; }
+.matrix th:not(:first-child),.matrix td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+.matrix tr:hover { background:var(--tint); }
+.report-mode .published-grid > div:has(.report-plot) { min-height:300px; }
