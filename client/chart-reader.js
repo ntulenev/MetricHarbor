@@ -1,10 +1,11 @@
 import {html,render} from "./ui.js";
 import {targetLabel,pointGoal} from "./goals.js";
+import {eventCaption} from "./event-range.js";
 import {format,periodLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
- * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[]}} state
+ * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[],events:import("./event-range.js").EventSpan[]}} state
  * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal
  * @param {(group:string,date:string)=>any} [action] */
 export function reader(node,graph,state,data,exact,signal,action){
@@ -13,7 +14,7 @@ export function reader(node,graph,state,data,exact,signal,action){
   let pinned=false;
   /** @param {number} position */
   function inspect(position){
-    const {series,labels,hidden,palette}=state();
+    const {series,labels,hidden,palette,events}=state();
     const next=Math.max(0,Math.min(labels.length-1,Math.round(position)));
     if(!Number.isFinite(next)||!labels.length)return;
     if(next===index&&!output.hidden&&(!pinned||output.classList.contains("pinned")))return;
@@ -23,6 +24,8 @@ export function reader(node,graph,state,data,exact,signal,action){
     const total=data.interval==="total";
     const column=total?label:periodLabel(label,data)+" · "+data.timeZone;
     const visible=series.map((s,i)=>({s,i})).filter(({s})=>!hidden.has(s.name));
+    const matches=events.filter(e=>e.first<=index&&index<=e.last);
+    const first=matches[0]?.note;
     graph.dispatchAction({type:"showTip",seriesIndex:visible[0]?.i??0,dataIndex:index});
     render(html`<b>${column}</b>
       ${data.goal?html`<b>${targetLabel(data.goal,data.unit)}</b>`:""}
@@ -35,7 +38,10 @@ export function reader(node,graph,state,data,exact,signal,action){
             ${result?html`<br>${result[1]} · Gap ${result[2]}`:""}</strong>
           ${pinned&&action?action(total?label:s.name,total?"":label):""}
         </span>`;
-      })}`,output);
+      })}
+      ${first?html`<span class="reading-event"><b>${eventCaption(first)}</b>
+        ${first.text.length>120?first.text.slice(0,117)+"…":first.text}
+        ${matches.length>1?" · +"+(matches.length-1)+" more in Chart events":""}</span>`:""}`,output);
     output.classList.toggle("pinned",pinned);
     output.classList.toggle("docked",pinned);
     output.hidden=false;

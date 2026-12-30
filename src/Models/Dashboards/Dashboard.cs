@@ -59,6 +59,14 @@ public sealed class Dashboard
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||
                        w.From.HasValue != w.To.HasValue || w.To <= w.From)
                         throw new Rejection("invalid_widget");
+                    if (w.Annotations is { } events)
+                    {
+                        if (events.IsDefault || events.Length > EVENTS_PER_WIDGET ||
+                            events.Any(e => e == null))
+                            throw new Rejection("invalid_widget");
+                        foreach (var item in events)
+                            item.Validate(w);
+                    }
                     w.Layout.Validate();
                     if (section.Widgets.Any(other => other.Id != w.Id && w.Layout.Overlaps(other.Layout)))
                         throw new Rejection("overlap");
@@ -173,6 +181,28 @@ public sealed class Dashboard
         }
     }
 
+    /// <summary>
+    /// Removes member-only context before serving a public or scoped client.
+    /// </summary>
+    /// <returns>
+    /// A safe projection with unchanged identities and revisions.
+    /// </returns>
+    public Dashboard ForExternalReaders()
+    {
+        if (!Widgets.Any(w => w.Annotations?.Any(e => !e.Public) == true))
+            return this;
+        var pages = Design.Pages.Select(page => page with
+        {
+            Sections = [.. page.Sections.Select(section => section with
+            {
+                Widgets = [.. section.Widgets.Select(w => w.Annotations is { } notes ?
+                    w with { Annotations = [.. notes.Where(e => e.Public)] } : w)]
+            })]
+        });
+        return new(ProjectId, Id, Revision, Design with { Pages = [.. pages] }, PublishedAt, Template);
+    }
+
+    private const int EVENTS_PER_WIDGET = 32;
     private const int MAX_PAGES = 50;
     private const int MAX_SECTION_WIDGETS = 100;
 }
