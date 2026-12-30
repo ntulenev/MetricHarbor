@@ -110,6 +110,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(remaining.length,1);
   assert.equal(remaining[0].id,issue.id);
   assert.equal(remaining[0].state,"acknowledged");
+  assert.equal((await send(quality+"/rules"))[0].latest.batch,partial.batchId);
   const closed=await issues(true);
   assert.equal(closed.length,1);
   assert.equal(closed[0].state,"resolved");
@@ -127,4 +128,57 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.deepEqual(await issues(),[]);
   assert.equal((await issues(true))[0].state,"retired");
   console.log("Issue deduplication, concurrent triage, authorization, restart and isolated recovery passed");
+  const other=(await send(base+"/datasets")).find(x=>x.id!==dataset.id);
+  await send(quality+"/rules/"+other.id,"PUT",{...rule,groups:[],groupField:null,minimumRows:1000},200,1);
+  const grant=(subject,profile)=>send(base+"/integrations","POST",{subject,profile,datasets:[dataset.id],
+    expires:new Date(Date.now()+3600000).toISOString()},201);
+  const monitor=await token("monitoring"),viewer=await token("sample-reader"),writer=await token("sample-writer");
+  const access=await grant("monitoring","monitor");
+  await grant("sample-reader","viewer");
+  await grant("sample-writer","writer");
+  const feed=(who=monitor,query="",status=200)=>send(quality+"/events"+query,"GET",undefined,status,null,who);
+  for(const who of [reader,viewer,writer])await feed(who,"",403);
+  for(const resource of [quality+"/rules",quality+"/issues",issuePath+"/history",target,
+    base+"/dashboards",base+"/metric-discovery"]){
+    await send(resource,"GET",undefined,403,null,monitor);
+  }
+  await send(quality+"/check","POST",{},403,null,monitor);
+  await change(ack,resolved.revision,403,monitor);
+  await send(target+"/imports","POST",partial,403,null,monitor);
+  for(const query of ["?cursor=-1","?limit=201","?limit=0"])await feed(monitor,query,400);
+  const all=await feed();
+  assert.ok(all.events.length>3);
+  assert.ok((await feed(owner)).events.some(e=>e.dataset===other.id));
+  assert.deepEqual((await feed(editor)).events,(await feed(owner)).events);
+  assert.ok(all.events.every(e=>e.dataset===dataset.id));
+  assert.ok(!JSON.stringify(all).includes(note));
+  for(const event of all.events){
+    assert.deepEqual(Object.keys(event).sort(),["at","dataset","finding","id","issue","kind","period"]);
+    assert.ok(["opened","updated","resolved","retired","reopened"].includes(event.kind));
+  }
+  const first=await feed(monitor,"?limit=2");
+  assert.ok(first.hasMore);
+  assert.equal(first.nextCursor,first.events.at(-1).id);
+  await restart(false);
+  assert.deepEqual(await feed(monitor,"?limit=2"),first);
+  let page=first;
+  const collected=[...first.events];
+  while(page.hasMore){
+    page=await feed(monitor,"?limit=2&cursor="+page.nextCursor);
+    assert.ok(page.events.length>0&&+page.events[0].id>+collected.at(-1).id);
+    collected.push(...page.events);
+  }
+  assert.deepEqual(collected,all.events);
+  assert.deepEqual(await feed(monitor,"?cursor="+page.nextCursor),
+    {events:[],hasMore:false,nextCursor:page.nextCursor});
+  assert.equal(collected.filter(e=>e.issue===issue.id&&e.kind==="resolved").length,1);
+  const shared=await send(base+"/anonymous-viewer","PUT",{enabled:true},200,project.revision);
+  const visitor=origin+"/public/v1/projects/"+shared.publicAddress;
+  for(const resource of ["rules","issues","events"]){
+    const denied=await fetch(visitor+"/quality/"+resource);
+    assert.equal(denied.status,404);
+  }
+  await send(base+"/integrations/"+access.id+"/revoke","POST",{},200,access.revision);
+  await feed(monitor,"",404);
+  console.log("Scoped monitoring, replay, cursor boundaries, public isolation and revocation passed");
 });

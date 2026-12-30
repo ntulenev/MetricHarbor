@@ -80,19 +80,49 @@ public sealed class Quality : IQuality
     }, false, token);
 
     /// <inheritdoc/>
+    public Task<QualityFeed> EventsAsync(Actor actor, ProjectId project, long cursor, int limit,
+        CancellationToken token) => _work.RunAsync(async () =>
+    {
+        if (actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        if (cursor < 0 || limit is < 1 or > MAX_EVENTS)
+            throw new Rejection("invalid_request");
+        var scope = await _access.EnterAsync(actor, project, false, false);
+        scope.Demand(actor.Service ? "monitor" : "admin editor");
+        if (scope.Project.Archived || actor.Service && scope.Allowed == null)
+            throw new Rejection("forbidden");
+        var events = await _store.EventsAsync(scope.ForReports(), cursor, limit + 1);
+        var page = events.Take(limit).ToArray();
+        return new QualityFeed([.. page], page.LastOrDefault()?.Id ??
+            cursor.ToString(System.Globalization.CultureInfo.InvariantCulture), events.Length > limit);
+    }, false, token);
+
+    /// <inheritdoc/>
     public async Task ScanAsync(CancellationToken token)
     {
         var projects = await _work.RunAsync(_store.DueAsync, false, token);
+        List<Exception> failures = [];
         foreach (var project in projects)
         {
-            await _work.RunAsync(async () =>
+            token.ThrowIfCancellationRequested();
+            try
             {
-                var current = await _registry.LoadAsync(project, true);
-                if (!current.Archived)
-                    await CheckProjectAsync(project);
-                return true;
-            }, false, token);
+                await _work.RunAsync(async () =>
+                {
+                    var current = await _registry.LoadAsync(project, true);
+                    if (!current.Archived)
+                        await CheckProjectAsync(project);
+                    return true;
+                }, false, token);
+            }
+            catch (Exception failure) when (!token.IsCancellationRequested)
+            {
+                // A failed transaction stays due. Continue with unrelated projects.
+                failures.Add(failure);
+            }
         }
+        if (failures.Count != 0)
+            throw new AggregateException(failures);
     }
 
     /// <inheritdoc/>
@@ -199,6 +229,7 @@ public sealed class Quality : IQuality
         return scope;
     }
 
+    private const int MAX_EVENTS = 200;
     private const int CATCH_UP_LIMIT = 14;
     private const int INITIAL_REVISION = 1;
     private readonly IWork _work;

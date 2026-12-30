@@ -1,5 +1,8 @@
 # Working with live data
 
+To check whether the expected observations arrived for a day or week, set up
+[reporting windows and the quality inbox](quality.md) in Project health.
+
 **Project health** is available to editors and administrators. Review delivery times separately from
 corrections and actual coverage. Use the affected dashboard links to inspect publications. Open a
 failed receipt from its dataset. Administrators can select an active owner and an expected interval

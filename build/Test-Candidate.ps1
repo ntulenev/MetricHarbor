@@ -30,6 +30,7 @@ try {
             node tests/workspace.mjs
             node tests/data.mjs
             node tests/demo.mjs
+            node tests/quality.mjs
             node tests/upgrade.mjs
             node tests/recovery.mjs
             npx playwright install chromium --only-shell

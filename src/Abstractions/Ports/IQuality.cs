@@ -8,6 +8,30 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IQuality
 {
     /// <summary>
+    /// Reads the monitoring feed without exposing internal triage.
+    /// </summary>
+    /// <param name="actor">
+    /// Member or monitoring service.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="cursor">
+    /// Last accepted event identifier.
+    /// </param>
+    /// <param name="limit">
+    /// Page size.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Visible events and a safe continuation cursor.
+    /// </returns>
+    Task<QualityFeed> EventsAsync(Actor actor, ProjectId project, long cursor, int limit,
+        CancellationToken token);
+
+    /// <summary>
     /// Checks projects with scheduled or changed periods.
     /// </summary>
     /// <param name="token">

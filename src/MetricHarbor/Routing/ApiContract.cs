@@ -110,6 +110,18 @@ internal static class ApiContract
         }
         if (leaf == "series" || leaf == "preview" && segments.Contains("pages"))
             op.Description += " Pass start (zero-based) and count (1–16) for a window in layout order.";
+        if (resource == "quality")
+        {
+            op.Description = leaf switch
+            {
+                "events" => "Read authorized changes after cursor (default 0, limit 1–200). " +
+                    "Requires an editor, administrator or scoped monitor grant.",
+                "check" => "Check due and corrected periods as editor or administrator.",
+                "rules" => "Read private delivery schedules as editor or administrator.",
+                "{dataset}" => "Set a reporting rule as administrator. Use If-Match 1 on first save.",
+                _ => "Private quality inbox for project editors and administrators."
+            };
+        }
         if (resource == "workspace")
         {
             var action = segments[3];

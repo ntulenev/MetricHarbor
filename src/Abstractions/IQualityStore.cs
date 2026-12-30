@@ -8,6 +8,23 @@ namespace MetricHarbor.Abstractions;
 public interface IQualityStore
 {
     /// <summary>
+    /// Reads public fields of lifecycle changes after filtering by the current grant.
+    /// </summary>
+    /// <param name="scope">
+    /// Authorized project and dataset scope.
+    /// </param>
+    /// <param name="cursor">
+    /// Last delivered event identifier.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of authorized records.
+    /// </param>
+    /// <returns>
+    /// Ordered notification events.
+    /// </returns>
+    Task<QualityEvent[]> EventsAsync(ReportScope scope, long cursor, int limit);
+
+    /// <summary>
     /// Selects projects with due windows or changed data.
     /// </summary>
     /// <returns>

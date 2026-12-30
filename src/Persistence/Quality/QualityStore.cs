@@ -48,7 +48,8 @@ public sealed class QualityStore : IQualityStore
             with totals as (
                 select count(*) as rows,coalesce(array_agg(distinct payload->$5::text->>'Text')
                     filter(where $5::text is not null and payload->$5::text->>'Text'=any($6::text[])),
-                    '{}'::text[]) as groups
+                    '{}'::text[]) as groups,
+                    array_agg(distinct batch_id) filter(where batch_id is not null) as batches
                 from observations where project_id=$1 and dataset_id=$2 and observed_at >= $3
                     and observed_at < $4
             )
@@ -56,6 +57,7 @@ public sealed class QualityStore : IQualityStore
             from totals left join lateral (
                 select batch_id,at,receipt from import_batches where project_id=$1 and dataset_id=$2
                     and receipt->>'Status'='accepted'
+                    and case when totals.rows>0 then batch_id=any(totals.batches) else at >= $3 end
                 order by at desc,batch_id limit 1
             ) b on true
             """, r => new WindowCoverage(r.GetInt64(0), [.. r.GetFieldValue<string[]>(1)],
@@ -64,6 +66,18 @@ public sealed class QualityStore : IQualityStore
                 window.Until, rule.GroupField?.Value, rule.Groups.ToArray());
         return result.Single();
     }
+
+    /// <inheritdoc/>
+    public Task<QualityEvent[]> EventsAsync(ReportScope scope, long cursor, int limit) =>
+        _db.QueryAsync("""
+            select e.sequence::text,e.issue_id,e.dataset_id,e.period,e.at,e.kind,e.finding
+            from quality_events e
+            where e.project_id=$1 and e.sequence>$2 and ($3::uuid[] is null or e.dataset_id=any($3))
+                and e.kind in ('opened','updated','resolved','reopened','retired')
+            order by e.sequence limit $4
+            """, r => new QualityEvent(r.GetString(0), new(r.GetGuid(1)), new(r.GetGuid(2)),
+                r.GetFieldValue<DateOnly>(3), r.GetDateTime(4), r.GetString(5), r.GetString(6)),
+            scope.ProjectId.Value, cursor, scope.Allowed?.Select(id => id.Value).ToArray(), limit);
 
     /// <inheritdoc/>
     public Task<ProjectId[]> DueAsync() => _db.QueryAsync("""
