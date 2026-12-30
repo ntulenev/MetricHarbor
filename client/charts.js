@@ -232,7 +232,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       Math.max(minWindow,Math.floor((plotWidth-100)/(9*Math.min(groupLimit,groups.length)))):windowLimit);
     let automatic=true;
     let size=autoSize();
-    const pin=linked&&history.state?.pin?.widget===w.id?history.state.pin:null;
+    const pin=linked&&ctx.pin?.widget===w.id?ctx.pin:null;
     const pinnedLabel=pin&&(category?groupLabel(pin.group):pin.date);
     const pinnedIndex=pin?allLabels.indexOf(pinnedLabel):-1;
     if(pinnedIndex>=0)start=Math.floor(pinnedIndex/size)*size;

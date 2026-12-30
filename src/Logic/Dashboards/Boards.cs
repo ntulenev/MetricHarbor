@@ -235,7 +235,12 @@ public sealed class Boards : IBoards
                     metric.Schema.Fields.Single(f => f.Key == widget.GroupBy).Id;
                 widget.Detail!.RequireTarget(target, field);
                 if (board.Id == group.Key)
+                {
+                    if (board.Design.Pages.Any(page => page.Id == widget.Detail.Page &&
+                        page.Sections.Any(section => section.Widgets.Contains(widget))))
+                        throw new Rejection("invalid_widget");
                     widget.Detail.RequireTarget(board, field);
+                }
             }
         }
     }

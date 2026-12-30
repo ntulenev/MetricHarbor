@@ -110,7 +110,12 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
         }
         var pageChoices = choices;
         if (choices != null)
-            metric.Check(query with { GroupBy = null, Filters = filters, AnyOf = choices });
+            metric.Check(query with
+            {
+                GroupBy = null,
+                Filters = filters,
+                AnyOf = choices
+            });
         var page = filters;
         var local = filters.Clear();
         if (LocalField != null)

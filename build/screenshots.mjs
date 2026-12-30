@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import {exploreDemo} from "./explore-demo.mjs";
 import {goalsDemo} from "./goals-demo.mjs";
 import { chromium, expect } from "@playwright/test";
 import { isolated } from "./isolated.mjs";
@@ -277,6 +278,30 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await button("Services").click();
     await page.getByText("Service performance", { exact: true }).waitFor();
     await capture("services", 1360, 820);
+
+    const explore=await exploreDemo(origin,token);
+    await page.goto(explore.link);
+    await page.setViewportSize({width:1440,height:940});
+    const weekly=page.locator(".plot").first();
+    await expect(weekly.locator("svg")).toBeVisible();
+    await weekly.press("End");
+    const open=button("Open details for Platform").first();
+    await open.waitFor();
+    await capture("weekly-detail",1440,940);
+    await button("Toggle theme").click();
+    await button("Choose Team values").click();
+    await expect(page.getByRole("checkbox",{name:"Product"})).toBeVisible();
+    await capture("filter-selection",1280,920);
+    await button("Cancel").click();
+    await button("Toggle theme").click();
+    await weekly.press("End");
+    await open.click();
+    await expect(page.locator(".rank-controls")).toContainText("1 of 2 groups");
+    await button("Show all groups").click();
+    await capture("service-ranking-night",1440,1100);
+    await button("Toggle theme").click();
+    await capture("service-ranking",1440,1100);
+    await button("Toggle theme").click();
 
     const goals=await goalsDemo(origin,token);
     await page.goto(goals.link);

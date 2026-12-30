@@ -19,7 +19,7 @@ export function filterControl(key,label,period,choices,apply,signal){
   const multiple=selected.length>1;
   /** @param {MouseEvent} e */
   function show(e){
-    const button=/** @type {HTMLButtonElement} */(e.currentTarget);
+    const button=/** @type {HTMLElement} */(e.currentTarget);
     const input=button.closest(".filter-control")?.querySelector("input");
     const values=new Set(multiple?selected:asList(input?.value||""));
     const options=new Set([...values,...choices]);
@@ -44,7 +44,7 @@ export function filterControl(key,label,period,choices,apply,signal){
           <input type="search" autofocus .value=${search}
             @input=${(/** @type {Event} */ event)=>{search=/** @type {HTMLInputElement} */(event.target).value;draw();}}>
         </label>
-        <div class="row"><small role="status">${values.size} of ${limit} selected · ${available.length} matches</small>
+        <div class="row"><small role="status">${values.size} of ${limit} selected · ${available.length} ${available.length===1?"match":"matches"}</small>
           <button @click=${()=>{values.clear();draw();}}>Clear selection</button></div>
         <div class="choice-list">
           ${custom?html`<button ?disabled=${values.size>=limit} @click=${()=>{

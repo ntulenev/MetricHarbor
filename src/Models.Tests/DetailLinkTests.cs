@@ -19,7 +19,10 @@ public sealed class DetailLinkTests
         link.RequireTarget(board, null);
         Assert.Throws<Rejection>(() => link.RequireTarget(board, new(Guid.NewGuid())));
         Assert.Throws<Rejection>(() => link.RequireTarget(null, group));
-        var retired = link with { Page = new(Guid.NewGuid()) };
+        var retired = link with
+        {
+            Page = new(Guid.NewGuid())
+        };
         Assert.Throws<Rejection>(() => retired.RequireTarget(board, group));
     }
 }

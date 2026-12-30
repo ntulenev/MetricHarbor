@@ -2,6 +2,8 @@ import {test,expect} from "@playwright/test";
 import {readFileSync} from "node:fs";
 import {isolated} from "../../build/isolated.mjs";
 
+test.use({hasTouch:true});
+
 test("a weekly reading opens a compatible publication and Back restores the point",async({page})=>{
   await isolated(async({origin,sql,token})=>{
     sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
@@ -49,16 +51,19 @@ test("a weekly reading opens a compatible publication and Back restores the poin
     await page.goBack();
     await expect(north).toBeVisible();
     await expect(page.locator(".chart-reading.pinned").first()).toContainText("partial");
+    await plot.press("Escape");
+    await plot.tap();
+    await expect(north).toBeVisible();
     const replacement=structuredClone(breakdown);
     replacement.id=crypto.randomUUID();
     const update=await api(path+"/draft",{...design,pages:[replacement],start:replacement.id},live.revision,"PUT");
     await api(path+"/publish?audienceRevision="+shared.revision,{},update.revision,"POST");
-    await north.click();
+    await north.tap();
     await expect(page.getByText("Page unavailable")).toBeVisible();
     await page.getByText("Back to source").click();
     await expect(north).toBeVisible();
     await api(base+"/anonymous-viewer",{enabled:false},shared.revision,"PUT");
-    await north.click();
+    await north.tap();
     await expect(page.getByText("Project unavailable")).toBeVisible();
     await expect(page.locator(".plot")).toHaveCount(0);
   });

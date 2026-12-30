@@ -24,12 +24,13 @@ node tests/data.mjs
 node tests/demo.mjs
 node tests/upgrade.mjs
 node tests/recovery.mjs
-# Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0 and v2.3.0-rc.6
+# Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6 and v2.4.0-rc.1
 node tests/legacy.mjs
 node tests/predecessor.mjs v2.0.0
 node tests/predecessor.mjs v2.1.0
 node tests/predecessor.mjs v2.2.0
 node tests/predecessor.mjs v2.3.0-rc.6
+node tests/predecessor.mjs v2.4.0-rc.1
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -93,6 +94,14 @@ For visual review, check the following cases.
 The [keyboard scenario](../tests/e2e/keyboard.spec.js) uses the browser's real Tab order through project navigation, schema creation, receipt lookup and widget dependencies. It publishes the synthetic board, filters it while using public navigation, retires the link and checks the refusal.
 
 ## Acceptance coverage
+
+The [exploration fixture](../build/explore-demo.mjs) publishes two synthetic dashboards.
+The [detail test](../tests/e2e/details.spec.js) checks a partial week, keyboard and touch,
+anonymous access, a retired page, Back and revocation. The
+[filter test](../tests/e2e/filters.spec.js) delays a read while the user changes a selection.
+The [ranked table test](../tests/e2e/ranking.spec.js) compares the limited table with the
+complete CSV and checks the prior reading and alternate sort. Run all three with
+`npx playwright test details.spec.js filters.spec.js ranking.spec.js`.
 
 The [target dashboard fixture](../build/goals-demo.mjs) creates a separate project in
 the disposable installation. The gallery and workspace recovery test use it to

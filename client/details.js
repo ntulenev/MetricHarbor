@@ -70,6 +70,6 @@ export function detailButton(ctx,widget,metric,data,point,signal){
       const group=metric.schema.fields.find((/** @type {Item} */ f)=>f.key===widget.groupBy);
       history.pushState({reloadPeriod:period,detail:true,requiredField:group?.id},"",
         "#"+ctx.project.id+"/overview/"+target.dashboard+"/"+target.page);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      (ctx.navigate??ctx.refresh)();
     }}>Details →</button>`;
 }

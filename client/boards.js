@@ -106,7 +106,7 @@ export async function boards(ctx) {
   const pages = design.pages;
   if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
     show(html`${heading("Page unavailable")}
-      ${history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
+      ${history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
       <p role="alert">This page is no longer available in this dashboard.</p>
       <button @click=${() => go(page + "/" + id)}>Open start page</button>`);
     return;
@@ -122,13 +122,14 @@ export async function boards(ctx) {
     view = new AbortController();
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
+  let restorePin=history.state?.pin;
   if(!draft&&history.state?.detail&&tab){
     const compatible=linkedPeriod(tab,period);
     if(history.state.requiredField&&period["filter."+history.state.requiredField]&&
        !compatible["filter."+history.state.requiredField]){
       show(html`${heading("Detail filters changed")}
         <p role="alert">The published page no longer accepts this selection.</p>
-        <button @click=${()=>history.back()}>Back to source</button>`);
+        <button class="back-source" @click=${()=>history.back()}>Back to source</button>`);
       return;
     }
     period=compatible;
@@ -557,7 +558,7 @@ export async function boards(ctx) {
     show(html`${heading(design.name)}
       <div class="panel" role="alert">Publication changed. Refresh to see the new dashboard.
         <button class="primary" @click=${()=>{
-          history.replaceState({ reloadPeriod:period }, "", location.href);
+          history.replaceState({ ...history.state,reloadPeriod:period }, "", location.href);
           ctx.refresh();
         }}>Reload dashboard</button>
       </div>`);
@@ -571,9 +572,10 @@ export async function boards(ctx) {
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
-    if(!draft)history.replaceState({...history.state,reloadPeriod:period},"",location.href);
-    const reader = {...ctx, signal:view.signal, refresh:draw,
+    if(!draft)history.replaceState({...history.state,pin:undefined,reloadPeriod:period},"",location.href);
+    const reader = {...ctx, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
+    restorePin=undefined;
     document.body.classList.toggle("viewer-preview",preview);
     const stacked = (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
@@ -654,14 +656,14 @@ export async function boards(ctx) {
                     </button>`
                   : ""}`,
         )}
-        ${!draft&&history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
+        ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
         <form
           class="row"
           @submit=${submit(ctx, async (d) => {
             if (d.from >= d.to) throw Error("End must be after start.");
             const next=/** @type {Item} */(d);
             for(const key of Object.keys(d))
-              if(Array.isArray(period[key]))next[key]=period[key];
+              if(Array.isArray(period[key])&&period[key].length>1)next[key]=period[key];
             period=next;
             draw();
           })}
