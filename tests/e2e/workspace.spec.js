@@ -95,6 +95,12 @@ test("manage a delivery, inspect health and recover a publication without publis
     await link("Dashboards").click();
     await button("Favorite Sales overview").click();
     await expect(button("Favorite Sales overview")).toHaveAttribute("aria-pressed","true");
+    await page.getByRole("button",{name:/^Favorites 1/}).click();
+    await expect(link("Sales overview")).toBeVisible();
+    await button("Favorite Sales overview").click();
+    await expect(page.getByText("No favorites yet")).toBeVisible();
+    await button("Browse all dashboards").click();
+    await button("Favorite Sales overview").click();
     await link("Sales overview").click();
     await page.getByLabel("From",{exact:true}).fill("2028-02-29");
     await button("Apply filters").click();
