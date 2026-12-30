@@ -244,11 +244,11 @@ For the local development stack only, a script can request a ten-minute token wi
 
 ### Verify both connections locally
 
-Open **Online Store → Datasets → Orders** and copy the full browser URL. Its fragment is `#<projectId>/datasets/<datasetId>`. From the repository root with Node 24, replace the quoted argument below with that URL.
+Open **Online Store → Datasets → Orders** and copy the full browser URL. The project code is the first path segment. From the repository root with Node 24, replace the quoted argument below with that URL.
 
 ```sh
 npm ci
-node examples/local-access.mjs "http://localhost:5080/#<projectId>/datasets/<datasetId>"
+node examples/local-access.mjs "http://localhost:5080/online-store/datasets/<datasetId>"
 ```
 
 The [runnable example](examples/local-access.mjs) obtains three short-lived tokens in memory. It sends a REST `GET /api/v1/projects/{projectId}/metrics/volume/values?from=2028-02-29&to=2028-03-01`, calls `query_metric` on the reader connection and calls `get_dataset_schema` on the ingestion connection. It prints no tokens and changes no observations. The original demo returns

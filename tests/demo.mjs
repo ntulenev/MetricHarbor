@@ -135,7 +135,7 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   }
   assert.deepEqual(
     await checkLocalAccess(
-      origin + "/#" + list[1].id + "/datasets/" + orders.id,
+      origin + (rerun ? "/#" + list[1].id : "/" + list[1].slug) + "/datasets/" + orders.id,
       origin,
       issuer,
     ),
@@ -150,6 +150,17 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     versionTag,
   );
   const html=await (await fetch(origin + "/")).text();
+  for(const path of ["/online-store","/engineering/reports","/engineering/reports/summary","/projects/admin"]){
+    const shell=await fetch(origin+path);
+    assert.equal(shell.status,200);
+    assert.equal(await shell.text(),html);
+    assert.match(shell.headers.get("cache-control"),/no-cache/);
+  }
+  for(const path of ["/missing.css","/api/v1/missing","/public/nothing","/health/missing","/openapi/missing"]){
+    const missing=await fetch(origin+path);
+    assert.ok(missing.status>=400);
+    assert.doesNotMatch(missing.headers.get("content-type")||"",/text\/html/);
+  }
   const versioned=html.match(/\/app\.js\?v=[0-9a-f]{64}/)?.[0];
   assert.ok(versioned);
   assert.match((await fetch(origin+versioned)).headers.get("cache-control"),/immutable/);
@@ -183,7 +194,13 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   const volumes = [];
   for (const project of projects) {
     const prefix = origin + "/api/v1/projects/" + project.id;
-    const board = (await (await fetch(prefix + "/dashboards")).json())[0];
+    const selected=await (await fetch(origin+"/api/v1/projects?slug="+project.slug)).json();
+    assert.deepEqual(selected.map(p=>p.id),[project.id]);
+    const publications=await (await fetch(prefix + "/dashboards")).json();
+    const board=publications[0];
+    const names=await fetch(prefix+"/dashboards/names?limit=1&cursor=0");
+    assert.equal(names.status,200);
+    assert.deepEqual(await names.json(),[{id:board.id,name:board.design.name}]);
     const series = await (
       await fetch(
         prefix + "/metrics/volume/values?from=2028-02-29&to=2028-03-01",

@@ -51,6 +51,10 @@ Only a project administrator can create a grant through `POST /integrations`. Re
 }
 ```
 
+### Workspace links
+
+The portal uses paths such as `/sales` and `/sales/reports/monthly`. Use `GET /api/v1/projects?slug=sales` to resolve an exact visible project code. For reserved codes such as `login`, the portal uses `/projects/login`. The project endpoint `GET /dashboards/names` returns the identifiers and names of accessible publications in dashboard ID order. It supports the usual cursor and limit. Identifiers remain the stable references for automation. A dashboard or page rename can change its human-readable path. Duplicate titles receive a distinguishing suffix.
+
 ### Published dashboard context
 
 Use `GET /dashboards/{id}/context?publication={revision}` for visible explanations.

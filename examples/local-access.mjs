@@ -2,12 +2,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 // The local fixture issues tokens only for the disposable development stack.
-// Only the two IDs come from the pasted URL. Never send a token to a pasted host.
+// Never send a token to the pasted host. Resolve workspace codes only on the configured stack.
 export async function checkLocalAccess(datasetUrl, origin = "http://localhost:5080", issuer = "http://localhost:5090") {
-  const [, projectId, datasetId] = new URL(datasetUrl).hash.match(
+  const source = new URL(datasetUrl);
+  const [, legacyId, legacyDataset] = source.hash.match(
     /^#([0-9a-f-]{36})\/datasets\/([0-9a-f-]{36})(?:\/.*)?$/i,
   ) ?? [];
-  if (!projectId || !datasetId)
+  const [, slug, currentDataset] = source.pathname.match(
+    /^\/(?:projects\/)?([a-z][a-z0-9_-]{0,63})\/datasets\/([0-9a-f-]{36})\/?$/i,
+  ) ?? [];
+  const datasetId = legacyDataset || currentDataset;
+  if ((!legacyId && !slug) || !datasetId)
     throw Error("Copy the full URL from Online Store → Datasets → Orders.");
   for (const address of [origin, issuer]) {
     const url = new URL(address);
@@ -22,6 +27,15 @@ export async function checkLocalAccess(datasetUrl, origin = "http://localhost:50
     if (!response.ok) throw Error("Local issuer rejected " + resource + " with HTTP " + response.status);
     const token = (await response.json()).access_token;
     return { Authorization: "Bearer " + token };
+  }
+
+  let projectId = legacyId;
+  if (!projectId) {
+    const directory = await fetch(origin + "/api/v1/projects?slug=" + encodeURIComponent(slug), {
+      headers: await headers("reader", "api"),
+    });
+    if (directory.ok) projectId = (await directory.json()).find(p => p.slug === slug)?.id;
+    if (!projectId) throw Error("The demo reader cannot open that project.");
   }
 
   async function call(resource, subject, name, args) {

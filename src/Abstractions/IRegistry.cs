@@ -81,11 +81,14 @@ public interface IRegistry
     /// <param name="project">
     /// Restrict the visible directory to this project before pagination.
     /// </param>
+    /// <param name="slug">
+    /// Optional stable address code to resolve within the visible directory.
+    /// </param>
     /// <returns>
     /// Project summaries.
     /// </returns>
     Task<ProjectInfo[]> ListAsync(Account account,
-        int offset = 0, int? limit = null, ProjectId? project = null);
+        int offset = 0, int? limit = null, ProjectId? project = null, ProjectSlug? slug = null);
 
     /// <summary>
     /// Reads the roster under a project lock.

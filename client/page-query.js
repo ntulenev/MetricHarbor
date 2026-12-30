@@ -1,4 +1,5 @@
 /** @import {Api,Item} from "./ui.js" */
+import {routeNames,resolveName} from "./routes.js";
 export const pageLimit=16;
 
 /** Expand the dashboard's visible tiles in the same order as the server.
@@ -124,8 +125,9 @@ export async function readPage(widgets,request,dataset,signal){
  * Each navigation owns its requests. As soon as the server confirms the publication,
  * start its first series request while the account and metric metadata are in flight.
  * @param {Api} api @param {string} route @param {AbortSignal} signal @param {Item|undefined} period
+ * @param {boolean} [namedPage]
  */
-export function preload(api,route,signal,period){
+export function preload(api,route,signal,period,namedPage=false){
   const [pid,page,id,sub]=route.slice(1).split("/");
   /** @type {Map<string,Promise<any> & {cancel:()=>void}>} */
   const early=new Map();
@@ -143,7 +145,9 @@ export function preload(api,route,signal,period){
   start(path).then(board=>{
     if(signal.aborted)return;
     const pages=board.design.pages;
-    const selected=pages.find((/** @type {Item} */ p)=>p.id===(sub||board.design.start))||(!sub&&pages[0]);
+    const pageId=namedPage&&sub?resolveName(routeNames(pages),sub):sub;
+    if(sub&&!pageId)return;
+    const selected=pages.find((/** @type {Item} */ p)=>p.id===(pageId||board.design.start))||(!sub&&pages[0]);
     if(!selected||selected.sections.some((/** @type {Item} */ s)=>s.visibility||s.panel||s.year))return;
     const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>
       s.widgets.reduce((/** @type {number} */ total,/** @type {Item} */ w)=>total+(w.rightAxis?1:0),

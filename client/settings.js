@@ -1,3 +1,4 @@
+import {projectPath} from "./routes.js";
 import { html, heading, field, select, table, submit } from "./ui.js";
 
 /** @param {import("./ui.js").Context} ctx */
@@ -37,7 +38,7 @@ export async function settings(ctx) {
       <div class="panel workspace-summary">
         <div><small>${p.archived?"Archived":p.anonymousViewer?"Public viewer enabled":"Private project"}</small>
         <h2>${state.preferences.name}</h2><p>${p.slug} · ${p.id}</p>
-        ${p.role?html`<a href=${"#"+p.id+"/overview"}>Open stable dashboard link</a>`:""}</div>
+        ${p.role?html`<a href=${projectPath(p.slug)}>Open stable dashboard link</a>`:""}</div>
         <div><small>Administrators</small><p>${p.admins.join(", ")}</p>
         <small>Last delivery · ${state.preferences.zone}</small><p>${stamp(p.lastImportedAt)}</p>
         <small>Last change</small><p>${stamp(state.changed)}</p></div>

@@ -10,6 +10,30 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IBoards
 {
     /// <summary>
+    /// Lists published dashboard names for resolving readable workspace links.
+    /// </summary>
+    /// <param name="actor">
+    /// Caller whose report permissions apply.
+    /// </param>
+    /// <param name="project">
+    /// Project whose published names are requested.
+    /// </param>
+    /// <param name="offset">
+    /// Number of names to skip in dashboard identifier order.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of names to return.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Visible publications without their definitions.
+    /// </returns>
+    Task<PublishedName[]> NamesAsync(Actor actor, ProjectId project, int offset, int limit,
+        CancellationToken token);
+
+    /// <summary>
     /// Evaluates a mapped template or atomically saves a reviewed draft.
     /// </summary>
     /// <param name="actor">

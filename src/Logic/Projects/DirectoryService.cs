@@ -38,9 +38,9 @@ public sealed class DirectoryService : IDirectoryService
 
     /// <inheritdoc/>
     public Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token,
-        int offset = 0, int? limit = null, ProjectId? project = null)
+        int offset = 0, int? limit = null, ProjectId? project = null, ProjectSlug? slug = null)
     => _work.RunAsync(async () => await _registry.ListAsync(await _access.AccountAsync(actor), offset,
-        limit, project), false, token);
+        limit, project, slug), false, token);
 
     /// <inheritdoc/>
     public Task<Account[]> UsersAsync(Actor actor, ProjectId? project, CancellationToken token,

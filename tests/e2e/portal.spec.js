@@ -31,19 +31,26 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await login(viewer, "reader");
     await login(page, "owner");
     await page.getByText("New project").click();
+    async function projectId(slug) {
+      expect(new URL(page.url()).pathname).toBe("/"+slug+"/members");
+      const response=await page.request.get(origin+"/api/v1/projects?slug="+slug);
+      const projects=await response.json();
+      expect(projects).toHaveLength(1);
+      return projects[0].id;
+    }
     async function create(name, slug) {
       await label("Project name").fill(name);
       await label("Address").fill(slug);
       await button("Create project").click();
       await expect(button("Assign role")).toBeVisible();
-      return new URL(page.url()).hash.split("/")[0].slice(1);
+      return projectId(slug);
     }
     await label("Project name").fill("Engineering");
     await label("Address").fill("engineering");
     await label("First administrator").selectOption({ index: 1 });
     await button("Create project").click();
     await expect(page.getByRole("row", { name: "reader admin" })).toBeVisible();
-    const engineering = new URL(page.url()).hash.split("/")[0].slice(1);
+    const engineering = await projectId("engineering");
     await page.getByText("Portal admin", { exact: true }).first().click();
     const pid = await create("Online Store", "store");
     await label("Account").selectOption({ index: 1 });
@@ -62,7 +69,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Type").last().selectOption("number");
     await button("Create dataset").click();
     await expect(button("Add row")).toBeVisible();
-    const storeDataset = new URL(page.url()).hash.split("/")[2];
+    const storeDataset = new URL(page.url()).pathname.split("/")[3];
     for (const [hour, n, store] of [
       ["08", "12", "north"],
       ["18", "8", "north"],
@@ -154,6 +161,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await viewer.reload();
     await expect(viewer.getByText("No dashboards yet.")).toBeVisible();
     const stale = await page.context().newPage();
+    const storeBoard = new URL(page.url()).pathname.split("/")[3];
     await stale.goto(page.url());
     await expect(button("Save draft", stale)).toBeVisible();
     await button("Publish").click();
@@ -176,7 +184,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await label("Store", viewer).fill("north");
     await button("Apply filters", viewer).click();
     await expect(viewer.locator(".kpi")).toContainText("20");
-    const storeBoard = new URL(page.url()).hash.split("/")[2];
+    expect(new URL(viewer.url()).pathname).toMatch(/^\/store\/[^/]+\/overview$/);
     const range = { from: "2028-02-29", to: "2028-03-01" };
     const write = async (count) =>
       invoke(origin, token, "owner", "admin", "upsert_rows", {
@@ -259,7 +267,7 @@ test("create, edit, publish, check stale revision and preserve viewer snapshot",
     await field("Type").last().selectOption("number");
     await action("Create dataset").click();
     await expect(action("Add row")).toBeVisible();
-    const datasetId = new URL(viewer.url()).hash.split("/")[2];
+    const datasetId = new URL(viewer.url()).pathname.split("/")[3];
     await field("Observed at (UTC)").fill("2028-02-29T08:00");
     await field("Team").fill("east");
     await field("Count").fill("3");
