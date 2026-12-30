@@ -51,6 +51,7 @@ public sealed class Dashboard
                     section.Widgets.Any(w => w == null || w.Layout == null) ||
                     section.Widgets.Length > MAX_SECTION_WIDGETS)
                     throw new Rejection("invalid_section");
+                section.RequireContent();
                 foreach (var w in section.Widgets)
                 {
                     Label.Require(w.Title);
@@ -189,12 +190,14 @@ public sealed class Dashboard
     /// </returns>
     public Dashboard ForExternalReaders()
     {
-        if (!Widgets.Any(w => w.Annotations?.Any(e => !e.Public) == true))
+        if (!Widgets.Any(w => w.Annotations?.Any(e => !e.Public) == true) &&
+            !Design.Pages.SelectMany(p => p.Sections).Any(s => s.Blocks?.Any(b => !b.Public) == true))
             return this;
         var pages = Design.Pages.Select(page => page with
         {
             Sections = [.. page.Sections.Select(section => section with
             {
+                Blocks = section.Blocks is { } blocks ? [.. blocks.Where(b => b.Public)] : null,
                 Widgets = [.. section.Widgets.Select(w => w.Annotations is { } notes ?
                     w with { Annotations = [.. notes.Where(e => e.Public)] } : w)]
             })]

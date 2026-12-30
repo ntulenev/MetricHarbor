@@ -19,6 +19,7 @@ import {
 } from "./ui.js";
 import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
+import {addContent,content} from "./story-blocks.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -799,8 +800,8 @@ export async function boards(ctx) {
                             ${s.name}
                           </button>
                           ${orderButtons(sections, s, "section")}
-                          <button ?disabled=${s.widgets.length > 0}
-                            title="Move or remove widgets before removing a section"
+                          <button ?disabled=${s.widgets.length > 0||!!s.blocks?.length}
+                            title="Move or remove widgets and content before removing a section"
                             @click=${() => {
                               if (!confirm("Remove empty section?")) return;
                               sections.splice(sections.indexOf(s),1);
@@ -828,6 +829,7 @@ export async function boards(ctx) {
               (s) =>
                 html`<div class="row">
                     <h2>${s.name}</h2>
+                    ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
                       ? metrics.length
                         ? html`<button @click=${() => addWidget(s)}>
@@ -836,7 +838,9 @@ export async function boards(ctx) {
                         : html`<p>Define a metric first.</p>`
                       : ""}
                   </div>
-                  <div class="grid-stack" id=${"grid-" + s.id}></div>`,
+                  ${content(ctx,s,"above",published,editing?changed:undefined)}
+                  <div class="grid-stack" id=${"grid-" + s.id}></div>
+                  ${content(ctx,s,"below",published,editing?changed:undefined)}`,
             )}
           </div>
           ${editing

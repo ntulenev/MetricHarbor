@@ -274,6 +274,13 @@ public sealed class Boards : IBoards, IDraftPreview
 
     private async Task CheckLinksAsync(Dashboard board, MetricDefinition[] catalog)
     {
+        var related = board.Design.Pages.SelectMany(p => p.Sections).SelectMany(s => s.Blocks ?? [])
+            .Select(b => b.Dashboard).OfType<DashboardId>().Distinct();
+        foreach (var id in related)
+        {
+            if (id == board.Id || (await _store.ListAsync(board.ProjectId, true, id)).Length != 1)
+                throw new Rejection("invalid_section");
+        }
         var links = board.Widgets.Where(widget => widget.Detail != null);
         foreach (var group in links.GroupBy(widget => widget.Detail!.Dashboard))
         {
