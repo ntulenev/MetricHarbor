@@ -125,6 +125,7 @@ internal static class ApiContract
             op.Description = leaf switch
             {
                 "subscriptions" or "{alias}" => "Project administrator notification settings.",
+                "{board}" => "Members can read minimal transitions on published metric versions.",
                 "rule" => "Administrator policy. Use revision 1 for a new watch.",
                 "check" => "Evaluate the last completed dataset day as an editor or administrator.",
                 _ => "Private monitor state for project editors and administrators."

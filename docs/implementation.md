@@ -36,7 +36,7 @@ Restoring full functional coverage does not automatically request load tests.
 
 ## Full release verification
 
-The release uses schema version 024. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+The release uses schema version 026. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 

@@ -8,6 +8,27 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IAlerts
 {
     /// <summary>
+    /// Gets nonprivate markers for published dashboard pins.
+    /// </summary>
+    /// <param name="actor">
+    /// Authenticated project member.
+    /// </param>
+    /// <param name="project">
+    /// Project scope.
+    /// </param>
+    /// <param name="board">
+    /// Published dashboard.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation.
+    /// </param>
+    /// <returns>
+    /// Recent transitions and active states.
+    /// </returns>
+    Task<AlertMarker[]> MarkersAsync(Actor actor, ProjectId project, DashboardId board,
+        CancellationToken token);
+
+    /// <summary>
     /// Lists project monitors.
     /// </summary>
     /// <param name="actor">

@@ -1792,6 +1792,84 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/alerts/markers/{board}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Members can read minimal transitions on published metric versions.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "board",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertMarker"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/alerts/subscriptions": {
       "get": {
         "tags": [
@@ -12955,6 +13033,45 @@
           }
         },
         "description": "Immutable incident history entry."
+      },
+      "AlertMarker": {
+        "required": [
+          "metric",
+          "version",
+          "severity",
+          "kind",
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "description": "Published metric.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pinned definition.",
+            "format": "int32"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Metric level severity."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Current state or past transition."
+          },
+          "day": {
+            "type": "string",
+            "description": "Dataset day.",
+            "format": "date"
+          }
+        },
+        "description": "Published metric context without values or private triage fields."
       },
       "AlertReading": {
         "required": [

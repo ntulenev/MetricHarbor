@@ -2,5 +2,5 @@ apiVersion: v2
 name: metricharbor
 description: Single replica dashboard portal with explicit migrations
 type: application
-version: 2.12.1
-appVersion: "2.12.1"
+version: 2.13.0-rc.1
+appVersion: "2.13.0-rc.1"

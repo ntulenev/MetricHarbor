@@ -11,7 +11,7 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   const record=amount=>send(base+"/datasets/"+source.id+"/imports","POST",{batchId:randomUUID(),
     schemaVersion:1,mode:"upsert",rows:[{observedAt:yesterday.toISOString(),zone:"Central",amount}]});
   await record(12);
-  await send(base+"/metrics","POST",{key:"signals",name:"Signals",owner:"Editor",description:"",
+  const metric=await send(base+"/metrics","POST",{key:"signals",name:"Signals",owner:"Editor",description:"",
     datasetId:source.id,valueField:"amount",dimensions:["zone"],precision:2,unit:"items",aggregation:"sum"},201);
   const root=base+"/alerts",path=root+"/signals/1";
   const rule={kind:"above",threshold:10,enabled:true,severity:"critical",windowDays:1,consecutive:1,recovery:1};
@@ -28,6 +28,18 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   assert.equal(opened.reading.value,12);
   assert.deepEqual(await scan(),opened);
   const change=(input,watch,status=200)=>send(path+"/action","PUT",input,status,watch.revision,editor);
+  const board=await send(base+"/dashboards","POST",{name:"Monitoring"},201);
+  const dashboard=base+"/dashboards/"+board.id, markers=root+"/markers/"+board.id;
+  const widget={id:randomUUID(),type:"kpi",interval:"total",metricId:metric.id,metricVersion:1,
+    title:"Signal total",layout:{x:0,y:0,width:4,height:4}};
+  const page={id:randomUUID(),name:"Status",sections:[{id:randomUUID(),name:"Summary",widgets:[widget]}]};
+  await send(dashboard+"/draft","PUT",{name:"Monitoring",pages:[page],from:"2028-01-01",to:"2028-02-01"},200,1);
+  const visible=()=>send(markers,"GET",undefined,200,null,reader);
+  assert.deepEqual(await visible(),[]);
+  const current=(await send("")).find(p=>"/"+p.id===base);
+  await send(dashboard+"/publish?audienceRevision="+current.revision,"POST",{},200,2);
+  assert.deepEqual((await visible()).map(m=>m.kind).sort(),["active","raised"]);
+  assert.deepEqual(await send(foreign+"/alerts/markers/"+board.id),[]);
   const ack=await change({action:"acknowledge"},opened);
   await change({action:"acknowledge"},opened,412);
   await change({action:"assign",assignee:user("reader")},ack,400);
@@ -35,8 +47,13 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   assert.equal(assigned.assignee,user("editor"));
   await change({action:"comment",comment:"   "},assigned,400);
   await change({action:"comment",comment:"Under review"},assigned);
+  for(const entry of await visible()){
+    assert.deepEqual(Object.keys(entry).sort(),["day","kind","metric","severity","version"]);
+    assert.equal(entry.metric,metric.id);
+  }
   await record(1);
   assert.equal((await scan()).state,"healthy");
+  assert.deepEqual((await visible()).map(m=>m.kind).sort(),["raised","recovered"]);
   await send(path+"/history","GET",undefined,403,null,reader);
   await send(foreign+"/alerts/signals/1/history","GET",undefined,404);
   assert.deepEqual((await send(path+"/history")).map(e=>e.kind),

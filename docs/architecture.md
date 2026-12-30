@@ -102,6 +102,21 @@ totals inside a transaction. Verification rolls that transaction back. Recovery 
 revision and the source package before allowing a private project to commit. A crashed worker's
 lease can be reclaimed. The web process never needs the storage key.
 
+## Daily monitoring
+
+A watch owns the policy and incident state for one project, metric and version.
+The application service resolves pinned definitions, batches daily queries and
+passes closed calendar days to the domain. Project write locks serialize operator
+actions and scans. A revision protects against stale edits. A transition and its
+history entry commit together. Published marker queries join the live dashboard
+revision and return a small projection without private responder data.
+
+Notification delivery reuses the event log. A worker leases an ordered group of
+events inside a transaction, releases the project lock and sends the digest.
+Only the matching lease and subscription revision may advance the cursor. An
+expired lease allows replay. Receivers must tolerate duplicates. The host owns
+route addresses and credentials. See [the operating guide](release-2.13.md).
+
 ## Running the host
 
 The separate migrate command applies numbered scripts under a transaction advisory lock. Deploy the migrations before serving traffic. Readiness compares the schema version with the binary. Liveness does not open a database connection. See [host settings](deployment.md). The release tag displayed in navigation comes from the assembly informational version, set centrally in src/Directory.Build.props.
