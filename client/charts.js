@@ -240,6 +240,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     })();
     if(!model)return;
     const { labels:allLabels, series: groups, exact } = model;
+    const whole=data.precision===0&&points.every(p=>p.value==null||Number.isInteger(p.value));
     const eventIndex=/** @type {HTMLElement|null} */(target.querySelector(".event-index"));
     /** @type {import("./event-range.js").EventSpan[]} */
     let events=[];
@@ -427,7 +428,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       const bands=eventBands(events);
       if("paint" in graph){
         const traces=series.map((s,slot)=>({...s,slot,color:palette[slot]})).filter(s=>!hidden.has(s.name));
-        graph.paint({traces,labels,inline,bands,calendar:dayLabel,
+        graph.paint({traces,labels,inline,bands,calendar:dayLabel,whole,
           unit:data.unit,bar:w.type==="bar",goal:data.goal?Number(data.goal.target):undefined},bounds);
         return;
       }
@@ -477,6 +478,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         },
         yAxis: {
           type: "value",
+          minInterval: whole?1:0,
           name: data.unit,
           ...(goal==null?{}:{
             min: (/** @type {{min:number}} */ range)=>Math.min(range.min,goal,0),

@@ -49,13 +49,16 @@ A destination can be a different page of the same dashboard.
 
 ## Combine filters
 
-Type one exact value and apply the filters, or use **Choose…** to search and
-select up to 50 distinct values per field. For an unlisted value, type it and
-choose **Add**. Use **Apply selection** to refresh that field. Use the clear
-button beside a field to remove it or **Reset filters** to restore the
-dashboard defaults. The applied summary shows the active date range.
+Open a filter to choose up to 50 distinct values. Type to narrow the list,
+move with the arrow keys and press Enter to toggle a value. Escape closes
+the list. To include a value outside the list, type its exact text and
+select **Use**. You can also type a single exact value directly.
+Use **Apply filters** to apply dates and selections together. Use the ×
+inside a field to clear it before applying, or **Reset filters** to restore
+the dashboard defaults. The summary shows the applied date range and filters.
 
-Suggestions include visible groups on the page. Signed-in readers can also see
+The dropdown can load values for the period from the linked metric, even
+when the page has no chart grouped by that field. Signed-in readers can also see
 configured choices on permitted dimensions. The anonymous catalog omits the
 configured list. Exact values remain case sensitive. The picker matches search
 text without regard to case. If the list is large, refine the search or enter

@@ -15,6 +15,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
   const prefix="harbor-advanced-"+(++sequence)+"-";
   const domain=widget.type==="heatmap"?heatScale(data.points):null;
   const model=pair??chartData(data,widget);
+  const whole=data.precision===0&&data.points.every((/** @type {Item} */ p)=>p.value==null||Number.isInteger(p.value));
   const axes=pair?pairedScale(pair.series.map(s=>s.data)):null;
   const names=model.series.map(s=>s.name);
   let picked=names.slice(0,maxGroups);
@@ -172,7 +173,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
     rows=legend.filter(r=>!hidden.has(r.name)).map(row=>({...row,
       values:labels.map(label=>model.point(row.name,label)?.value??null)}));
     events=eventSpans(widget.annotations,data,labels,rows.map(r=>r.name));
-    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain,axes});
+    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain,axes,whole});
     rowIndex=0;
     top=frame.top;
     bottom=frame.bottom;
@@ -186,9 +187,10 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
         (labels[0]<data.from?data.from:labels[0])+" – "+periodLabel(labels[count-1],data).split(" – ").at(-1)}</span>
       ${model.labels.length>count?html`<button aria-label="Next range" ?disabled=${start+count>=model.labels.length}
         @click=${()=>move(start+count,size)}>›</button>`:""}
-      <button aria-label="Zoom in" ?disabled=${count<=3} @click=${()=>zoom(Math.ceil(count/2))}>+</button>
-      <button aria-label="Zoom out" ?disabled=${count>=Math.min(capacity,model.labels.length)}
-        @click=${()=>zoom(count*2)}>−</button>
+      ${model.labels.length>3?html`
+        <button aria-label="Zoom in" ?disabled=${count<=3} @click=${()=>zoom(Math.ceil(count/2))}>+</button>
+        <button aria-label="Zoom out" ?disabled=${count>=Math.min(capacity,model.labels.length)}
+          @click=${()=>zoom(count*2)}>−</button>`:""}
       ${!large.open?html`<button class="expand-chart" @click=${expand}>Expand</button>`:""}
       ${hidden.size?html`<button @click=${()=>{hidden.clear();draw();}}>Show all</button>`:""}
       ${names.length>maxGroups?html`<button @click=${choose}>Choose groups</button>`:""}

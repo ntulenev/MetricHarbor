@@ -23,7 +23,7 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
         if (document.documentElement.scrollWidth > innerWidth) issues.push("page overflow");
         if (document.querySelectorAll(".plot svg").length !== 2) issues.push("redrawing");
         for (const body of document.querySelectorAll(".widget-body")) {
-          if (body.scrollWidth > body.clientWidth + 2 || body.scrollHeight > body.clientHeight + 2)
+          if (body.scrollWidth > body.clientWidth || body.scrollHeight > body.clientHeight + 2)
             issues.push("widget overflow");
         }
         for (const plot of document.querySelectorAll(".plot")) {
@@ -52,6 +52,16 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     }
 
     await page.goto(origin);
+    for (const width of [390,1440,1920]) {
+      await page.setViewportSize({width,height:900});
+      const scene=page.locator(".signin .harbour");
+      await expect(scene).toBeVisible();
+      expect(await scene.evaluate(svg=>{
+        const sky=svg.getBoundingClientRect();
+        const halo=svg.querySelector('circle[fill="url(#halo)"]').getBoundingClientRect();
+        return halo.top>=sky.top&&halo.left>=sky.left&&halo.right<=sky.right;
+      })).toBe(true);
+    }
     await button("Toggle theme").click();
     await link("Sign in").click();
     await link("owner").click();
@@ -62,7 +72,9 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     const initialReads=reads.length;
     for (const theme of ["dark", "light"]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await checkLayout(1888);
       await checkLayout(1440);
+      await expect.poll(()=>revenue.evaluate(tile=>getComputedStyle(tile).justifyContent)).toBe("center");
       await expect(line.locator("svg text").filter({ hasText: /^north$/ })).toBeVisible();
       await expect(line.locator(".chart-key")).toBeHidden();
       await line.getByRole("button",{name:"Series",exact:true}).click();

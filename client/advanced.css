@@ -1,4 +1,11 @@
 .published-grid > div:has(.advanced-chart) { min-height:476px; }
+/* Size the published row to the actual wrapped legend and plot. Keep long
+   expanded data tables independently scrollable. */
+.published-grid .widget-body:has(> .advanced-chart) { flex-basis:auto; }
+.published-grid .widget-body:has(> .advanced-chart) .values {
+  max-height: min(60dvh, 30rem);
+  overflow: auto;
+}
 .advanced-surface { min-width:0; }
 .advanced-chart .chart-large { width:min(94vw,1200px); max-width:94vw; max-height:90dvh; overflow:auto;
   color:var(--ink); background:var(--panel); padding:clamp(10px,2vw,24px); }
@@ -36,7 +43,7 @@
 .heat-key .absent { display:inline-block; min-width:16px; margin-inline:5px;
   background:repeating-linear-gradient(45deg,transparent 0 4px,var(--muted) 4px 5px); }
 .row-index { color:var(--accent); min-width:14px; }
-.advanced-plot { min-width:160px; cursor:crosshair; touch-action:pan-y; }
+.advanced-plot { min-width:0; cursor:crosshair; touch-action:pan-y; }
 .advanced-plot svg { display:block; }
 .advanced-plot text { font:12px system-ui; fill:var(--ink); }
 .advanced-plot:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }

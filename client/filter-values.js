@@ -1,0 +1,44 @@
+/** @import {Api,Item} from "./ui.js" */
+export const selectionLimit=50;
+export const resultLimit=200;
+
+/** @param {string|string[]|undefined} value */
+export function asList(value){
+  return Array.isArray(value)?value:value?[value]:[];
+}
+
+/** @param {string|string[]} value */
+export function describe(value){
+  const list=asList(value);
+  return list.length>3?list.length+" selected":list.join(" or ");
+}
+
+/** @param {Map<string,Item>} bindings */
+export function labelFilters(bindings){
+  const fields=[...bindings.values()];
+  for(const field of fields){
+    const peers=fields.filter(other=>other.name===field.name);
+    const same=peers.filter(other=>other.source===field.source);
+    field.label=field.name+(peers.length>1?" · "+field.source:"")+
+      (same.length>1?" ("+(same.indexOf(field)+1)+")":"");
+  }
+}
+
+/** @param {Set<string>} choices @param {Set<string>} selected @param {string} query */
+export function matchingOptions(choices,selected,query){
+  const term=query.toLowerCase();
+  const matches=[...new Set([...selected,...choices])].filter(v=>v.toLowerCase().includes(term));
+  const options=matches.slice(0,resultLimit);
+  const custom=!!query&&!choices.has(query)&&!selected.has(query);
+  if(custom)options.push(query);
+  return {options,custom,truncated:matches.length>resultLimit};
+}
+
+/** Load grouped labels through the same versioned metric query available to this viewer.
+ * @param {Api} api @param {Item} binding @param {string} from @param {string} to
+ * @param {AbortSignal} signal @returns {Promise<string[]>} */
+export async function observedValues(api,binding,from,to,signal){
+  const query=new URLSearchParams({from,to,interval:"total",groupBy:binding.key,version:String(binding.version)});
+  const data=await api("/metrics/"+encodeURIComponent(binding.metric)+"/values?"+query,"GET",undefined,undefined,signal);
+  return data.points.map((/** @type {Item} */ p)=>p.group).filter(Boolean);
+}

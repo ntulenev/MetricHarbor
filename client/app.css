@@ -402,19 +402,21 @@ h1, h2, header b, a {
   display: none;
 }
 .quay {
+  container: quay / size;
+  flex: 0 1 230px;
   min-height: 0;
   overflow: hidden;
-  display: flex;
-  align-items: flex-end;
   margin: 4px -16px 0;
-  background: linear-gradient(var(--nav), var(--sky) 38%, var(--haze) 68%);
 }
 .quay .harbour {
-  height: auto;
-  flex-shrink: 0;
+  height: 100%;
+  background: linear-gradient(var(--nav), var(--sky) 38%, var(--haze) 68%);
+}
+@container quay (height < 160px) {
+  .harbour { display: none; }
 }
 .signin {
-  min-height: 100svh;
+  min-height: max(100svh, 44.45vw);
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -428,8 +430,8 @@ h1, h2, header b, a {
   bottom: 0;
   left: 0;
   z-index: -1;
-  height: min(68svh, 52vw);
-  min-height: 320px;
+  height: max(44.45vw, min(68svh, 52vw));
+  min-height: min(320px, 100vw);
 }
 .masthead {
   display: flex;
@@ -467,12 +469,6 @@ h1, h2, header b, a {
   margin-left: 18px;
   color: var(--ink);
   font-weight: 600;
-}
-@media (min-aspect-ratio: 19/10) {
-  .signin .harbour {
-    height: 65svh;
-    min-height: 0;
-  }
 }
 @media (max-aspect-ratio: 5/4) {
   .signin .harbour {

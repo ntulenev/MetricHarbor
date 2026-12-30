@@ -4,7 +4,7 @@ import {isolatedPoint} from "./chart-style.js";
 
 /** @typedef {{name:string,data:(number|null)[],color:string,slot:number}} Trace */
 /** @typedef {{traces:Trace[],labels:string[],unit:string,bar:boolean,inline:boolean,
- * bands:{first:number,last:number}[],calendar:Intl.DateTimeFormat,goal?:number}} Frame */
+ * bands:{first:number,last:number}[],calendar:Intl.DateTimeFormat,goal?:number,whole:boolean}} Frame */
 
 const compact=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
 let nextChart=0;
@@ -58,7 +58,7 @@ export function timeline(node){
     height=bounds.height;
     bottom=Math.max(top+1,height-31);
     const amounts=traces.length===1?traces[0].data:traces.flatMap(s=>s.data);
-    const axis=scale(next.goal==null?amounts:[...amounts,next.goal],bottom-top);
+    const axis=scale(next.goal==null?amounts:[...amounts,next.goal],bottom-top,next.whole);
     const ticks=axis.ticks.map(tick);
     left=Math.max(44,Math.max(...ticks.map(t=>t.length))*8+13);
     right=Math.max(left+1,width-(inline?102:12));
