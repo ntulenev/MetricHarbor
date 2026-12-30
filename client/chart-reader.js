@@ -7,8 +7,24 @@ import {format,periodLabel} from "./series.js";
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
  * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[],events:import("./event-range.js").EventSpan[]}} state
  * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal
- * @param {(group:string,date:string)=>any} [action] */
-export function reader(node,graph,state,data,exact,signal,action){
+ * @param {(group:string,date:string)=>any} [action] @param {AbortSignal} [channel]
+ * @param {string|null} [key] */
+export function reader(node,graph,state,data,exact,signal,action,channel,key){
+  let remote=false;
+  /** @param {string|null} label */
+  function announce(label){
+    if(channel&&key)channel.dispatchEvent(new CustomEvent("inspect-bucket",{detail:{key,label,node}}));
+  }
+  if(channel&&key)channel.addEventListener("inspect-bucket",event=>{
+    const incoming=/** @type {CustomEvent} */(event).detail;
+    if(incoming.node===node||incoming.key!==key||pinned||index>=0)return;
+    const {labels,series,hidden}=state();
+    const at=incoming.label==null?-1:labels.indexOf(incoming.label);
+    const i=series.findIndex(s=>!hidden.has(s.name)&&s.data[at]!=null);
+    if(remote)graph.dispatchAction({type:"hideTip"});
+    remote=at>=0&&i>=0;
+    if(remote)graph.dispatchAction({type:"showTip",seriesIndex:i,dataIndex:at});
+  },{signal});
   const output=/** @type {HTMLElement} */(node.nextElementSibling);
   let index=-1;
   let pinned=false;
@@ -20,6 +36,8 @@ export function reader(node,graph,state,data,exact,signal,action){
     if(next===index&&!output.hidden&&(!pinned||output.classList.contains("pinned")))return;
     index=next;
     const label=labels[index];
+    remote=false;
+    announce(label);
     const x=Number(graph.convertToPixel({xAxisIndex:0},index));
     const total=data.interval==="total";
     const column=total?label:periodLabel(label,data)+" · "+data.timeZone;
@@ -64,6 +82,7 @@ export function reader(node,graph,state,data,exact,signal,action){
     output.style.left=Math.max(inset,left)+"px";
   }
   function clear(){
+    if(index>=0)announce(null);
     pinned=false;
     index=-1;
     output.hidden=true;

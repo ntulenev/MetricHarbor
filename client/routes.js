@@ -45,6 +45,7 @@ export function resolveName(names,key){
 
 /** @param {string} path @param {string} hash @param {boolean} external */
 export function parseRoute(path,hash,external){
+  if(!external&&hash.startsWith("#view="))hash="";
   if(external||hash){
     const [pid="",page="overview",id="",sub="",extra]=hash.slice(1).split("/");
     if(extra!==undefined||(!/^[a-f0-9-]{36}$/i.test(pid)&&pid!=="admin"&&pid!=="")||

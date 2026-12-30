@@ -670,3 +670,13 @@
 .daily-trend { font-size:.85rem; justify-content:center; }
 .daily-trend svg { width:110px; height:32px; }
 .daily-trend path { stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; }
+
+.explore-row,.point-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.explore-row button { padding:5px 10px; min-height:32px; font-size:.85rem; overflow-wrap:anywhere; }
+.widget-title .expand-widget { flex:none; margin-inline-start:auto; border:0; background:transparent;
+  color:var(--muted); font-size:1.15rem; padding:3px 7px; }
+.widget-title .expand-widget:hover { color:var(--accent); background:var(--bg); }
+.grid-stack-item-content:fullscreen { background:var(--panel); padding:clamp(12px,3vw,48px);
+  width:100vw; height:100dvh; border:0; border-radius:0; overflow:auto; }
+.grid-stack-item-content:fullscreen .widget-body { flex:1 1 auto; max-height:none; }
+.linked-bucket { background:color-mix(in srgb,var(--accent) 15%,transparent); }

@@ -81,7 +81,7 @@ export async function start(doc, request) {
   sessionRequest?.catch(()=>{});
   const address=()=>location.pathname+location.search+location.hash;
   const initialRoute=address();
-  const destination=location.hash?"/"+location.hash:location.pathname;
+  const destination=location.hash&&!location.hash.startsWith("#view=")?"/"+location.hash:location.pathname;
   // History traversal restores the analysis. An explicit browser reload opens the
   // published defaults, including newly published dates and filter bindings.
   const navigation=performance.getEntriesByType("navigation")[0];
