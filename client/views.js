@@ -70,8 +70,8 @@ export function compare(points,denominator,threshold){
 export function constraints(data){
   /** @param {Item} values */
   const label=values=>Object.entries(values||{}).map(([k,v])=>k+" = "+JSON.stringify(v)).join(", ")||"All";
-  return "Page · "+label(data.pageFilters)+" | Widget · "+label(data.localFilters)+
-    " | Result · "+(data.emptyIntersection?"No intersection":label(data.filters));
+  return "Page · "+label({...data.pageFilters,...data.pageAnyOf})+" | Widget · "+label(data.localFilters)+
+    " | Result · "+(data.emptyIntersection?"No intersection":label({...data.filters,...data.anyOf}));
 }
 
 /** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision @param {Item[]} metrics */
@@ -92,8 +92,8 @@ export function explain(ctx,w,m,data,revision,metrics){
         ...(data.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
         ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
-        JSON.stringify(data.pageFilters||{}),JSON.stringify(data.localFilters||{}),
-        JSON.stringify(data.filters||{}),data.emptyIntersection,
+        JSON.stringify({...data.pageFilters,...data.pageAnyOf}),JSON.stringify(data.localFilters||{}),
+        JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
         ...(data.previous?[data.previous.from,data.previous.to,data.previous.exactValue,data.previous.change,

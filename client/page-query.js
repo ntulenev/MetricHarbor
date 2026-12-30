@@ -16,7 +16,8 @@ export function seriesPath(path,page,period,revision,count,offset,limit,preview=
   const query=new URLSearchParams({from:period.from,to:period.to});
   if(!preview)query.set("publication",String(revision));
   for(const [key,value] of Object.entries(period))
-    if(key.startsWith("filter.")&&value)query.set(key,value);
+    if(key.startsWith("filter.")&&value)
+      for(const item of Array.isArray(value)?value:[value])query.append(key,item);
   if(limit||count>pageLimit)query.set("start",String(offset));
   if(limit)query.set("count",String(limit));
   return path+"/pages/"+page+(preview?"/preview?":"/series?")+query;

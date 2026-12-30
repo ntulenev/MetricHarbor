@@ -81,7 +81,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const key = (id) =>
       m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
     for (const [k, v] of filters)
-      if (k === "filter." + w.filterField && key(w.filterField)) params.set("filter." + key(w.filterField), v);
+      if (k === "filter." + w.filterField && key(w.filterField))
+        for(const value of Array.isArray(v)?v:[v])params.append("filter."+key(w.filterField),value);
     if (!draft) params.set("publication", String(revision));
     const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
     const page=combined?await combined:null;
@@ -131,7 +132,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     render(
       html`${!points.length
           ? html`<p>
-              ${data.emptyIntersection ? "Page and widget filters conflict" : Object.keys(data.filters).length
+              ${data.emptyIntersection ? "Page and widget filters conflict" : data.anyOf||Object.keys(data.filters).length
                 ? "No matching data"
                 : "No observations in this period"}
             </p>`

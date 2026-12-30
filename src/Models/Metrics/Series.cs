@@ -68,6 +68,12 @@ namespace MetricHarbor.Models;
 /// <param name="Previous">
 /// Optional comparison with the preceding period.
 /// </param>
+/// <param name="AnyOf">
+/// Alternative exact matches for a field. Each field must match at least one selection.
+/// </param>
+/// <param name="PageAnyOf">
+/// Original page alternatives before intersecting local restrictions.
+/// </param>
 public sealed record Series(
     MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To,
     string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
@@ -75,7 +81,9 @@ public sealed record Series(
     bool EmptyIntersection = false, ImmutableDictionary<string, string>? PageFilters = null,
     ImmutableDictionary<string, string>? LocalFilters = null, DateTime? LastChangedAt = null,
     string? Generation = null, string? SourceToken = null, MetricGoal? Goal = null,
-    PeriodComparison? Previous = null)
+    PeriodComparison? Previous = null,
+    ImmutableDictionary<string, ImmutableArray<string>>? AnyOf = null,
+    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null)
 {
     /// <summary>
     /// Verdict for a single total, absent when there is no numeric reading.

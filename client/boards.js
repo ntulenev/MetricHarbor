@@ -1,4 +1,5 @@
 import { seriesPath,readPage,defaultPeriod as initialPeriod } from "./page-query.js";
+import {filterControl,describe} from "./filters.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
 import { personal } from "./views.js";
@@ -554,6 +555,8 @@ export async function boards(ctx) {
         }}>Reload dashboard</button>
       </div>`);
   }
+  /** @type {Map<string,Set<string>>} */
+  const suggestions=new Map();
   function draw() {
     if (signal.aborted) return;
     if (pending) return;
@@ -578,14 +581,18 @@ export async function boards(ctx) {
         const f = metric(w)?.schema.fields.find(
           (/** @type {Item} */ f) => f.id === w.filterField,
         );
-        if (f) bindings.set(f.id, {name:f.name, source:metric(w).schema.name||metric(w).name});
+        if (f) {
+          bindings.set(f.id, {name:f.name, source:metric(w).schema.name||metric(w).name});
+          if(!suggestions.has(f.id))suggestions.set(f.id,new Set());
+          for(const value of f.allowed||[])suggestions.get(f.id)?.add(value);
+        }
       }
     /** @param {Item} widget */
     function scope(widget){
       const labels=[];
       for(const [id,field] of bindings){
         const value=period["filter."+id];
-        if(value)labels.push(field.name+(widget.filterField===id?" = "+value:" filter off"));
+        if(value)labels.push(field.name+(widget.filterField===id?" = "+describe(value):" filter off"));
       }
       if(widget.localField){
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
@@ -645,7 +652,10 @@ export async function boards(ctx) {
           class="row"
           @submit=${submit(ctx, async (d) => {
             if (d.from >= d.to) throw Error("End must be after start.");
-            period = d;
+            const next=/** @type {Item} */(d);
+            for(const key of Object.keys(d))
+              if(Array.isArray(period[key]))next[key]=period[key];
+            period=next;
             draw();
           })}
         >
@@ -656,14 +666,13 @@ export async function boards(ctx) {
             "date",
           )}
           ${[...bindings].map(([key, filter]) =>
-            field(
-          [...bindings.values()].filter(b=>b.name===filter.name).length>1
-            ? filter.name+" · "+filter.source : filter.name,
-          "filter." + key,
-              period["filter." + key] || "",
-              "text",
-              false,
-            ),
+            filterControl("filter."+key,
+              [...bindings.values()].filter(b=>b.name===filter.name).length>1
+                ? filter.name+" · "+filter.source+" · "+key.slice(0,6) : filter.name,
+              period,suggestions.get(key)??new Set(),values=>{
+                period={...period,["filter."+key]:values.length>1?values:values[0]||""};
+                draw();
+              },view.signal),
           )}
           <button class="primary">Apply filters</button>
           ${filtered ? html`<button type="button" @click=${() => {
@@ -683,6 +692,9 @@ export async function boards(ctx) {
               </button>`
             : ""}
         </form>
+        ${filtered?html`<small class="effective-period">Applied · ${period.from} to ${period.to} exclusive
+          ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.name+" = "+describe(period["filter."+key]):"")}
+        </small>`:""}
         ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
         ${editing
           ? ""
@@ -830,6 +842,18 @@ export async function boards(ctx) {
           throw error;
         });
     },widget=>metric(widget).schema.id,signalForPage):null;
+    if(bindings.size)readings?.then(data=>{
+      if(signalForPage.aborted)return;
+      for(const widget of pageWidgets){
+        if(!widget.groupBy)continue;
+        const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.key===widget.groupBy);
+        const choices=suggestions.get(field?.id);
+        if(choices)for(const point of data[widget.id]?.points||[]){
+          if(choices.size>=2000)break;
+          if(point.group)choices.add(point.group);
+        }
+      }
+    });
     for (const s of sections) {
       const node = document.getElementById("grid-" + s.id);
       if (!node) continue;

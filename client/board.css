@@ -398,6 +398,16 @@
 .chart-reading.pinned .open-detail { pointer-events:auto; }
 .chart-reading.pinned .reading-line { flex-wrap:wrap; max-width:100%; }
 .open-detail { white-space:nowrap; min-height:36px; }
+.filter-control { display:flex; flex-wrap:wrap; align-items:end; gap:5px; max-width:100%; }
+.filter-control label { flex:1 1 8rem; min-width:0; }
+.filter-control input { width:100%; }
+.filter-choices { width:min(92vw,28rem); padding:22px; }
+.filter-choices h2 { margin:0 0 15px; }
+.filter-choices .row { margin-top:12px; justify-content:space-between; }
+.choice-list { max-height:40dvh; overflow:auto; margin:10px 0; border-block:1px solid var(--line); }
+.choice-list label { display:flex; flex-direction:row; gap:10px; align-items:center; padding:9px 5px; cursor:pointer; }
+.choice-list input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--accent); }
+.effective-period { display:block; margin-block:8px; overflow-wrap:anywhere; }
 .reading-line strong { text-align:end; }
 .chart-range:not([hidden]) {
   display:flex;

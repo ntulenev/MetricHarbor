@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -89,9 +91,21 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
 
         var filters = query.Filters.Clear();
         var empty = false;
-        if (FilterField != null && (query.Filters.TryGetValue(FilterField.ToString(), out var selected) ||
-            query.Filters.TryGetValue(Key(FilterField), out selected)))
-            filters = filters.Add(Key(FilterField), selected);
+        ImmutableDictionary<string, ImmutableArray<string>>? choices = null;
+        if (FilterField != null)
+        {
+            var key = Key(FilterField);
+            var id = FilterField.ToString();
+            if (query.Filters.TryGetValue(id, out var selected) ||
+                query.Filters.TryGetValue(key, out selected))
+                filters = filters.Add(key, selected);
+            if (query.AnyOf != null && (query.AnyOf.TryGetValue(id, out var values) ||
+                query.AnyOf.TryGetValue(key, out values)))
+                choices = query.AnyOf.Clear().Add(key, values);
+        }
+        var pageChoices = choices;
+        if (choices != null)
+            metric.Check(query with { GroupBy = null, Filters = filters, AnyOf = choices });
         var page = filters;
         var local = filters.Clear();
         if (LocalField != null)
@@ -100,11 +114,16 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             if (LocalValue == null)
                 throw new Rejection("invalid_dimension");
             empty = filters.TryGetValue(key, out var existing) && existing != LocalValue;
+            if (choices != null && choices.TryGetValue(key, out var values))
+            {
+                empty = !values.Contains(LocalValue);
+                choices = null;
+            }
             local = local.Add(key, LocalValue);
             filters = filters.SetItem(key, LocalValue);
         }
         var result = new MetricQuery(From ?? query.From, To ?? query.To, Interval, GroupBy,
-            filters, empty, page, local);
+            filters, empty, page, local, choices, pageChoices);
         metric.Check(result);
         return result;
     }

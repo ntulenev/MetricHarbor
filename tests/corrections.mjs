@@ -38,6 +38,12 @@ export async function correctionChecks({api, origin, project, token, sql}) {
   assert.equal(groups.find(x=>x.group===null).value,7);
   assert.equal(groups.find(x=>x.group==="").value,3);
   assert.equal((await read("&filter.region=")).points[0].value,3);
+  const multiple=await read("&filter.store=one&filter.store=two");
+  assert.equal(multiple.points[0].value,5);
+  assert.deepEqual(multiple.anyOf.store,["one","two"]);
+  assert.equal((await read("&filter.store=two&filter.store=three")).points[0].value,8);
+  assert.equal((await read("&filter.store=one%2Ctwo")).points.length,0);
+  assert.equal((await read("&filter.store=one&filter.store=two&filter.region=")).points[0].value,3);
   const before = await read();
   const manual = await api(d+"/rows?schemaVersion=1",row("manual",7),201);
   await api(d+"/rows/"+manual.id,undefined,200,"DELETE",1);
@@ -55,6 +61,12 @@ export async function correctionChecks({api, origin, project, token, sql}) {
   assert.equal(result.emptyIntersection,true);
   assert.deepEqual(result.pageFilters,{store:"two"});
   assert.deepEqual(result.localFilters,{store:"one"});
+  const linked=path+"/widgets/"+widget.id+"/data?"+dates+"&filter.store=two&filter.store=";
+  const overlap=await api(linked+"one");
+  assert.deepEqual(overlap.pageAnyOf.store,["one","two"]);
+  assert.deepEqual(overlap.filters,{store:"one"});
+  assert.equal(overlap.points[0].value,2);
+  assert.equal((await api(linked+"three")).emptyIntersection,true);
   const prep = await api(p+"/metrics",{...metric,key:"check_prepared",aggregation:"prepared"},201);
   Object.assign(widget,{metricId:prep.id,localField:null,localValue:null});
   await api(path+"/draft",design,200,"PUT",3);

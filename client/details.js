@@ -44,6 +44,7 @@ export function selection(data,point,metric,widget){
   /** @type {Item} */
   const period={from,to};
   for(const field of metric.schema.fields){
+    if(data.anyOf&&Object.hasOwn(data.anyOf,field.key))period["filter."+field.id]=data.anyOf[field.key];
     if(Object.hasOwn(data.filters,field.key))period["filter."+field.id]=data.filters[field.key];
     if(field.key===widget.groupBy){
       if(!point.group)return null;
