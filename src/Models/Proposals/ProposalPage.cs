@@ -14,7 +14,11 @@ namespace MetricHarbor.Models;
 /// <param name="Widgets">
 /// Proposed widgets in reading order.
 /// </param>
-public sealed record ProposalPage(string Name, string Section, ImmutableArray<ProposalWidget> Widgets)
+/// <param name="Blocks">
+/// Optional member-only content without outbound links.
+/// </param>
+public sealed record ProposalPage(string Name, string Section, ImmutableArray<ProposalWidget> Widgets,
+    ImmutableArray<DashboardBlock>? Blocks = null)
 {
     /// <summary>
     /// Packs automatic tiles left to right, reserving explicit rectangles before placement.

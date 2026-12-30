@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {eventSpans,eventBands,eventCaption} from "../../client/event-range.js";
+import {eventSpans,eventBands,eventCaption,periodEvents} from "../../client/event-range.js";
 
 const data={interval:"day",from:"2028-02-28",to:"2028-03-03"};
 const labels=["2028-02-29","2028-03-01","2028-03-02"];
 const release={from:"2028-02-29",kind:"release",title:"New queue"};
+
+test("A delivery gap retains chart-wide explanations without inferring any named group",()=>{
+  assert.deepEqual(periodEvents([release,{...release,group:"East"},{...release,from:data.to}],data,[]),[release]);
+});
 
 test("Zoom clips event ranges and ignores hidden groups without losing individual event detail",()=>{
   const notes=[{...release,through:"2028-03-04"},{...release,group:"East"},

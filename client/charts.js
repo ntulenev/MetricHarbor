@@ -1,7 +1,7 @@
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
-import {eventBands,eventCaption,eventSpans} from "./event-range.js";
+import {eventBands,eventCaption,eventSpans,periodEvents} from "./event-range.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
@@ -13,6 +13,11 @@ import {comparison} from "./period-comparison.js";
 import {targetLabel,verdict,pointGoal} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
+/** @param {Item[]} notes */
+const eventList=notes=>html`<details class="chart-events"><summary>Chart events (${notes.length})</summary>
+  ${notes.map(note=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}
+</details>`;
+
 /** @type {Map<string,Intl.DateTimeFormat>} */
 const calendars=new Map();
 /** @param {Item} data */
@@ -187,6 +192,14 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const node = /** @type {HTMLElement|null} */ (
       target.querySelector(".plot")
     );
+    if(chart&&w.annotations?.length&&points.every(p=>p.value==null)){
+      const notes=periodEvents(w.annotations,data,[...new Set(points.map(p=>groupLabel(p.group)))]);
+      if(notes.length){
+        const list=document.createElement("div");
+        render(eventList(notes),list);
+        target.prepend(list);
+      }
+    }
     if (!node) return;
     if(points.every(p=>p.value==null)){
       node.replaceWith(Object.assign(document.createElement("p"),{
@@ -327,9 +340,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if(eventIndex){
         events=eventSpans(w.annotations,data,labels,active.map(s=>s.name));
         eventIndex.hidden=!events.length;
-        render(html`<details class="chart-events"><summary>Chart events (${events.length})</summary>
-          ${events.map(({note})=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}
-        </details>`,eventIndex);
+        render(eventList(events.map(e=>e.note)),eventIndex);
       }
       const hasValues=active.some(s=>s.data.some(value=>value!=null));
       const allZero=hasValues&&active.every(s=>s.data.every(value=>value==null||value===0));

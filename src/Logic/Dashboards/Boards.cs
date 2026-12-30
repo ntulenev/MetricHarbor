@@ -97,7 +97,7 @@ public sealed class Boards : IBoards, IDraftPreview
         s.Demand(draft ? "admin editor" : "admin editor viewer");
         var boards = await _store.ListAsync(s.ProjectId, !draft, dashboard, offset, limit, s.Allowed);
         if (actor == Actor.Visitor || actor.Service || actor.Channel == "demo")
-            boards = boards.Select(b => b.ForExternalReaders()).ToArray();
+            boards = boards.Select(b => b.ForExternalReaders(actor.Service)).ToArray();
         if (s.Allowed == null)
             return boards;
         var metrics = await _catalog.PinnedAsync(s.ProjectId, boards.SelectMany(b => b.Widgets));
@@ -114,6 +114,7 @@ public sealed class Boards : IBoards, IDraftPreview
         if (input == null && (s.Project.AnonymousViewer || audience.HasValue))
             Revision.Check(audience ?? throw new Rejection("missing_revision"), s.Project.Revision);
         Dashboard board;
+        var hadContext = false;
         if (id == null)
         {
             if (input == null || input.Pages.Length != 0)
@@ -125,8 +126,9 @@ public sealed class Boards : IBoards, IDraftPreview
             var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ??
                 throw new Rejection("not_found");
             Revision.Check(expected, old.Revision);
+            hadContext = old.HasContext();
             if (input == null && audience == null &&
-                (old.Template != null || await _store.AdoptedAsync(project, old.Id)))
+                (old.Template != null || hadContext || await _store.AdoptedAsync(project, old.Id)))
                 throw new Rejection("missing_revision");
             var catalog = await DefinitionsAsync(old, input);
             var now = _clock.Now;
@@ -138,6 +140,10 @@ public sealed class Boards : IBoards, IDraftPreview
         await _store.SaveAsync(board);
         if (input == null)
             await _store.RecordPublisherAsync(board, new(Guid.Parse(s.Actor)));
+        if (hadContext || board.HasContext())
+            await _registry.AuditAsync(project, s.Actor,
+                input == null ? "dashboard.context.publish" : "dashboard.context.save",
+                $"{board.Id}/revisions/{board.Revision}", "ok", s.Channel);
         await _registry.AuditAsync(project, s.Actor, input == null ? "dashboard.publish" : "dashboard.save",
             board.Id.ToString(), "ok", s.Channel);
         return board;
@@ -275,12 +281,10 @@ public sealed class Boards : IBoards, IDraftPreview
     private async Task CheckLinksAsync(Dashboard board, MetricDefinition[] catalog)
     {
         var related = board.Design.Pages.SelectMany(p => p.Sections).SelectMany(s => s.Blocks ?? [])
-            .Select(b => b.Dashboard).OfType<DashboardId>().Distinct();
-        foreach (var id in related)
-        {
-            if (id == board.Id || (await _store.ListAsync(board.ProjectId, true, id)).Length != 1)
-                throw new Rejection("invalid_section");
-        }
+            .Select(b => b.Dashboard).OfType<DashboardId>().ToHashSet();
+        if (related.Contains(board.Id) ||
+            related.Count > 0 && !await _store.PublishedAsync(board.ProjectId, related))
+            throw new Rejection("invalid_section");
         var links = board.Widgets.Where(widget => widget.Detail != null);
         foreach (var group in links.GroupBy(widget => widget.Detail!.Dashboard))
         {

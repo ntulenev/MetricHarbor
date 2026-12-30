@@ -218,6 +218,7 @@ internal static class ApiContract
             "datasets" => "Dataset",
             "metrics" => "MetricDefinition",
             "integrations" => "IntegrationGrant",
+            "dashboards" when leaf == "context" => "DashboardContext",
             "dashboards" => "Dashboard",
             _ => null
         };

@@ -9789,6 +9789,101 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/dashboards/{id}/context": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards/{id}/template": {
       "get": {
         "tags": [
@@ -12348,6 +12443,59 @@
         },
         "description": "Administrative form fields."
       },
+      "ChartAnnotation": {
+        "required": [
+          "from",
+          "through",
+          "hour",
+          "group",
+          "kind",
+          "title",
+          "text",
+          "public"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "through": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "hour": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "public": {
+            "type": "boolean"
+          }
+        }
+      },
       "ColumnInput": {
         "required": [
           "key",
@@ -12452,6 +12600,78 @@
           }
         },
         "description": "Independent dashboard revision with validated layout and pinned metric identities."
+      },
+      "DashboardBlock": {
+        "required": [
+          "kind",
+          "placement",
+          "text",
+          "public",
+          "dashboard",
+          "documentation"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "placement": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "dashboard": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DashboardId"
+              }
+            ]
+          },
+          "documentation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DashboardContext": {
+        "required": [
+          "id",
+          "revision",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Published dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Published revision.",
+            "format": "int64"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionContext"
+            },
+            "description": "Sections that have visible explanations."
+          }
+        },
+        "description": "Visible explanations for one published dashboard revision."
       },
       "DashboardId": {
         "type": "string",
@@ -13926,6 +14146,16 @@
               "$ref": "#/components/schemas/ProposalWidget"
             },
             "description": "Proposed widgets in reading order."
+          },
+          "blocks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DashboardBlock"
+            },
+            "description": "Optional member-only content without outbound links."
           }
         },
         "description": "One named page in a proposed dashboard."
@@ -14255,6 +14485,16 @@
           "comparePrevious": {
             "type": "boolean",
             "description": "Compare a KPI to the previous period."
+          },
+          "annotations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChartAnnotation"
+            },
+            "description": "Optional member-only chart explanations."
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
@@ -14828,9 +15068,58 @@
               "$ref": "#/components/schemas/Widget"
             },
             "description": "Ordered widget placements."
+          },
+          "blocks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DashboardBlock"
+            },
+            "description": "Optional descriptions and explanatory widgets around the grid."
           }
         },
         "description": "Independent grid within a page."
+      },
+      "SectionContext": {
+        "required": [
+          "page",
+          "id",
+          "name",
+          "blocks",
+          "widgets"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "Parent page.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "id": {
+            "description": "Section identifier.",
+            "$ref": "#/components/schemas/SectionId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Section title."
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardBlock"
+            },
+            "description": "Visible section content."
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WidgetEvents"
+            },
+            "description": "Charts with visible events."
+          }
+        },
+        "description": "Explanations grouped by dashboard section."
       },
       "SectionId": {
         "type": "string",
@@ -15539,6 +15828,16 @@
                 "$ref": "#/components/schemas/TableRanking"
               }
             ]
+          },
+          "annotations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChartAnnotation"
+            },
+            "description": "Optional events on dated line and bar charts."
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."
@@ -15570,6 +15869,32 @@
           }
         },
         "description": "Destination-only restrictions and actions kept outside the portable layout."
+      },
+      "WidgetEvents": {
+        "required": [
+          "id",
+          "title",
+          "annotations"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Chart identifier.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "title": {
+            "type": "string",
+            "description": "Chart title."
+          },
+          "annotations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartAnnotation"
+            },
+            "description": "Visible dated events."
+          }
+        },
+        "description": "The events attached to a published chart."
       },
       "WidgetId": {
         "type": "string",

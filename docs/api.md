@@ -51,6 +51,18 @@ Only a project administrator can create a grant through `POST /integrations`. Re
 }
 ```
 
+### Published dashboard context
+
+Use `GET /dashboards/{id}/context?publication={revision}` for visible explanations.
+Read the revision from the published dashboard. A stale revision returns 412.
+Save `sections[].blocks` and `widgets[].annotations` as part of the full
+dashboard design through `PUT /dashboards/{id}/draft`. Send the reviewed
+`audienceRevision` on publication. Existing clients must preserve optional
+fields during edits. The [context guide](dashboard-context.md#rest-and-mcp)
+covers date semantics, filtering and safe link rules.
+
+### Service profiles
+
 Choose `author` for [dashboard proposals](proposals.md). The service can only
 operate through `/mcp/author`. For editors and administrators, `GET /proposals`
 returns a private project page. `POST /proposals/{id}/review` and
@@ -118,6 +130,7 @@ Use a distinct bearer token per resource. Each endpoint advertises protected-res
 | /mcp/admin | validate_batch, upsert_rows | datasetId, batchId, schemaVersion, rows |
 | /mcp/admin | get_import_status | datasetId, batchId |
 | /mcp/client | list_dashboards, list_metrics | None |
+| /mcp/client | get_dashboard_context | dashboardId, publication |
 | /mcp/client | describe_metric | metricKey |
 | /mcp/client | query_metric | metricKey, from, to |
 | /mcp/client | get_widget_data | dashboardId, widgetId, from, to |

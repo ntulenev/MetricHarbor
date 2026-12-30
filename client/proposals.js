@@ -1,5 +1,6 @@
 import {html,heading,date} from "./ui.js";
 import {samplePages,fillSamples} from "./draft-preview.js";
+import {eventCaption} from "./event-range.js";
 import {sourceChanges} from "./proposal-changes.js";
 import "./templates.css";
 /** @import {Context,Item} from "./ui.js" */
@@ -110,6 +111,14 @@ export async function proposals(ctx){
             <div>${m.schema.name} · ${m.schema.timeZone} ·
               ${changes.length?html`<strong>${changes.join(" · ")}</strong>`:"Unchanged"}</div></li>`;
         })}</ul>
+        ${inputs.some(w=>w.annotations?.length)||pages.some(p=>p.sections[0].blocks?.length)?html`
+          <h3>Proposed explanations · Members only</h3>
+          <p>Review the wording before publication. Only an editor can extend the audience in the designer.</p>
+          ${inputs.map(w=>(w.annotations||[]).map((/** @type {Item} */ note)=>html`
+            <p><b>${w.title} · ${eventCaption(note)}</b><br>${note.text}</p>`))}
+          ${pages.map(p=>(p.sections[0].blocks||[]).map((/** @type {Item} */ block)=>html`
+            <p><b>${p.name} · ${block.kind}</b><br>${block.text}</p>`))}
+        `:""}
         <details><summary>Layout and bindings</summary>
           <ul>${inputs.map((w,i)=>html`<li>${w.title} → ${w.key} v${w.version}
             · ${widgets[i].type} · ${w.interval}${w.groupBy?" by "+w.groupBy:""}
@@ -126,7 +135,7 @@ export async function proposals(ctx){
           <button @click=${reload}>Cancel</button>
         </fieldset>
       </section>
-      ${samplePages(pages,design.start)}`);
+      ${samplePages(ctx,pages,design.start)}`);
     fillSamples(ctx,board,widgets,metrics,result.readings,AbortSignal.any([signal,life.signal]),reload);
   }
   await list(0);

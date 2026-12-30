@@ -35,6 +35,7 @@ internal static class Tools
                 StringSplitOptions.RemoveEmptyEntries))
                 fields[key] = key switch
                 {
+                    "publication" => new { type = "integer", minimum = 1 },
                     "proposal" => ProposalSchema.Definition(),
                     "rows" => new
                     {
@@ -86,7 +87,7 @@ internal static class Tools
             Add("list_authoring_metrics", "List published pins and dimensions in the grant.",
                 "", "cursor limit");
             Add("validate_dashboard_proposal", "Validate up to 16 widgets and return the resolved layout. " +
-                "Omit layout for automatic placement. Supply both dates or neither.", "proposal");
+                "Omit layout for automatic placement. Explanations stay member-only.", "proposal");
             Add("submit_dashboard_proposal", "Submit a new design for editor review. " +
                 "Reuse the request ID for identical retries.", "requestId proposal");
         }
@@ -100,6 +101,8 @@ internal static class Tools
         }
         else
         {
+            Add("get_dashboard_context", "Read visible text and events for a published revision.",
+                "dashboardId publication");
             Add("list_dashboards", "List published dashboards.", "", "cursor limit");
             Add("list_metrics", "List published metric versions.", "", "cursor limit");
             Add("describe_metric", "Read a published definition.", "metricKey", "version");
@@ -219,10 +222,13 @@ internal static class Tools
                         })
                 },
                 "validate_dashboard_proposal" or "submit_dashboard_proposal" => await ProposeAsync(),
+                "get_dashboard_context" => DashboardContext.Read(
+                    (await boards.ListAsync(actor, p, false, token, new(Get("dashboardId").GetGuid())))
+                        .SingleOrDefault() ?? throw new Rejection("not_found"),
+                    Get("publication").GetInt64()),
                 "list_dashboards" => new
                 {
-                    items = (await boards.ListAsync(actor, p, false,
-                    token)).Skip(cursor).Take(limit)
+                    items = await boards.ListAsync(actor, p, false, token, offset: cursor, limit: limit)
                 },
                 "list_metrics" => new
                 {

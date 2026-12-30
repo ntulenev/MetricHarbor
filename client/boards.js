@@ -19,6 +19,7 @@ import {
 } from "./ui.js";
 import { fill, widgetColor } from "./charts.js";
 /** @import {Context,Item} from './ui.js' */
+import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -262,7 +263,7 @@ export async function boards(ctx) {
       confirm(
         (project.anonymousViewer
           ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
-           : "Publish to project members?") + "\n"+defaults(design)+
+           : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+
            (live&&defaults(live.design)!==defaults(design)?"\nPreviously\n"+defaults(live.design):"")+"\nAdded — " +
           names(added) +
           "\nChanged — " +

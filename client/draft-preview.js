@@ -1,9 +1,10 @@
 import {html} from "./ui.js";
+import {content} from "./story-blocks.js";
 import {fill} from "./charts.js";
 /** @import {Context,Item} from "./ui.js" */
 
-/** @param {Item[]} pages @param {string} start */
-export function samplePages(pages,start){
+/** @param {Context} ctx @param {Item[]} pages @param {string} start */
+export function samplePages(ctx,pages,start){
   /** @param {Item} widget */
   function sample(widget){
     const l=widget.layout;
@@ -15,7 +16,9 @@ export function samplePages(pages,start){
   }
   return pages.map(p=>html`<h2>${p.name}${p.id===start?" · Start page":""}</h2>
       ${p.sections.map((/** @type {Item} */ s)=>html`<h3>${s.name}</h3>
-        <div class="published-grid">${s.widgets.map(sample)}</div>`)}`);
+        ${content(ctx,s,"above")}
+        <div class="published-grid">${s.widgets.map(sample)}</div>
+        ${content(ctx,s,"below")}`)}`);
 }
 
 /** @param {Context} ctx @param {Item} dashboard @param {Item[]} widgets

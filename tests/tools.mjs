@@ -56,7 +56,7 @@ export async function checkTools({
     await contracts(origin, token, adminTools, clientTools, authorTools);
     assert.equal(authorTools.length, 3);
     assert.equal(adminTools.length, 4);
-    assert.equal(clientTools.length, 5);
+    assert.equal(clientTools.length, 6);
     assert.ok(
       clientTools.every(
         (t) =>
@@ -68,6 +68,7 @@ export async function checkTools({
       adminTools.every((t) => t.inputSchema.required.includes("datasetId")),
     );
     const fields = {
+      get_dashboard_context:["id","revision","sections"],
       list_dashboards:["items"], list_metrics:["items"],
       describe_metric:["id","key","unit","schema","version"],
       get_dataset_schema:["id","fields","version"],

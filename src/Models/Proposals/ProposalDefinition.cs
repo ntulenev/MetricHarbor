@@ -42,6 +42,10 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
         var widgets = Pages.SelectMany(p => p.Widgets).ToImmutableArray();
         if (widgets.Any(w => w == null || w.Key == null || w.Version < 1))
             throw new Rejection("invalid_widget");
+        if (Pages.Any(p => p.Blocks?.Any(b => b == null || b.Public || b.Dashboard != null ||
+            b.Documentation != null) == true) ||
+            widgets.Any(w => w.Annotations?.Any(e => e == null || e.Public) == true))
+            throw new Rejection("invalid_request");
         return widgets;
     }
 
@@ -73,7 +77,7 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
                 return w.Bind(metric, boxes[index]);
             });
             pages.Add(new(new(Guid.NewGuid()), Label.Require(page.Name),
-                [new(new(Guid.NewGuid()), Label.Require(page.Section), [.. widgets])]));
+                [new(new(Guid.NewGuid()), Label.Require(page.Section), [.. widgets], page.Blocks)]));
         }
         var design = new Design(Label.Require(Name), pages.ToImmutable(), pages[0].Id, From, To);
         var draft = new Dashboard(project, new(Guid.NewGuid()), 1, design, null);

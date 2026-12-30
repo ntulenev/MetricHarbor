@@ -158,7 +158,11 @@ public sealed record DashboardProposal(ProposalId Id, IntegrationId Grant, strin
             input.From != Input.From || input.To != Input.To || input.Pages.Length != Input.Pages.Length ||
             input.Pages.Zip(Input.Pages).Any(pair => pair.First.Name != pair.Second.Name ||
                 pair.First.Section != pair.Second.Section ||
-                !pair.First.Widgets.SequenceEqual(pair.Second.Widgets)))
+                !(pair.First.Blocks ?? []).SequenceEqual(pair.Second.Blocks ?? []) ||
+                pair.First.Widgets.Length != pair.Second.Widgets.Length ||
+                pair.First.Widgets.Zip(pair.Second.Widgets).Any(w =>
+                    w.First with { Annotations = null } != w.Second with { Annotations = null } ||
+                    !(w.First.Annotations ?? []).SequenceEqual(w.Second.Annotations ?? []))))
             throw new Rejection("duplicate_key");
     }
 

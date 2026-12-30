@@ -24,6 +24,13 @@ internal static class BoardRoutes
         g.MapPost("/templates/apply",
             (Guid projectId, TemplatePlan plan, HttpContext c, IBoards b, CancellationToken t) =>
                 b.ReviewAsync(c.Caller(), new(projectId), plan, c.Expected(), t));
+        g.MapGet("/{id:guid}/context", async (Guid projectId, Guid id, long publication, HttpContext c,
+            IBoards b, CancellationToken t) =>
+        {
+            var board = (await b.ListAsync(c.Caller(), new(projectId), false, t, new(id)))
+                .SingleOrDefault() ?? throw new Rejection("not_found");
+            return c.Reply(DashboardContext.Read(board, publication), board.Revision);
+        }).Produces<DashboardContext>();
         g.MapGet("/{id:guid}/template",
             (Guid projectId, Guid id, long publication, HttpContext c, IBoards b, CancellationToken t) =>
                 b.ExportAsync(c.Caller(), new(projectId), new(id), publication, t));

@@ -1,3 +1,4 @@
+import {eventCaption} from "./event-range.js";
 import {html,table,date} from "./ui.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -29,6 +30,11 @@ export function summary(design) {
     rows.push(["Page "+(i+1),p.name,p.id,p.id===design.start?"Start page":""]);
     for(const [j,s] of p.sections.entries()){
       rows.push(["Section "+(j+1),s.name,s.id,""]);
+      for(const [index,b] of (s.blocks||[]).entries()){
+        rows.push(["Content",b.kind,s.id+"/content/"+(index+1),
+          [b.placement,b.public?"Public if shared":"Members",b.text,b.dashboard,b.documentation]
+            .filter(Boolean).join(" · ")]);
+      }
       for(const w of s.widgets){
         const l=w.layout;
         rows.push(["Widget",w.title,w.id,[
@@ -40,6 +46,10 @@ export function summary(design) {
           "Local "+(w.localField?w.localField+" = "+JSON.stringify(w.localValue):"none"),
           "Position "+l.x+", "+l.y+" · "+l.width+" × "+l.height,w.color||"Default color"
         ].join(" | ")]);
+        for(const [index,event] of (w.annotations||[]).entries()){
+          rows.push(["Chart event",eventCaption(event),w.id+"/events/"+(index+1),
+            (event.public?"Public if shared":"Members")+" · "+event.text]);
+        }
       }
     }
   }
@@ -76,7 +86,7 @@ export function archive(ctx,board) {
   }
   /** @param {Item} candidate @param {string} title @param {()=>void} back */
   function review(candidate,title,back,stale=false) {
-    const headers=["Level","Title","Identifier","Calculation and layout"];
+    const headers=["Level","Title","Identifier","Details and audience"];
     const changes=differences(board.design,candidate);
     ctx.show(html`<h1>Review dashboard recovery</h1>
       <section class="panel work-form">
