@@ -73,13 +73,14 @@ internal static class ApiContract
         var leaf = segments[^1];
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
-            or "metrics" or "dashboards" or "integrations" or "rows" or "imports";
+            or "metrics" or "dashboards" or "integrations" or "rows" or "imports" or "proposals";
         var calculation = leaf is "values" or "data" or "preview" or "series";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
                 "schema-versions"
-            or "{replacement}" || resource == "dashboards" && leaf == "preview");
+            or "{replacement}" || resource == "dashboards" && leaf == "preview" ||
+                resource == "proposals" && leaf == "review");
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
@@ -110,6 +111,13 @@ internal static class ApiContract
         }
         if (leaf == "series" || leaf == "preview" && segments.Contains("pages"))
             op.Description += " Pass start (zero-based) and count (1–16) for a window in layout order.";
+        if (resource == "proposals")
+            op.Description = leaf switch
+            {
+                "review" => "Revalidate the pending proposal and return a live private preview.",
+                "proposals" => "List proposals as an editor or administrator.",
+                _ => "Reject or adopt as a new draft using the reviewed audience revision."
+            };
         if (resource == "quality")
         {
             op.Description = leaf switch

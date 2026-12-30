@@ -19,6 +19,8 @@ test("installation smoke checks trust, callback and advertised resource identity
     }});
   };
   await verifyInstallation(base,issuer,read);
+  await assert.rejects(verifyInstallation(base,issuer,async url=>url===prefix+"mcp/author"?
+    new Response(null,{status:404}):read(url)));
   await assert.rejects(verifyInstallation(base,"https://other.example.invalid",read));
   await assert.rejects(verifyInstallation("http://insecure.example.invalid",issuer,read));
   await assert.rejects(verifyInstallation(base,issuer,async(url)=>url.endsWith("/login")?

@@ -1,6 +1,6 @@
 # Architecture
 
-One .NET 10 host serves local browser assets, REST and two stateless Streamable HTTP MCP endpoints. The server can host multiple projects without a deployment per project.
+One .NET 10 host serves local browser assets, REST and three stateless Streamable HTTP MCP endpoints. The server can host multiple projects without a deployment per project.
 
 | Assembly | References | Responsibility |
 | --- | --- | --- |
@@ -55,6 +55,15 @@ Turning off the in-process series cache leaves the database aggregates in place.
 Project IDs participate in composite keys throughout the schema. Observation time is a relational UTC instant. A dimension tuple uses type and length framing in schema order. Additional fields are stored as typed JSONB values. The SQL aggregation adapter selects from a closed list of functions. It binds field names as values and computes calendar boundaries in the dataset zone. Number formatting takes place only in the browser.
 
 Anonymous viewing is a project setting guarded by the same revision and row lock as membership. Each public read enters the current project as a visitor with the viewer role. The public route group exposes a project name, published dashboards and published metric results and dimensions. It has no project directory, account registration or write actions. A cookie never elevates a visitor. The separate demo host uses its fixed sample reader and does not map these routes.
+
+The authoring MCP endpoint checks a separate token audience and an explicit
+dataset grant. Its catalog projects published versions without readings. Bounded
+[proposals](proposals.md) stay in a private inbox keyed by project and request.
+Preview and adoption take the project write lock. They resolve published pins
+again and verify the original grant. Review records the user, audience revision,
+source versions and observation timestamps. Adoption requires that same user
+and matching evidence. It creates a new ordinary draft in the same transaction
+as the decision. Publication and source switches retain the publisher per revision.
 
 Immutable dashboard revisions reference exact metric versions. The current draft and publication pointers move together on publish. Subsequent edits move only the draft pointer. Widget dependencies are materialized in the same transaction. The published calculation remains fixed while its observations remain live. A service viewer with restricted datasets sees only whole dashboards whose widgets all fall within the grant.
 

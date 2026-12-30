@@ -1,5 +1,5 @@
 import {html,heading} from "./ui.js";
-import {fill} from "./charts.js";
+import {samplePages,fillSamples} from "./draft-preview.js";
 import {targetLabel} from "./goals.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -20,8 +20,6 @@ export function review(ctx,plan,result,local,edit){
   }
   const life=new AbortController();
   const signal=AbortSignal.any([ctx.signal,life.signal]);
-  const reader={...ctx,id:dashboard.id,page:"design",signal,me:{...ctx.me,preview:true},
-    project:{...ctx.project,role:"viewer"}};
   /** @type {Item[]} */
   const pages=design.pages;
   /** @type {Item[]} */
@@ -29,15 +27,6 @@ export function review(ctx,plan,result,local,edit){
   const destination=result.anonymousViewer?"Everyone, including anonymous visitors":"Project members";
   /** @param {Item} metric */
   const goal=metric=>metric.goal?targetLabel(metric.goal,metric.unit):"No target";
-  /** @param {Item} widget */
-  function sample(widget){
-    const l=widget.layout;
-    const rect="grid-column:"+(l.x+1)+" / span "+l.width+";grid-row:"+(l.y+1)+" / span "+l.height;
-    return html`<div style=${rect} gs-h=${l.height}><div class="grid-stack-item-content">
-      <div class="widget-title">${widget.title}</div>
-      <div class="widget-body" id=${"sample-"+widget.id}></div>
-    </div></div>`;
-  }
   let saving=false;
   async function apply(){
     if(signal.aborted||saving)return;
@@ -82,14 +71,6 @@ export function review(ctx,plan,result,local,edit){
         <button @click=${cancel}>Cancel</button>
       </fieldset>
     </section>
-    ${pages.map(p=>html`<h2>${p.name}${p.id===design.start?" · Start page":""}</h2>
-      ${p.sections.map((/** @type {Item} */ s)=>html`<h3>${s.name}</h3>
-        <div class="published-grid">${s.widgets.map(sample)}</div>`)}`)}`);
-  for(const [index,w] of widgets.entries()){
-    const target=document.getElementById("sample-"+w.id);
-    const metric=local.find(m=>m.id===w.metricId&&m.version===w.metricVersion);
-    const series=readings[index];
-    if(target&&metric&&series)void fill(target,w,metric,reader,series,design,dashboard.revision,signal,
-      edit,local,Promise.resolve({[w.id]:series}));
-  }
+    ${samplePages(pages,design.start)}`);
+  fillSamples(ctx,dashboard,widgets,local,readings,signal,edit);
 }

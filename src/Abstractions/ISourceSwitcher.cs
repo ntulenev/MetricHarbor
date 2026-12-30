@@ -16,8 +16,11 @@ public interface ISourceSwitcher
     /// <param name="pair">
     /// Authorized source and replacement.
     /// </param>
+    /// <param name="publisher">
+    /// Administrator authorizing this migration.
+    /// </param>
     /// <returns>
     /// Completion after all previews pass.
     /// </returns>
-    Task SwitchAsync(ProjectId project, SourcePair pair);
+    Task SwitchAsync(ProjectId project, SourcePair pair, UserId publisher);
 }

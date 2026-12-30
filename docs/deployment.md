@@ -30,6 +30,10 @@ The published application image accepts these environment settings.
 | Identity__AllowPublicViewing | Installation-wide permission for administrators to enable sharing. The Helm chart sets this to false by default |
 | Identity__Demo | Disabled by default. Only enable against a dedicated seeded synthetic database |
 
+For [assisted dashboard design](proposals.md), register the additional resource
+`<origin>/mcp/author` at the issuer and permit only separately approved service
+identities to request that audience. Existing integrations need no new permissions.
+
 Configure the provider for code flow with PKCE and callback `/signin-oidc`. Keep the kind claim under issuer control and segregate user and service subjects. Supply secrets via deployment secret storage. For local provider testing signing keys are generated at startup. The local browser client is public and uses PKCE. The test issuer runs separately from the .NET host and is absent from the final image.
 
 Run `dotnet MetricHarbor.dll migrate` as the schema owner before starting the application, using the same database name. The container command is `migrate`. Use a separate unprivileged application login. The development grants are in build/local.sql. Give application audit access only for INSERT and SELECT. Preserve data protection keys outside the writable container layer. Tickets are in-process and require sign-in again after a restart. Serve the host on HTTPS with its actual external scheme and authority.
@@ -63,7 +67,7 @@ Use this offline procedure only with independent authorization and a verified ba
 
 ## Recovery and rollback
 
-Version 2.7 uses ledger 023. See the [2.7 migration and rollback steps](release-2.7.md#upgrade-and-rollback). Stop writers during migration, including any schema 020 daily totals backfill. Supported predecessor ledgers 005 through 022 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
+Version 2.8 uses ledger 024. See the [2.8 migration and rollback steps](release-2.8.md#upgrade-and-rollback). Stop writers during migration, including any schema 020 daily totals backfill. Supported predecessor ledgers 005 through 023 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
 
 **Predecessor rollback.** Preserve an untouched copy of the pre-upgrade backup. Restore a separate copy, quarantine it and validate it with the matching earlier image. Keep the network isolated. Leave its ledger unchanged and reconcile writes after cutoff separately. The matching issuer and key versions must be available before reopening.
 
@@ -75,7 +79,7 @@ The database operator owns encrypted daily snapshots, a separate off-volume copy
 2. Restore with pg_restore --exit-on-error into a new isolated database. Keep ingress and integrations disconnected. Restore roles, configuration, keys and a trusted issuer separately. Check the audit sequence, users, memberships, grants, datasets, versions, dashboard pointers, observations and reference sums against the cutoff.
 3. Disable public viewing at installation level. After checking the target name, run [quarantine.sql](../src/Persistence/Recovery/quarantine.sql) against the isolated restoration with `psql -d restored -v restored_database=restored -f src/Persistence/Recovery/quarantine.sql`. This retires shared URLs and all active service grants with audit entries. Review recovered users and roles as well. Never point an unreviewed restored database at a live issuer.
 4. Migrate if appropriate, check readiness and the protected-resource metadata, verify old credentials and public URLs fail and compare published sums. Get operator approval before reopening access, reissuing grants or creating new links. Record elapsed time and actual lost writes. Retain the original database until reconciliation is complete.
-5. Roll back configuration or a same-schema image with Helm rollback. A version expecting a predecessor ledger rejects 023. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
+5. Roll back configuration or a same-schema image with Helm rollback. A version expecting a predecessor ledger rejects 024. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
 
 ## Disposable checks
 

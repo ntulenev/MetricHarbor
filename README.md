@@ -12,6 +12,15 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
+**2.8.0-rc.1** adds dashboard proposals. A project administrator can grant an external
+assistant access to published metric definitions for selected datasets. In
+**Dashboards → Review proposals**, an editor can check the bindings, see what
+changed since submission and preview the charts with live data. **Adopt as draft**
+opens the ordinary designer. Publication remains a separate decision.
+
+[Set up an author and try a proposal](docs/proposals.md) ·
+[2.8 release checks and upgrade guide](docs/release-2.8.md)
+
 **2.7.0-rc.1** adds daily and weekly delivery checks. In **Project health**,
 open **Reporting window** to define a deadline, required groups and a minimum
 row count. **Quality inbox** connects each affected period to receipts,
@@ -96,7 +105,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 023. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 024. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -194,6 +203,10 @@ Sign in as a **project administrator** and open **Online Store → Integrations*
 | `sample-reader` | Viewer | Orders | Read published metrics and dashboards through REST or the MCP client endpoint. |
 | `sample-writer` | Data writer | Orders | Read the ingestion schema, validate and upsert batches and check their status through REST or the MCP admin endpoint. |
 
+For assisted dashboard design, grant **Dashboard author** to a different
+service subject and use the [authoring guide](docs/proposals.md).
+The endpoint accepts proposed layouts and returns no readings.
+
 The optional **Quality monitor** profile grants [read-only event access](docs/quality.md#connect-an-external-notifier) for selected datasets. Supply a separate API service identity for each notifier.
 
 ![Reader grant for Orders and the form for creating a separate data writer grant](docs/screenshots/integrations.png)
@@ -208,6 +221,7 @@ Use the full resource URL as the token audience. Send `Authorization: Bearer <ac
 | --- | --- | --- | --- |
 | REST | `http://localhost:5080/api/v1` | `http://localhost:5080/api` | `api` |
 | MCP reader | `http://localhost:5080/mcp/client` | `http://localhost:5080/mcp/client` | `mcp/client` |
+| MCP author | `http://localhost:5080/mcp/author` | `http://localhost:5080/mcp/author` | `mcp/author` |
 | MCP ingestion | `http://localhost:5080/mcp/admin` | `http://localhost:5080/mcp/admin` | `mcp/admin` |
 
 For the local development stack only, a script can request a ten-minute token with `POST http://localhost:5090/fixture?sub=sample-reader&resource=api`. For MCP use the matching resource above and the corresponding subject. Outside the disposable stack use your trusted issuer and HTTPS.

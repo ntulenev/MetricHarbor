@@ -49,6 +49,36 @@ public sealed class ProposalTests
         Assert.Throws<Rejection>(() => Plan(tile).Build(new(Guid.NewGuid()), [metric]));
     }
 
+    [Fact]
+    public void AdoptionRequiresTheSameReviewerPinsAndAudienceAndClosesExactlyOnce()
+    {
+        var metric = Definition();
+        var input = Plan(Tile());
+        var design = input.Build(metric.Schema.ProjectId, [metric]);
+        var at = DateTime.UnixEpoch;
+        var source = new ProposalSource(metric.Id, 1, metric.Schema.Id, 1, 1, at, at);
+        var editor = new UserId(Guid.NewGuid());
+        var pending = new DashboardProposal(new(Guid.NewGuid()), new(Guid.NewGuid()), "helper",
+            at, input, design, [source], 1, "pending");
+        var adopt = new ProposalDecision("adopt", 4);
+        pending.RequireReplay(pending.Grant, Plan(Tile()));
+        Assert.Throws<Rejection>(() => pending.RequireReplay(new(Guid.NewGuid()), input));
+        Assert.Throws<Rejection>(() => pending.Reviewed(1, editor, at, 4, []));
+        Assert.Throws<Rejection>(() => pending.Decide(1, editor, at, 4, [source], adopt));
+        var review = pending.Reviewed(1, editor, at, 4, [source]);
+        Assert.Throws<Rejection>(() => review.Decide(2, new(Guid.NewGuid()), at, 4, [source], adopt));
+        Assert.Throws<Rejection>(() => review.Decide(2, editor, at, 5, [source], new("adopt", 5)));
+        Assert.Throws<Rejection>(() => review.Decide(2, editor, at, 4, [source with { Latest = 2 }], adopt));
+        Assert.Throws<Rejection>(() => review.Decide(2, editor, at, 4, [source], new("publish", 4)));
+        var adopted = review.Decide(2, editor, at, 4, [source], adopt);
+        Assert.Equal(design.Id, adopted.Summarize().Dashboard);
+        Assert.Equal(editor, adopted.DecidedBy);
+        Assert.Throws<Rejection>(() => adopted.Decide(3, editor, at, 4, [source], adopt));
+        var rejected = pending.Decide(1, editor, at, 4, [], new("reject", null));
+        Assert.Null(rejected.Summarize().Dashboard);
+        Assert.Throws<Rejection>(() => rejected.Reviewed(2, editor, at, 4, [source]));
+    }
+
     private static ProposalDefinition Plan(params ProposalWidget[] widgets) =>
         new(1, "Stability", [new("Summary", "Releases", [.. widgets])], null, null);
 
