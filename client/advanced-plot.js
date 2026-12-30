@@ -97,7 +97,7 @@ export function plot(frame){
   /** @param {number} i */
   const column=i=>rows.map((/** @type {Item} */ r)=>r.values[i]);
   const stacks=Array.from({length:labels.length},(_,i)=>stack(column(i)));
-  const axis=scale(stacks.flatMap(s=>[s.negative,s.positive]),bottom-top);
+  const axis=scale(stacks.flatMap(s=>[s.negative,s.positive]),bottom-top,frame.whole);
   /** @param {number} n */
   const y=n=>top+axis.position(n);
   const size=Math.max(1,Math.min(52,pitch*.78));

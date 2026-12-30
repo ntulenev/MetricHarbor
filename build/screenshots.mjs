@@ -290,10 +290,11 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await open.waitFor();
     await capture("weekly-detail",1440,940);
     await button("Toggle theme").click();
-    await button("Choose Team values").click();
-    await expect(page.getByRole("checkbox",{name:"Product"})).toBeVisible();
+    const teamFilter=page.getByRole("combobox",{name:"Team",exact:true});
+    await teamFilter.click();
+    await expect(page.getByRole("option",{name:"Product",exact:true})).toBeVisible();
     await capture("filter-selection",1280,920);
-    await button("Cancel").click();
+    await teamFilter.press("Escape");
     await button("Toggle theme").click();
     await weekly.press("End");
     await open.click();

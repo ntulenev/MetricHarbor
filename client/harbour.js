@@ -44,8 +44,8 @@ const reflections = Array.from({ length: 28 }, (_, i) => svg`
 /** @param {boolean} [compact] */
 export function harbour(compact = false) {
   return svg`<svg class="harbour" aria-hidden="true" focusable="false"
-    viewBox=${compact ? "796 30 644 590" : "0 0 1440 620"}
-    preserveAspectRatio="xMaxYMax slice" xmlns="http://www.w3.org/2000/svg">
+    viewBox=${compact ? "796 -24 644 644" : "0 -20 1440 640"}
+    preserveAspectRatio=${compact ? "xMaxYMin slice" : "xMaxYMax slice"} xmlns="http://www.w3.org/2000/svg">
     <defs>
       ${boathouse}${trawler}
       <linearGradient id="water" x2="0" y2="1">
@@ -63,11 +63,11 @@ export function harbour(compact = false) {
         <circle cx=${(137 * i) % 1440} cy=${(i * i * 7) % 293} r=${1 + (i % 5) / 4}/>`)}
     </g>
     <circle cx="972" cy="139" r="135" fill="url(#halo)"/>
-    <circle cx="972" cy="139" r="48" fill="var(--sunlight)"/>
     <g fill="var(--snow)" opacity=".36">
       <path d="M776 173q43-11 75-9 29-20 84 1l111 8zM601 234q63-19 121-10l94 10z"/>
       <path d="M1128 88l75-10q44-22 107 0l100 10zM58 249l65-8q70-22 123 0l147 8z"/>
     </g>
+    <circle cx="972" cy="139" r="48" fill="var(--sunlight)"/>
     <path stroke="var(--rigging)" fill="none" stroke-width="3" stroke-linecap="round"
       d="M713 145q12-2 16 6 2-9 15-13m27 28q8-1 12 5 2-8 12-10m48 41q9-2 12 4 2-7 11-9"/>
     <!-- Distant ridge and snowfields -->

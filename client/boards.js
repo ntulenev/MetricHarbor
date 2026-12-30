@@ -1,6 +1,7 @@
 import { seriesPath,readPage,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
 import {rankingEditor} from "./ranking.js";
-import {filterControl,describe} from "./filters.js";
+import {filterControl} from "./filters.js";
+import {describe,labelFilters} from "./filter-values.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
 import { personal } from "./views.js";
@@ -620,8 +621,6 @@ export async function boards(ctx) {
         }}>Reload dashboard</button>
       </div>`);
   }
-  /** @type {Map<string,Set<string>>} */
-  const suggestions=new Map();
   function draw() {
     if (signal.aborted) return;
     if (pending) return;
@@ -641,24 +640,29 @@ export async function boards(ctx) {
       Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
     /** @type {Item[]} */
     const sections = tab?.sections || [];
+    /** @type {Map<string,Item>} */
     const bindings = new Map();
+    /** @type {Map<string,string[]>} */
+    const pendingFilters=new Map();
     for (const s of sections)
       for (const w of s.widgets) {
-        const f = metric(w)?.schema.fields.find(
+        const definition=metric(w);
+        const f = definition.schema.fields.find(
           (/** @type {Item} */ f) => f.id === w.filterField,
         );
-        if (f) {
-          bindings.set(f.id, {name:f.name, source:metric(w).schema.name||metric(w).name});
-          if(!suggestions.has(f.id))suggestions.set(f.id,new Set());
-          for(const value of f.allowed||[])suggestions.get(f.id)?.add(value);
+        if (f && (!bindings.has(f.id)||!w.from)) {
+          bindings.set(f.id, {name:f.name, source:definition.schema.name||definition.name,
+            key:f.key,metric:definition.key,version:w.metricVersion,from:w.from,to:w.to,
+            enumerated:!!f.allowed?.length,choices:new Set(f.allowed||[])});
         }
       }
+    labelFilters(bindings);
     /** @param {Item} widget */
     function scope(widget){
       const labels=[];
       for(const [id,field] of bindings){
         const value=period["filter."+id];
-        if(value)labels.push(field.name+(widget.filterField===id?" = "+describe(value):" filter off"));
+        if(value)labels.push(field.label+(widget.filterField===id?" = "+describe(value):" filter off"));
       }
       if(widget.localField){
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
@@ -719,8 +723,8 @@ export async function boards(ctx) {
           @submit=${submit(ctx, async (d) => {
             if (d.from >= d.to) throw Error("End must be after start.");
             const next=/** @type {Item} */(d);
-            for(const key of Object.keys(d))
-              if(Array.isArray(period[key])&&period[key].length>1)next[key]=period[key];
+            for(const [key,values] of pendingFilters)
+              next[key]=values.length>1?values:values[0]||"";
             period=next;
             draw();
           })}
@@ -732,13 +736,7 @@ export async function boards(ctx) {
             "date",
           )}
           ${[...bindings].map(([key, filter]) =>
-            filterControl("filter."+key,
-              [...bindings.values()].filter(b=>b.name===filter.name).length>1
-                ? filter.name+" · "+filter.source+" · "+key.slice(0,6) : filter.name,
-              period,suggestions.get(key)??new Set(),values=>{
-                period={...period,["filter."+key]:values.length>1?values:values[0]||""};
-                draw();
-              },view.signal),
+            filterControl("filter."+key,filter,period,api,pendingFilters,view.signal),
           )}
           <button class="primary">Apply filters</button>
           ${filtered ? html`<button type="button" @click=${() => {
@@ -759,12 +757,12 @@ export async function boards(ctx) {
             : ""}
         </form>
         ${filtered?html`<small class="effective-period">Applied · ${period.from} to ${period.to} exclusive
-          ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.name+" = "+describe(period["filter."+key]):"")}
+          ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}
         </small>`:""}
         ${!draft?mine.view(tab?.id,period,values=>{period=values;draw();}):""}
         ${editing
           ? ""
-          : html`<div class="tabs">
+          : html`<div class="tabs page-tabs">
               ${pages.map(
                 (p) =>
                   html`<button
@@ -917,7 +915,7 @@ export async function boards(ctx) {
       for(const widget of pageWidgets){
         if(!widget.groupBy)continue;
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.key===widget.groupBy);
-        const choices=suggestions.get(field?.id);
+        const choices=bindings.get(field?.id)?.choices;
         if(choices)for(const point of data[widget.id]?.points||[]){
           if(choices.size>=2000)break;
           if(point.group)choices.add(point.group);

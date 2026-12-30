@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { scale,labelIndices } from "../../client/timeline-scale.js";
 import { preload,seriesPath,readWindow,readPage } from "../../client/page-query.js";
 
+test("whole counts have integral ticks while fractional measurements retain detail",()=>{
+  assert.deepEqual(scale([0,1,2],220,true).ticks,[0,1,2]);
+  assert.deepEqual(scale([-1,1],220,true).ticks,[-1,0,1]);
+  assert.ok(scale([0,14],220,true).ticks.every(Number.isInteger));
+  assert.ok(scale([0,1.5],220).ticks.some(n=>!Number.isInteger(n)));
+});
+
 test("timelines preserve sign, gaps, negative zero and fractional and large domains",()=>{
   for(const values of [[null,null],[0,-0],[-2,7],[-13,-1],[0.001,0.0012],[1e-12,9e-12],[-9e14,3e12]]){
     const {ticks,position}=scale(values,148);

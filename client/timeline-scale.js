@@ -1,6 +1,6 @@
 /** Choose a zero-based domain with evenly spaced ticks and room for both signs.
- * @param {(number|null)[]} amounts @param {number} height */
-export function scale(amounts,height){
+ * @param {(number|null)[]} amounts @param {number} height @param {boolean} whole */
+export function scale(amounts,height,whole=false){
   let low=0,high=0;
   for(const amount of amounts){
     if(amount==null)continue;
@@ -9,9 +9,10 @@ export function scale(amounts,height){
   }
   if(low===high)high=1;
   const intervals=Math.max(2,Math.min(6,Math.floor(height/31)));
-  const target=(high-low)/intervals;
+  const target=Math.max(whole?1:0,(high-low)/intervals);
   const base=10**Math.floor(Math.log10(target));
-  const step=base*([1,2,2.5,5].find(n=>base*n>=target)??10);
+  const steps=whole&&base===1?[1,2,3,5]:[1,2,2.5,5];
+  const step=base*(steps.find(n=>base*n>=target)??10);
   const first=Math.floor(low/step),last=Math.ceil(high/step);
   const ticks=Array.from({length:last-first+1},(_,i)=>Number(((first+i)*step).toPrecision(12)));
   const min=ticks[0],max=ticks[ticks.length-1];
