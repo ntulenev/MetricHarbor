@@ -12,6 +12,19 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
+**2.6.0-rc.1** lets editors reuse a published dashboard in an existing
+project. Find the right metric version, map each dimension and review
+the result against local data before creating a draft. In this example,
+the East squad recorded 171 releases. The source and destination both
+have a metric called `volume`, but one measures releases and the other
+measures orders.
+
+![Review of the destination's KPI, trend and ranked breakdown](docs/screenshots/template-review-night.png)
+
+[Reuse a dashboard](docs/templates.md) ·
+[2.6 release checks and upgrade guide](docs/release-2.6.md) ·
+[Feature roadmap](docs/roadmap.md)
+
 **2.5.0-rc.1** lets readers open a published breakdown from a chart, combine
 multiple filter values and rank groups by their current value or change.
 In the example, select a week on Stability to see releases by service for
@@ -36,10 +49,10 @@ down 3 percentage points from the prior week and below the 95% goal.
 [2.4 release checks and upgrade guide](docs/release-2.4.md) ·
 [Feature roadmap](docs/roadmap.md)
 
-**The 2.5 local latency gate remains open.** All 2,620 opens returned the
-expected readings. Twenty-two of 28 conditions met both targets. All staggered
-starts and two-year reads passed. Six simultaneous three-month conditions
-missed. Review the [2.5 timings](docs/release-2.5.md#capacity-results)
+**The 2.6 local latency gate remains open.** All 2,620 opens returned the
+expected readings. Twenty-five of 28 conditions met both targets. All staggered
+starts and two-year reads passed. Three simultaneous 25-reader conditions
+missed the chart target. Review the [2.6 timings](docs/release-2.6.md#capacity-results)
 and complete [installation acceptance](docs/deployment.md) before relying on the portal at your site.
 
 **2.2.0 capacity check.** The ten-browser test returned correct totals in 480 opens. Five of sixteen
@@ -222,6 +235,25 @@ Open **Audit log** to review membership, public access and grant changes. Search
 ![Project audit log showing changes to a role, public access and integration grants](docs/screenshots/audit.png)
 
 ## Portal screenshots
+
+### Reuse a dashboard
+
+Search by name, code, category or owner. Expand a metric to inspect its
+dimensions, delivery time and affected publications.
+
+![Discovery for the Delivery category](docs/screenshots/metric-discovery.png)
+
+Use **Save template** on a published dashboard and **Use a template** in
+the destination project. Choose a compatible local version and supply
+local filter values. The file carries no observations or grants.
+
+![Mapping the required releases metric and dimensions](docs/screenshots/template-mapping.png)
+
+Preview the destination's readings and check who would see the result.
+**Cancel** leaves this project unchanged. **Create draft** saves the
+design. **Publish** requires a separate audience confirmation.
+
+![Preview of a new release dashboard before creation](docs/screenshots/template-review.png)
 
 ### Explore a reading
 

@@ -59,7 +59,7 @@ export function review(ctx,plan,result,local,edit){
   show(html`${heading("Review draft")}
     <section class="panel template-review">
       <h2>${design.name} · ${ctx.project.name}</h2>
-      <p>${pages.length} pages · ${widgets.length} widgets · ${local.length} pinned metric versions</p>
+      <p>Pages · ${pages.length} &nbsp; Widgets · ${widgets.length} &nbsp; Pinned metric versions · ${local.length}</p>
       <p>Creates a separate draft with new identifiers. Existing dashboards and observations stay unchanged.</p>
       <ul>${local.map((m,i)=>{
         const original=plan.template.metrics[i];

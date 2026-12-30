@@ -72,7 +72,11 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
         TemplateWidget Copy(Widget w)
         {
             var slot = slots[(w.MetricId, w.MetricVersion)];
-            FieldKey? Field(FieldId? id) => id == null ? null : fields[(slot, id)];
+            FieldKey? Field(FieldId? id)
+            {
+                return id == null ? null : fields[(slot, id)];
+            }
+
             var internalLink = w.Detail?.Dashboard == board.Id;
             return new(slot, w.Type, Portable(w.Title), w.Layout, w.Interval, w.GroupBy,
                 Field(w.FilterField), Field(w.LocalField), w.From, w.To, Palette(w.Color), w.ShowGoal,

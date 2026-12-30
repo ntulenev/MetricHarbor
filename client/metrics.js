@@ -276,7 +276,7 @@ export async function metrics(ctx) {
       ${table(
         ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
         metrics.map(m => [
-          html`<strong>${m.name}</strong>${m.category?html`<br><small>${m.category}</small>`:""}
+          html`<div class="metric-summary"><strong>${m.name}</strong>${m.category?html`<br><small>${m.category}</small>`:""}
             <details class="metric-usage"><summary>${m.grain==="instant"?"Instant":"Day"} · ${m.publications.length} published</summary>
               <p>${m.timeZone} · ${m.grain==="instant"?"Timestamp":"Calendar day"}</p>
               <p>Group by ${m.dimensions.map((/** @type {Item} */ f)=>f.name+" ("+f.type+")").join(", ")||"no dimensions"}</p>
@@ -284,11 +284,11 @@ export async function metrics(ctx) {
                 (Date.now()-Date.parse(m.delivered)>m.freshnessHours*3600000?" · Stale":" · Fresh"):""}
                 ${m.freshnessHours?" · "+m.freshnessHours+"h limit":""}</p>
               ${m.publications.map((/** @type {Item} */ b)=>html`<a href=${"#"+project.id+"/overview/"+b.dashboard}>${b.name}</a>`)}
-            </details>`,
+            </details></div>`,
           m.key,
-          html`v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small>` ,
+          html`<div>v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small></div>`,
           m.aggregation==="ratioOfSums"?"Ratio of sums":m.aggregation,
-          m.goal?html`${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small>`:m.unit,
+          m.goal?html`<div>${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small></div>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
           html`<button
               @click=${() => {

@@ -65,8 +65,12 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
                 throw new Rejection("invalid_widget");
             var metric = Bindings[w.Metric];
             var choice = Widgets[position++];
-            Field? Local(FieldKey? code) => code == null ? null :
+            Field? Local(FieldKey? code)
+            {
+                return code == null ? null :
                 fields[w.Metric].GetValueOrDefault(code) ?? throw new Rejection("invalid_dimension");
+            }
+
             var local = Local(w.Local);
             if (local == null ? choice.LocalValue != null : string.IsNullOrEmpty(choice.LocalValue) ||
                 !local.Allows(choice.LocalValue))

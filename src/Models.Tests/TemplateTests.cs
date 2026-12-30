@@ -43,7 +43,10 @@ public sealed class TemplateTests
         var plan = Plan(template, local);
         Assert.Throws<Rejection>(() => plan.Bind(source.Schema.ProjectId, [local]));
         Assert.Throws<Rejection>(() => (plan with { Bindings = [] }).Bind(local.Schema.ProjectId, [local]));
-        Assert.Throws<Rejection>(() => (plan with { Widgets = [new(null, null)] })
+        Assert.Throws<Rejection>(() => (plan with
+        {
+            Widgets = [new(null, null)]
+        })
             .Bind(local.Schema.ProjectId, [local]));
     }
 

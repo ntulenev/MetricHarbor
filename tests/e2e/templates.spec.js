@@ -100,6 +100,16 @@ test("reuse a publication with destination readings, cancellation, audience chec
     expect(same.dashboard.id).toBe(draft.id);
     expect(same.dashboard.revision).toBe(draft.revision+1);
 
+    const analyst=await token("analyst");
+    await api(base+"/integrations",{subject:"analyst",datasets:[demo.local.schema.id],profile:"viewer",
+      expires:new Date(Date.now()+3600000).toISOString()},null,"POST",201);
+    const discover=term=>api(base+"/metric-discovery?search="+term,undefined,null,"GET",200,analyst);
+    expect(await discover("orders")).toEqual([]);
+    const accessible=await discover("deployments");
+    expect(accessible.map(x=>x.key)).toEqual(["deployments"]);
+    expect(accessible[0].publications.map(x=>x.name)).toEqual([plan.name]);
+    await api(published+"/template?publication="+same.dashboard.revision,undefined,null,"GET",403,analyst);
+
     // Rebind an external action in another independently exported layout.
     const extra=structuredClone(plan);
     extra.template.id=exported.id;

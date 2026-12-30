@@ -50,6 +50,10 @@ test("metric discovery limits versions, owner search and publication links to th
     await row.locator("summary").click();
     await expect(row).toContainText("Last delivery");
     await expect(row).toContainText("Store (text)");
+    await page.setViewportSize({width:390,height:844});
+    const summary=row.locator(".metric-summary");
+    await expect(summary).toBeVisible();
+    expect(await summary.evaluate(el=>el.clientWidth>150&&el.querySelector("strong").getClientRects().length===1)).toBe(true);
     await row.getByRole("link",{name:"Sales overview"}).click();
     await expect(page.locator(".kpi").first()).toContainText("335");
   });

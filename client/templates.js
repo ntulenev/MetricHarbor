@@ -104,7 +104,7 @@ export async function templates(ctx){
               draw();
             }}>
               ${select("Destination metric "+(i+1),"metric-"+i,[["","Select a local version"],...metrics.map((m,index)=>
-                [String(index),m.name+" · "+m.key+" v"+m.version+" · "+m.unit+" · "+m.aggregation])],
+                [String(index),m.name+" · "+m.key+" v"+m.version])],
                 metric?String(metrics.indexOf(metric)):"")}
               ${metric?html`<p>${metric.unit} · ${metric.aggregation} · ${metric.schema.grain} · ${metric.schema.timeZone}</p>
                 <p>${goal(metric)}</p>`:""}
