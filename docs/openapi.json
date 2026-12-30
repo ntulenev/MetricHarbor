@@ -117,6 +117,25 @@
         }
       }
     },
+    "/.well-known/oauth-protected-resource/mcp/author": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "tags": [

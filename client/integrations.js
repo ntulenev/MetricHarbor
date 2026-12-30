@@ -38,11 +38,15 @@ export async function integrations(ctx) {
             ["viewer", "Viewer"],
             ["writer", "Data writer"],
             ["monitor", "Quality monitor"],
+            ["author", "Dashboard author"],
           ])}
           ${field("Expires (local time)", "expires", "", "datetime-local")}
         </div>
         <p>Quality monitor receives delivery events for selected datasets. It cannot read observations,
           dashboards, assignments or private notes.</p>
+        <p>Dashboard author can discover published metrics on selected datasets and propose new dashboards
+          through <code>/mcp/author</code>. Only editors and administrators can preview readings and
+          accept a proposal. Publication is a separate step.</p>
         <h2>Allowed datasets</h2>
         <div class="row">
           ${sets

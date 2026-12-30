@@ -35,6 +35,7 @@ internal static class Tools
                 StringSplitOptions.RemoveEmptyEntries))
                 fields[key] = key switch
                 {
+                    "proposal" => ProposalSchema.Definition(),
                     "rows" => new
                     {
                         type = "array",
@@ -80,7 +81,16 @@ internal static class Tools
                 JsonSerializer.SerializeToElement(schema)
             });
         }
-        if (context.Request.Path.StartsWithSegments("/mcp/admin"))
+        if (context.Request.Path.StartsWithSegments("/mcp/author"))
+        {
+            Add("list_authoring_metrics", "List published pins and dimensions in the grant.",
+                "", "cursor limit");
+            Add("validate_dashboard_proposal", "Validate up to 16 widgets and return the resolved layout. " +
+                "Omit layout for automatic placement. Supply both dates or neither.", "proposal");
+            Add("submit_dashboard_proposal", "Submit a new design for editor review. " +
+                "Reuse the request ID for identical retries.", "requestId proposal");
+        }
+        else if (context.Request.Path.StartsWithSegments("/mcp/admin"))
         {
             Add("get_dataset_schema", "Read ingestion fields and key.", "datasetId");
             Add("validate_batch", "Check a delivery without reserving the batch ID.",
@@ -119,6 +129,9 @@ internal static class Tools
     /// <param name="boards">
     /// Dashboard projection.
     /// </param>
+    /// <param name="proposals">
+    /// Restricted authoring operations.
+    /// </param>
     /// <param name="token">
     /// Request lifetime.
     /// </param>
@@ -126,7 +139,7 @@ internal static class Tools
     /// Structured result or safe failure.
     /// </returns>
     internal static async Task<CallToolResult> CallAsync(HttpContext context, CallToolRequestParams call,
-        IDataService data, IMetrics metrics, IBoards boards, CancellationToken token)
+        IDataService data, IMetrics metrics, IBoards boards, IProposals proposals, CancellationToken token)
     {
         try
         {
@@ -156,7 +169,8 @@ internal static class Tools
             var admin = context.Request.Path.StartsWithSegments("/mcp/admin");
             var actor = context.Caller() with
             {
-                Channel = admin ? "mcp" : "client"
+                Channel = context.Request.Path.StartsWithSegments("/mcp/author") ? "author" :
+                    admin ? "mcp" : "client"
             };
             var p = new ProjectId(Get("projectId").GetGuid());
             DatasetId Dataset()
@@ -180,8 +194,31 @@ internal static class Tools
             var limit = Number("limit") ?? 50;
             if (Number("version") < 1 || Number("schemaVersion") < 1 || cursor < 0 || limit is < 1 or > 200)
                 throw new Rejection("invalid_request");
+            async Task<object> ProposeAsync()
+            {
+                var id = call.Name == "submit_dashboard_proposal" ?
+                    new ProposalId(Get("requestId").GetGuid()) : null;
+                var (design, state) = await proposals.ProposeAsync(actor, p, id,
+                    ProposalReader.Read(Get("proposal")), token);
+                return new
+                {
+                    requestId = id,
+                    state,
+                    widgets = design.Widgets.Select(w => new { w.Title, w.Type, w.Layout })
+                };
+            }
             object result = call.Name switch
             {
+                "list_authoring_metrics" => new
+                {
+                    items = (await proposals.MetricsAsync(actor, p, cursor, limit, token)).Select(m =>
+                        new
+                        {
+                            m.Key, m.Version, m.Name, m.Unit, m.Aggregation, m.Dimensions,
+                            m.Schema.Grain, m.Schema.TimeZone, hasGoal = m.Goal != null
+                        })
+                },
+                "validate_dashboard_proposal" or "submit_dashboard_proposal" => await ProposeAsync(),
                 "list_dashboards" => new
                 {
                     items = (await boards.ListAsync(actor, p, false,

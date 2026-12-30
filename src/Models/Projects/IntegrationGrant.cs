@@ -47,7 +47,7 @@ public sealed record IntegrationGrant(IntegrationId Id, ProjectId ProjectId, str
     /// </returns>
     public bool IsWellFormed() =>
         Id != null && ProjectId != null && Revision > 0 && !string.IsNullOrWhiteSpace(Subject) &&
-        Expires.Kind == DateTimeKind.Utc && Profile is "viewer" or "writer" or "monitor" &&
+        Expires.Kind == DateTimeKind.Utc && Profile is "viewer" or "writer" or "monitor" or "author" &&
         !Datasets.IsDefaultOrEmpty && Datasets.All(d => d != null) &&
         Datasets.Distinct().Count() == Datasets.Length;
 

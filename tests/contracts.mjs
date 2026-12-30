@@ -13,7 +13,7 @@ function compare(name, snapshot) {
     );
 }
 
-export async function contracts(origin, token, admin, client) {
+export async function contracts(origin, token, admin, client, author) {
   const api = await (await fetch(origin + "/openapi/v1.json")).json();
   delete api.servers;
   assert.ok(api.paths["/api/v1/projects"]);
@@ -21,8 +21,8 @@ export async function contracts(origin, token, admin, client) {
   compare("openapi", api);
   const schema = (tools) =>
     Object.fromEntries(tools.map((t) => [t.name, t.inputSchema]));
-  compare("mcp", { admin: schema(admin), client: schema(client) });
-  for (const name of ["api", "mcp/admin", "mcp/client"]) {
+  compare("mcp", { admin: schema(admin), client: schema(client), author: schema(author) });
+  for (const name of ["api", "mcp/admin", "mcp/client", "mcp/author"]) {
     const path = origin + "/.well-known/oauth-protected-resource/" + name;
     const metadata = await (await fetch(path)).json();
     assert.equal(metadata.resource, origin + "/" + name);

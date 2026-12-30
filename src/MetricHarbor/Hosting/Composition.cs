@@ -51,6 +51,8 @@ internal static class Composition
         services.AddScoped<ISourceSwitcher, SourceSwitcher>();
         services.AddScoped<IQualityStore, QualityStore>();
         services.AddScoped<IQuality, Quality>();
+        services.AddScoped<IProposalStore, ProposalStore>();
+        services.AddScoped<IProposals, Proposals>();
         services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         services.AddScoped<IWorkspace, Workspace>();
         services.AddScoped<IRegistry, Registry>();
@@ -123,7 +125,7 @@ internal static class Composition
                 return await Tools.CallAsync(scope.GetRequiredService<IHttpContextAccessor>().HttpContext!,
                     r.Params!,
                     scope.GetRequiredService<IDataService>(), scope.GetRequiredService<IMetrics>(),
-                        scope.GetRequiredService<IBoards>(), ct);
+                    scope.GetRequiredService<IBoards>(), scope.GetRequiredService<IProposals>(), ct);
             });
         await using var app = builder.Build();
         if (args.Contains("migrate"))
@@ -211,7 +213,8 @@ internal static class Composition
                 var bearer = mcp || request.Headers.ContainsKey("Authorization");
                 if (bearer)
                 {
-                    var resource = mcp ? (request.Path.StartsWithSegments("/mcp/admin") ? "mcp/admin" :
+                    var resource = mcp ? (request.Path.StartsWithSegments("/mcp/author") ? "mcp/author" :
+                        request.Path.StartsWithSegments("/mcp/admin") ? "mcp/admin" :
                         "mcp/client") : "api";
                     var result = await context.AuthenticateAsync(resource);
                     if (!result.Succeeded)
@@ -256,7 +259,7 @@ internal static class Composition
         GrantRoutes.Map(api);
         if (!config.Demo)
             PublicRoutes.Map(app.MapGroup("/public/v1/projects/{projectId:guid}"));
-        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })
+        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin", "mcp/author" })
         {
             if (resource != "api")
                 app.MapMcp("/" + resource);
@@ -308,7 +311,7 @@ internal static class Composition
                         CookieSecurePolicy.SameAsRequest;
                 }
             });
-        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin" })
+        foreach (var resource in new[] { "api", "mcp/client", "mcp/admin", "mcp/author" })
             auth.AddJwtBearer(resource, o =>
             {
                 o.Authority = config.Issuer;
