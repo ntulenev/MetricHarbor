@@ -51,6 +51,14 @@ Only a project administrator can create a grant through `POST /integrations`. Re
 }
 ```
 
+Choose `author` for [dashboard proposals](proposals.md). The service can only
+operate through `/mcp/author`. For editors and administrators, `GET /proposals`
+returns a private project page. `POST /proposals/{id}/review` and
+`PUT /proposals/{id}` require the proposal revision in `If-Match`.
+Review refreshes the preview and advances that revision. Decisions use
+`{"action":"reject"}` or `{"action":"adopt","audienceRevision":4}` with the
+current reviewed audience. Publication follows the ordinary dashboard route.
+
 Choose `monitor` for [dataset-scoped quality events](quality.md#connect-an-external-notifier). The monitor profile reads only delivery changes through REST. Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
 
 To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
@@ -103,6 +111,9 @@ Use a distinct bearer token per resource. Each endpoint advertises protected-res
 
 | Endpoint and audience suffix | Tool | Required arguments beyond projectId |
 | --- | --- | --- |
+| /mcp/author | list_authoring_metrics | None |
+| /mcp/author | validate_dashboard_proposal | proposal |
+| /mcp/author | submit_dashboard_proposal | requestId, proposal |
 | /mcp/admin | get_dataset_schema | datasetId |
 | /mcp/admin | validate_batch, upsert_rows | datasetId, batchId, schemaVersion, rows |
 | /mcp/admin | get_import_status | datasetId, batchId |

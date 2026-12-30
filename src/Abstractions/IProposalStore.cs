@@ -49,4 +49,32 @@ public interface IProposalStore
     /// A task that completes after the operation.
     /// </returns>
     Task InsertAsync(DashboardProposal proposal);
+
+    /// <summary>
+    /// Loads a bounded page with latest publisher details.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="cursor">
+    /// Number of results to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum results.
+    /// </param>
+    /// <returns>
+    /// Private summaries.
+    /// </returns>
+    Task<ProposalSummary[]> ListAsync(ProjectId project, int cursor, int limit);
+
+    /// <summary>
+    /// Persists a single review transition.
+    /// </summary>
+    /// <param name="proposal">
+    /// Next revision.
+    /// </param>
+    /// <returns>
+    /// A task that completes after the operation.
+    /// </returns>
+    Task UpdateAsync(DashboardProposal proposal);
 }

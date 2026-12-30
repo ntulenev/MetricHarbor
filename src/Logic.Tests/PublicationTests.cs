@@ -31,7 +31,7 @@ public sealed class PublicationTests
             .Returns((Func<Task<Dashboard>> action, bool _, CancellationToken _, bool _) => action());
         var access = new Mock<IAccess>();
         access.Setup(x => x.EnterAsync(actor, project.Id, true, false))
-            .ReturnsAsync(new Scope(project, "editor", "editor", "api"));
+            .ReturnsAsync(new Scope(project, "editor", Guid.NewGuid().ToString(), "api"));
         var store = new Mock<IBoardStore>();
         store.Setup(x => x.ListAsync(project.Id, false, draft.Id, 0, null, null)).ReturnsAsync([draft]);
         var catalog = new Mock<ICatalog>(MockBehavior.Strict);

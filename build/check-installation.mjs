@@ -17,7 +17,7 @@ export async function verifyInstallation(origin,issuer,read=fetch) {
   };
   await get("/health/ready");
   assert.equal((await (await get("/version")).json()).tag,versionTag);
-  for(const resource of ["api","mcp/client","mcp/admin"]){
+  for(const resource of ["api","mcp/client","mcp/admin","mcp/author"]){
     const metadata = await (await get("/.well-known/oauth-protected-resource/"+resource)).json();
     assert.equal(metadata.resource,origin+"/"+resource);
     assert.deepEqual(metadata.authorization_servers,[issuer]);

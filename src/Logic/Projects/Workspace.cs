@@ -79,7 +79,7 @@ public sealed class Workspace : IWorkspace
         if (action is "cutover" or "rollback" && request is { } key &&
             await _store.BeginSwitchAsync(project, key, user) is { } pair)
         {
-            await _switcher.SwitchAsync(project, pair);
+            await _switcher.SwitchAsync(project, pair, user);
             await _store.CheckpointAsync(project, key, user);
         }
         return result;

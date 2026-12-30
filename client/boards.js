@@ -26,6 +26,11 @@ export async function boards(ctx) {
   const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
+  if(edit&&id==="proposals"){
+    const {proposals}=await import("./proposals.js");
+    if(!signal.aborted)await proposals(ctx);
+    return;
+  }
   if(edit&&id==="templates"){
     const {templates}=await import("./templates.js");
     if(!signal.aborted)await templates(ctx);
@@ -49,6 +54,7 @@ export async function boards(ctx) {
               Create dashboard
             </button>
             <button type="button" @click=${()=>go("overview/templates")}>Use a template</button>
+            <button type="button" @click=${()=>go("overview/proposals")}>Review proposals</button>
           </form>`
         : ""}
       ${list.length

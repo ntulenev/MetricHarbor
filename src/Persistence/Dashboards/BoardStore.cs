@@ -98,6 +98,20 @@ public sealed class BoardStore : IBoardStore
             await _db.ExecuteAsync("insert into widget_metrics values($1,$2,$3,$4,$5,$6)", p, id, rev,
                 w.Id.Value, w.MetricId.Value, w.MetricVersion);
     }
+    /// <inheritdoc/>
+    public async Task<bool> AdoptedAsync(ProjectId project, DashboardId id)
+        => (await _db.QueryAsync("""
+            select exists(select from dashboard_proposals where project_id=$1 and dashboard_id=$2)
+            """, r => r.GetBoolean(0), project.Value, id.Value)).Single();
+
+    /// <inheritdoc/>
+    public Task RecordPublisherAsync(Dashboard state, UserId publisher)
+        => _db.ExecuteAsync("""
+            insert into proposal_publications(project_id,dashboard_id,revision,publisher,published_at)
+            select project_id,dashboard_id,$3,$4,$5 from dashboard_proposals
+            where project_id=$1 and dashboard_id=$2
+            """, state.ProjectId.Value, state.Id.Value, state.Revision, publisher.Value, state.PublishedAt);
+
     private static Dashboard Read(string json)
     {
         try

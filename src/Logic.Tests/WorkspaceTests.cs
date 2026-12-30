@@ -56,7 +56,7 @@ public sealed class WorkspaceTests
             .ReturnsAsync(new JobReceipt(job));
         store.InSequence(sequence).Setup(x => x.BeginSwitchAsync(project.Id, request, user))
             .ReturnsAsync(replay ? null : pair);
-        switcher.InSequence(sequence).Setup(x => x.SwitchAsync(project.Id, pair))
+        switcher.InSequence(sequence).Setup(x => x.SwitchAsync(project.Id, pair, user))
             .Returns(() => failure ? Task.FromException(new Rejection("dependency")) : Task.CompletedTask);
         store.InSequence(sequence).Setup(x => x.CheckpointAsync(project.Id, request, user))
             .Returns(Task.CompletedTask);
@@ -73,7 +73,7 @@ public sealed class WorkspaceTests
             Assert.Equal(refusal, (await Assert.ThrowsAsync<Rejection>(ExecuteAsync)).Message);
         store.Verify(x => x.ExecuteAsync(project.Id, user, command),
             refusal == null || failure ? Times.Once() : Times.Never());
-        switcher.Verify(x => x.SwitchAsync(project.Id, pair),
+        switcher.Verify(x => x.SwitchAsync(project.Id, pair, user),
             !replay && (refusal == null || failure) ? Times.Once() : Times.Never());
         store.Verify(x => x.CheckpointAsync(project.Id, request, user),
             !replay && refusal == null ? Times.Once() : Times.Never());

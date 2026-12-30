@@ -8,4 +8,10 @@ create table dashboard_proposals(
     primary key(project_id,id), unique(project_id,dashboard_id),
     foreign key(project_id,grant_id) references integration_grants,
     foreign key(project_id,dashboard_id) references dashboards);
+create table proposal_publications(
+    project_id uuid, dashboard_id uuid, revision bigint,
+    publisher uuid not null references users, published_at timestamptz not null,
+    primary key(project_id,dashboard_id,revision),
+    foreign key(project_id,dashboard_id) references dashboard_proposals(project_id,dashboard_id),
+    foreign key(project_id,dashboard_id,revision) references dashboard_revisions);
 create index proposal_inbox on dashboard_proposals(project_id,submitted_at desc,id);

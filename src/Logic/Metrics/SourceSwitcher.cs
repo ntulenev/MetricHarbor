@@ -34,7 +34,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
     }
 
     /// <inheritdoc/>
-    public async Task SwitchAsync(ProjectId project, SourcePair pair)
+    public async Task SwitchAsync(ProjectId project, SourcePair pair, UserId publisher)
     {
         var target = await _data.GetAsync(project, pair.Next);
         var all = await _catalog.ListAsync(project, false);
@@ -91,6 +91,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
             }
             await _boards.SaveAsync(draft);
             await _boards.SaveAsync(published);
+            await _boards.RecordPublisherAsync(published, publisher);
         }
     }
 

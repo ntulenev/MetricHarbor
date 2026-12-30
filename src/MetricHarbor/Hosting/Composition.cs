@@ -53,6 +53,7 @@ internal static class Composition
         services.AddScoped<IQuality, Quality>();
         services.AddScoped<IProposalStore, ProposalStore>();
         services.AddScoped<IProposals, Proposals>();
+        services.AddScoped<IDraftPreview, Boards>();
         services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         services.AddScoped<IWorkspace, Workspace>();
         services.AddScoped<IRegistry, Registry>();
@@ -252,6 +253,7 @@ internal static class Composition
         }
 
         QualityRoutes.Map(api);
+        ProposalRoutes.Map(api);
         WorkspaceRoutes.Map(api);
         DataRoutes.Map(api);
         MetricRoutes.Map(api);

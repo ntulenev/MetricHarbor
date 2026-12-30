@@ -74,4 +74,32 @@ public interface IBoardStore
     /// Completion of the operation.
     /// </returns>
     Task SaveAsync(Dashboard state);
+
+    /// <summary>
+    /// Checks whether publication requires explicit audience confirmation.
+    /// </summary>
+    /// <param name="project">
+    /// Project.
+    /// </param>
+    /// <param name="id">
+    /// Dashboard.
+    /// </param>
+    /// <returns>
+    /// True for an adopted dashboard.
+    /// </returns>
+    Task<bool> AdoptedAsync(ProjectId project, DashboardId id);
+
+    /// <summary>
+    /// Links an adopted dashboard revision to the publishing user.
+    /// </summary>
+    /// <param name="state">
+    /// Published revision.
+    /// </param>
+    /// <param name="publisher">
+    /// Human publisher.
+    /// </param>
+    /// <returns>
+    /// A task that completes after the operation.
+    /// </returns>
+    Task RecordPublisherAsync(Dashboard state, UserId publisher);
 }

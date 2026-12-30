@@ -63,5 +63,30 @@ public sealed class ProposalStore : IProposalStore
             """, proposal.Candidate.ProjectId.Value, proposal.Id.Value, proposal.Grant.Value,
             proposal.Submitted, JsonSerializer.Serialize(proposal));
 
+    /// <inheritdoc/>
+    public Task<ProposalSummary[]> ListAsync(ProjectId project, int cursor, int limit)
+        => _db.QueryAsync("""
+            select p.definition,pub.publisher,pub.revision from dashboard_proposals p
+            left join lateral (
+                select publisher,revision from proposal_publications
+                where project_id=p.project_id and dashboard_id=p.dashboard_id
+                order by revision desc limit 1
+            ) pub on true
+            where p.project_id=$1 order by p.submitted_at desc,p.id offset $2 limit $3
+            """, r => JsonSerializer.Deserialize<DashboardProposal>(r.GetString(0))!.Summarize(
+                r.IsDBNull(1) ? null : new(r.GetGuid(1)), r.IsDBNull(2) ? null : r.GetInt64(2)),
+            project.Value, cursor, limit);
+
+    /// <inheritdoc/>
+    public async Task UpdateAsync(DashboardProposal proposal)
+    {
+        if (await _db.ExecuteAsync("""
+            update dashboard_proposals set definition=$3::jsonb,dashboard_id=$4
+            where project_id=$1 and id=$2 and (definition->>'Revision')::bigint=$5
+            """, proposal.Candidate.ProjectId.Value, proposal.Id.Value, JsonSerializer.Serialize(proposal),
+            proposal.Summarize().Dashboard?.Value, proposal.Revision - 1) != 1)
+            throw new Rejection("stale_revision");
+    }
+
     private readonly ISql _db;
 }

@@ -9,7 +9,7 @@ namespace MetricHarbor.Logic;
 /// <summary>
 /// Authorizes the designer and published dashboard views.
 /// </summary>
-public sealed class Boards : IBoards
+public sealed class Boards : IBoards, IDraftPreview
 {
     /// <summary>
     /// Connects the boards dependencies.
@@ -62,7 +62,7 @@ public sealed class Boards : IBoards
             scope.Demand("admin editor", metric.Schema.Id);
         var draft = plan.Bind(project, catalog);
         await CheckLinksAsync(draft, catalog);
-        var values = await PreviewTemplateAsync(draft, catalog);
+        var values = await PreviewAsync(draft, catalog);
         if (!audience.HasValue)
             return new TemplateReview(draft, values, false, revision, shared);
 
@@ -123,7 +123,8 @@ public sealed class Boards : IBoards
             var old = (await _store.ListAsync(project, false, id)).SingleOrDefault(b => b.Id == id) ??
                 throw new Rejection("not_found");
             Revision.Check(expected, old.Revision);
-            if (input == null && old.Template != null && audience == null)
+            if (input == null && audience == null &&
+                (old.Template != null || await _store.AdoptedAsync(project, old.Id)))
                 throw new Rejection("missing_revision");
             var catalog = await DefinitionsAsync(old, input);
             var now = _clock.Now;
@@ -133,6 +134,8 @@ public sealed class Boards : IBoards
                 await VerifyPublicationAsync(board, catalog, now);
         }
         await _store.SaveAsync(board);
+        if (input == null)
+            await _store.RecordPublisherAsync(board, new(Guid.Parse(s.Actor)));
         await _registry.AuditAsync(project, s.Actor, input == null ? "dashboard.publish" : "dashboard.save",
             board.Id.ToString(), "ok", s.Channel);
         return board;
@@ -292,7 +295,8 @@ public sealed class Boards : IBoards
         }
     }
 
-    private async Task<ImmutableArray<Series>> PreviewTemplateAsync(Dashboard draft,
+    /// <inheritdoc/>
+    public async Task<ImmutableArray<Series>> PreviewAsync(Dashboard draft,
         MetricDefinition[] catalog)
     {
         var now = _clock.Now;
