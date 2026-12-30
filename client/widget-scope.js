@@ -1,3 +1,4 @@
+import {analysisLabels} from "./time-analysis.js";
 import {describe} from "./filter-values.js";
 import {inclusive} from "./report-period.js";
 /** @import {Item} from "./ui.js" */
@@ -16,7 +17,7 @@ export function coverage(widgets,bindings){
 
 /** @param {Item} widget @param {Map<string,Item>} bindings @param {Item} period */
 export function scopeLabels(widget,bindings,period){
-  const labels=[];
+  const labels=analysisLabels(widget.analysis);
   if(widget.from)labels.push("Fixed · "+widget.from+" – "+inclusive(widget.to));
   if(widget.wholeMonths){
     const from=widget.from||period.from, to=widget.to||period.to;

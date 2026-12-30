@@ -74,6 +74,9 @@ namespace MetricHarbor.Models;
 /// <param name="PageAnyOf">
 /// Original page alternatives before intersecting local restrictions.
 /// </param>
+/// <param name="Sparkline">
+/// Daily observations for a KPI trend, in the same snapshot as the main value.
+/// </param>
 public sealed record Series(
     MetricKey MetricKey, int Version, string Unit, int Precision, DateOnly From, DateOnly To,
     string TimeZone, string Interval, ImmutableDictionary<string, string> Filters,
@@ -83,7 +86,8 @@ public sealed record Series(
     string? Generation = null, string? SourceToken = null, MetricGoal? Goal = null,
     PeriodComparison? Previous = null,
     ImmutableDictionary<string, ImmutableArray<string>>? AnyOf = null,
-    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null)
+    ImmutableDictionary<string, ImmutableArray<string>>? PageAnyOf = null,
+    ImmutableArray<Point>? Sparkline = null)
 {
     /// <summary>
     /// Verdict for a single total, absent when there is no numeric reading.

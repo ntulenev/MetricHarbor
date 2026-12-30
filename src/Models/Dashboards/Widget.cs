@@ -86,6 +86,9 @@ namespace MetricHarbor.Models;
 /// <param name="WholeMonths">
 /// Include complete overlapping calendar months for observations reported by month.
 /// </param>
+/// <param name="Analysis">
+/// Optional time analysis and working calendar.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
@@ -93,7 +96,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
     AxisBinding? RightAxis = null, string? Tab = null, ImmutableArray<FieldId>? Filters = null,
     bool Featured = false, string? Caption = null, WidgetId? Record = null,
-    ImmutableArray<string>? Columns = null, bool WholeMonths = false)
+    ImmutableArray<string>? Columns = null, bool WholeMonths = false, TimeAnalysis? Analysis = null)
 {
     /// <summary>
     /// Enumerates the original filter and the remaining linked dimensions.
@@ -183,6 +186,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
         if (Type is "quarterBar" or "ring" && metric.Aggregation is not ("sum" or "countRows") ||
             Type == "shareBar" && metric.Aggregation is not ("sum" or "countRows" or "ratioOfSums"))
             throw new Rejection("incompatible_aggregation");
+        Analysis?.Validate(this, metric);
         Ranking?.Validate(this);
         if (Detail != null && (Detail.Dashboard == null || Detail.Page == null || Interval == "hour"))
             throw new Rejection("invalid_widget");
@@ -254,7 +258,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             }
         }
         var result = new MetricQuery(from, to, Interval, GroupBy,
-            filters, empty, page, local, choices, pageChoices);
+            filters, empty, page, local, choices, pageChoices, Analysis?.Weekdays, Analysis?.Holidays);
         metric.Check(result);
         return result;
     }
@@ -273,7 +277,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     /// </param>
     public void RequireRecordTable(Widget table, MetricDefinition metric, MetricDefinition records)
     {
-        if (table.From != null || metric.Schema.TimeZone != records.Schema.TimeZone ||
+        if (table.From != null || table.Analysis != null ||
+            metric.Schema.TimeZone != records.Schema.TimeZone ||
             table.WholeMonths && !WholeMonths ||
             table.LocalField != null && (table.LocalField != LocalField || table.LocalValue != LocalValue))
             throw new Rejection("invalid_widget");

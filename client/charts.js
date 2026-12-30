@@ -1,3 +1,4 @@
+import {sparkPath} from "./time-analysis.js";
 import {emptyReason} from "./widget-scope.js";
 import {reportTypes,isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
@@ -218,6 +219,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
         ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}
         ${comparison(data)}
+        ${data.sparkline?trend(data.sparkline):""}
         ${w.caption?html`<div class="reading-caption">${w.caption}</div>`:""}
         <small class=${data.stale?"delivery stale":"delivery"}
           >${right?"Left · ":""}${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
@@ -631,4 +633,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         target,
       );
   }
+}
+
+/** @param {Item[]} points */
+function trend(points){
+  const plot=sparkPath(points);
+  if(!plot)return html`<small>Daily trend needs two readings</small>`;
+  return html`<div class="daily-trend" title=${plot.from+" – "+plot.to}>
+    <svg aria-hidden="true" viewBox="0 0 120 32"><path d=${plot.path}></path></svg>
+    ${plot.trend} · first to last day</div>`;
 }

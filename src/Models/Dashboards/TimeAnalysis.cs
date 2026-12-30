@@ -1,0 +1,149 @@
+using System.Collections.Immutable;
+using System.Globalization;
+
+namespace MetricHarbor.Models;
+
+/// <summary>
+/// Calendar selection, reference dates and transformations for a versioned reading.
+/// </summary>
+/// <param name="Mode">
+/// Optional moving window, cumulative sum or shifted comparison.
+/// </param>
+/// <param name="Sparkline">
+/// Request daily observations alongside the KPI.
+/// </param>
+/// <param name="Weekdays">
+/// Included ISO weekdays, Monday through Sunday. Null includes all days.
+/// </param>
+/// <param name="Holidays">
+/// Excluded dates in the metric time zone.
+/// </param>
+public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
+    ImmutableArray<int>? Weekdays = null, ImmutableArray<DateOnly>? Holidays = null)
+{
+    /// <summary>
+    /// Whether an extra period must be read.
+    /// </summary>
+    /// <returns>
+    /// True for a calendar offset.
+    /// </returns>
+    public bool IsShifted() => Mode is "previousWeek" or "previousMonth" or "previousYear";
+
+    /// <summary>
+    /// Rejects incompatible grains and calculations before saving or publishing a widget.
+    /// </summary>
+    /// <param name="widget">
+    /// Widget owning the analysis.
+    /// </param>
+    /// <param name="metric">
+    /// Pinned metric version.
+    /// </param>
+    public void Validate(Widget widget, MetricDefinition metric)
+    {
+        if (Weekdays is { } days && (days.IsDefaultOrEmpty || days.Any(day => day is < 1 or > 7) ||
+                days.Distinct().Count() != days.Length) ||
+            Holidays is { } dates && (dates.IsDefault || dates.Length > HOLIDAY_LIMIT ||
+                dates.Distinct().Count() != dates.Length))
+            throw new Rejection("invalid_period");
+        if ((IsShifted() || Sparkline) && widget.Type != "kpi" || IsShifted() && widget.ComparePrevious ||
+            (Weekdays != null || Holidays != null || Sparkline) && widget.WholeMonths ||
+            (Weekdays != null || Holidays != null) &&
+            (widget.Record != null || widget.Detail != null || widget.RightAxis != null))
+            throw new Rejection("invalid_widget");
+        if (Mode == null || IsShifted())
+            return;
+        if (widget.Type is not ("line" or "bar" or "table") ||
+            widget.Interval is not ("day" or "week" or "month") || widget.Detail != null ||
+            widget.Record != null || widget.ShowGoal || widget.Ranking != null)
+            throw new Rejection("invalid_widget");
+        if (metric.Aggregation is not ("sum" or "countRows" or MetricDefinition.COUNT_IF or
+            MetricDefinition.SUM_IF) || Mode != "cumulative" && (Window == 0 || widget.Interval != "day"))
+            throw new Rejection("incompatible_aggregation");
+    }
+
+    /// <summary>
+    /// Applies a calendar shift to both exclusive range boundaries.
+    /// </summary>
+    /// <param name="query">
+    /// Active period and authorized filters.
+    /// </param>
+    /// <returns>
+    /// Reference query in the same reporting calendar.
+    /// </returns>
+    public MetricQuery Reference(MetricQuery query)
+    {
+        DateOnly Shift(DateOnly date) => Mode switch
+        {
+            "previousWeek" => date.AddDays(-DAYS_PER_WEEK),
+            "previousMonth" => date.AddMonths(-1),
+            "previousYear" => date.AddYears(-1),
+            _ => throw new Rejection("invalid_period")
+        };
+        try
+        {
+            var start = Shift(query.From);
+            var end = Shift(query.To);
+            return query with { From = start, To = end > start ? end : start.AddDays(1) };
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new Rejection("invalid_period");
+        }
+    }
+
+    /// <summary>
+    /// Applies a trailing calculation independently to each category in calendar order.
+    /// </summary>
+    /// <param name="series">
+    /// Filtered and ordered source readings.
+    /// </param>
+    /// <returns>
+    /// New points with the same dates and gaps, leaving cached input immutable.
+    /// </returns>
+    public Series Transform(Series series)
+    {
+        if (Mode == null || IsShifted())
+            return series;
+        var points = series.Points.ToBuilder();
+        var groups = series.Points.Select((point, index) => (point, index)).GroupBy(x => x.point.Group);
+        try
+        {
+            foreach (var group in groups)
+            {
+                var history = new Queue<(int Day, decimal Value)>();
+                var sum = 0m;
+                foreach (var (point, index) in group)
+                {
+                    if (point.Value is not { } value)
+                        continue;
+                    sum += value;
+                    if (Window > 0)
+                    {
+                        var day = DateOnly.ParseExact(point.Date!, "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture).DayNumber;
+                        history.Enqueue((day, value));
+                        while (history.Peek().Day <= day - Window)
+                            sum -= history.Dequeue().Value;
+                    }
+                    points[index] = point with { Value = Window == 0 ? sum : sum / history.Count };
+                }
+            }
+        }
+        catch (OverflowException)
+        {
+            throw new Rejection("too_large");
+        }
+        return series with { Points = points.ToImmutable() };
+    }
+
+    private int Window => Mode switch
+    {
+        "rolling7" => DAYS_PER_WEEK,
+        "rolling30" => 30,
+        "rolling90" => 90,
+        _ => 0
+    };
+
+    private const int DAYS_PER_WEEK = 7;
+    private const int HOLIDAY_LIMIT = 366;
+}

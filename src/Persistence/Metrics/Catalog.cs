@@ -212,6 +212,8 @@ public sealed class Catalog : ICatalog
             if (query.AnyOf != null)
                 dimensions += JsonSerializer.Serialize(query.AnyOf.OrderBy(f => f.Key,
                     StringComparer.Ordinal));
+            if (query.Weekdays != null || query.Holidays != null)
+                dimensions += JsonSerializer.Serialize(new { query.Weekdays, query.Holidays });
             var identity = $"{project}/{schema.Id}/{metric.Id}/{metric.Version}";
             var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
             var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +
@@ -296,6 +298,7 @@ public sealed class Catalog : ICatalog
         var rate = metric.Aggregation == MetricDefinition.RATIO;
         var padding = hasRates && !rate ? ",null::numeric as basis" : "";
         if (schema.TimeZone == "UTC" && query.GroupBy == null && query.Filters.Count == 0 &&
+            query.Weekdays == null && query.Holidays == null &&
             query.AnyOf == null && query.Interval != "hour" && metric.Aggregation is "sum" or "countRows")
         {
             var bucket = query.Interval == "total" ? "null::timestamp" :
@@ -350,6 +353,12 @@ public sealed class Catalog : ICatalog
                    or (f.value ? (payload->f.key->>'Text')) is not true)
                 """;
         }
+        if (query.Weekdays is { } days)
+            predicate += $" and extract(isodow from observed_at at time zone {zone})::int " +
+                $"= any({Parameter(days.ToArray())}::int[])";
+        if (query.Holidays is { Length: > 0 } dates)
+            predicate += $" and (observed_at at time zone {zone})::date " +
+                $"<> all({Parameter(dates.ToArray())}::date[])";
         return $"""
             (with input as (select observed_at,row_key,
              case when {interval}='total' then null

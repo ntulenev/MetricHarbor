@@ -200,7 +200,8 @@ public sealed class Dashboard
             var tabs = section.Widgets.Where(w => w.Tab != null).ToList();
             var definitions = tabs.Select(w => versions.TryGetValue((w.MetricId, w.MetricVersion),
                 out var definition) ? definition : throw new Rejection("unknown_metric")).ToList();
-            if (tabs.Any(w => w.GroupBy != tabs[0].GroupBy || w.WholeMonths != tabs[0].WholeMonths) ||
+            if (tabs.Any(w => w.Analysis != null ||
+                    w.GroupBy != tabs[0].GroupBy || w.WholeMonths != tabs[0].WholeMonths) ||
                 definitions.Any(m => m.Schema.TimeZone != definitions[0].Schema.TimeZone) ||
                 panel.Mode != "matrix" && definitions.Any(m => !string.Equals(m.Unit,
                     definitions[0].Unit, StringComparison.OrdinalIgnoreCase)) ||
