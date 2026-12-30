@@ -2,8 +2,24 @@
 .report-mode .report-bar .table-switch input { width:16px; height:16px; margin:0; }
 .report-mode .year-select { width:min(190px,100%); }
 .report-mode .published-grid > div:has(.category-index:not([hidden])) { min-height:465px; }
-.report-mode .delivery:not(.stale) .metric-info { font-size:0; min-height:24px; width:24px; border-radius:50%; justify-content:center; }
-.report-mode .delivery:not(.stale) .metric-info::after { content:"i"; font-size:13px; font-family:Georgia,serif; font-style:italic; }
+.report-mode .delivery:not(.stale) .metric-info {
+  display:inline-grid;
+  place-items:center;
+  vertical-align:middle;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:none;
+  border-radius:50%;
+  color:var(--muted);
+  background:transparent;
+}
+.report-mode .delivery:not(.stale) .metric-info span { display:none; }
+.report-mode .delivery:not(.stale) .info-symbol { display:block; }
+.report-mode .delivery:not(.stale) .metric-info:is(:hover,:focus-visible) {
+  color:var(--ink);
+  background:color-mix(in srgb,var(--accent) 16%,transparent);
+}
 .report-mode .widget-body:has(.report-plot) .delivery:not(.stale) { position:absolute; bottom:0; right:0; }
 .report-mode .widget-body:has(.report-plot) details > summary { width:fit-content; }
 .report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:34px; }
@@ -39,7 +55,7 @@
 .report-mode .delivery .metric-info,.report-mode .delivery .series-options { font-size:12px; }
 .report-mode .widget-body:has(.kpi) { position:static; }
 .report-mode .grid-stack-item-content { position:relative; }
-.report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:12px; right:14px; }
+.report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:10px; right:10px; }
 
 .report-mode .widget-scope { font-size:11px; }
 .report-mode .widget-title { font-size:14px; }
@@ -50,7 +66,6 @@
 .record-dialog { width:min(940px,94vw); max-height:85dvh; }
 .record-dialog .widget-body { max-height:64dvh; }
 .report-mode .canvas > .row:not(:has(button)) { display:none; }
-.report-mode .delivery .metric-info { background:var(--panel); }
 @media(max-width:760px){
   .report-mode .page-tabs button { font-size:13px; padding-inline:6px; }
   .report-mode .grid-stack-item-content { padding:13px; }

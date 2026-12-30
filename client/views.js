@@ -164,7 +164,8 @@ export function explain(ctx,w,m,data,revision,metrics){
       }
     });
   }
-  return html`<button class="metric-info" aria-label=${"About "+w.title}
+  return html`<button class="metric-info" type="button" aria-haspopup="dialog"
+    aria-label=${"About "+w.title} title=${"About "+w.title}
     @click=${(/** @type {MouseEvent} */ event)=>{
       const trigger=/** @type {HTMLButtonElement} */(event.currentTarget);
       const dialog=/** @type {HTMLDialogElement} */(trigger.nextElementSibling);
@@ -188,7 +189,14 @@ export function explain(ctx,w,m,data,revision,metrics){
           }catch(error){delete list.dataset.loaded;throw error;}
         });
       }
-    }}>Details</button>
+    }}>
+      <svg class="info-symbol" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+        fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9.5"/>
+        <path d="M12 11.5v5"/>
+        <circle cx="12" cy="7.75" r="1.2" stroke="none" fill="currentColor"/>
+      </svg><span>Details</span>
+    </button>
     <dialog @close=${invalidate} class="explain" aria-label=${w.title}>
     <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>
     <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>

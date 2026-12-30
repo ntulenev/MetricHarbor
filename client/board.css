@@ -420,6 +420,7 @@
 }
 
 .widget-body .explain { font-size: 1rem; overflow-wrap: anywhere; }
+.metric-info .info-symbol { display:none; }
 .widget-body .metric-info { background: transparent; padding: 1px 5px; font-size: inherit; min-height: 0; color: var(--accent); }
 .explain form { padding-block: .75rem; }
 
