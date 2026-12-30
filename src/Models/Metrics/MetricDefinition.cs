@@ -266,6 +266,14 @@ public sealed class MetricDefinition
     }
 
     /// <summary>
+    /// Identifies measures whose disjoint groups can be summed without changing their meaning.
+    /// </summary>
+    /// <returns>
+    /// True for row counts and sums, including those with a row condition.
+    /// </returns>
+    public bool IsAdditive() => Aggregation is "sum" or "countRows" or SUM_IF or COUNT_IF;
+
+    /// <summary>
     /// Maps approved percentile names to a continuous quantile fraction.
     /// </summary>
     /// <param name="aggregation">

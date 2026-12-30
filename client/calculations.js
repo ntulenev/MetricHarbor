@@ -8,6 +8,8 @@ export const names={
 };
 
 /** @param {string} kind */
+export const isAdditive=kind=>["sum","countRows","sumIf","countIf"].includes(kind);
+/** @param {string} kind */
 export const conditional=kind=>kind==="sumIf"||kind==="countIf";
 /** @param {string} kind */
 export const countsRows=kind=>kind==="countIf"||kind==="countRows";

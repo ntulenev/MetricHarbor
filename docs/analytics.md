@@ -19,6 +19,10 @@ supply raw observations for statistical metrics.
 | `sumIf` | Numeric `valueField` and `condition` | Sum matching numeric observations. |
 | `percentOfTotal` | Numeric `valueField` and unit `%` | Group sum as a percentage of the filtered bucket sum. Without grouping a nonzero sum gives 100%. |
 
+Conditional counts and sums support the same additive charts as row counts
+and sums. Use 100% stacked bars for percentages of a common total. Distinct
+counts and quantiles cannot be added across groups.
+
 Use `"condition":{"field":"region","equalsValue":"West"}` for a typed exact match.
 No matches in an observed group give zero. No observations produce no point.
 Missing measurements and zero denominators produce no numeric result.
@@ -28,8 +32,10 @@ through `query_metric` or `get_widget_data` on the client MCP endpoint.
 ## Time analysis
 
 In the designer use Display to compare a KPI with the previous period or shift
-the selected dates one week, one month or one year back. Calendar offsets clamp
-to the last valid date. A collapsed range keeps one day. Periods may overlap if
+the selected dates one week, one month or one year back. Whole calendar months
+stay whole. For other ranges, offsets shift the first and last included dates,
+clamping to the last valid day of the destination month. A one-day comparison
+always covers one day. Periods may overlap if
 the selected range is longer than the offset. Metric information lists the
 actual comparison dates. Daily trend uses the same filters and snapshot, shows
 first-to-last direction and leaves gaps between nonconsecutive readings.

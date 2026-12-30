@@ -1,3 +1,4 @@
+import {isAdditive} from "./calculations.js";
 import {Decimal} from "decimal.js";
 import {groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
@@ -20,7 +21,7 @@ export function columnSum(points){
 export function compatiblePanel(panel,members,metrics){
   if(members.some(w=>w.groupBy!==members[0].groupBy||!!w.wholeMonths!==!!members[0].wholeMonths))
     throw Error("Match the grouping and monthly data settings.");
-  const additive=metrics.every(m=>["sum","countRows"].includes(m.aggregation));
+  const additive=metrics.every(m=>isAdditive(m.aggregation));
   if(!additive&&panel.mode==="stack")throw Error("Stacked charts require additive metrics.");
   return {...panel,totals:panel.totals&&additive};
 }

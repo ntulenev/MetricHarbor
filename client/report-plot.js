@@ -46,7 +46,7 @@ export function reportPlot(node,w,metric,data,palette,detail,signal){
         </button>${detail(p)}</div>`)}</div></div>`,node);
     return;
   }
-  const model=plotRows(points,w.type,metric.aggregation==="ratioOfSums",data.unit);
+  const model=plotRows(points,w.type,["ratioOfSums","percentOfTotal"].includes(metric.aggregation),data.unit);
   if(model.invalid){node.textContent="Groups do not share one population. Open View values.";return;}
   draw(node,w.type,model.rows,model.names,palette,data.precision,data.unit,detail,signal);
 }

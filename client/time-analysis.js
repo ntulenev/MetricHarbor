@@ -1,3 +1,4 @@
+import {isAdditive} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
 export const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 export const modes=new Map([
@@ -10,7 +11,7 @@ export const modes=new Map([
 /** @param {Item} w @param {Item} metric */
 export function analysisChoices(w,metric){
   const daily=w.interval==="day";
-  const additive=["sum","countRows","sumIf","countIf"].includes(metric.aggregation);
+  const additive=isAdditive(metric.aggregation);
   const supported=additive&&["line","bar","table"].includes(w.type);
   return [...modes].filter(([key])=>w.type==="kpi"?key.startsWith("previous"):
     supported&&(key==="cumulative"?["day","week","month"].includes(w.interval):daily&&key.startsWith("rolling")));

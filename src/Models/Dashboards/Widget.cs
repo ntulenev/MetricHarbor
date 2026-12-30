@@ -178,7 +178,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("invalid_widget");
         if (Type is "stackedBar" or "heatmap" && (Interval == "total" || GroupBy == null || ShowGoal))
             throw new Rejection("invalid_widget");
-        if (Type == "stackedBar" && metric.Aggregation is not ("countRows" or "sum"))
+        if (Type == "stackedBar" && !metric.IsAdditive())
             throw new Rejection("incompatible_aggregation");
         if (Type == "ring" && (Interval != "total" || GroupBy == null) ||
             Type == "shareBar" && (GroupBy == null || Interval == "total") ||
@@ -187,8 +187,9 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             Type == "quarterBar" && (Interval != "month" || Detail != null || Record != null) ||
             ShowGoal && Type is "ring" or "shareBar" or "availability" or "labelBar" or "quarterBar")
             throw new Rejection("invalid_widget");
-        if (Type is "quarterBar" or "ring" && metric.Aggregation is not ("sum" or "countRows") ||
-            Type == "shareBar" && metric.Aggregation is not ("sum" or "countRows" or "ratioOfSums"))
+        if (Type is "quarterBar" or "ring" && !metric.IsAdditive() ||
+            Type == "shareBar" && !metric.IsAdditive() &&
+            metric.Aggregation is not (MetricDefinition.RATIO or MetricDefinition.PERCENT_OF_TOTAL))
             throw new Rejection("incompatible_aggregation");
         Analysis?.Validate(this, metric);
         Ranking?.Validate(this);

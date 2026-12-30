@@ -74,7 +74,11 @@ export async function statistics(origin,token,projectId,root,headers){
   const trend=analyzed({mode:"previousYear",sparkline:true,weekdays:[2]},0);
   const closed={...analyzed({holidays:[period.from]},4),emptyDisplay:"guidance"};
   const rolling={...analyzed({mode:"rolling7"},8),type:"line",interval:"day"};
-  widgets.push(trend,closed,rolling);
+  const month=analyzed({mode:"previousMonth"},0);
+  month.layout.y=22;
+  const stack={...widgets[9],id:randomUUID(),type:"stackedBar",interval:"day",groupBy:"area",
+    layout:{x:4,y:22,width:8,height:5}};
+  widgets.push(trend,closed,rolling,month,stack);
   const board=await api("/dashboards",{name:"Sample readings"},201);
   const url="/dashboards/"+board.id;
   const page={id:randomUUID(),name:"Report",sections:[{id:randomUUID(),name:"Readings",widgets}]};
@@ -90,6 +94,9 @@ export async function statistics(origin,token,projectId,root,headers){
   assert.equal(published.design.pages[0].sections[0].widgets.find(w=>w.id===closed.id).emptyDisplay,"guidance");
   const series=url+"/pages/"+page.id+"/series?publication="+published.revision+"&"+range;
   const readings=await api(series);
+  assert.equal(readings[month.id].previous.from,"2028-01-29");
+  assert.equal(readings[month.id].previous.to,"2028-01-30");
+  assert.deepEqual(readings[stack.id].points.map(p=>p.value),[0,2]);
   assert.equal(readings[trend.id].previous.from,"2027-02-28");
   assert.equal(readings[trend.id].sparkline[0].value,12);
   assert.equal(readings[closed.id].points[0]?.value??null,null);

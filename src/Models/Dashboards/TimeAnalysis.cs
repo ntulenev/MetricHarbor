@@ -56,13 +56,12 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
             widget.Interval is not ("day" or "week" or "month") || widget.Detail != null ||
             widget.Record != null || widget.ShowGoal || widget.Ranking != null)
             throw new Rejection("invalid_widget");
-        if (metric.Aggregation is not ("sum" or "countRows" or MetricDefinition.COUNT_IF or
-            MetricDefinition.SUM_IF) || Mode != "cumulative" && (Window == 0 || widget.Interval != "day"))
+        if (!metric.IsAdditive() || Mode != "cumulative" && (Window == 0 || widget.Interval != "day"))
             throw new Rejection("incompatible_aggregation");
     }
 
     /// <summary>
-    /// Applies a calendar shift to both exclusive range boundaries.
+    /// Shifts complete months as a unit and partial ranges by their first and last included dates.
     /// </summary>
     /// <param name="query">
     /// Active period and authorized filters.
@@ -81,9 +80,11 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
         };
         try
         {
-            var start = Shift(query.From);
-            var end = Shift(query.To);
-            return query with { From = start, To = end > start ? end : start.AddDays(1) };
+            if (query.To <= query.From)
+                throw new Rejection("invalid_period");
+            var wholeMonths = query.From.Day == 1 && query.To.Day == 1;
+            var end = wholeMonths ? Shift(query.To) : Shift(query.To.AddDays(-1)).AddDays(1);
+            return query with { From = Shift(query.From), To = end };
         }
         catch (ArgumentOutOfRangeException)
         {
