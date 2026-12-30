@@ -47,6 +47,7 @@ public static class Wire
         options.Converters.Add(new ScalarConverter<PageId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<WidgetId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<SectionId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<ProposalId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<IntegrationId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<BatchId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<RowId>(s => new(Guid.Parse(s))));

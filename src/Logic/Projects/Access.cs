@@ -70,6 +70,8 @@ public sealed class Access : IAccess
             var grant = grants.SingleOrDefault(g => g.Subject == actor.Subject && !g.Revoked)
                 ?? throw new Rejection("not_found");
             grant.Validate(_clock.Now);
+            if ((grant.Profile == "author") != (actor.Channel == "author"))
+                throw new Rejection("forbidden");
             await _grants.TouchAsync(grant);
             return new(current, grant.Profile, grant.Id.ToString(), actor.Channel, grant.Datasets);
         }

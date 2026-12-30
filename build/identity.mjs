@@ -119,7 +119,7 @@ createServer(async (req, res) => {
   if (pathname === "/fixture" && req.method === "POST" && !req.headers.origin) {
     const sub = q.get("sub"),
       resource = q.get("resource") ?? "api";
-    if (!["api", "mcp/admin", "mcp/client"].includes(resource) || !sub)
+    if (!["api", "mcp/admin", "mcp/client", "mcp/author"].includes(resource) || !sub)
       return fail();
     return json({
       access_token: await sign(sub, origin + "/" + resource, {

@@ -119,7 +119,19 @@ public sealed class Catalog : ICatalog
             pins.Select(pin => pin.MetricVersion).ToArray());
     }
 
-    private static MetricDefinition Snapshot(Npgsql.NpgsqlDataReader row, ProjectId project)
+    /// <summary>
+    /// Checks the stored definition against the relational identity.
+    /// </summary>
+    /// <param name="row">
+    /// Current version row.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <returns>
+    /// A verified metric version.
+    /// </returns>
+    internal static MetricDefinition Snapshot(Npgsql.NpgsqlDataReader row, ProjectId project)
     {
         var metric = Read(row.GetString(0));
         if (metric.Schema.ProjectId != project || metric.Id.Value != row.GetGuid(1) ||

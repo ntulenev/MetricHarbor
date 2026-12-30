@@ -48,10 +48,13 @@ export async function checkTools({
   }
   try {
     const admin = await connect("admin", "loader"),
-      reader = await connect("client", "analyst");
+      reader = await connect("client", "analyst"),
+      author = await connect("author", "draft-helper");
     const adminTools = (await admin.listTools()).tools,
       clientTools = (await reader.listTools()).tools;
-    await contracts(origin, token, adminTools, clientTools);
+    const authorTools = (await author.listTools()).tools;
+    await contracts(origin, token, adminTools, clientTools, authorTools);
+    assert.equal(authorTools.length, 3);
     assert.equal(adminTools.length, 4);
     assert.equal(clientTools.length, 5);
     assert.ok(
