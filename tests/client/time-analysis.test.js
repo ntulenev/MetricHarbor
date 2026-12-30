@@ -17,3 +17,10 @@ test("daily trend leaves gaps and describes direction",()=>{
   assert.equal(plot.trend,"Down");
   assert.doesNotMatch(plot.path,/L/);
 });
+
+test("daily trend uses the exact decimal when rounded numbers look equal",()=>{
+  const points=[{date:"2028-03-01",value:1e15,exactValue:"999999999999999.98"},
+    {date:"2028-03-02",value:1e15,exactValue:"999999999999999.99"}];
+  assert.equal(sparkPath(points).trend,"Up");
+  assert.match(sparkPath(points).path,/L118,3l/);
+});

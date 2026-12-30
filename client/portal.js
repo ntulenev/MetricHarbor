@@ -1,3 +1,4 @@
+import {rememberLink,consumeLink} from "./explore.js";
 import {parseRoute,projectPath,routeNames,resolveName} from "./routes.js";
 import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
@@ -103,6 +104,10 @@ export async function start(doc, request) {
       const session = await sessionRequest;
       me = { ...session.account, demo: session.demo, sharingAllowed: session.sharingAllowed };
       csrf = session.csrf;
+      try{
+        const pending=consumeLink(sessionStorage,location.pathname,Date.now());
+        if(!location.hash&&pending)history.replaceState(null,"",location.pathname+pending);
+      }catch{ /* Sign-in still works when storage is disabled. */ }
     }
   } catch (e) {
     render(
@@ -112,7 +117,10 @@ export async function start(doc, request) {
         <div class="welcome">
           <h1>Project dashboards</h1>
           <p>Sign in to open your workspace.</p>
-          <a class="button" href=${destination==="/"?"/login":"/login?returnTo="+encodeURIComponent(destination)}>Sign in ${icon("chevron-right")}</a>
+          <a class="button" @click=${()=>{
+            try{rememberLink(sessionStorage,location.pathname,location.hash,Date.now());}
+            catch{ /* The original link can be reopened after sign-in. */ }
+          }} href=${destination==="/"?"/login":"/login?returnTo="+encodeURIComponent(destination)}>Sign in ${icon("chevron-right")}</a>
           <small>${tag}</small>
         </div>
       </section>`,

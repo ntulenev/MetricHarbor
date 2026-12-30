@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {fragment,restoreFilters,crossFilter,highlightKey} from "../../client/explore.js";
+import {fragment,restoreFilters,crossFilter,highlightKey,rememberLink,consumeLink} from "../../client/explore.js";
 import {parseRoute} from "../../client/routes.js";
 
 const dates={from:"2028-02-01",to:"2028-03-01"};
@@ -30,4 +30,28 @@ test("drill by bucket and synchronized dimension without copying local filters",
   assert.equal(highlightKey({interval:"total"},metric,widget),"group/zone");
   assert.notEqual(highlightKey({interval:"day",timeZone:"UTC"},metric,widget),
     highlightKey({interval:"day",timeZone:"Europe/Oslo"},metric,widget));
+});
+
+test("a sign-in handoff is tab-local, one-use, bound to the destination and expires",()=>{
+  const store=new Map();
+  const storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const hash=fragment({...dates,"filter.zone":"North"},"page");
+  const path="/demo/sales/report";
+  rememberLink(storage,path,hash,1000);
+  assert.equal(consumeLink(storage,path,2000),hash);
+  assert.equal(consumeLink(storage,path,3000),"");
+  rememberLink(storage,path,hash,1000);
+  assert.equal(consumeLink(storage,"/demo/other",1500),"");
+  assert.equal(store.size,0);
+  rememberLink(storage,path,hash,1000);
+  assert.equal(consumeLink(storage,path,601000),"");
+  rememberLink(storage,path,hash,1000);
+  rememberLink(storage,path,"",2000);
+  assert.equal(store.size,0);
+});
+test("shared selections reject retired values of closed dimensions",()=>{
+  const options=new Map([["zone",{enumerated:true,choices:new Set(["North","South"])}]]);
+  const link=value=>fragment({...dates,"filter.zone":value},"page");
+  assert.ok(restoreFilters(link("North"),"page",options));
+  assert.equal(restoreFilters(link(["North","East"]),"page",options),null);
 });

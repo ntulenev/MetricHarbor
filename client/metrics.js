@@ -47,8 +47,9 @@ export async function metrics(ctx) {
   function syncCalculation(form){
     const value = /** @type {HTMLSelectElement} */ (form.elements.namedItem("valueField"));
     const calc = /** @type {HTMLSelectElement} */ (form.elements.namedItem("aggregation"));
-    const kind=calc.value;
     const fields=/** @type {Item[]} */ (ds?.fields||[]);
+    if(!possible(calc.value,fields))calc.value=possible("sum",fields)?"sum":"countRows";
+    const kind=calc.value;
     const unit=/** @type {HTMLInputElement} */ (form.elements.namedItem("unit"));
     const rate=["percentOfTotal","ratioOfSums"].includes(kind);
     const valid=Array.from(value.options).filter((option,i)=>{
@@ -69,9 +70,10 @@ export async function metrics(ctx) {
       if(conditional(kind)){
         const column=fields.find(f=>f.key===select.value);
         const slot=section.querySelector(".condition-value");
-        if(slot&&column&&slot.getAttribute("data-key")!==column.key){
-          slot.setAttribute("data-key",column.key);
-          const initial=old?.condition?.field===column.key?old?.condition?.equalsValue:"";
+        const binding=JSON.stringify([ds?.id,column?.key]);
+        if(slot&&column&&slot.getAttribute("data-key")!==binding){
+          slot.setAttribute("data-key",binding);
+          const initial=old?.schema.id===ds?.id&&old?.condition?.field===column.key?old?.condition?.equalsValue:"";
           const choices=column.allowed?.length?column.allowed:column.type==="boolean"?["true","false"]:[];
           render(choices.length?html`<label>Equals<select name="equalsValue" required>
             ${choices.map((/** @type {string} */ item)=>html`<option ?selected=${item===initial}>${item}</option>`)}

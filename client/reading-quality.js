@@ -1,3 +1,4 @@
+import {readingNumber} from "./calculations.js";
 import {calendar,groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
@@ -36,15 +37,18 @@ export function expectedBuckets(data,analysis){
 /** @param {Item[]} points */
 function outliers(points){
   if(points.length<8)return [];
-  const sorted=points.map(p=>Number(p.value)).sort((a,b)=>a-b);
+  const values=points.map(readingNumber);
+  const sorted=[...values].sort((a,b)=>a.comparedTo(b));
   /** @param {number} q */
   const percentile=q=>{
     const i=(sorted.length-1)*q;
-    return sorted[Math.floor(i)]+(i%1)*(sorted[Math.ceil(i)]-sorted[Math.floor(i)]);
+    const start=sorted[Math.floor(i)];
+    return start.plus(sorted[Math.ceil(i)].minus(start).times(i%1));
   };
   const lower=percentile(.25),upper=percentile(.75);
-  const margin=1.5*(upper-lower);
-  return points.filter(p=>p.value<lower-margin||p.value>upper+margin);
+  const margin=upper.minus(lower).times(1.5);
+  const low=lower.minus(margin),high=upper.plus(margin);
+  return points.filter((_,i)=>values[i].lt(low)||values[i].gt(high));
 }
 
 /** @param {Item} data @param {Item} widget */

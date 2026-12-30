@@ -32,6 +32,8 @@ export function panelEditor(s,signal,changed){
       if(!start||chosen.length<2||chosen.some(t=>!t.name)||!data.heading.trim()||
         new Set(chosen.map(t=>t.name.toLowerCase())).size!==chosen.length)
         throw Error("Select at least two charts with distinct labels and choose a default among them.");
+      if(data.mode&&chosen.some(({w})=>w.analysis))
+        throw Error("Remove time analysis and reporting calendars before combining charts.");
       if(data.mode&&chosen.some(({w})=>w.type!=="bar"||(w.interval==="total")!==!!w.groupBy||w.interval!==chosen[0].w.interval||w.detail||w.record||w.showGoal))
         throw Error("Choose matching bars without targets or links.");
       for(const w of s.widgets)w.tab=null;

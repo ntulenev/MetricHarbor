@@ -19,6 +19,8 @@ export function columnSum(points){
 
 /** @param {Item} panel @param {Item[]} members @param {Item[]} metrics */
 export function compatiblePanel(panel,members,metrics){
+  if(members.some(w=>w.analysis))
+    throw Error("Remove time analysis and reporting calendars before combining charts.");
   if(members.some(w=>w.groupBy!==members[0].groupBy||!!w.wholeMonths!==!!members[0].wholeMonths))
     throw Error("Match the grouping and monthly data settings.");
   const additive=metrics.every(m=>isAdditive(m.aggregation));
