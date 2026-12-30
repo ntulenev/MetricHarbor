@@ -5,8 +5,9 @@ import {format,periodLabel} from "./series.js";
 
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
  * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[]}} state
- * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal */
-export function reader(node,graph,state,data,exact,signal){
+ * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal
+ * @param {(group:string,date:string)=>any} [action] */
+export function reader(node,graph,state,data,exact,signal,action){
   const output=/** @type {HTMLElement} */(node.nextElementSibling);
   let index=-1;
   let pinned=false;
@@ -15,7 +16,7 @@ export function reader(node,graph,state,data,exact,signal){
     const {series,labels,hidden,palette}=state();
     const next=Math.max(0,Math.min(labels.length-1,Math.round(position)));
     if(!Number.isFinite(next)||!labels.length)return;
-    if(next===index&&!output.hidden&&(!pinned||output.classList.contains("docked")))return;
+    if(next===index&&!output.hidden&&(!pinned||output.classList.contains("pinned")))return;
     index=next;
     const label=labels[index];
     const x=Number(graph.convertToPixel({xAxisIndex:0},index));
@@ -32,8 +33,10 @@ export function reader(node,graph,state,data,exact,signal){
           <span class="reading-label"><i class=${s.type==="bar"?"bar-key":"line-key"} data-series=${i} style=${"color:"+palette[i]}></i>${s.name}</span>
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}
             ${result?html`<br>${result[1]} · Gap ${result[2]}`:""}</strong>
+          ${pinned&&action?action(total?label:s.name,total?"":label):""}
         </span>`;
       })}`,output);
+    output.classList.toggle("pinned",pinned);
     output.classList.toggle("docked",pinned);
     output.hidden=false;
     if(pinned)return;
@@ -79,17 +82,36 @@ export function reader(node,graph,state,data,exact,signal){
     pinned=true;
     inspect(pos);
   },{signal});
-  node.addEventListener("blur",clear,{signal});
+  node.addEventListener("blur",event=>{
+    if(!action||!output.contains(/** @type {Node|null} */(event.relatedTarget)))clear();
+  },{signal});
+  output.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){node.focus();clear();}
+  },{signal});
   node.addEventListener("focus",()=>{if(node.matches(":focus-visible"))inspect(0);},{signal});
   node.addEventListener("keydown",event=>{
     const end=state().labels.length-1;
     const next=event.key==="ArrowRight"?index+1:event.key==="ArrowLeft"?index-1:
       event.key==="Home"?0:event.key==="End"?end:null;
     if(event.key==="Escape"){clear();return;}
+    if(event.key==="Enter"&&action){
+      event.preventDefault();
+      pinned=true;
+      inspect(Math.max(0,index));
+      output.querySelector("button")?.focus();
+    }
     if(next===null)return;
     event.preventDefault();
     pinned=true;
     inspect(next);
   },{signal});
+  /** @param {number} position */
+  clear.restore=position=>{
+    if(position<0)return;
+    node.focus({preventScroll:true});
+    pinned=true;
+    inspect(position);
+    node.scrollIntoView({block:"nearest"});
+  };
   return clear;
 }

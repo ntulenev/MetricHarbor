@@ -395,6 +395,9 @@
 .reading-line,.reading-label { display:flex; align-items:center; gap:7px; min-width:0; }
 .reading-line { justify-content:space-between; gap:16px; }
 .reading-label i { display:inline-block; }
+.chart-reading.pinned .open-detail { pointer-events:auto; }
+.chart-reading.pinned .reading-line { flex-wrap:wrap; max-width:100%; }
+.open-detail { white-space:nowrap; min-height:36px; }
 .reading-line strong { text-align:end; }
 .chart-range:not([hidden]) {
   display:flex;

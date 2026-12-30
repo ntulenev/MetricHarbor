@@ -1,4 +1,5 @@
 import {chooseGroups} from "./group-picker.js";
+import {detailButton} from "./details.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
@@ -102,6 +103,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     // Let every subscriber to this response record arrival before rendering any plot.
     await Promise.resolve();
     if(signal.aborted)return;
+    /** @param {Item|undefined} point */
+    const detail=point=>detailButton(ctx,w,m,data,point,signal);
+    const linked=w.detail&&!draft;
     const pageSize=100;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {
@@ -117,10 +121,10 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
         ${table(["Period", "Group", data.unit,...(data.goal?["Target","Status","Actual − target"]:[]),
-          ...(subset[0]?.rate?["Paired inputs"]:[])], subset.map((p) => [
+          ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p) => [
           periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
           format(p.exactValue ?? p.value, data.precision),
-          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[])
+          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[]),...(linked?[detail(p)]:[])
         ]))}`,slot);
     }
     const chart = ["line", "bar"].includes(w.type);
@@ -136,7 +140,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                 <div class="category-index" hidden></div>
           <div class="chart-key" role="group" aria-label="Series" hidden></div>
                 <div class="plot" role="group" tabindex="0"
-                  aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."}></div>
+                  aria-label=${w.title+" ("+data.unit+"). Arrow keys to inspect, Home or End to jump, Escape to close."+(linked?" Press Enter to choose details.":"")}></div>
                 <output class="chart-reading" aria-live="polite" hidden></output>
                 <details @toggle=${(/** @type {Event} */ event) => {
                   const panel = /** @type {HTMLDetailsElement} */ (event.currentTarget);
@@ -151,7 +155,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             : w.type === "kpi"
               ? html`<div class="kpi" title=${String(points[0].exactValue??points[0].value??"No value")+" "+data.unit}>
                   ${format(points[0].exactValue ?? points[0].value, data.precision)}
-                  <span>${data.unit}</span>
+                  <span>${data.unit}</span>${detail(points[0])}
                 </div>`
               : html`<div class="table-values"></div>`}
         ${data.goal?html`<div class="goal-line">
@@ -219,10 +223,15 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       Math.max(minWindow,Math.floor((plotWidth-100)/(9*Math.min(groupLimit,groups.length)))):windowLimit);
     let automatic=true;
     let size=autoSize();
+    const pin=linked&&history.state?.pin?.widget===w.id?history.state.pin:null;
+    const pinnedLabel=pin&&(category?groupLabel(pin.group):pin.date);
+    const pinnedIndex=pin?allLabels.indexOf(pinnedLabel):-1;
+    if(pinnedIndex>=0)start=Math.floor(pinnedIndex/size)*size;
     let labels=allLabels.slice(start,start+size);
     /** @type {typeof groups|null} */
     let compared=null;
-    let offset = 0;
+    const pinnedGroup=pin?groups.findIndex(s=>s.name===groupLabel(pin.group)):-1;
+    let offset = pinnedGroup<0?0:Math.floor(pinnedGroup/groupLimit)*groupLimit;
     const visibleSeries=()=>(compared??groups.slice(offset,offset+groupLimit))
       .map(s=>({name:s.name,type:s.type,data:"forLabels" in s?s.forLabels(labels):s.data.slice(start,start+size)}));
     let series = visibleSeries();
@@ -479,9 +488,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     await Promise.resolve();
     if(signal.aborted)return;
     const graph=engine?engine.initialize(node,initial):timeline(node);
-    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal);
+    const clear=reader(node,graph,()=>({series,labels,hidden,palette}),data,exact,signal,
+      linked?(group,date)=>detail(model.point(group,date)):undefined);
     signal.addEventListener("abort",()=>graph.dispose(),{once:true});
     paint(initial);
+    if(pinnedIndex>=0)clear.restore(labels.indexOf(pinnedLabel));
     window.addEventListener("harbor-theme", ()=>{
       palette=chartPalette(w);
       drawChart();
