@@ -119,6 +119,8 @@ test("preserve edits, isolate publication changes and ignore late answers", asyn
     await page.setViewportSize({width:1440,height:900});
     await link("Metrics").click();
     await button("Preview").first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button",{name:"Calculate"})).toBeInViewport();
     const older = Promise.withResolvers();
     const release = Promise.withResolvers();
     const delivered = Promise.withResolvers();

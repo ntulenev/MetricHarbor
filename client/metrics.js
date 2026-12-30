@@ -1,3 +1,5 @@
+import {previewMetric} from "./metric-preview.js";
+import {calculationLabel} from "./metric-dialog.js";
 import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
 import { format } from "./series.js";
@@ -21,15 +23,12 @@ export async function metrics(ctx) {
     if(ctx.signal.aborted||ticket!==generation)return;
     cursor=start;
     metricPage=next;
-    preview=undefined;
     draw();
   }
   const sets = edit
     ? (await all(api, "/datasets")).filter((s) => !s.archived)
     : [];
   let ds = sets.find((s) => s.id === old?.schema.id) || sets[0];
-  /** @type {Item|undefined} */
-  let preview;
   let generation = 0;
   /** @param {Event} event */
   function invalidate(event) {
@@ -37,7 +36,6 @@ export async function metrics(ctx) {
     const form = /** @type {HTMLFormElement} */ (event.currentTarget);
     const output = form.querySelector("output");
     if (output) output.hidden = true;
-    if (preview) preview.result = null;
   }
   /** @param {Event} event */
   function chooseCalculation(event) {
@@ -101,6 +99,9 @@ export async function metrics(ctx) {
             </button>`
           : "",
       )}
+      ${edit?"":html`<p class="catalog-guide">Explore metrics used on published dashboards.
+        Open a metric’s details to find its dashboards, or select Preview to calculate a value
+        with your own dates and filter. Your preview leaves the dashboards unchanged.</p>`}
       ${edit && id
         ? ds
           ? html`<form
@@ -277,7 +278,7 @@ export async function metrics(ctx) {
         ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
         metrics.map(m => [
           html`<div class="metric-summary"><strong>${m.name}</strong>${m.category?html`<br><small>${m.category}</small>`:""}
-            <details class="metric-usage"><summary>${m.grain==="instant"?"Instant":"Day"} · ${m.publications.length} published</summary>
+            <details class="metric-usage"><summary>Details · ${m.publications.length} ${m.publications.length===1?"dashboard":"dashboards"}</summary>
               <p>${m.timeZone} · ${m.grain==="instant"?"Timestamp":"Calendar day"}</p>
               <p>Group by ${m.dimensions.map((/** @type {Item} */ f)=>f.name+" ("+f.type+")").join(", ")||"no dimensions"}</p>
               <p>Last delivery ${date(m.delivered)}${!m.delivered?" · No imports":m.freshnessHours?
@@ -287,18 +288,10 @@ export async function metrics(ctx) {
             </details></div>`,
           m.key,
           html`<div>v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small></div>`,
-          m.aggregation==="ratioOfSums"?"Ratio of sums":m.aggregation,
+          calculationLabel(m.aggregation),
           m.goal?html`<div>${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small></div>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
-          html`<button
-              @click=${() => {
-                generation++;
-                preview = {...m};
-                draw();
-              }}
-            >
-              Preview
-            </button>
+          html`<button aria-haspopup="dialog" @click=${()=>previewMetric(ctx,m)}>Preview</button>
             ${edit && m.version===m.current
               ? html`<button @click=${() => go("metrics/" + m.key)}>
                   Revise
@@ -311,46 +304,7 @@ export async function metrics(ctx) {
         <span aria-live="polite">Page ${1+cursor/pageSize}</span>
         <button ?disabled=${!more} @click=${()=>run(()=>move(cursor+pageSize))}>Next</button>
       </div>`:""}
-      ${preview
-        ? html`<form
-            class="panel row"
-            @input=${invalidate}
-            @submit=${submit(ctx, async (d) => {
-              const data = await calculate(
-                "/metrics/" +
-                  preview?.key +
-                  "/values?" +
-                  new URLSearchParams({ ...d, version: preview?.version }),
-              );
-              if (data && preview && preview.key === data.metricKey && preview.version === data.version) {
-                preview.range = d;
-                document.querySelector("#content output")?.removeAttribute("hidden");
-                preview.result = data;
-                draw();
-              }
-            })}
-          >
-            <b>${preview.name} v${preview.version}</b>${field(
-              "From",
-              "from",
-              preview.range?.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
-              "date",
-            )}
-            ${field(
-              "Until (exclusive)",
-              "to",
-              preview.range?.to || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-              "date",
-            )}<button>Calculate</button>
-            <output
-              >${preview.result
-                ? (preview.result.points.length ? format(preview.result.points[0].exactValue ?? preview.result.points[0].value,preview.result.precision) : "No observations") +
-                  " " +
-                  preview.unit + (preview.result.goal?" · "+goalSummary(preview.result):"")
-                : ""}</output
-            >
-          </form>`
-        : ""}`,
+      `,
     );
     const calculation=document.querySelector("#content select[name=aggregation]");
     if(calculation?.closest("form"))syncCalculation(/** @type {HTMLFormElement} */(calculation.closest("form")));
