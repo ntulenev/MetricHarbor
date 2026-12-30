@@ -38,7 +38,7 @@ public sealed record ChartAnnotation(DateOnly From, DateOnly? Through, int? Hour
     /// </param>
     public void Validate(Widget widget)
     {
-        if (widget.Type is not ("line" or "bar" or "stackedBar") ||
+        if (widget.Type is not ("line" or "bar" or "stackedBar" or "heatmap") ||
             widget.Interval is not ("day" or "week" or "month" or "hour") ||
             Kind is not ("release" or "incident" or "maintenance" or "note") ||
             From == DateOnly.MinValue || Through < From ||

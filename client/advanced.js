@@ -2,7 +2,7 @@ import {html,render} from "./ui.js";
 import {chartData,format,periodLabel} from "./series.js";
 import {chooseGroups} from "./group-picker.js";
 import {eventSpans,eventCaption} from "./event-range.js";
-import {windowOf,cellIndex} from "./advanced-series.js";
+import {windowOf,cellIndex,heatScale} from "./advanced-series.js";
 import {plot} from "./advanced-plot.js";
 /** @import {Item} from "./ui.js" */
 let sequence=0;
@@ -12,6 +12,7 @@ const maxGroups=6;
  * @param {()=>string[]} palette @param {AbortSignal} signal @param {(point:Item|undefined)=>any} detail */
 export function advanced(stage,widget,metric,data,palette,signal,detail){
   const prefix="harbor-advanced-"+(++sequence)+"-";
+  const domain=widget.type==="heatmap"?heatScale(data.points):null;
   const model=chartData(data,widget);
   const names=model.series.map(s=>s.name);
   let picked=names.slice(0,maxGroups);
@@ -23,7 +24,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
   let labels=[];
   /** @type {import("./event-range.js").EventSpan[]} */
   let events=[];
-  let left=0,span=1;
+  let left=0,span=1,top=0,bottom=0,rowIndex=0;
   render(html`<div class="advanced-controls"></div>
     <div class="advanced-plot" role="group" tabindex="0"
       aria-label=${widget.title+". Arrow keys inspect values. Home and End jump. Enter pins. Escape clears."}></div>
@@ -47,9 +48,10 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
     const label=labels[focus];
     const cursor=node.querySelector(".bucket-cursor");
     cursor?.setAttribute("x",String(left+focus*span/labels.length));
+    if(domain)cursor?.setAttribute("y",String(top+rowIndex*(bottom-top)/rows.length));
     cursor?.setAttribute("visibility","visible");
     render(html`<strong>${periodLabel(label,data)} · ${data.timeZone}</strong>
-      ${rows.map(row=>{
+      ${(domain?[rows[rowIndex]]:rows).map(row=>{
         const point=model.point(row.name,label);
         return html`<span class="advanced-value">${swatch(row)}<span>${row.name}</span>
           <b>${format(point?.exactValue??point?.value??null,data.precision)} ${data.unit}</b>
@@ -60,21 +62,29 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
   }
   /** @param {Item} row */
   function swatch(row){
+    if(domain)return html`<strong class="row-index">${row.slot+1}</strong>`;
     return html`<i aria-hidden="true" class="advanced-swatch" data-slot=${row.slot}
       style=${"background-color:"+row.color}></i>`;
   }
   /** @param {PointerEvent|MouseEvent} e */
   function hit(e){
-    return cellIndex(e.clientX-node.getBoundingClientRect().left-left,span,labels.length);
+    const rect=node.getBoundingClientRect();
+    if(domain)rowIndex=cellIndex(e.clientY-rect.top-top,bottom-top,rows.length);
+    return cellIndex(e.clientX-rect.left-left,span,labels.length);
   }
   node.addEventListener("pointermove",e=>{
-    if(!pinned&&e.pointerType!=="touch"&&hit(e)!==focus)inspect(hit(e));
+    if(pinned||e.pointerType==="touch")return;
+    const before=rowIndex;
+    const next=hit(e);
+    if(before!==rowIndex||next!==focus)inspect(next);
   },{signal});
   node.addEventListener("pointerleave",()=>{if(!pinned&&!node.matches(":focus-visible"))clear();},{signal});
   node.addEventListener("click",e=>{
-    if(pinned&&hit(e)===focus){clear();return;}
+    const before=rowIndex;
+    const next=hit(e);
+    if(pinned&&next===focus&&before===rowIndex){clear();return;}
     pinned=true;
-    inspect(hit(e));
+    inspect(next);
   },{signal});
   node.addEventListener("focus",()=>{if(node.matches(":focus-visible")&&!pinned)inspect(0);},{signal});
   node.addEventListener("blur",()=>{if(!pinned)clear();},{signal});
@@ -84,6 +94,12 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
       e.preventDefault();
       pinned=!pinned;
       inspect(Math.max(0,focus));
+      return;
+    }
+    if(domain&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+      e.preventDefault();
+      rowIndex=Math.max(0,Math.min(rows.length-1,rowIndex+(e.key==="ArrowUp"?-1:1)));
+      inspect(focus);
       return;
     }
     const next=e.key==="Home"?0:e.key==="End"?labels.length-1:e.key==="ArrowLeft"?focus-1:
@@ -130,7 +146,10 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
     rows=legend.filter(r=>!hidden.has(r.name)).map(row=>({...row,
       values:labels.map(label=>model.point(row.name,label)?.value??null)}));
     events=eventSpans(widget.annotations,data,labels,rows.map(r=>r.name));
-    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events});
+    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain});
+    rowIndex=0;
+    top=frame.top;
+    bottom=frame.bottom;
     left=frame.left;
     span=frame.span;
     render(frame.graphic,node);
@@ -151,8 +170,12 @@ export function advanced(stage,widget,metric,data,palette,signal,detail){
         @click=${(/** @type {MouseEvent} */ e)=>toggle(row.name,e.shiftKey)}>${swatch(row)}${row.name}</button>`)}
     </div>
     <div class="advanced-caption">${metric.name} · ${data.unit} · ${rows.length} of ${names.length} groups
-      ${rows.length<names.length?" · Partial stack":""}
-      ${rows.some(r=>r.values.includes(null))?" · Dash marks a missing reading":""}</div>`,controls);
+      ${domain?html`<div class="heat-key">
+        ${domain.low<0?html`<span>${format(-domain.extent,data.precision)}</span><i class="negative"></i>`:""}
+        <span>0</span>${domain.high>0?html`<i class="positive"></i><span>${format(domain.extent,data.precision)}</span>`:""}
+        <span><i class="absent"></i>Missing</span></div>`:html`
+          ${rows.length<names.length?" · Partial stack":""}
+          ${rows.some(r=>r.values.includes(null))?" · Dash marks a missing reading":""}`}</div>`,controls);
     render(events.length?html`<details class="chart-events"><summary>Chart events (${events.length})</summary>
       ${events.map(({note})=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}</details>`:"",part(".advanced-events"));
     clear();

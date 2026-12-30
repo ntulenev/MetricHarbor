@@ -1,6 +1,6 @@
 import {html,svg} from "lit-html";
 import {scale,labelIndices} from "./timeline-scale.js";
-import {stack} from "./advanced-series.js";
+import {intensity,stack} from "./advanced-series.js";
 import {eventBands} from "./event-range.js";
 /** @import {Item} from "./ui.js" */
 
@@ -12,7 +12,42 @@ function tick(value){
 }
 
 /** @param {Item} frame */
+function heatmap(frame){
+  const {width,rows,labels,prefix,events,domain}=frame;
+  const left=Math.round(Math.max(32,Math.min(132,width*.29)));
+  const span=width-left-8,pitch=span/labels.length;
+  const top=10,height=Math.max(26,Math.min(42,Math.floor(160/rows.length))),bottom=top+height*rows.length;
+  const indices=labelIndices(Math.max(0,span-88),labels.length,100);
+  const clip=Math.max(0,Math.floor((left-36)/7));
+  return {left,span,top,bottom,graphic:html`<svg width="100%" height=${bottom+28} aria-hidden="true">
+    <defs><pattern id=${prefix+"empty"} width="7" height="7" patternUnits="userSpaceOnUse">
+      <path d="M0 7L7 0" stroke="var(--muted)" stroke-opacity=".6"/>
+    </pattern></defs>
+    ${rows.map((/** @type {Item} */ row,/** @type {number} */ j)=>svg`<g transform=${"translate(0 "+(top+j*height)+")"}>
+      <text x="1" y=${height/2+4}>${row.slot+1}${clip>2?" · "+(row.name.length>clip?row.name.slice(0,clip-1)+"…":row.name):""}</text>
+      ${row.values.map((/** @type {number|null} */ value,/** @type {number} */ i)=>{
+        const strength=intensity(value,domain.extent);
+        const x=left+pitch*i;
+        return svg`<rect x=${x+1} y="1" rx="2" width=${Math.max(1,pitch-2)} height=${height-2}
+          fill=${strength==null?"url(#"+prefix+"empty)":strength===0?"var(--line)":
+            strength>0?"var(--chart-line)":"var(--chart-coral)"} fill-opacity=${Math.abs(strength||1)}/>
+          ${strength===0?svg`<circle cx=${x+pitch/2} cy=${height/2} r="2" fill="var(--ink)"/>`:""}
+          ${strength!=null&&strength<0?svg`<line x1=${x+pitch*.28} x2=${x+pitch*.72}
+            y1=${height/2} y2=${height/2} stroke=${strength<-.65?"var(--panel)":"var(--ink)"} stroke-width="2"/>`:""}`;
+      })}
+    </g>`)}
+    ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="1"
+      width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
+    ${indices.map(i=>svg`<text x=${Math.max(left+20,Math.min(left+span-38,left+pitch*(i+.5)))}
+      y=${bottom+19} text-anchor="middle">${labels[i].slice(5)}</text>`)}
+    <rect class="bucket-cursor" width=${pitch} height=${height} y=${top}
+      fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>
+  </svg>`};
+}
+
+/** @param {Item} frame */
 export function plot(frame){
+  if(frame.domain)return heatmap(frame);
   const {width,rows,labels,prefix,events}=frame;
   const left=65,right=12,top=10,bottom=153;
   const span=Math.max(1,width-left-right),pitch=span/labels.length;

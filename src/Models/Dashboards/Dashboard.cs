@@ -56,7 +56,7 @@ public sealed class Dashboard
                 {
                     Label.Require(w.Title);
                     if (w.Id == null || w.Layout == null || !ids.Add(w.Id.Value) || w.Type is not ("kpi" or
-                        "line" or "bar" or "stackedBar" or "table") ||
+                        "line" or "bar" or "stackedBar" or "heatmap" or "table") ||
                        w.Type == "kpi" && (w.GroupBy != null || w.Interval != "total") ||
                        w.From.HasValue != w.To.HasValue || w.To <= w.From)
                         throw new Rejection("invalid_widget");

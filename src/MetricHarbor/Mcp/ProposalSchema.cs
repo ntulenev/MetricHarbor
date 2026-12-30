@@ -44,7 +44,8 @@ internal static class ProposalSchema
                     "version":{"type":"integer","minimum":1},
                     "title":{"type":"string"},
                     "interval":{"type":"string","enum":["total","day","week","month","hour"]},
-                    "type":{"type":"string","enum":["auto","kpi","bar","line","stackedBar","table"]},
+                    "type":{"type":"string","enum":[
+                      "auto","kpi","bar","line","stackedBar","heatmap","table"]},
                     "groupBy":{"type":"string"},
                     "filter":{"type":"string","description":"An optional dimension key, without values."},
                     "calculation":{"type":"string","description":"Must match the pinned aggregation."},

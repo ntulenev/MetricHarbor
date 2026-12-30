@@ -17,6 +17,13 @@
 .advanced-swatch[data-slot="5"] { background-image:repeating-linear-gradient(90deg,transparent 0 6px,var(--panel) 6px 7px),
   repeating-linear-gradient(0deg,transparent 0 6px,var(--panel) 6px 7px); }
 .advanced-caption,.inspection-hint { color:var(--muted); }
+.heat-key { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding-top:4px; }
+.heat-key i { min-width:32px; height:10px; border-radius:2px; flex:1; }
+.heat-key .negative { background:linear-gradient(to right,var(--chart-coral),var(--panel)); }
+.heat-key .positive { background:linear-gradient(to right,var(--panel),var(--chart-line)); }
+.heat-key .absent { display:inline-block; min-width:16px; margin-inline:5px;
+  background:repeating-linear-gradient(45deg,transparent 0 4px,var(--muted) 4px 5px); }
+.row-index { color:var(--accent); min-width:14px; }
 .advanced-plot { min-width:160px; cursor:crosshair; touch-action:pan-y; }
 .advanced-plot svg { display:block; }
 .advanced-plot text { font-size:12px; fill:var(--ink); }
