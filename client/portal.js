@@ -203,6 +203,7 @@ export async function start(doc, request) {
       let id=route.id;
       let early=first?opening:preload(api,location.hash,signal,history.state?.reloadPeriod);
       opening=new Map();
+      /** @type {Item[]} */
       const projects=await (slug?api("/projects?slug="+slug):first&&initialProjects||projectsForRoute(early.size>0));
       if (signal.aborted) return;
       const project = projects.find((p) => slug?p.slug===slug:p.id===route.pid);
@@ -252,7 +253,7 @@ export async function start(doc, request) {
         list.map(
           ([path, symbol, label]) =>
             html`<a
-              href="${prefix==="#"?"/"+path:publicView?prefix+path:projectPath(project.slug,path)}"
+              href="${prefix==="#"||!project?"/"+path:publicView?prefix+path:projectPath(project.slug,path)}"
               aria-current=${(prefix === "#" ? pid : section) === path ? "page" : "false"}
               >${icon(symbol)}${label}</a
             >`,
@@ -330,6 +331,7 @@ export async function start(doc, request) {
       refresh,
       guard: check => { if (!signal.aborted) mayLeave = check; },
         go: (path) => {
+          if(!project)return;
           visit(publicView?"#"+pid+"/"+path:projectPath(project.slug,path));
         },
         api: (path, ...args) => {
