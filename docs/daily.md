@@ -33,10 +33,21 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
 - On **Dashboards**, select **Favorite** to move a dashboard to the top and add it to
   the **Favorites** list. Select **Favorited** to remove it. Favorites belong to the signed-in account
   and project in this browser profile. Avoid shared browser profiles for sensitive filters.
-- **Details** on a chart shows its binding, effective filters and provenance. Download exports the returned
-  points only. Import as text to keep exact decimal strings and quoted spreadsheet-safe values.
-  For additive metrics compare the sum of the displayed groups with a supplied reference sum and threshold.
-  The personal comparison is rounded for display and never changes the reported observations.
+- **Metrics** lets readers search the versions used on published dashboards. Expand **Details** for
+  dashboard links, dimensions and delivery time. **Preview** opens a read-only calculation for the
+  chosen version. It starts with the last three complete calendar months, across all values.
+  To reproduce a filtered chart total, match its dates and filter before selecting **Calculate**.
+  The **Until** date is excluded. A preview never changes dashboard settings or observations.
+- **Info** (ⓘ) shows a widget’s calculation, dates, effective filters and delivery time.
+  The **Actions** menu (…) offers **Download CSV** for returned points. Import as text to keep
+  exact decimal strings and quoted spreadsheet-safe values.
+- Signed-in readers can use **Actions** → **Compare** on sums. The widget total includes all
+  returned groups. Compare with a number or a metric that uses the same unit, time zone and dates.
+  The reference uses all values unless you select its own filter. The difference is the widget
+  total minus the reference. The percentage is the widget total divided by the reference times 100.
+  A zero reference has no percentage. A personal minimum applies to the widget total.
+  Check **Remember this comparison in this browser** before comparing to retain the settings and
+  private note. Clear the checkbox and compare again to remove them. Shared targets stay unchanged.
 
 ## Reading charts
 
@@ -64,18 +75,15 @@ arrows to move between ranges, **+** and **−** to zoom, or **All** for the ove
 An ungrouped measure uses its unit on the axis. A single categorical bar series labels its
 categories directly.
 
-**Details** lists the page and local filters, shows their intersection and offers CSV export.
-When comparing sums, choose a manual reference or a sum metric in the same time zone.
-A reference metric uses the displayed dates and its own optional dimension filter. A missing
-sum stays missing and division by zero is undefined.
+If both the page and widget apply filters, **Info** lists each one and their intersection.
+If they exclude each other, the widget has no matching values. A missing sum stays missing.
 
 ### Reading longer histories in 2.2
 
 Choose **Series** to isolate one visible line or restore the full group. Short endpoint labels remain on the plot.
 When shortened category names would coincide, match each numbered tick to its full label above the plot.
 On narrow plots large readings appear below the graph. Use **View values** to browse 100 observations per page.
-Closing the table releases those rows. **Details** still offers the full download. A comparison requires sums
-in the same unit and time zone. The reference filter is independent and appears alongside the result.
+Closing the table releases those rows. **Actions** → **Download CSV** still exports the full result.
 
 New or edited KPI layouts need three columns and three rows. Other widgets need four columns and five rows.
 Older undersized layouts open stacked so their contents remain readable. Resize them before saving.

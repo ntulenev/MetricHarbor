@@ -35,7 +35,8 @@ export function previewMetric(ctx,metric){
     const label=/** @type {HTMLElement} */(body.querySelector(".date-range"));
     const range=dateRange(String(data.from),String(data.to));
     label.textContent=range?range+" · "+zone:"Choose a valid date range.";
-    if(range)picker.set(metric,data);
+    const filter=data.dimension?data.dimension+"="+(data.filterValue||""):"";
+    if(range)picker.set(metric,data,filter);
   }
   render(html`<p>${calculationLabel(metric.aggregation)} · ${metric.unit} · v${metric.version}</p>
     <p>Preview uses its own dates and filters. It starts with all values for the last three complete months.</p>

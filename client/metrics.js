@@ -287,7 +287,7 @@ export async function metrics(ctx) {
               ${m.publications.map((/** @type {Item} */ b)=>html`<a href=${"#"+project.id+"/overview/"+b.dashboard}>${b.name}</a>`)}
             </details></div>`,
           m.key,
-          html`<div>v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small></div>`,
+          html`<div class="catalog-version">v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small></div>`,
           calculationLabel(m.aggregation),
           m.goal?html`<div>${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small></div>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),

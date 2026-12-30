@@ -86,7 +86,7 @@ The original single-value MCP inputs are unchanged.
 Choose the highest or lowest value, or the largest increase or decrease.
 The initial limit is 1–100 groups. The count shows how many are visible out of
 all current groups. **Show all groups** makes every returned group available,
-with pagination for long results. **Download values** exports all authorized
+with pagination for long results. **Actions** → **Download CSV** exports all authorized
 rows including exact current and prior readings, dates and changes.
 
 Each comparison uses the [previous period](goals.md) with the same filters

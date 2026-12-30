@@ -20,13 +20,12 @@ test("the first ranked group, complete list and exported prior totals agree",asy
     await expect(ranked.locator("tbody tr")).toHaveCount(1);
     await expect(ranked.locator(".rank-change")).toBeVisible();
     const button=name=>page.getByRole("button",{name,exact:true});
-    await page.locator(".metric-info").first().click();
+    await page.locator(".metric-more").first().click();
     const attempt=page.waitForEvent("download");
-    await button("Download values").click();
+    await button("Download CSV").click();
     const csv=readFileSync(await (await attempt).path(),"utf8");
     for(const label of ["Previous value","Gateway","Search"])expect(csv).toContain(label);
     expect(csv).not.toContain("Catalog");
-    await page.keyboard.press("Escape");
     await button("Show all groups").click();
     await expect(ranked.locator("tbody tr")).toHaveCount(2);
     const order=()=>ranked.locator("tbody tr td:nth-child(2)").allTextContents();

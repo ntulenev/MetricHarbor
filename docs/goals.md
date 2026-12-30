@@ -73,7 +73,7 @@ For REST, use `aggregation: "ratioOfSums"`, `valueField: "within"`,
 `denominatorField: "total"` and `unit: "%"` with the usual metric fields.
 A returned point includes `rate.numerator`, `rate.denominator` (exact decimal
 strings or null) and `rate.excluded` (a count). The same fields appear in Client
-MCP. Download values to review each group's inputs and exclusions.
+MCP. Choose **Actions** → **Download CSV** to review each group's inputs and exclusions.
 
 ## Read a target on a chart
 
