@@ -21,7 +21,10 @@ public sealed record TemplateId
     /// <summary>
     /// Identifier persisted with an imported dashboard.
     /// </summary>
-    public Guid Value { get; }
+    public Guid Value
+    {
+        get;
+    }
 
     /// <inheritdoc/>
     public override string ToString() => Value.ToString("D");

@@ -9,7 +9,7 @@ import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const predecessor=process.argv[2]??"v2.2.0";
-const schema=new Map([["v2.0.0",14],["v2.1.0",17],["v2.2.0",19],["v2.3.0-rc.6",20],["v2.4.0-rc.1",20]]).get(predecessor);
+const schema=new Map([["v2.0.0",14],["v2.1.0",17],["v2.2.0",19],["v2.3.0-rc.6",20],["v2.4.0-rc.1",20],["v2.5.0-rc.1",20]]).get(predecessor);
 assert.ok(schema,"Choose a supported predecessor tag");
 const root=resolve("src/Host.Tests/bin/TestRuns/previous-"+randomUUID());
 mkdirSync(root,{recursive:true});

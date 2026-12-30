@@ -101,7 +101,10 @@ public sealed class MetricDefinition
     /// <summary>
     /// Optional category shared with readers of the definition.
     /// </summary>
-    public string? Category { get; }
+    public string? Category
+    {
+        get;
+    }
 
     /// <summary>
     /// Denominator field of an optional percentage calculation.

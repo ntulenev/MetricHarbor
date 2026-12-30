@@ -91,7 +91,10 @@ public sealed class Dashboard
     /// <summary>
     /// Template application identity retained when the draft is edited or published.
     /// </summary>
-    public TemplateId? Template { get; }
+    public TemplateId? Template
+    {
+        get;
+    }
 
     /// <summary>
     /// Optimistic edit version.

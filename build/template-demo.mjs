@@ -34,7 +34,7 @@ export async function templateDemo(origin,token){
     datasetId:target.id,aggregation:"sum",valueField:"quantity",dimensions:["squad","component"],
     unit:"releases",owner:"Release editors",precision:0,freshnessHours:24,description:"Local release counts"},null,"POST",201);
   const team=sourceMetric.schema.fields.find(f=>f.key==="team").id;
-  const board=await api(start+"/dashboards",{name:"Stability"},null,"POST",201);
+  const board=await api(start+"/dashboards",{name:"Stability template"},null,"POST",201);
   const path=start+"/dashboards/"+board.id;
   const widget=(title,type,x,y,width,height,interval,groupBy)=>({title,interval,groupBy,type,id:uid(),
     layout:{x,y,width,height},metricId:sourceMetric.id,metricVersion:1,filterField:team});
@@ -45,7 +45,7 @@ export async function templateDemo(origin,token){
   const page=(name,heading,widgets)=>({name,id:uid(),sections:[{id:uid(),name:heading,widgets}]});
   const overview=page("Overview","Release activity",[total,chart]);
   const detail=page("Breakdown","Release totals",[table]);
-  const design={name:"Stability",pages:[overview,detail],start:overview.id,from:"2028-02-23",to:"2028-03-01"};
+  const design={name:"Stability template",pages:[overview,detail],start:overview.id,from:"2028-02-23",to:"2028-03-01"};
   const first=await api(path+"/draft",design,board.revision,"PUT");
   const live=await api(path+"/publish",{},first.revision);
   chart.detail={dashboard:board.id,page:detail.id};
