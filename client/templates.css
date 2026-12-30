@@ -10,6 +10,8 @@
 .slot-pair > * { min-width:0; }
 .template-commit,.template-options { min-width:0; margin:0; border:0; padding:0; }
 .template-review { overflow-wrap:anywhere; }
+.template-commit { margin-top:16px; }
+.template-slot select { text-overflow:ellipsis; }
 .template-review h2 { margin-top:0; }
 .template-review li { margin-bottom:8px; }
 .template-review li div { color:var(--muted); font-size:14px; }

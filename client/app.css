@@ -370,6 +370,7 @@ h1, h2, header b, a {
 .discovery { margin-block:12px 20px; }
 .discovery label { flex:0 1 24rem; max-width:100%; }
 .discovery input { width:100%; }
+.metric-summary { min-width:0; overflow-wrap:anywhere; }
 .metric-usage { margin:6px 0 0; font-size:13px; }
 .metric-usage summary { color:var(--accent); cursor:pointer; }
 .metric-usage a { display:block; padding-block:5px; }
