@@ -1,4 +1,5 @@
 import { seriesPath,readPage,defaultPeriod as initialPeriod } from "./page-query.js";
+import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
 import { personal } from "./views.js";
 import { archive } from "./history.js";
@@ -23,7 +24,7 @@ export async function boards(ctx) {
   const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
-  const published = !id ? await all(api, "/dashboards") : [];
+  const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
     show(
@@ -103,6 +104,7 @@ export async function boards(ctx) {
   const pages = design.pages;
   if (ctx.sub && !pages.some(p => p.id === ctx.sub)) {
     show(html`${heading("Page unavailable")}
+      ${history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
       <p role="alert">This page is no longer available in this dashboard.</p>
       <button @click=${() => go(page + "/" + id)}>Open start page</button>`);
     return;
@@ -118,6 +120,17 @@ export async function boards(ctx) {
     view = new AbortController();
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
+  if(!draft&&history.state?.detail&&tab){
+    const compatible=linkedPeriod(tab,period);
+    if(history.state.requiredField&&period["filter."+history.state.requiredField]&&
+       !compatible["filter."+history.state.requiredField]){
+      show(html`${heading("Detail filters changed")}
+        <p role="alert">The published page no longer accepts this selection.</p>
+        <button @click=${()=>history.back()}>Back to source</button>`);
+      return;
+    }
+    period=compatible;
+  }
   function defaultPeriod() {
     return initialPeriod(design);
   }
@@ -342,6 +355,7 @@ export async function boards(ctx) {
               w.localField = null;
               w.localValue = null;
             }
+            if(next!==m||w.groupBy!==(d.group||null)||w.type!==d.type||d.interval==="hour")w.detail=null;
             w.metricId = next.id;
             w.metricVersion = next.version;
             w.type = d.type;
@@ -397,6 +411,8 @@ export async function boards(ctx) {
               })
             )
               throw Error("Use a free position. Minimum "+minimum(w).width+" × "+minimum(w).height+" within 12 columns and height up to 40.");
+            const [dashboard,page]=d.detail?.split("/")??[];
+            w.detail=dashboard?{dashboard,page}:null;
             if (d.color !== shownColor) w.color = d.color;
             Object.assign(w, { title: d.title, layout, showGoal:Boolean(d.showGoal),
               comparePrevious:Boolean(d.comparePrevious) });
@@ -446,6 +462,7 @@ export async function boards(ctx) {
                 ${w.type==="kpi"?html`<label class="goal-option">
                   <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
                   Compare with previous period</label>`:""}
+                ${detailPicker(published,w,dims,tab.id)}
                 ${field("Widget title", "title", w.title)}${field(
                   "Color",
                   "color",
@@ -544,7 +561,7 @@ export async function boards(ctx) {
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
-    if(!draft)history.replaceState({reloadPeriod:period},"",location.href);
+    if(!draft)history.replaceState({...history.state,reloadPeriod:period},"",location.href);
     const reader = {...ctx, signal:view.signal, refresh:draw,
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     document.body.classList.toggle("viewer-preview",preview);
@@ -623,6 +640,7 @@ export async function boards(ctx) {
                     </button>`
                   : ""}`,
         )}
+        ${!draft&&history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
         <form
           class="row"
           @submit=${submit(ctx, async (d) => {

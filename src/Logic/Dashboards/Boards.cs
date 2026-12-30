@@ -82,6 +82,7 @@ public sealed class Boards : IBoards
             var catalog = await DefinitionsAsync(old, input);
             var now = _clock.Now;
             board = old.Advance(expected, input, catalog, now);
+            await CheckLinksAsync(board, catalog);
             if (input == null)
                 await VerifyPublicationAsync(board, catalog, now);
         }
@@ -214,6 +215,25 @@ public sealed class Boards : IBoards
         var snapshot = changes == null ? board :
             new Dashboard(board.ProjectId, board.Id, board.Revision, changes, null);
         return _catalog.PinnedAsync(snapshot.ProjectId, snapshot.Widgets);
+    }
+
+    private async Task CheckLinksAsync(Dashboard board, MetricDefinition[] catalog)
+    {
+        var links = board.Widgets.Where(widget => widget.Detail != null);
+        foreach (var group in links.GroupBy(widget => widget.Detail!.Dashboard))
+        {
+            var target = (await _store.ListAsync(board.ProjectId, true, group.Key)).SingleOrDefault();
+            foreach (var widget in group)
+            {
+                var metric = catalog.Single(m => m.Id == widget.MetricId &&
+                    m.Version == widget.MetricVersion);
+                var field = widget.GroupBy == null ? null :
+                    metric.Schema.Fields.Single(f => f.Key == widget.GroupBy).Id;
+                widget.Detail!.RequireTarget(target, field);
+                if (board.Id == group.Key)
+                    widget.Detail.RequireTarget(board, field);
+            }
+        }
     }
 
     private async Task VerifyPublicationAsync(Dashboard board, MetricDefinition[] catalog, DateTime now)

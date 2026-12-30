@@ -24,9 +24,11 @@ export function chartData(result, widget) {
   // exact decimal without creating a second serialized key for every returned point.
   /** @param {string} group @param {string} date */
   const exact=(group,date)=>groups.get(group)?.get(date)?.exactValue;
+  /** @param {string} group @param {string} date */
+  const point=(group,date)=>groups.get(group)?.get(date);
   if (!timeline)
     return {
-      exact,
+      exact,point,
       labels: [...groups.keys()],
       series: [
         {
@@ -39,7 +41,7 @@ export function chartData(result, widget) {
   const labels = calendar(result.from, result.to, result.interval);
   // Expand only the group window being read. Sparse histories can contain many distinct groups.
   return {
-    exact,
+    exact,point,
     labels,
     series: [...groups].map(([name, values]) => ({
       name,

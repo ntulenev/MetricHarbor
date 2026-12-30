@@ -156,6 +156,7 @@ export async function start(doc, request) {
             <div class="welcome" role="alert">
               <h1>Project unavailable</h1>
               <p>This project is private or the link is no longer valid.</p>
+              ${history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
               <a class="button" href="/">Go to workspace</a>
             </div>
           </section>`,
@@ -172,7 +173,8 @@ export async function start(doc, request) {
             : e.message}
           ${e.detail?.row
             ? " · Row " + e.detail.row + (e.detail.field ? " · " + e.detail.field : "")
-            : ""} <button @click=${refresh}>Reload</button>
+            : ""} ${history.state?.detail?html`<button @click=${()=>history.back()}>Back to source</button>`:""}
+            <button @click=${refresh}>Reload</button>
         </div>`,
         alert,
       );
