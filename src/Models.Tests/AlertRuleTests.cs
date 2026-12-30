@@ -5,6 +5,33 @@ namespace MetricHarbor.Models.Tests;
 public sealed class AlertRuleTests
 {
     [Fact]
+    public void MovingMeanExcludesTodayAndGapsInterruptStreaks()
+    {
+        var rule = new AlertRule("baseline", 20, "warning", true, 2, 2, 2);
+        var day = new DateOnly(2028, 3, 1);
+        var values = new Dictionary<DateOnly, decimal?>
+        {
+            [day] = 24, [day.AddDays(-1)] = 16, [day.AddDays(-2)] = 8, [day.AddDays(-3)] = 12
+        };
+        var reading = AlertReading.Evaluate(rule, null, day, values);
+        Assert.Equal(12, reading.Reference);
+        Assert.True(reading.Active(rule, false));
+        values.Remove(day.AddDays(-3));
+        Assert.False(AlertReading.Evaluate(rule, null, day, values).Active(rule, false));
+        values.Remove(day.AddDays(-1));
+        var unknown = AlertReading.Evaluate(rule, null, day, values);
+        Assert.Null(unknown.Violation);
+        Assert.True(unknown.Active(rule, true));
+        values[day.AddDays(-1)] = 22;
+        values[day.AddDays(-2)] = 21;
+        values[day.AddDays(-3)] = 23;
+        Assert.False(AlertReading.Evaluate(rule, null, day, values).Active(rule, true));
+        Assert.Throws<Rejection>(() => (rule with { WindowDays = 1 }).Validate(null));
+        Assert.Throws<Rejection>(() => (rule with { Consecutive = 0 }).Validate(null));
+        Assert.Throws<Rejection>(() => (rule with { Recovery = 31 }).Validate(null));
+    }
+
+    [Fact]
     public void MissingDiffersFromZeroAndUnknown()
     {
         var rule = new AlertRule("above", 2, "critical", true);
