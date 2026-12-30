@@ -46,7 +46,7 @@ export function reportPlot(node,w,metric,data,palette,detail,signal){
         </button>${detail(p)}</div>`)}</div></div>`,node);
     return;
   }
-  const model=plotRows(points,w.type,["ratioOfSums","percentOfTotal"].includes(metric.aggregation),data.unit);
+  const model=plotRows(points,w.type,["ratioOfSums","percentOfTotal"].includes(metric.aggregation),data.unit,data);
   if(model.invalid){node.textContent="Groups do not share one population. Open View values.";return;}
   draw(node,w.type,model.rows,model.names,palette,data.precision,data.unit,detail,signal);
 }
@@ -155,6 +155,8 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal){
       ${Array.from({length:intervals+1},(_,i)=>html`<div class="report-rule" style=${"bottom:"+i*100/intervals+"%"}>
         <span>${tick(top*i/intervals)}</span></div>`)}
       ${part.map(r=>html`<div class="report-column" data-bucket=${r.label}><div class=${stack?"report-bars stack":"report-bars"}>
+        ${r.cells.every(p=>!p)?html`<span title="No plottable values" role="img"
+          aria-label=${label(r.label)+" · No plottable values"}>—</span>`:""}
         ${r.cells.map((p,i)=>!p?"":html`<button
           aria-label=${label(r.label)+" · "+names[i]+" "+value(p)}
           style=${"height:"+Math.min(100,magnitude(p)*100/top)+"%;--fill:"+color(i)}

@@ -1,6 +1,6 @@
 import {isAdditive} from "./calculations.js";
 import {Decimal} from "decimal.js";
-import {groupLabel} from "./series.js";
+import {calendar,groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {number} value */
@@ -44,13 +44,19 @@ export function joinRows(series){
   return [...rows].map(([label,cells])=>({label,cells})).sort((a,b)=>a.label.localeCompare(b.label));
 }
 
-/** @param {Item[]} points @param {string} type @param {boolean} rate @param {string} unit */
-export function plotRows(points,type,rate,unit){
+/** @param {Item[]} points @param {string} type @param {boolean} rate @param {string} unit
+ * @param {Item} [range] */
+export function plotRows(points,type,rate,unit,range){
   /** @type {Map<string,Map<string,Item>>} */
   const buckets=new Map();
   const keys=new Set();
+  /** @param {string} date */
+  const period=date=>type==="quarterBar"?date.slice(0,4)+" Q"+Math.ceil(Number(date.slice(5,7))/3):date;
+  if(range?.interval==="month"){
+    for(const month of calendar(range.from,range.to,"month"))buckets.set(period(month),new Map());
+  }
   for(const p of points){
-    const label=type==="quarterBar"?p.date.slice(0,4)+" Q"+Math.ceil(Number(p.date.slice(5,7))/3):p.date;
+    const label=period(p.date);
     const group=p.group==null?unit:groupLabel(p.group);
     const entries=buckets.get(label)||new Map();
     const prev=entries.get(group);
