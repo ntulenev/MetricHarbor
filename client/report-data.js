@@ -1,3 +1,4 @@
+import {Decimal} from "decimal.js";
 import {groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
@@ -9,6 +10,21 @@ export function percentLabel(value){
   return new Intl.NumberFormat("en",{maximumFractionDigits:4}).format(value)+"%";
 }
 
+/** @param {Item[]} points */
+export function columnSum(points){
+  const values=points.filter(p=>p.value!=null);
+  return values.length?values.reduce((sum,p)=>sum.plus(p.exactValue??p.value),new Decimal(0)).toString():null;
+}
+
+/** @param {Item} panel @param {Item[]} members @param {Item[]} metrics */
+export function compatiblePanel(panel,members,metrics){
+  if(members.some(w=>w.groupBy!==members[0].groupBy||!!w.wholeMonths!==!!members[0].wholeMonths))
+    throw Error("Match the grouping and monthly data settings.");
+  const additive=metrics.every(m=>["sum","countRows"].includes(m.aggregation));
+  if(!additive&&panel.mode==="stack")throw Error("Stacked charts require additive metrics.");
+  return {...panel,totals:panel.totals&&additive};
+}
+
 /** @param {Item[]} series */
 export function joinRows(series){
   /** @type {Map<string,(Item|null)[]>} */
@@ -17,6 +33,7 @@ export function joinRows(series){
     for(const point of s.points){
       const key=point.group==null&&point.date?point.date:groupLabel(point.group);
       const cells=rows.get(key)||Array(series.length).fill(null);
+      if(cells[i])throw Error("Duplicate comparison key");
       cells[i]=point;
       rows.set(key,cells);
     }

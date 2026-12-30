@@ -9,7 +9,8 @@ import {coverage,scopeLabels} from "./widget-scope.js";
 import {describe,filterGroups} from "./filter-values.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
-import { personal } from "./views.js";
+import {compatiblePanel} from "./report-data.js";
+import { explain,personal } from "./views.js";
 import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
@@ -1171,8 +1172,25 @@ export async function boards(ctx) {
           body.classList.add("combined-report");
           Promise.all([readings,import("./report-plot.js")]).then(([data,plot])=>{
             if(requestSignal.aborted)return;
-            try{plot.combine(body,s.panel,ordered,data,widgetColor,requestSignal);}
-            catch{body.textContent="Cannot combine these readings. Check the filters and period.";body.dataset.degraded="true";}
+            try{
+              const panel=compatiblePanel(s.panel,ordered,ordered.map(metric));
+              plot.combine(body,panel,ordered,data,widgetColor,requestSignal);
+              const tools=document.createElement("details");
+              tools.className="combined-tools";
+              const stale=ordered.some(w=>data[w.id].stale);
+              render(html`<summary>Series details and CSV${stale?" · Stale data":""}</summary>
+                ${s.panel.totals&&!panel.totals?html`<p>Totals unavailable for non-additive series.</p>`:""}
+                ${ordered.map(member=>{
+                  const reading=data[member.id];
+                  return html`<div class="row"><strong>${member.tab}</strong>
+                    <small>${reading.stale?"Stale · ":""}Last delivery ${date(reading.lastImportedAt)}</small>
+                    ${explain(reader,member,metric(member),reading,revision,preview?ordered.map(metric):metrics)}</div>`;
+                })}`,tools);
+              body.after(tools);
+            }catch(error){
+              body.textContent=error instanceof Error?error.message:"Cannot combine these readings.";
+              body.dataset.degraded="true";
+            }
             for(const member of ordered){receivedData();plotted();}
           });
           continue;

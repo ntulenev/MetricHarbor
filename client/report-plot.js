@@ -1,6 +1,6 @@
 import {html,render,table} from "./ui.js";
 import {groupLabel,format} from "./series.js";
-import {plotRows,nines,percentLabel,joinRows} from "./report-data.js";
+import {plotRows,nines,percentLabel,joinRows,columnSum} from "./report-data.js";
 import "./report-plot.css";
 /** @import {Item} from "./ui.js" */
 
@@ -60,8 +60,7 @@ export function combine(node,panel,members,data,color,signal){
   const rows=joinRows(series),names=members.map(w=>w.tab);
   const columns=[(members[0].groupBy||"Period").replaceAll("_"," "),...names.map((n,i)=>n+" ("+series[i].unit+")")];
   const totals=panel.totals&&rows.length?["Total",...series.map(s=>{
-    const numbers=s.points.filter((/** @type {Item} */ p)=>p.value!=null);
-    return format(numbers.length?numbers.reduce((/** @type {number} */ sum,/** @type {Item} */ p)=>sum+p.value,0):null,s.precision);
+    return format(/** @type {any} */(columnSum(s.points)),s.precision);
   })]:null;
   let order=-1,descending=true,limit=30;
   /** @param {number} i */

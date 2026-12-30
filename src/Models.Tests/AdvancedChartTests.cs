@@ -81,6 +81,27 @@ public sealed class AdvancedChartTests
         Assert.Throws<Rejection>(() => Build(Definition("avg"), tile with { Type = "shareBar" }));
     }
 
+    [Fact]
+    public void CombinedTotalsRequireAdditiveMetricsAndMatchingDimensions()
+    {
+        static Dashboard Combine(string aggregation, ChartPanel panel, bool monthly = false)
+        {
+            var metric = Definition(aggregation);
+            var first = Tile() with { Type = "bar", Interval = "total", Tab = "One" };
+            var second = first with { Tab = "Two", WholeMonths = monthly };
+            var proposal = new ProposalDefinition(1, "Activity",
+                [new("Summary", "Volume", [first, second], Panel: panel)], null, null);
+            return proposal.Build(metric.Schema.ProjectId, [metric]);
+        }
+
+        var matrix = new ChartPanel("Totals", "One", Mode: "matrix", Totals: true);
+        Combine("sum", matrix);
+        Combine("avg", matrix with { Totals = false });
+        Assert.Throws<Rejection>(() => Combine("avg", matrix));
+        Assert.Throws<Rejection>(() => Combine("avg", matrix with { Mode = "stack", Totals = false }));
+        Assert.Throws<Rejection>(() => Combine("sum", matrix, true));
+    }
+
     private static ProposalWidget Tile() => new(new("volume"), 1, "Runs", "day", "stackedBar",
         new("team"), null, null, null, false, false);
 

@@ -195,11 +195,17 @@ public sealed class Dashboard
             .ToDictionary(m => (m.Id, m.Version));
         foreach (var section in Design.Pages.SelectMany(p => p.Sections))
         {
-            if (section.Panel?.Mode is not ("grouped" or "stack"))
+            if (section.Panel is not { Mode: not null } panel)
                 continue;
-            var units = section.Widgets.Where(w => w.Tab != null)
-                .Select(w => versions.GetValueOrDefault((w.MetricId, w.MetricVersion))?.Unit);
-            if (units.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+            var tabs = section.Widgets.Where(w => w.Tab != null).ToList();
+            var definitions = tabs.Select(w => versions.TryGetValue((w.MetricId, w.MetricVersion),
+                out var definition) ? definition : throw new Rejection("unknown_metric")).ToList();
+            if (tabs.Any(w => w.GroupBy != tabs[0].GroupBy || w.WholeMonths != tabs[0].WholeMonths) ||
+                definitions.Any(m => m.Schema.TimeZone != definitions[0].Schema.TimeZone) ||
+                panel.Mode != "matrix" && definitions.Any(m => !string.Equals(m.Unit,
+                    definitions[0].Unit, StringComparison.OrdinalIgnoreCase)) ||
+                (panel.Totals || panel.Mode == "stack") &&
+                definitions.Any(m => m.Aggregation is not ("sum" or "countRows")))
                 throw new Rejection("incompatible_aggregation");
         }
         foreach (var w in Readings())

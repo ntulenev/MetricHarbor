@@ -29,3 +29,15 @@ test("quarter boundaries, keyed comparisons and availability labels",()=>{
   assert.equal(nines(100),6);
   assert.notEqual(percentLabel(99.999999),percentLabel(100));
 });
+
+import {columnSum,compatiblePanel} from "../../client/report-data.js";
+test("older reports cannot add rates or combine unlike keys",()=>{
+  const matrix={mode:"matrix",totals:true};
+  const members=[{groupBy:"region"},{groupBy:"region"}];
+  assert.equal(compatiblePanel(matrix,members,[{aggregation:"avg"}]).totals,false);
+  assert.throws(()=>compatiblePanel({mode:"stack"},members,[{aggregation:"ratioOfSums"}]));
+  assert.throws(()=>compatiblePanel(matrix,[...members,{groupBy:"month"}],[]));
+  assert.equal(columnSum([{value:null}]),null);
+  assert.equal(columnSum([{value:0.1},{value:0.2}]),"0.3");
+  assert.throws(()=>joinRows([{points:[points[0],points[0]]}]));
+});
