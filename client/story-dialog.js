@@ -2,7 +2,7 @@ import {html,render} from "./ui.js";
 
 /** @param {string} title @param {any} fields @param {AbortSignal} signal
  * @param {(data:Record<string,string>)=>void} apply */
-export function storyDialog(title,fields,signal,apply,shared=false){
+export function storyDialog(title,fields,signal,apply,shared=/** @type {boolean|null} */(false)){
   const dialog=document.createElement("dialog");
   dialog.className="story-dialog";
   dialog.setAttribute("aria-label",title);
@@ -26,8 +26,8 @@ export function storyDialog(title,fields,signal,apply,shared=false){
     }
   }}>
     <h2>${title}</h2>${fields}
-    <label class="row"><input type="checkbox" name="public" .checked=${shared}>
-      Also show to anonymous visitors and scoped services after publication</label>
+    ${shared==null?"":html`<label class="row"><input type="checkbox" name="public" .checked=${shared}>
+      Also show to anonymous visitors and scoped services after publication</label>`}
     <div role="alert"></div>
     <div class="row"><button class="primary">Apply to draft</button>
       <button type="button" @click=${close}>Cancel</button></div>

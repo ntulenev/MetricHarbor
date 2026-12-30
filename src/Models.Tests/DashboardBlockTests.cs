@@ -54,6 +54,20 @@ public sealed class DashboardBlockTests
         Assert.Throws<Rejection>(() => Rebuild("shown", "off"));
     }
 
+    [Fact]
+    public void TabGroupsNeedDistinctSiblingChartsAndOneDefault()
+    {
+        var panel = new ChartPanel("Distribution", "Group");
+        var first = new Widget(new(Guid.NewGuid()), "bar", "Orders", new(Guid.NewGuid()), 1,
+            new(0, 0, 6, 6), "month", Tab: "Group");
+        var second = first with { Id = new(Guid.NewGuid()), Tab = "Source" };
+        panel.Validate([first, second]);
+        Assert.Throws<Rejection>(() => panel.Validate([first]));
+        Assert.Throws<Rejection>(() => panel.Validate([first, second with { Tab = "group" }]));
+        Assert.Throws<Rejection>(() => panel.Validate([first, second with { Type = "kpi" }]));
+        Assert.Throws<Rejection>(() => (panel with { DefaultTab = "Other" }).Validate([first, second]));
+    }
+
     private static Dashboard Design(params DashboardBlock[] blocks)
     {
         var section = new Section(new(Guid.NewGuid()), "Summary", [], [.. blocks]);

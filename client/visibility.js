@@ -1,5 +1,16 @@
 /** @import {Item} from "./ui.js" */
 
+/** @param {Item} section @param {string} selected @returns {Item[]} */
+export function panelWidgets(section,selected){
+  /** @type {Item[]} */
+  const widgets=section.widgets;
+  if(!section.panel)return widgets;
+  const tabs=widgets.filter(w=>w.tab);
+  const anchor=[...tabs].sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x)[0];
+  const current=tabs.find(w=>w.id===selected)||tabs.find(w=>w.tab===section.panel.defaultTab)||anchor;
+  return widgets.flatMap(w=>!w.tab?[w]:w===current?[{...w,layout:anchor.layout}]:[]);
+}
+
 /** @param {string} key @param {string} fallback @param {boolean} preview */
 export function sessionChoice(key,fallback,preview){
   try{return (!preview&&sessionStorage.getItem(key))||fallback;}catch{return fallback;}

@@ -1,5 +1,6 @@
 import { seriesPath,readPage,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
-import {sessionChoice,rememberChoice,visibleRequest} from "./visibility.js";
+import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
+import {panelEditor,panelBar} from "./panels.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
 import {describe,labelFilters} from "./filter-values.js";
@@ -347,7 +348,7 @@ export async function boards(ctx) {
               .querySelector("#destination select")
               ?.getAttribute("data-selected"),
         ) || sections[0];
-      const moved = copy ? { ...w, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
+      const moved = copy ? { ...w, tab:null, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
       if (!copy)
         section.widgets = section.widgets.filter(
           (/** @type {Item} */ x) => x.id !== w.id,
@@ -396,6 +397,7 @@ export async function boards(ctx) {
             const next = metrics[Number(d.metric)];
             const right=d.type==="dualAxis"&&d.rightAxis?metrics[Number(d.rightAxis)]:undefined;
             checkChart(d,next,right);
+            if(w.tab&&["table","kpi"].includes(d.type))throw Error("Ungroup this chart before changing its type.");
             const resetFilters=!!right&&[w.filterField,w.localField].some(id=>id&&
               !right.schema.fields.some((/** @type {Item} */ f)=>f.id===id&&right.dimensions.includes(f.key)));
             if(resetFilters&&!confirm("These axes cannot share the current dimension filters. Clear them?"))return;
@@ -586,9 +588,10 @@ export async function boards(ctx) {
           ),
         )}
       </div>
-      <button @click=${() => transfer(false)}>Move widget</button
+      ${w.tab?html`<small>Ungroup tabs to move or remove this chart.</small>`:""}
+      <button ?disabled=${!!w.tab} @click=${() => transfer(false)}>Move widget</button
       ><button @click=${() => transfer(true)}>Copy widget</button>
-      <button
+      <button ?disabled=${!!w.tab}
         @click=${() => {
           section.widgets = section.widgets.filter(
             (/** @type {Item} */ x) => x !== w,
@@ -888,6 +891,7 @@ export async function boards(ctx) {
                       @change=${(/** @type {Event} */e)=>{s.visibility=/** @type {HTMLSelectElement} */(e.target).value||null;changed();}}>
                       <option value="">Always visible</option><option value="records">Record tables</option>
                       <option value="collapsed">Collapsible</option></select></label>`:""}
+                    ${editing?panelEditor(s,signal,changed):""}
                     ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
                       ? metrics.length
@@ -914,7 +918,9 @@ export async function boards(ctx) {
         </div>`,
     );
     const allSlots=readingSlots(allSections.flatMap(s=>s.widgets));
-    const pageWidgets=sections.filter(s=>!collapsed(s)).flatMap(s=>s.widgets);
+    /** @param {Item} s @returns {Item[]} */
+    const visible=s=>editing?s.widgets:panelWidgets(s,choice("/tab/"+s.id,""));
+    const pageWidgets=sections.filter(s=>!collapsed(s)).flatMap(visible);
     const slots=readingSlots(pageWidgets);
     performance.clearMarks("harbor-data");
     performance.clearMarks("harbor-plots");
@@ -958,7 +964,7 @@ export async function boards(ctx) {
       node.replaceChildren();
       node.className = !editing&&!stacked ? "published-grid" : "grid-stack" + (stacked ? " mobile" : "");
       node.removeAttribute("style");
-      const widgets = [...s.widgets].sort(
+      const widgets = [...visible(s)].sort(
         (a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x,
       );
       for (const w of widgets) {
@@ -987,7 +993,8 @@ export async function boards(ctx) {
           >
             <div class="widget-title">
 
-              <span>${w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
+              <span>${!editing&&w.tab?s.panel.title:w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
+              ${!editing&&w.tab?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
               ${editing
                 ? html`<button
                     @click=${() => {
@@ -1010,6 +1017,16 @@ export async function boards(ctx) {
         const body = /** @type {HTMLElement} */ (
           item.querySelector(".widget-body")
         );
+        if(!editing&&w.tab){
+          body.id="panel-"+s.id;
+          body.setAttribute("role","tabpanel");
+          body.setAttribute("aria-labelledby","tab-"+w.id);
+          if(s.panel.help){
+            const hint=document.createElement("small");
+            hint.textContent=s.panel.help;
+            body.after(hint);
+          }
+        }
         const requestSignal = view.signal;
         queueMicrotask(() =>
           !requestSignal.aborted && fill(body, w, metric(w), reader, period, draft ? design : null, revision, requestSignal, publicationChanged, preview ? metrics.filter(m=>pages.some(p=>p.sections.some(

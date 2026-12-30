@@ -1,0 +1,63 @@
+import {html,field} from "./ui.js";
+import {storyDialog} from "./story-dialog.js";
+/** @import {Item} from "./ui.js" */
+
+/** @param {Item} s @param {AbortSignal} signal @param {()=>void} changed */
+export function panelEditor(s,signal,changed){
+  /** @type {Item[]} */
+  const charts=s.widgets.filter((/** @type {Item} */ w)=>!["table","kpi"].includes(w.type));
+  if(!s.panel&&charts.length<2)return "";
+  function edit(){
+    storyDialog("Group charts as tabs",html`
+      ${field("Panel heading","heading",s.panel?.title||s.name)}
+      ${field("Help text","help",s.panel?.help||"","text",false)}
+      <p>Check at least two charts. They share the topmost selected chart’s position. Give each a label, order and one default.</p>
+      ${charts.map((w,i)=>html`<fieldset><legend>${w.title}</legend><div class="row">
+        <label><input type="checkbox" name=${"use"+i} .checked=${s.panel?!!w.tab:true}> Include</label>
+        <label>Tab label<input name=${"label"+i} maxlength="160" .value=${w.tab||w.title}></label>
+        <label>Order<input type="number" min="1" name=${"order"+i} .value=${String(i+1)}></label>
+        <label><input type="radio" name="start" value=${i}
+          .checked=${s.panel?w.tab===s.panel.defaultTab:i===0}> Default</label>
+      </div></fieldset>`)}`,signal,data=>{
+      const chosen=charts.map((w,i)=>({w,i,name:data["label"+i].trim(),order:Number(data["order"+i])}))
+        .filter(t=>data["use"+t.i]).sort((a,b)=>a.order-b.order);
+      const start=chosen.find(t=>String(t.i)===data.start);
+      if(!start||chosen.length<2||chosen.some(t=>!t.name)||!data.heading.trim()||
+        new Set(chosen.map(t=>t.name.toLowerCase())).size!==chosen.length)
+        throw Error("Select at least two charts with distinct labels and choose a default among them.");
+      for(const w of s.widgets)w.tab=null;
+      for(const t of chosen)t.w.tab=t.name;
+      let next=0;
+      s.widgets=s.widgets.map((/** @type {Item} */ w)=>w.tab?chosen[next++].w:w);
+      s.panel={title:data.heading.trim(),help:data.help.trim()||null,defaultTab:start.name};
+      changed();
+    },null);
+  }
+  return html`<button @click=${edit}>${s.panel?"Edit tabs":"Group as tabs"}</button>
+    ${s.panel?html`<button @click=${()=>{s.panel=null;for(const w of s.widgets)w.tab=null;changed();}}>Ungroup</button>`:""}`;
+}
+
+/** @param {Item} s @param {Item} active @param {(value:string)=>void} change */
+export function panelBar(s,active,change){
+  /** @type {Item[]} */
+  const tabs=s.widgets.filter((/** @type {Item} */ w)=>w.tab);
+  /** @param {Item} w */
+  function activate(w){
+    if(w.id===active.id)return;
+    const top=document.getElementById("panel-"+s.id)?.getBoundingClientRect().top;
+    change(w.id);
+    const el=document.getElementById("tab-"+w.id);
+    el?.focus({preventScroll:true});
+    const after=document.getElementById("panel-"+s.id)?.getBoundingClientRect().top;
+    if(top!=null&&after!=null)window.scrollBy(0,after-top);
+  }
+  return html`<div class="panel-tabs" role="tablist" aria-label=${s.panel.title}>
+    ${tabs.map((w,i)=>html`<button role="tab" id=${"tab-"+w.id} aria-controls=${"panel-"+s.id}
+      aria-selected=${active.id===w.id} tabindex=${active.id===w.id?0:-1}
+      @click=${()=>activate(w)} @keydown=${(/** @type {KeyboardEvent} */e)=>{
+        const index=new Map([["ArrowLeft",i-1],["ArrowRight",i+1],["Home",0],["End",tabs.length-1]]).get(e.key);
+        if(index==null)return;
+        e.preventDefault();activate(tabs[(index+tabs.length)%tabs.length]);
+      }}>${w.tab}</button>`)}
+  </div>`;
+}
