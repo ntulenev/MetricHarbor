@@ -1,4 +1,5 @@
 import {chooseGroups} from "./group-picker.js";
+import {rankControls,changeCell} from "./ranking.js";
 import {detailButton} from "./details.js";
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
@@ -108,23 +109,30 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const detail=point=>detailButton(ctx,w,m,data,point,signal);
     const linked=w.detail&&!draft;
     const pageSize=100;
+    const ranking=w.ranking&&points.length?rankControls(w.ranking,points,()=>{
+      const slot=target.querySelector(".table-values");
+      if(slot)values(/** @type {HTMLElement} */(slot));
+    }):null;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {
-      const end=Math.min(start+pageSize,points.length);
-      const subset=points.slice(start,end);
-      render(html`${points.length>pageSize?html`
+      const rows=ranking?ranking.visible():points;
+      const end=Math.min(start+pageSize,rows.length);
+      const subset=rows.slice(start,end);
+      render(html`${ranking?.controls()}${rows.length>pageSize?html`
         <div class="row table-navigation">
           <button ?disabled=${!start} @click=${()=>values(slot,0)}>First</button>
           <button ?disabled=${!start} @click=${()=>values(slot,start-pageSize)}>Previous</button>
-          <span aria-live="polite">${start+1}–${end} of ${points.length}</span>
-          <button ?disabled=${end===points.length} @click=${()=>values(slot,end)}>Next</button>
-          <button ?disabled=${end===points.length}
-            @click=${()=>values(slot,Math.floor((points.length-1)/pageSize)*pageSize)}>Last</button>
+          <span aria-live="polite">${start+1}–${end} of ${rows.length}</span>
+          <button ?disabled=${end===rows.length} @click=${()=>values(slot,end)}>Next</button>
+          <button ?disabled=${end===rows.length}
+            @click=${()=>values(slot,Math.floor((rows.length-1)/pageSize)*pageSize)}>Last</button>
         </div>`:""}
-        ${table(["Period", "Group", data.unit,...(data.goal?["Target","Status","Actual − target"]:[]),
-          ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p) => [
-          periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
+        ${table([ranking?"Rank":"Period", "Group", data.unit,...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
+          ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p,i) => [
+          ranking?start+i+1:periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
           format(p.exactValue ?? p.value, data.precision),
+          ...(ranking?[format(p.previous?.exactValue,data.precision),
+            changeCell(p,data.precision,w.ranking.highlight)]:[]),
           ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[]),...(linked?[detail(p)]:[])
         ]))}`,slot);
     }

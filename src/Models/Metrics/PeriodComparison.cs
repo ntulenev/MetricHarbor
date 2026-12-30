@@ -40,9 +40,38 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
     /// </returns>
     public static PeriodComparison Between(Series current, Series prior)
     {
+        return Compare(current, prior, current.Points.SingleOrDefault()?.Value,
+            prior.Points.SingleOrDefault()?.Value);
+    }
+
+    /// <summary>
+    /// Compares every current group with its exact counterpart, keeping missing and empty keys distinct.
+    /// </summary>
+    /// <param name="current">
+    /// Current grouped total.
+    /// </param>
+    /// <param name="prior">
+    /// Preceding period over the same grouping and filters.
+    /// </param>
+    /// <returns>
+    /// A snapshot enriched without changing the cached points or limiting the visible groups.
+    /// </returns>
+    public static Series ByGroup(Series current, Series prior)
+    {
+        var before = prior.Points.ToDictionary(point => (point.Group != null, point.Group), p => p.Value);
+        return current with
+        {
+            Points = [.. current.Points.Select(point => point with
+            {
+                Previous = Compare(current, prior, point.Value,
+                    before.GetValueOrDefault((point.Group != null, point.Group)))
+            })]
+        };
+    }
+
+    private static PeriodComparison Compare(Series current, Series prior, decimal? after, decimal? before)
+    {
         const decimal PERCENT = 100m;
-        var before = prior.Points.SingleOrDefault()?.Value;
-        var after = current.Points.SingleOrDefault()?.Value;
         var diff = after - before;
         var percentage = current.Unit == "%";
         decimal? relative = null;

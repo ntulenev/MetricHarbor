@@ -56,10 +56,14 @@ namespace MetricHarbor.Models;
 /// <param name="Detail">
 /// Optional published destination for a selected calendar bucket or total.
 /// </param>
+/// <param name="Ranking">
+/// Optional ranked view of a grouped total.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
-    string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null)
+    string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
+    TableRanking? Ranking = null)
 {
     /// <summary>
     /// Intersects linked and local filters without weakening either restriction.
@@ -79,6 +83,7 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             throw new Rejection("unknown_metric");
         if (ComparePrevious && (Type != "kpi" || Interval != "total" || GroupBy != null))
             throw new Rejection("invalid_widget");
+        Ranking?.Validate(this);
         if (Detail != null && (Detail.Dashboard == null || Detail.Page == null || Interval == "hour"))
             throw new Rejection("invalid_widget");
         if (ShowGoal && metric.Goal == null)

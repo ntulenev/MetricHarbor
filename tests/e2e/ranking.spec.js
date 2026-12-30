@@ -1,0 +1,43 @@
+import {test,expect} from "@playwright/test";
+import {isolated} from "../../build/isolated.mjs";
+import {exploreDemo} from "../../build/explore-demo.mjs";
+import {readFileSync} from "node:fs";
+
+test("the first ranked group, complete list and exported prior totals agree",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const {link}=await exploreDemo(origin,token);
+    await page.goto(origin);
+    for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
+    await page.getByRole("link",{name:"Engineering"}).waitFor();
+    await page.goto(link);
+    const plot=page.locator(".plot").first();
+    await expect(plot.locator("svg")).toBeVisible();
+    await plot.press("End");
+    await page.getByRole("button",{name:"Open details for Platform"}).first().click();
+    const ranked=page.locator(".table-values");
+    await expect(ranked).toContainText("1 of 2 groups");
+    await expect(ranked.locator("tbody tr")).toHaveCount(1);
+    await expect(ranked.locator(".rank-change")).toBeVisible();
+    const button=name=>page.getByRole("button",{name,exact:true});
+    await page.locator(".metric-info").first().click();
+    const attempt=page.waitForEvent("download");
+    await button("Download values").click();
+    const csv=readFileSync(await (await attempt).path(),"utf8");
+    for(const label of ["Previous value","Gateway","Search"])expect(csv).toContain(label);
+    expect(csv).not.toContain("Catalog");
+    await page.keyboard.press("Escape");
+    await button("Show all groups").click();
+    await expect(ranked.locator("tbody tr")).toHaveCount(2);
+    const order=()=>ranked.locator("tbody tr td:nth-child(2)").allTextContents();
+    const values=await order();
+    await ranked.getByLabel("Sort groups").selectOption("valueAsc");
+    expect(await order()).toEqual([...values].reverse());
+    await ranked.getByLabel("Sort groups").selectOption("changeDesc");
+    await expect(ranked).toContainText("2 of 2 groups");
+    await button("Show first 1").click();
+    await expect(ranked.locator("tbody tr")).toHaveCount(1);
+    await button("Back to source").click();
+    await expect(page.locator(".chart-reading.pinned")).toBeVisible();
+  });
+});

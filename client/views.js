@@ -85,19 +85,23 @@ export function explain(ctx,w,m,data,revision,metrics){
   const measure=m.name||w.title;
   const zone=m.schema?.timeZone||"UTC";
   const source=m.schema?.name;
+  /** @param {Item} previous */
+  function previousColumns(previous){
+    return previous?[previous.from,previous.to,previous.exactValue,previous.change,
+      previous.percentagePoints?"pp":data.unit,previous.relativePercent]:[];
+  }
   function csv(){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
         "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
-        ...(data.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
+        ...(data.previous||points[0]?.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
         ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify({...data.pageFilters,...data.pageAnyOf}),JSON.stringify(data.localFilters||{}),
         JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
         p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
-        ...(data.previous?[data.previous.from,data.previous.to,data.previous.exactValue,data.previous.change,
-          data.previous.percentagePoints?"pp":data.unit,data.previous.relativePercent]:[]),
+        ...previousColumns(p.previous??data.previous),
         ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
     ]);
   }

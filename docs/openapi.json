@@ -11790,6 +11790,17 @@
               }
             ]
           },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Preceding total and change for a ranked group.",
+                "$ref": "#/components/schemas/PeriodComparison"
+              }
+            ]
+          },
           "exactValue": {
             "type": [
               "null",
@@ -12604,6 +12615,34 @@
         },
         "description": "Shared result for browser, REST and tools."
       },
+      "TableRanking": {
+        "required": [
+          "sort",
+          "limit"
+        ],
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "description": "Value or absolute change and direction."
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of groups initially displayed.",
+            "format": "int32"
+          },
+          "highlight": {
+            "type": "boolean",
+            "description": "Emphasize increases and decreases in addition to signed text.",
+            "default": false
+          }
+        },
+        "description": "Initial ordering and visible row count for a grouped total."
+      },
       "UserId": {
         "type": "string",
         "description": "Stable user identity independent of its display label.",
@@ -12729,6 +12768,17 @@
               {
                 "description": "Optional published destination for a selected calendar bucket or total.",
                 "$ref": "#/components/schemas/DetailLink"
+              }
+            ]
+          },
+          "ranking": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional ranked view of a grouped total.",
+                "$ref": "#/components/schemas/TableRanking"
               }
             ]
           }

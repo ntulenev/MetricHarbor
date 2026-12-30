@@ -173,7 +173,7 @@ public sealed class Boards : IBoards
     private async Task<Series[]> ReadWidgetsAsync(Widget[] widgets,
         (MetricDefinition Metric, MetricQuery Query)[] bindings, DateTime now)
     {
-        if (!widgets.Any(widget => widget.ComparePrevious || widget.ShowGoal))
+        if (!widgets.Any(widget => NeedsPrior(widget) || widget.ShowGoal))
             return await _catalog.ReadPageAsync(bindings, now);
         // Resolve both periods in one snapshot, through the same dataset generation and series cache.
         var readings = await _catalog.ReadPageAsync(WithPrevious(widgets, bindings), now);
@@ -183,6 +183,8 @@ public sealed class Boards : IBoards
         {
             var widget = widgets[index];
             var current = readings[index];
+            if (widget.Ranking != null)
+                current = PeriodComparison.ByGroup(current, readings[previousIndex++]);
             result[index] = current with
             {
                 Goal = widget.ShowGoal ? bindings[index].Metric.Goal : null,
@@ -193,15 +195,17 @@ public sealed class Boards : IBoards
         return result;
     }
 
+    private static bool NeedsPrior(Widget widget) => widget.ComparePrevious || widget.Ranking != null;
+
     private static (MetricDefinition Metric, MetricQuery Query)[] WithPrevious(Widget[] widgets,
         (MetricDefinition Metric, MetricQuery Query)[] bindings)
     {
-        if (!widgets.Any(widget => widget.ComparePrevious))
+        if (!widgets.Any(NeedsPrior))
             return bindings;
         var requests = bindings.ToList();
         for (var index = 0; index < widgets.Length; index++)
         {
-            if (widgets[index].ComparePrevious)
+            if (NeedsPrior(widgets[index]))
             {
                 var (metric, query) = bindings[index];
                 requests.Add((metric, query.Previous()));
