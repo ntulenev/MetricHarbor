@@ -1,7 +1,9 @@
 import {comparisonDetails} from "./period-comparison.js";
 import {goalSummary,pointGoal} from "./goals.js";
-import {Decimal} from "decimal.js";
-import {html,field,select,all,date} from "./ui.js";
+import {html,render,date} from "./ui.js";
+import {metricDialog,calculationLabel,dateRange,dimensions} from "./metric-dialog.js";
+import {compareMetric} from "./metric-comparison.js";
+export {compare} from "./metric-comparison.js";
 import {download} from "./csv.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -51,23 +53,44 @@ export function personal(ctx){
   return {enabled,star,favorite,view,get,put};
 }
 
-const Exact=Decimal.clone({precision:60});
-
-/** @param {Item[]} points */
-function sum(points){
-  const values=points.map(p=>p.exactValue??p.value).filter(v=>v!=null);
-  return values.length ? values.reduce((n,x)=>n.plus(x),new Exact(0)) : null;
+/** @param {Item} metric @param {Item} data */
+export function appliedFilters(metric,data){
+  if(data.emptyIntersection)return "No matching values";
+  const labels=dimensions(metric);
+  return Object.entries({...data.filters,...data.anyOf}).map(([key,value])=>{
+    const name=labels.find(f=>f.key===key)?.name||key;
+    return name+" · "+(Array.isArray(value)?value.join(" or "):value);
+  }).join(", ")||"All values";
 }
 
-/** @param {Item[]} points @param {number|string|Item[]} denominator @param {string} [threshold] */
-export function compare(points,denominator,threshold){
-  const value=sum(points);
-  const base=Array.isArray(denominator)?sum(denominator):new Exact(denominator);
-  const quotient=value&&base&&!base.isZero()?value.div(base):null;
-  return {total:value?.toFixed()??null,ratio:quotient?.toDecimalPlaces(12).toFixed()??null,
-    percent:quotient?.times(100).toFixed(2)??null,
-    delta:value&&base?value.minus(base).toFixed():null,
-    met:value&&threshold?value.gte(threshold):null};
+/** @param {MouseEvent} event */
+function actions(event){
+  const button=/** @type {HTMLButtonElement} */(event.currentTarget);
+  const menu=/** @type {HTMLElement} */(button.nextElementSibling);
+  if(menu.matches(":popover-open")){menu.hidePopover();return;}
+  menu.showPopover();
+  const rect=button.getBoundingClientRect();
+  const gap=6;
+  menu.style.left=Math.max(gap,Math.min(innerWidth-gap,rect.right)-menu.offsetWidth)+"px";
+  menu.style.top=Math.max(gap,rect.bottom+gap+menu.offsetHeight<=innerHeight?
+    rect.bottom+gap:rect.top-menu.offsetHeight-gap)+"px";
+  button.setAttribute("aria-expanded","true");
+  menu.querySelector("button")?.focus({preventScroll:true});
+  const scope=new AbortController();
+  const hide=()=>menu.hidePopover();
+  window.addEventListener("scroll",hide,{capture:true,signal:scope.signal});
+  window.addEventListener("resize",hide,{signal:scope.signal});
+  menu.addEventListener("beforetoggle",()=>{
+    scope.abort();
+    button.setAttribute("aria-expanded","false");
+    if(menu.contains(document.activeElement))button.focus({preventScroll:true});
+  },{once:true});
+}
+
+/** @param {MouseEvent} event */
+function dismiss(event){
+  const button=/** @type {HTMLButtonElement} */(event.currentTarget);
+  button.parentElement?.hidePopover();
 }
 
 /** @param {Item} data */
@@ -81,10 +104,8 @@ export function constraints(data){
 /** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision @param {Item[]} metrics */
 export function explain(ctx,w,m,data,revision,metrics){
   const filters=constraints(data);
-  const candidates=metrics.filter(x=>x.aggregation==="sum"&&x.unit===data.unit&&x.schema?.timeZone===m.schema?.timeZone);
-  const key="note/"+ctx.id+"/"+w.id+"/"+w.metricVersion;
   const store=personal(ctx);
-  const note=store.get(key);
+  const canCompare=m.aggregation==="sum"&&store.enabled;
   const points=/** @type {Item[]} */ (data.points);
   const measure=m.name||w.title;
   const zone=m.schema?.timeZone||"UTC";
@@ -109,126 +130,56 @@ export function explain(ctx,w,m,data,revision,metrics){
         ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
     ]);
   }
-  /** @type {AbortController|undefined} */
-  let pending;
-  /** @param {Event} event */
-  function invalidate(event){
-    pending?.abort();
-    pending=undefined;
-    const element=/** @type {HTMLElement} */(event.currentTarget);
-    const output=element.querySelector("output");
-    if(output)output.value="";
+  function information(){
+    const {body}=metricDialog(ctx,w.title,"Metric information","explain");
+    const page={...data.pageFilters,...data.pageAnyOf};
+    render(html`
+      ${m.description?html`<p>${m.description}</p>`:""}
+      <dl class="metric-facts">
+        <dt>Metric</dt><dd>${measure} · v${w.metricVersion}</dd>
+        <dt>Calculation</dt><dd>${calculationLabel(m.aggregation||w.interval)} · ${data.unit}</dd>
+        <dt>Period</dt><dd>${dateRange(data.from,data.to)} · ${zone}</dd>
+        <dt>Filters</dt><dd>${appliedFilters(m,data)}</dd>
+        ${Object.keys(page).length&&Object.keys(data.localFilters||{}).length?html`
+          <dt>Page filter</dt><dd>${appliedFilters(m,{filters:page})}</dd>
+          <dt>Widget filter</dt><dd>${appliedFilters(m,{filters:data.localFilters})}</dd>`:""}
+        ${source?html`<dt>Source</dt><dd>${["admin","editor"].includes(ctx.project.role)?
+          html`<a href=${"#"+ctx.project.id+"/datasets/"+m.schema.id}>${source}</a>
+          · <a href=${"#"+ctx.project.id+"/health"}>Delivery health</a>`:source}</dd>`:""}
+        <dt>Last delivery</dt><dd>${data.stale?"Stale · ":""}${date(data.lastImportedAt)}</dd>
+        ${data.lastChangedAt&&data.lastChangedAt!==data.lastImportedAt?html`
+          <dt>Last edit</dt><dd>${date(data.lastChangedAt)}</dd>`:""}
+        ${data.goal?html`<dt>Target</dt><dd>${goalSummary(data)}${w.type==="kpi"&&data.goalMet!=null?
+          " · Exact reading "+points[0].exactValue+" "+data.unit:""}</dd>`:""}
+      </dl>
+      ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.
+        ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
+        Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
+      ${comparisonDetails(data)}`,body);
   }
-  /** @param {SubmitEvent} e */
-  function calculate(e){
-    e.preventDefault();
-    const form=/** @type {HTMLFormElement} */(e.currentTarget);
-    invalidate(e);
-    const dialog=form.closest("dialog");
-    const request=new AbortController();
-    pending=request;
-    const signal=AbortSignal.any([ctx.signal,request.signal]);
-    const current=()=>!signal.aborted&&pending===request&&dialog?.open&&form.isConnected;
-    const values=Object.fromEntries(new FormData(form));
-    const out=form.querySelector("output");
-    if(!out)return;
-    const selected=candidates.find(x=>x.id+"/"+x.version===values.reference);
-    if(values.reference&&!selected){out.value="Choose a compatible reference.";return;}
-    out.value="Calculating…";
-    ctx.run(async()=>{
-      try{
-        let base=String(values.baseline);
-        if(!selected&&!base)throw Error("Choose a metric or enter a reference sum.");
-        if(selected){
-          const q=new URLSearchParams({from:data.from,to:data.to,version:selected.version,interval:"total"});
-          const filter=String(values.dimension||"").trim();
-          if(filter){
-            const pos=filter.indexOf("=");
-            if(pos<1)throw Error("Enter a field=value filter.");
-            q.set("filter."+filter.slice(0,pos),filter.slice(pos+1));
-          }
-          const reference=await ctx.api("/metrics/"+selected.key+"/values?"+q,"GET",undefined,undefined,signal);
-          if(!current())return;
-          if(reference.unit!==data.unit)throw Error("Choose a reference with matching units.");
-          base=reference.points;
-        }
-        if(!current())return;
-        const {ratio,percent,delta,total,met}=compare(points,base,String(values.threshold));
-        out.value=total===null?"No observed values":"Sum "+total+" · Change "+(delta??"Undefined")+
-          " · Ratio "+(ratio===null?"Undefined":ratio+" ("+percent+"%)")+
-          (met===null?"":met?" · Threshold met":" · Below threshold")+
-          " · "+data.unit+" · Reference "+(selected?selected.name+" · "+(values.dimension||"All groups"):"Manual");
-        store.put(key,values);
-      }catch(error){
-        if(!current())return;
-        out.value="Cannot compare";
-        throw error;
-      }finally{
-        if(pending===request)pending=undefined;
-      }
-    });
-  }
-  return html`<button class="metric-info" type="button" aria-haspopup="dialog"
-    aria-label=${"About "+w.title} title=${"About "+w.title}
-    @click=${(/** @type {MouseEvent} */ event)=>{
-      const trigger=/** @type {HTMLButtonElement} */(event.currentTarget);
-      const dialog=/** @type {HTMLDialogElement} */(trigger.nextElementSibling);
-      dialog.showModal();
-      const list=dialog.querySelector('select[name="reference"]');
-      if(list instanceof HTMLSelectElement&&!ctx.me.preview&&!list.dataset.loaded){
-        list.dataset.loaded="pending";
-        ctx.run(async()=>{
-          try{
-            const catalog=await all(ctx.api,"/metrics");
-            if(ctx.signal.aborted||!list.isConnected)return;
-            for(const x of catalog){
-              if(x.aggregation!=="sum"||x.unit!==data.unit||x.schema?.timeZone!==m.schema?.timeZone||
-                candidates.some(c=>c.id===x.id&&c.version===x.version))continue;
-              candidates.push(x);
-              const value=x.id+"/"+x.version;
-              list.add(new Option(x.name+" v"+x.version+" · "+x.unit,value));
-              if(!list.value&&value===note?.reference)list.value=value;
-            }
-            list.dataset.loaded="yes";
-          }catch(error){delete list.dataset.loaded;throw error;}
-        });
-      }
-    }}>
+  return html`<span class="metric-tools">
+    <button class="metric-info" type="button" aria-haspopup="dialog"
+      aria-label=${"About "+w.title} title="Metric information" @click=${information}>
       <svg class="info-symbol" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
         fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
         <circle cx="12" cy="12" r="9.5"/>
         <path d="M12 11.5v5"/>
         <circle cx="12" cy="7.75" r="1.2" stroke="none" fill="currentColor"/>
-      </svg><span>Details</span>
+      </svg><span>Info</span>
     </button>
-    <dialog @close=${invalidate} class="explain" aria-label=${w.title}>
-    <form method="dialog" class="row"><h2>${w.title}</h2><button>Close</button></form>
-    <p>${measure} · v${w.metricVersion} · ${m.aggregation||w.interval} ${m.valueField||""} · ${data.unit}</p>
-    <p>Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt&&data.lastChangedAt!==data.lastImportedAt?
-      " · Edited "+date(data.lastChangedAt):""}</p>
-    ${data.goal?html`<p>${goalSummary(data)}${w.type==="kpi"&&data.goalMet!=null?
-      " · Exact reading "+points[0].exactValue+" "+data.unit:""}</p>`:""}
-    ${m.aggregation==="ratioOfSums"?html`<p>Percentage of matched sums.
-      ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
-      Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
-    ${comparisonDetails(data)}
-    <p>${m.description}</p>
-    <p>${data.from} to ${data.to} exclusive · ${zone} · ${filters}</p>
-    ${source?html`<p>Source · ${["admin","editor"].includes(ctx.project.role)?
-      html`<a href=${"#"+ctx.project.id+"/datasets/"+m.schema.id}>${source}</a>
-        · <a href=${"#"+ctx.project.id+"/health"}>Delivery health</a>`:source}</p>`:""}
-    ${points.length?html`<button @click=${csv}>Download values</button>`:""}
-    ${points.length&&m.aggregation==="sum"&&ctx.me.id&&!ctx.me.demo&&!ctx.me.publicView?html`
-      <form class="work-form" @input=${invalidate} @submit=${calculate}>
-        <small>Compare the sum of all returned groups to a reference sum. Results are rounded for display.
-          This note and reference are stored in this browser.</small>
-        ${select("Compare with","reference",[["","Manual reference"],...candidates.map(x=>
-          [x.id+"/"+x.version,x.name+" v"+x.version+" · "+x.unit])],note?.reference)}
-        ${field("Reference sum","baseline",note?.baseline??"","number",false)}
-        ${field("Reference metric filter · field=value","dimension",note?.dimension||"","text",false)}
-        ${field("Threshold","threshold",note?.threshold??"","number",false)}
-        ${field("Private note","note",note?.note||"","text",false)}
-        <button>Compare and save</button><output aria-live="polite"></output>
-      </form>`:""}
-  </dialog>`;
+    ${points.length?html`
+      <button class="metric-more" type="button" aria-expanded="false" aria-label=${"Actions for "+w.title}
+        title=${canCompare?"Compare or download CSV":"Download CSV"} @click=${actions}>
+        <svg class="info-symbol" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
+          <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+        </svg><span>Actions</span>
+      </button>
+      <span class="metric-actions" popover="auto" role="group" aria-label="Metric actions">
+        ${canCompare?html`<button type="button" aria-haspopup="dialog" @click=${(/** @type {MouseEvent} */ event)=>{
+          dismiss(event);
+          compareMetric(ctx,w,m,data,metrics,appliedFilters(m,data),store);
+        }}>Compare</button>`:""}
+        <button type="button" @click=${(/** @type {MouseEvent} */ event)=>{dismiss(event);csv();}}>Download CSV</button>
+      </span>`:""}
+  </span>`;
 }

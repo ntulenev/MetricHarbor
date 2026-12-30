@@ -2,7 +2,7 @@
 .report-mode .report-bar .table-switch input { width:16px; height:16px; margin:0; }
 .report-mode .year-select { width:min(190px,100%); }
 .report-mode .published-grid > div:has(.category-index:not([hidden])) { min-height:465px; }
-.report-mode .delivery:not(.stale) .metric-info {
+.report-mode .delivery:not(.stale) .metric-tools > button {
   display:inline-grid;
   place-items:center;
   vertical-align:middle;
@@ -14,15 +14,15 @@
   color:var(--muted);
   background:transparent;
 }
-.report-mode .delivery:not(.stale) .metric-info span { display:none; }
+.report-mode .delivery:not(.stale) .metric-tools > button span { display:none; }
 .report-mode .delivery:not(.stale) .info-symbol { display:block; }
-.report-mode .delivery:not(.stale) .metric-info:is(:hover,:focus-visible) {
+.report-mode .delivery:not(.stale) .metric-tools > button:is(:hover,:focus-visible) {
   color:var(--ink);
   background:color-mix(in srgb,var(--accent) 16%,transparent);
 }
 .report-mode .widget-body:has(.report-plot) .delivery:not(.stale) { position:absolute; bottom:0; right:0; }
 .report-mode .widget-body:has(.report-plot) details > summary { width:fit-content; }
-.report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:34px; }
+.report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:66px; }
 .report-mode .grid-stack-item-content.featured { border-left-color:var(--chart-violet);
   background:color-mix(in srgb,var(--chart-violet) 22%,var(--panel)); }
 .report-mode .canvas .published-grid:has(.panel-tabs) .widget-scope { font-size:12px; }
@@ -52,7 +52,7 @@
 .report-mode .widget-body .period-change,.report-mode .widget-body .goal-line { justify-content:flex-start; }
 .report-mode .widget-body .delivery { margin-top:0; }
 .report-mode .widget-body .delivery:not(.stale) { font-size:0; }
-.report-mode .delivery .metric-info,.report-mode .delivery .series-options { font-size:12px; }
+.report-mode .delivery .metric-tools > button,.report-mode .delivery .series-options { font-size:12px; }
 .report-mode .widget-body:has(.kpi) { position:static; }
 .report-mode .grid-stack-item-content { position:relative; }
 .report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:10px; right:10px; }

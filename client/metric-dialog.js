@@ -61,6 +61,8 @@ export function metricDialog(ctx,title,purpose,style){
       catch(error){
         if(!current.aborted&&dialog.open)
           out.textContent=error instanceof Error?error.message:"Could not calculate. Check your selection and retry.";
+      }finally{
+        if(!current.aborted&&dialog.open)out.scrollIntoView({block:"nearest"});
       }
     });
   }

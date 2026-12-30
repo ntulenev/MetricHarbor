@@ -8,14 +8,19 @@ test("only the current comparison can update the result and local note",async({p
     await page.goto(origin);
     for(const name of ["Sign in","reader","Online Store","Sales overview"])
       await page.getByRole("link",{name,exact:true}).click();
-    const open=()=>page.locator(".metric-info").first().click();
+    const dialog=page.locator("dialog.metric-comparison[open]");
+    const open=async()=>{
+      await page.locator(".metric-more").first().click();
+      await page.getByRole("button",{name:"Compare",exact:true}).click();
+      await dialog.getByRole("button",{name:"A metric"}).click();
+      await dialog.locator("summary").click();
+      await dialog.getByLabel("Remember this comparison in this browser").check();
+    };
     await open();
-    const dialog=page.locator("dialog.explain[open]");
-    const choose=dialog.locator("select[name=reference]");
-    await choose.selectOption({index:1});
-    const filter=dialog.locator("input[name=dimension]");
+    await dialog.locator("select[name=dimension]").selectOption("store");
+    const filter=dialog.locator("select[name=filterValue]");
     const note=dialog.locator("input[name=note]");
-    const submit=dialog.getByRole("button",{name:"Compare and save"});
+    const submit=dialog.getByRole("button",{name:"Compare",exact:true});
     const result=dialog.locator("output");
     const saved=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes("note/"))
       .map(k=>JSON.parse(localStorage[k]).note));
@@ -30,7 +35,7 @@ test("only the current comparison can update the result and local note",async({p
           else await route.fulfill({response});
         }finally{done.resolve();}
       });
-      await filter.fill("store=north");
+      await filter.selectOption("north");
       await note.fill("First");
       await submit.click();
       await pending.promise;
@@ -38,23 +43,23 @@ test("only the current comparison can update the result and local note",async({p
         await dialog.getByRole("button",{name:"Close"}).click();
         await open();
       }else{
-        await filter.fill("store=south");
+        await filter.selectOption("south");
         await note.fill("Second");
         if(action==="manual"){
-          await choose.selectOption("");
+          await dialog.getByRole("button",{name:"A number"}).click();
           await dialog.locator("input[name=baseline]").fill("100");
         }
         if(action!=="edit"){
           await submit.click();
-          await expect(result).toContainText(action==="manual"?"Change 235":"Change 228");
+          await expect(result).toContainText(action==="manual"?"Difference 235":"Difference 228");
         }
       }
       gate.resolve();
       await done.promise;
       await page.unrouteAll({behavior:"wait"});
       await page.waitForLoadState("networkidle");
-      if(action==="replace")await expect(result).toContainText("store=south");
-      else if(action==="manual")await expect(result).toContainText("Change 235");
+      if(action==="replace")await expect(result).toContainText("south");
+      else if(action==="manual")await expect(result).toContainText("Difference 235");
       else await expect(result).toBeEmpty();
       expect(await saved()).toEqual(["Second"]);
     }
