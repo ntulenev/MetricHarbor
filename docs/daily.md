@@ -28,9 +28,11 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
 - **Publication history** in the designer compares saved layouts. Restore as a new draft, preview against
   today's observations, check the audience, then publish. Applied edits and layout moves are also saved
   in this tab when browser storage is available. Signing out clears that account's tab copies.
-- **Save view** remembers the applied period and filters per page. Favorites sort first. Use Reset filters
-  to return to the publication defaults and Forget view to remove the saved selection. The browser
-  profile holds these preferences and personal notes. Avoid shared browser profiles for sensitive filters.
+- **Save view** remembers the applied period and filters per page. Use Reset filters to return to the publication
+  defaults and Forget view to remove the saved selection.
+- On **Dashboards**, select **Favorite** to move a dashboard to the top and add it to
+  the **Favorites** list. Select **Favorited** to remove it. Favorites belong to the signed-in account
+  and project in this browser profile. Avoid shared browser profiles for sensitive filters.
 - **Details** on a chart shows its binding, effective filters and provenance. Download exports the returned
   points only. Import as text to keep exact decimal strings and quoted spreadsheet-safe values.
   For additive metrics compare the sum of the displayed groups with a supplied reference sum and threshold.

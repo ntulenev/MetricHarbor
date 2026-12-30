@@ -1,3 +1,4 @@
+import {repeat} from "lit-html/directives/repeat.js";
 import {projectPath,publicationPath,routeNames,resolveName} from "./routes.js";
 import { seriesPath,readPage,visibleReadings,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
 import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
@@ -53,54 +54,73 @@ export async function boards(ctx) {
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
     const names=ctx.me.publicView?new Map():routeNames(published.map(b=>({id:b.id,name:b.design.name})),project.slug);
-    show(
-      html`${heading("Dashboards")}
-        ${project.landingUnavailable?html`<p role="status">Your start page is no longer published. Choose a dashboard.</p>`:""}
-      ${edit
-        ? html`<form
-            class="row"
-            @submit=${submit(ctx, async (d) => {
-              const b = await api("/dashboards", "POST", d);
-              go("design/" + b.id);
-            })}
-          >
-            ${field("Dashboard name", "name")}<button class="primary">
-              Create dashboard
-            </button>
-            <button type="button" @click=${()=>go("overview/templates")}>Use a template</button>
-            <button type="button" @click=${()=>go("overview/proposals")}>Review proposals</button>
-          </form>`
-        : ""}
-      ${list.length
-        ? html`<div class="panel">
-            ${list.sort((a,b)=>Number(mine.favorite(b.id))-Number(mine.favorite(a.id))).map((b) => {
-              const live = published.find((p) => p.id === b.id);
-              return html`<div class="row board-link">
-                ${mine.star(b)}
-                <a
-                  href=${live?publicationPath(project,b.id,names.get(b.id)):projectPath(project.slug,"design/"+b.id)}
-                  >${b.design.name}</a
-                >
-                <small
-                  >${live ? "Published " + date(live.publishedAt) : "Draft"}
-                  ${live && live.revision !== b.revision
-                    ? "· Unpublished changes"
-                    : ""}</small
-                >
-                ${edit&&live?html`<button @click=${()=>run(async()=>{
-                  const {exportLayout}=await import("./templates.js");
-                  if(!signal.aborted)await exportLayout(ctx,live);
-                })}>Save template</button>`:""}
-                ${edit
-                  ? html`<button @click=${() => go("design/" + b.id)}>
-                      Edit
-                    </button>`
-                  : ""}
-              </div>`;
-            })}
-          </div>`
-        : html`<p class="empty">No dashboards yet.</p>`}`,
-    );
+    let favorites=false;
+    function drawList(){
+      const saved=list.filter(b=>mine.favorite(b.id));
+      const visible=favorites?saved:[...saved,...list.filter(b=>!mine.favorite(b.id))];
+      show(
+        html`${heading("Dashboards")}
+          ${project.landingUnavailable?html`<p role="status">Your start page is no longer published. Choose a dashboard.</p>`:""}
+        ${edit
+          ? html`<form
+              class="row"
+              @submit=${submit(ctx, async (d) => {
+                const b = await api("/dashboards", "POST", d);
+                go("design/" + b.id);
+              })}
+            >
+              ${field("Dashboard name", "name")}<button class="primary">
+                Create dashboard
+              </button>
+              <button type="button" @click=${()=>go("overview/templates")}>Use a template</button>
+              <button type="button" @click=${()=>go("overview/proposals")}>Review proposals</button>
+            </form>`
+          : ""}
+        ${mine.enabled&&list.length?html`<div class="board-switch">
+          <div role="group" aria-label="Show dashboards">
+            <button aria-pressed=${!favorites} @click=${()=>{favorites=false;drawList();}}>All dashboards <span>${list.length}</span></button>
+            <button aria-pressed=${favorites} @click=${()=>{favorites=true;drawList();}}>Favorites <span>${saved.length}</span></button>
+          </div>
+          <small>Favorites are private to your account in this browser.</small>
+        </div>`:""}
+        ${visible.length
+          ? html`<div class="panel board-list">
+              ${repeat(visible,b=>b.id,b=>{
+                const live = published.find((p) => p.id === b.id);
+                return html`<div class="row board-link">
+                  <div class="board-title">
+                  <a
+                    href=${live?publicationPath(project,b.id,names.get(b.id)):projectPath(project.slug,"design/"+b.id)}
+                    >${b.design.name}</a
+                  >
+                  <small
+                    >${live ? "Published " + date(live.publishedAt) : "Draft"}
+                    ${live && live.revision !== b.revision
+                      ? "· Unpublished changes"
+                      : ""}</small
+                  >
+                  </div>
+                  ${mine.star(b,drawList)}
+                  ${edit&&live?html`<button @click=${()=>run(async()=>{
+                    const {exportLayout}=await import("./templates.js");
+                    if(!signal.aborted)await exportLayout(ctx,live);
+                  })}>Save template</button>`:""}
+                  ${edit
+                    ? html`<button @click=${() => go("design/" + b.id)}>
+                        Edit
+                      </button>`
+                    : ""}
+                </div>`;
+              })}
+            </div>`
+          : favorites?html`<div class="panel empty" role="status">
+              <h2>No favorites yet</h2>
+              <p>Choose Favorite beside a dashboard to save it here.</p>
+              <button @click=${()=>{favorites=false;drawList();}}>Browse all dashboards</button>
+            </div>`:html`<p class="empty">No dashboards yet.</p>`}`,
+      );
+    }
+    drawList();
     return;
   }
   const path = "/dashboards/" + id,
