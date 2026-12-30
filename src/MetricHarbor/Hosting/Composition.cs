@@ -49,6 +49,8 @@ internal static class Composition
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());
         services.AddScoped<ISourceSwitcher, SourceSwitcher>();
+        services.AddScoped<IAlerts, Alerts>();
+        services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IQualityStore, QualityStore>();
         services.AddScoped<IQuality, Quality>();
         services.AddScoped<IProposalStore, ProposalStore>();
@@ -104,7 +106,9 @@ internal static class Composition
             services.AddHostedService(provider => new QualityMonitor(async token =>
             {
                 await using var scope = provider.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token);
+                await using var alerts = provider.CreateAsyncScope();
+                await Task.WhenAll(scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token),
+                    alerts.ServiceProvider.GetRequiredService<IAlerts>().ScanAsync(token));
             }, provider.GetRequiredService<ILogger<QualityMonitor>>()));
         services.AddSingleton<IClock, Clock>();
         services.AddScoped<IDataStore, DataStore>();
@@ -259,6 +263,7 @@ internal static class Composition
                     uri.Scheme == Uri.UriSchemeHttp);
         }
 
+        AlertRoutes.Map(api);
         QualityRoutes.Map(api);
         ProposalRoutes.Map(api);
         WorkspaceRoutes.Map(api);

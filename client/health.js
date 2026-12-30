@@ -5,6 +5,7 @@ import {ruleEditor} from "./quality.js";
 
 /** @param {Context} ctx */
 export async function health(ctx){
+  if(ctx.id==="alerts")return (await import("./alerts.js")).alerts(ctx);
   if(ctx.id==="inbox")return inbox(ctx);
   const admin=ctx.project.role==="admin", active=!ctx.project.archived;
   const [report,impact,sets,review,rules]=await Promise.all([
@@ -80,7 +81,7 @@ export async function health(ctx){
       page=next;
       show();
     });
-    const show=()=>ctx.show(html`${heading("Project health",html`<a class="button" href=${path+"health/inbox"}>Quality inbox</a>`)}
+    const show=()=>ctx.show(html`${heading("Project health",html`<a class="button" href=${path+"health/inbox"}>Quality inbox</a> <a class="button" href=${path+"health/alerts"}>Alert center</a>`)}
       ${report.datasets.length?report.datasets.map(status):html`<p>No active datasets.</p>`}
       <section class="panel work-form"><h2>Correction history</h2><div class="row">
         <button ?disabled=${!page} @click=${()=>history(page-1)}>Newer</button>
