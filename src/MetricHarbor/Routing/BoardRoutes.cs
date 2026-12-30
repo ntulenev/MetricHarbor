@@ -18,6 +18,12 @@ internal static class BoardRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/dashboards");
+        g.MapPost("/templates/preview",
+            (Guid projectId, TemplatePlan plan, HttpContext c, IBoards b, CancellationToken t) =>
+                b.ReviewAsync(c.Caller(), new(projectId), plan, null, t));
+        g.MapPost("/templates/apply",
+            (Guid projectId, TemplatePlan plan, HttpContext c, IBoards b, CancellationToken t) =>
+                b.ReviewAsync(c.Caller(), new(projectId), plan, c.Expected(), t));
         g.MapGet("/{id:guid}/template",
             (Guid projectId, Guid id, long publication, HttpContext c, IBoards b, CancellationToken t) =>
                 b.ExportAsync(c.Caller(), new(projectId), new(id), publication, t));

@@ -90,7 +90,7 @@ public sealed record TemplatePlan(DashboardTemplate Template, string Name,
         if (position != Widgets.Length)
             throw new Rejection("invalid_widget");
         var design = new Design(Label.Require(Name), pages, ids[Template.Start], Template.From, Template.To);
-        var draft = new Dashboard(project, board, 1, design, null);
+        var draft = new Dashboard(project, board, 1, design, null, Template.Id);
         draft.RequireBindings(catalog, true);
         return draft;
     }

@@ -25,7 +25,11 @@ public sealed class Dashboard
     /// <param name="publishedAt">
     /// Publication instant when published.
     /// </param>
-    public Dashboard(ProjectId projectId, DashboardId id, long revision, Design design, DateTime? publishedAt)
+    /// <param name="template">
+    /// Optional identity of a reusable layout applied in this project.
+    /// </param>
+    public Dashboard(ProjectId projectId, DashboardId id, long revision, Design design, DateTime? publishedAt,
+        TemplateId? template = null)
     {
         if (projectId == null || id == null || revision < 1 || design.Pages.IsDefault || design.Pages.Any(p =>
             p == null) || design.Pages.Length > MAX_PAGES ||
@@ -66,6 +70,7 @@ public sealed class Dashboard
         Revision = revision;
         Design = design;
         PublishedAt = publishedAt;
+        Template = template;
         if (publishedAt != null && !Widgets.Any())
             throw new Rejection("empty_dashboard");
     }
@@ -83,6 +88,11 @@ public sealed class Dashboard
     {
         get;
     }
+    /// <summary>
+    /// Template application identity retained when the draft is edited or published.
+    /// </summary>
+    public TemplateId? Template { get; }
+
     /// <summary>
     /// Optimistic edit version.
     /// </summary>
@@ -130,7 +140,8 @@ public sealed class Dashboard
         DateTime now)
     {
         Models.Revision.Check(expected, Revision);
-        var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design, draft == null ? now : null);
+        var next = new Dashboard(ProjectId, Id, Revision + 1, draft ?? Design,
+            draft == null ? now : null, Template);
         next.RequireBindings(catalog, draft != null);
         return next;
     }

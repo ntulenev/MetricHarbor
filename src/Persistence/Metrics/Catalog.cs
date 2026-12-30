@@ -97,8 +97,16 @@ public sealed class Catalog : ICatalog
 
     /// <inheritdoc/>
     public Task<MetricDefinition[]> PinnedAsync(ProjectId project, IEnumerable<Widget> widgets)
+        => VersionsAsync(project, widgets.Select(w => (w.MetricId, w.MetricVersion)));
+
+    /// <inheritdoc/>
+    public Task<MetricDefinition[]> ResolveAsync(ProjectId project, IEnumerable<MetricBinding> bindings)
+        => VersionsAsync(project, bindings.Select(b => (b.Id, b.Version)));
+
+    private Task<MetricDefinition[]> VersionsAsync(ProjectId project,
+        IEnumerable<(MetricId MetricId, int MetricVersion)> requested)
     {
-        var pins = widgets.Select(w => (w.MetricId, w.MetricVersion)).Distinct().ToArray();
+        var pins = requested.Distinct().ToArray();
         if (pins.Length == 0)
             return Task.FromResult(Array.Empty<MetricDefinition>());
         return _db.QueryAsync("""

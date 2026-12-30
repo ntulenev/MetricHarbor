@@ -10,6 +10,30 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IBoards
 {
     /// <summary>
+    /// Evaluates a mapped template or atomically saves a reviewed draft.
+    /// </summary>
+    /// <param name="actor">
+    /// Current editor.
+    /// </param>
+    /// <param name="project">
+    /// Destination project.
+    /// </param>
+    /// <param name="plan">
+    /// Portable layout and explicit destination choices.
+    /// </param>
+    /// <param name="audience">
+    /// Reviewed audience revision when saving, otherwise null for a read-only preview.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Preview readings, a newly saved draft or an earlier application.
+    /// </returns>
+    Task<TemplateReview> ReviewAsync(Actor actor, ProjectId project, TemplatePlan plan, long? audience,
+        CancellationToken token);
+
+    /// <summary>
     /// Exports a current publication for explicit mapping in another project.
     /// </summary>
     /// <param name="actor">

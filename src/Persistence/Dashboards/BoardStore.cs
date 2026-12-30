@@ -22,6 +22,19 @@ public sealed class BoardStore : IBoardStore
     }
 
     /// <inheritdoc/>
+    public async Task<Dashboard?> AppliedAsync(ProjectId project, TemplateId template)
+    {
+        var ids = await _db.QueryAsync("""
+            select d.id from dashboards d join dashboard_revisions r on r.project_id=d.project_id
+              and r.dashboard_id=d.id and r.revision=d.draft
+            where d.project_id=$1 and r.definition#>>'{Template,Value}'=$2
+            """, row => new DashboardId(row.GetGuid(0)), project.Value, template.ToString());
+        if (ids.Length == 0)
+            return null;
+        return (await ListAsync(project, false, ids.Single())).Single();
+    }
+
+    /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
         int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null)
     => _db.QueryAsync("""
