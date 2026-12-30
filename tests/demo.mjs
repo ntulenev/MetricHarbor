@@ -1,3 +1,4 @@
+import { verifySnapshots } from "./contracts.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
 import assert from "node:assert/strict";
@@ -141,6 +142,7 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     ),
     { rest: 25, mcp: 25, dataset: orders.name },
   );
+  if (!rerun) await queryRegression(origin,token,list[1].id,store,headers);
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
@@ -224,4 +226,40 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     403,
   );
   console.log("Isolated read-only demonstration passed");
+}
+
+async function queryRegression(origin,token,projectId,store,headers){
+  const tools=[];
+  for(const [resource,subject] of [["admin","sample-writer"],["client","sample-reader"],["author","draft-helper"]]){
+    const client=new Client({name:"contract-check",version:"0.1.0"});
+    const audience="mcp/"+resource;
+    await client.connect(new StreamableHTTPClientTransport(new URL("/"+audience,origin),{
+      requestInit:{headers:{Authorization:"Bearer "+await token(subject,audience)}}
+    }));
+    try{
+      tools.push((await client.listTools()).tools);
+      if(resource!=="client")continue;
+      const period={from:"2028-02-29",to:"2028-03-01"};
+      const query=values=>client.callTool({name:"query_metric",arguments:{
+        projectId,metricKey:"volume",...period,filters:{store:values}
+      }});
+      for(const values of ["north",["north"],["south","north","south"]]){
+        const search=new URLSearchParams(period);
+        for(const v of [values].flat())search.append("filter.store",v);
+        const response=await fetch(store+"/metrics/volume/values?"+search,{headers});
+        assert.equal(response.status,200);
+        const expected=await response.json();
+        const actual=await query(values);
+        assert.ok(!actual.isError);
+        for(const key of ["version","unit","from","to","filters","anyOf","lastImportedAt","points"])
+          assert.deepEqual(actual.structuredContent[key],expected[key],key);
+        assert.equal(expected.points[0].value,values.length===3?25:20);
+      }
+      for(const invalid of [[],[1],[null],Array(51).fill("north")])
+        assert.equal((await query(invalid)).isError,true);
+    }finally{await client.close();}
+  }
+  const api=await (await fetch(origin+"/openapi/v1.json")).json();
+  delete api.servers;
+  verifySnapshots(api,...tools);
 }

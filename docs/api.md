@@ -163,7 +163,10 @@ Use a distinct bearer token per resource. Each endpoint advertises protected-res
 | /mcp/client | query_metric | metricKey, from, to |
 | /mcp/client | get_widget_data | dashboardId, widgetId, from, to |
 
-Pass optional filters as an object, for example `{"store":"north"}`. Client calls only see published definitions. For query_metric, optional interval, version and groupBy select grouping and definition. For upsert_rows omit mode. Tool results contain structuredContent and text. Domain refusals set isError and include a stable code, for example `{"code":"invalid_field_type","row":2,"field":"count"}`. Hidden projects and unassigned datasets return not_found. A wrong audience returns HTTP 401 before tool dispatch.
+Pass optional filters as an object, for example `{"store":"north"}` or
+`{"store":["north","south"]}`. Each array accepts 1–50 strings. A single dimension
+matches any selected value. Different dimensions must all match. REST accepts
+repeated keys such as `filter.store=north&filter.store=south`. Client calls only see published definitions. For query_metric, optional interval, version and groupBy select grouping and definition. For upsert_rows omit mode. Tool results contain structuredContent and text. Domain refusals set isError and include a stable code, for example `{"code":"invalid_field_type","row":2,"field":"count"}`. Hidden projects and unassigned datasets return not_found. A wrong audience returns HTTP 401 before tool dispatch.
 
 In development only, create a writer grant in Integrations for a new subject such as `loader`, pick the allowed datasets and set a future expiry. Issue the matching short-lived local token with `POST http://localhost:5090/fixture?sub=loader&resource=mcp/admin` from a local script. Issue a separate viewer identity for `mcp/client`. Revoke and disable the old provider credentials when rotating. See tests/tools.mjs for a complete SDK exchange.
 

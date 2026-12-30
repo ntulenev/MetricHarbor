@@ -48,7 +48,24 @@ internal static class Tools
                         maxItems =
                         1000
                     },
-                    "filters" => new { type = "object", additionalProperties = new { type = "string" } },
+                    "filters" => new
+                    {
+                        type = "object",
+                        additionalProperties = new
+                        {
+                            oneOf = new object[]
+                            {
+                                new { type = "string" },
+                                new
+                                {
+                                    type = "array",
+                                    items = new { type = "string" },
+                                    minItems = 1,
+                                    maxItems = MetricDefinition.MAX_SELECTIONS
+                                }
+                            }
+                        }
+                    },
                     "schemaVersion" or "version" => new { type = "integer", minimum = 1 },
                     "cursor" => new { type = "integer", minimum = 0 },
                     "limit" => new { type = "integer", minimum = 1, maximum = 200 },
@@ -183,14 +200,38 @@ internal static class Tools
 
             MetricQuery Query()
             {
-                return new(DateOnly.ParseExact(Text("from"), "yyyy-MM-dd"), DateOnly.ParseExact(Text("to"),
-                    "yyyy-MM-dd"),
-                            arguments.ContainsKey("interval") ? Text("interval") : "total",
-                                arguments.ContainsKey("groupBy") ? new(Text("groupBy")) : null,
-                            arguments.ContainsKey("filters") ?
-                                Get("filters").EnumerateObject().ToImmutableDictionary(f => f.Name, f =>
-                                f.Value.GetString() ?? throw new Rejection("invalid_request")) :
-                                ImmutableDictionary<string, string>.Empty);
+                var singles = ImmutableDictionary.CreateBuilder<string, string>();
+                var alternatives = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>();
+                if (arguments.ContainsKey("filters"))
+                {
+                    foreach (var filter in Get("filters").EnumerateObject())
+                    {
+                        if (singles.ContainsKey(filter.Name) || alternatives.ContainsKey(filter.Name))
+                            throw new Rejection("invalid_request");
+                        if (filter.Value.ValueKind == JsonValueKind.String)
+                        {
+                            singles.Add(filter.Name, filter.Value.GetString()!);
+                            continue;
+                        }
+                        if (filter.Value.ValueKind != JsonValueKind.Array ||
+                            filter.Value.GetArrayLength() is < 1 or > MetricDefinition.MAX_SELECTIONS)
+                            throw new Rejection("invalid_request");
+                        var values = filter.Value.EnumerateArray().Select(value =>
+                            value.GetString() ?? throw new Rejection("invalid_request"))
+                            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+                            .ToImmutableArray();
+                        if (filter.Value.GetArrayLength() == 1)
+                            singles.Add(filter.Name, values[0]);
+                        else
+                            alternatives.Add(filter.Name, values);
+                    }
+                }
+                return new(DateOnly.ParseExact(Text("from"), "yyyy-MM-dd"),
+                    DateOnly.ParseExact(Text("to"), "yyyy-MM-dd"),
+                    arguments.ContainsKey("interval") ? Text("interval") : "total",
+                    arguments.ContainsKey("groupBy") ? new(Text("groupBy")) : null,
+                    singles.ToImmutable(),
+                    AnyOf: alternatives.Count == 0 ? null : alternatives.ToImmutable());
             }
 
             var cursor = Number("cursor") ?? 0;

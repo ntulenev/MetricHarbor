@@ -236,5 +236,8 @@ public sealed class MetricDefinition
     /// Aggregation that divides two sums over the same complete pairs.
     /// </summary>
     public const string RATIO = "ratioOfSums";
-    private const int MAX_SELECTIONS = 50;
+    /// <summary>
+    /// Maximum distinct values accepted for a single dimension.
+    /// </summary>
+    public const int MAX_SELECTIONS = 50;
 }

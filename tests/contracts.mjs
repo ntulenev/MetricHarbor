@@ -18,10 +18,18 @@ export async function contracts(origin, token, admin, client, author) {
   delete api.servers;
   assert.ok(api.paths["/api/v1/projects"]);
   await exerciseContract(api,origin,token);
+  verifySnapshots(api,admin,client,author);
+  await verifyResources(origin,token);
+}
+
+export function verifySnapshots(api,admin,client,author){
   compare("openapi", api);
   const schema = (tools) =>
     Object.fromEntries(tools.map((t) => [t.name, t.inputSchema]));
   compare("mcp", { admin: schema(admin), client: schema(client), author: schema(author) });
+}
+
+async function verifyResources(origin,token){
   for (const name of ["api", "mcp/admin", "mcp/client", "mcp/author"]) {
     const path = origin + "/.well-known/oauth-protected-resource/" + name;
     const metadata = await (await fetch(path)).json();
