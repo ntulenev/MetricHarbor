@@ -12,6 +12,13 @@ function bucket(day,interval,hour){
   return tick.toISOString().slice(0,10);
 }
 
+/** Preserve context even during gaps in delivery.
+ * @param {Item[]} notes @param {Item} data @param {string[]} names */
+export function periodEvents(notes,data,names){
+  return notes.filter(note=>(note.through||note.from)>=data.from&&note.from<data.to&&
+    (note.group==null||names.includes(groupLabel(note.group))));
+}
+
 /** Clip before rounding to avoid attributing an event to a partial week outside the query.
  * @param {Item[]|undefined} notes @param {Item} data @param {string[]} labels
  * @param {string[]} names @returns {EventSpan[]} */
@@ -19,9 +26,8 @@ export function eventSpans(notes,data,labels,names){
   if(!notes?.length||!labels.length||data.interval==="total")return [];
   const indices=new Map(labels.map((label,i)=>[label,i]));
   const last=labels.length-1;
-  return notes.flatMap(note=>{
+  return periodEvents(notes,data,names).flatMap(note=>{
     const end=note.through||note.from;
-    if(end<data.from||note.from>=data.to||note.group!=null&&!names.includes(groupLabel(note.group)))return [];
     const startKey=bucket(note.from,data.interval,note.hour??0);
     const endKey=bucket(end,data.interval,note.hour??23);
     if(startKey>labels[last]||endKey<labels[0])return [];

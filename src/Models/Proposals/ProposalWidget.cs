@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -36,9 +38,12 @@ namespace MetricHarbor.Models;
 /// <param name="ComparePrevious">
 /// Compare a KPI to the previous period.
 /// </param>
+/// <param name="Annotations">
+/// Optional member-only chart explanations.
+/// </param>
 public sealed record ProposalWidget(MetricKey Key, int Version, string Title, string Interval,
     string Type, FieldKey? GroupBy, FieldKey? Filter, string? Calculation, Layout? Layout, bool ShowGoal,
-    bool ComparePrevious)
+    bool ComparePrevious, ImmutableArray<ChartAnnotation>? Annotations = null)
 {
     /// <summary>
     /// Resolves the requested chart from the time bucket and grouping.
@@ -72,6 +77,7 @@ public sealed record ProposalWidget(MetricKey Key, int Version, string Title, st
             f.Key == Filter && metric.Dimensions.Contains(f.Key))?.Id ??
             throw new Rejection("invalid_dimension");
         return new(new(Guid.NewGuid()), ResolveType(), Label.Require(Title), metric.Id, Version,
-            position, Interval, GroupBy, field, ShowGoal: ShowGoal, ComparePrevious: ComparePrevious);
+            position, Interval, GroupBy, field, ShowGoal: ShowGoal, ComparePrevious: ComparePrevious,
+            Annotations: Annotations);
     }
 }

@@ -65,6 +65,15 @@ source versions and observation timestamps. Adoption requires that same user
 and matching evidence. It creates a new ordinary draft in the same transaction
 as the decision. Publication and source switches retain the publisher per revision.
 
+Chart annotations and section content belong to the immutable dashboard design.
+The aggregate validates placement, dates, text and optional link shape. The
+application verifies all related publication IDs in a single project query.
+Dashboard reads remove member-only context before building public and
+service responses, including the flattened widget list. Scoped readers also
+lose related dashboard IDs. The [context endpoint](dashboard-context.md#rest-and-mcp)
+uses that same projection and checks the published revision. Chart data and
+series caches contain no editorial text.
+
 Immutable dashboard revisions reference exact metric versions. The current draft and publication pointers move together on publish. Subsequent edits move only the draft pointer. Widget dependencies are materialized in the same transaction. The published calculation remains fixed while its observations remain live. A service viewer with restricted datasets sees only whole dashboards whose widgets all fall within the grant.
 
 The browser uses checked ES modules, Lit templates with escaped text, ECharts and GridStack. The host builds the browser assets under obj and copies them into wwwroot. The entry page references app.css and app.js and preloads ui.js, shared with the deferred workspace tools. A published dashboard link loads only the selected directory entry and does not wait for the version label. Daily, weekly and monthly charts draw one SVG trace per visible series, including grouped data. Category totals and hourly plots load chart-engine.js on demand. Only URLs with the matching build digest receive immutable caching. Each deployment starts the host with its own immutable output directory. At narrow widths the grid renders in vertical reading order without mutating saved positions.

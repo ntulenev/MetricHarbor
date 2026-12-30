@@ -102,4 +102,18 @@ public interface IBoardStore
     /// A task that completes after the operation.
     /// </returns>
     Task RecordPublisherAsync(Dashboard state, UserId publisher);
+
+    /// <summary>
+    /// Checks a distinct set of related dashboard links without loading their designs.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="dashboards">
+    /// Related dashboard identities.
+    /// </param>
+    /// <returns>
+    /// True when every target has a publication.
+    /// </returns>
+    Task<bool> PublishedAsync(ProjectId project, IReadOnlyCollection<DashboardId> dashboards);
 }

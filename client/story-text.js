@@ -1,5 +1,19 @@
 /** @import {Item} from "./ui.js" */
 
+/** @param {Item} design */
+export function audienceSummary(design){
+  let count=0,shared=0;
+  for(const page of design.pages)for(const section of page.sections){
+    for(const block of section.blocks||[]){count++;if(block.public)shared++;}
+    for(const widget of section.widgets)for(const note of widget.annotations||[]){
+      count++;
+      if(note.public)shared++;
+    }
+  }
+  return count?"\nContent and events — "+(count-shared)+" members only, "+shared+
+    " visible to scoped services and to visitors if sharing is enabled.":"";
+}
+
 /** Return tokens only. Pasted HTML, links and image syntax stay literal.
  * @param {string} source */
 export function inlineText(source){

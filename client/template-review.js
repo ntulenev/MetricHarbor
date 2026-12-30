@@ -71,6 +71,6 @@ export function review(ctx,plan,result,local,edit){
         <button @click=${cancel}>Cancel</button>
       </fieldset>
     </section>
-    ${samplePages(pages,design.start)}`);
+    ${samplePages(ctx,pages,design.start)}`);
   fillSamples(ctx,dashboard,widgets,local,readings,signal,edit);
 }

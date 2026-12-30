@@ -89,6 +89,12 @@ layouts and overlaps are outside the format. `showGoal` requires an existing
 goal and `comparePrevious` applies to a single KPI. See the [tool schemas](mcp.json)
 for the full list and [integration tests](../tests/proposals.mjs) for calls.
 
+From 2.9, a proposal can include [chart events and text blocks](dashboard-context.md).
+Use `annotations` on dated chart widgets and `blocks` on pages. Omit the
+`public`, `dashboard` and `documentation` fields. Proposals cannot share text
+externally or add links. Read the proposed text and check dates and group
+names before adoption. An editor can change the audience in the resulting draft.
+
 ## Review and publish
 
 1. As a project editor or administrator, open **Dashboards → Review proposals**.

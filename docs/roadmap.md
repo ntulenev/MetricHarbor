@@ -1,6 +1,6 @@
 # MetricHarbor feature roadmap
 
-**2.8 is in release candidate testing.** See the [authoring guide](proposals.md) and [2.8 verification record](release-2.8.md). Earlier milestones include the [quality inbox guide](quality.md) and [2.7 verification record](release-2.7.md). The [dashboard reuse guide](templates.md) covers the [2.6 candidate](release-2.6.md). The [exploration guide](exploration.md) covers the [2.5 candidate](release-2.5.md). The [goals guide](goals.md) covers the earlier [2.4 candidate](release-2.4.md). The roadmap starts with a question a dashboard reader asks every week. *Did we hit our target, what changed, and where should I look next?* The first release answers the first two parts on one KPI. The second takes the reader from that KPI to the relevant breakdown.
+**2.9 is in release candidate testing.** See the [dashboard context guide](dashboard-context.md) and [2.9 verification record](release-2.9.md). See the [authoring guide](proposals.md) and [2.8 verification record](release-2.8.md). Earlier milestones include the [quality inbox guide](quality.md) and [2.7 verification record](release-2.7.md). The [dashboard reuse guide](templates.md) covers the [2.6 candidate](release-2.6.md). The [exploration guide](exploration.md) covers the [2.5 candidate](release-2.5.md). The [goals guide](goals.md) covers the earlier [2.4 candidate](release-2.4.md). The roadmap starts with a question a dashboard reader asks every week. *Did we hit our target, what changed, and where should I look next?* The first release answers the first two parts on one KPI. The second takes the reader from that KPI to the relevant breakdown.
 
 Release numbers below describe a proposed order. They are not delivery dates or a decision to promote a release candidate to stable. The [2.3 release notes](release-2.3.md) track installation acceptance and the known latency misses separately.
 
@@ -10,7 +10,8 @@ Release numbers below describe a proposed order. They are not delivery dates or 
 | 2 | [2.5](#25-follow-a-number-to-its-source) | Open the breakdown behind a change | Select a point and arrive on a filtered detail page |
 | 3 | [2.6](#26-reuse-a-dashboard-in-an-existing-project) | Reuse a dashboard without duplicating datasets | Map one template to local metric versions and preview a draft |
 | 4 | [2.7](#27-delivery-and-quality-inbox) | Find and resolve unexplained data changes | See one actionable issue per delivery problem |
-| 5 | [2.8](#28-assisted-authoring-with-human-review) | Prepare a dashboard with an authorized assistant | Review a proposed draft before anything is saved |
+| 5 | [2.8](#28-assisted-authoring-with-human-review) | Prepare a dashboard with an authorized assistant | Review a proposed design before creating a draft |
+| 6 | [2.9](#29-explain-changes-on-a-dashboard) | Explain changes directly on a chart | Show a release and a maintenance window with separate visibility |
 
 **Why this order.** A goal makes an existing dashboard more useful without requiring a new data feed. Detail links then give the reader a way to investigate a missed goal. Templates can reuse both features once their publication rules are clear. A quality inbox can move earlier if incomplete deliveries are the most frequent reason readers mistrust a dashboard. Assisted authoring needs the catalog, mapping and draft review first.
 
@@ -83,12 +84,19 @@ For example, one fictional project can have **Stability**, **Code Quality** and 
 
 **Accept when** replaying a request is idempotent, a changed source requires revalidation, and a revoked author cannot submit again. A proposal alone must never expose a draft to viewers or enable public sharing. Record who proposed, adopted and published each revision.
 
+## 2.9 Explain changes on a dashboard
+
+1. **Chart annotations** — `feature/chart-annotations`. Add dates and ranges to time charts and inspect events with the keyboard or pointer.
+2. **Dashboard content** — `feature/dashboard-content`. Explain a section and add formatted text, notices and safe links above or below the charts.
+3. **Publication** — `feature/annotation-publishing`. Publish each revision with an explicit audience, review changes in history and retrieve permitted context through REST and MCP.
+
+**Accept when** a reader can identify which release coincided with an incident, discover a maintenance window during a delivery gap and tell which explanation applies to a single series. A private note must stay out of public and scoped responses. Check the narrowest chart in each theme before stable promotion.
+
 ## Later options and decision points
 
 | Idea | Evidence to collect before scheduling |
 | --- | --- |
 | Stacked bars and heatmaps | A real reading task where grouped bars or lines hide a distribution. Prototype signed values, gaps, readable legends and an accessible table. |
-| Explanatory blocks and dated annotations | How often editors need to explain changes to every viewer. Decide who may publish a note and how it appears in anonymous views. |
 | Shared saved views and subscriptions | Which teams need a stable shared link across devices. Define revocation, retention and handling of sensitive filter values first. |
 | Cross-project portfolio views | A clear cross-project role model and evidence that units, definitions and calendars can be reconciled without disclosing inaccessible projects. |
 

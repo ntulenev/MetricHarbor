@@ -28,6 +28,14 @@ internal static class ProposalSchema
               "properties":{
                 "name":{"type":"string"},
                 "section":{"type":"string"},
+                "blocks":{"type":"array","maxItems":12,"items":{
+                  "type":"object","additionalProperties":false,"required":["kind","placement","text"],
+                  "properties":{
+                    "kind":{"type":"string","enum":["description","text","info","warning","success"]},
+                    "placement":{"type":"string","enum":["above","below"]},
+                    "text":{"type":"string","maxLength":4000}
+                  }
+                }},
                 "widgets":{"type":"array","minItems":1,"maxItems":16,"items":{
                   "type":"object","additionalProperties":false,
                   "required":["key","version","title","interval","type"],
@@ -42,6 +50,19 @@ internal static class ProposalSchema
                     "calculation":{"type":"string","description":"Must match the pinned aggregation."},
                     "showGoal":{"type":"boolean"},
                     "comparePrevious":{"type":"boolean"},
+                    "annotations":{"type":"array","maxItems":32,"items":{
+                      "type":"object","additionalProperties":false,
+                      "required":["kind","from","title","text"],
+                      "properties":{
+                        "kind":{"type":"string","enum":["release","incident","maintenance","note"]},
+                        "from":{"type":"string","format":"date"},
+                        "through":{"type":"string","format":"date"},
+                        "hour":{"type":"integer","minimum":0,"maximum":23},
+                        "group":{"type":"string","maxLength":256},
+                        "title":{"type":"string","maxLength":160},
+                        "text":{"type":"string","maxLength":600}
+                      }
+                    }},
                     "layout":{"type":"object","additionalProperties":false,
                       "required":["x","y","width","height"],
                       "properties":{

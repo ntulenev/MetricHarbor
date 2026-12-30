@@ -1,5 +1,10 @@
 # Working with live data
 
+To explain a release, incident or period of maintenance to dashboard readers,
+[add a chart event or a section description](dashboard-context.md). The editor
+can publish these changes to other project members. Personal notes remain in
+the browser.
+
 To check whether the expected observations arrived for a day or week, set up
 [reporting windows and the quality inbox](quality.md) in Project health.
 

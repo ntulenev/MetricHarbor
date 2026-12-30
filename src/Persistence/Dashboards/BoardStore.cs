@@ -112,6 +112,14 @@ public sealed class BoardStore : IBoardStore
             where project_id=$1 and dashboard_id=$2
             """, state.ProjectId.Value, state.Id.Value, state.Revision, publisher.Value, state.PublishedAt);
 
+    /// <inheritdoc/>
+    public async Task<bool> PublishedAsync(ProjectId project, IReadOnlyCollection<DashboardId> dashboards)
+        => (await _db.QueryAsync("""
+            select count(*) from dashboards where project_id=$1 and id=any($2::uuid[])
+              and published is not null
+            """, r => r.GetInt64(0), project.Value, dashboards.Select(id => id.Value).ToArray()))
+            .Single() == dashboards.Count;
+
     private static Dashboard Read(string json)
     {
         try

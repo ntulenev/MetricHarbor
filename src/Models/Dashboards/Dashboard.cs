@@ -183,21 +183,35 @@ public sealed class Dashboard
     }
 
     /// <summary>
+    /// Identifies dashboards with explanations governed by a publication audience.
+    /// </summary>
+    /// <returns>
+    /// True when the design contains text or events.
+    /// </returns>
+    public bool HasContext() => Widgets.Any(w => w.Annotations is { Length: > 0 }) ||
+        Design.Pages.SelectMany(p => p.Sections).Any(s => s.Blocks is { Length: > 0 });
+
+    /// <summary>
     /// Removes member-only context before serving a public or scoped client.
     /// </summary>
+    /// <param name="scoped">
+    /// Suppress related identifiers outside a dataset grant.
+    /// </param>
     /// <returns>
     /// A safe projection with unchanged identities and revisions.
     /// </returns>
-    public Dashboard ForExternalReaders()
+    public Dashboard ForExternalReaders(bool scoped = false)
     {
         if (!Widgets.Any(w => w.Annotations?.Any(e => !e.Public) == true) &&
-            !Design.Pages.SelectMany(p => p.Sections).Any(s => s.Blocks?.Any(b => !b.Public) == true))
+            !Design.Pages.SelectMany(p => p.Sections).Any(s =>
+                s.Blocks?.Any(b => !b.Public || scoped && b.Dashboard != null) == true))
             return this;
         var pages = Design.Pages.Select(page => page with
         {
             Sections = [.. page.Sections.Select(section => section with
             {
-                Blocks = section.Blocks is { } blocks ? [.. blocks.Where(b => b.Public)] : null,
+                Blocks = section.Blocks is { } blocks ? [.. blocks.Where(b => b.Public)
+                    .Select(b => scoped ? b with { Dashboard = null } : b)] : null,
                 Widgets = [.. section.Widgets.Select(w => w.Annotations is { } notes ?
                     w with { Annotations = [.. notes.Where(e => e.Public)] } : w)]
             })]
