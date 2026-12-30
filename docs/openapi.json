@@ -1756,6 +1756,175 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/quality/rules": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliverySchedule"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/quality/rules/{dataset}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySchedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/workspace/access-review": {
       "get": {
         "tags": [
@@ -11710,6 +11879,147 @@
         "type": "string",
         "description": "Stable dataset code independent of its display label."
       },
+      "DeliveryAssessment": {
+        "required": [
+          "window",
+          "status",
+          "rows",
+          "missing",
+          "batch"
+        ],
+        "type": "object",
+        "properties": {
+          "window": {
+            "description": "Local dates and deadline.",
+            "$ref": "#/components/schemas/ReportingWindow"
+          },
+          "status": {
+            "type": "string",
+            "description": "Outcome for the reporting window."
+          },
+          "rows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Actual observations.",
+            "format": "int64"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Required group values absent."
+          },
+          "batch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Receipt for investigation when available.",
+                "$ref": "#/components/schemas/BatchId"
+              }
+            ]
+          }
+        },
+        "description": "Result of comparing a delivery window with its configured coverage."
+      },
+      "DeliveryRule": {
+        "required": [
+          "period",
+          "graceHours",
+          "groupField",
+          "groups",
+          "minimumRows"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "Daily, Monday through Sunday, or off."
+          },
+          "graceHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elapsed hours after the end of each period.",
+            "format": "int32"
+          },
+          "groupField": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Text field for exact coverage checks.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Distinct required group values."
+          },
+          "minimumRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Minimum expected observations per period.",
+            "format": "int32"
+          }
+        },
+        "description": "Calendar and completeness requirements for one dataset."
+      },
+      "DeliverySchedule": {
+        "required": [
+          "dataset",
+          "revision",
+          "rule",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "description": "Dataset under review.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version for conditional edits.",
+            "format": "int64"
+          },
+          "rule": {
+            "description": "Period and coverage requirements.",
+            "$ref": "#/components/schemas/DeliveryRule"
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Last due period checked while enabled.",
+                "$ref": "#/components/schemas/DeliveryAssessment"
+              }
+            ]
+          }
+        },
+        "description": "Saved calendar policy and the latest checked reporting period."
+      },
       "Design": {
         "required": [
           "name",
@@ -12843,6 +13153,38 @@
           }
         },
         "description": "Persisted outcome of one submission."
+      },
+      "ReportingWindow": {
+        "required": [
+          "start",
+          "from",
+          "until",
+          "due"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "First local date.",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "description": "Inclusive UTC boundary.",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "description": "Exclusive UTC boundary.",
+            "format": "date-time"
+          },
+          "due": {
+            "type": "string",
+            "description": "First instant when missing observations are actionable.",
+            "format": "date-time"
+          }
+        },
+        "description": "One local calendar period with exclusive UTC end and an elapsed grace interval."
       },
       "RowId": {
         "type": "string",

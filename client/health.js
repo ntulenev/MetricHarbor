@@ -1,12 +1,13 @@
 import {html,render,field,heading,select,submit,table,all,date} from "./ui.js";
+import {ruleEditor} from "./quality.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
 export async function health(ctx){
   const admin=ctx.project.role==="admin", active=!ctx.project.archived;
-  const [report,impact,sets,review]=await Promise.all([
+  const [report,impact,sets,review,rules]=await Promise.all([
     ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"+(ctx.id?"?dataset="+ctx.id:"")),all(ctx.api,"/datasets"),
-    admin?ctx.api("/workspace/access-review"):null
+    admin?ctx.api("/workspace/access-review"):null,ctx.api("/quality/rules")
   ]);
   const path="#"+ctx.project.id+"/";
   /** @param {string} command @param {Item} data */
@@ -35,6 +36,7 @@ export async function health(ctx){
           ${date(r.at)} · ${r.status} · ${r.rejected} rejected</a></li>`)}</ul></details>`:""}
       ${links.length?html`<details><summary>Affected dashboards</summary><ul>${links}</ul></details>`:""}
       ${impact.moreImpact?html`<a href=${path+"deliveries"}>See all source impact pages</a>`:""}
+      ${ruleEditor(ctx,sets.find(s=>s.id===d.id)||d,rules.find((/** @type {Item} */ r)=>r.dataset===d.id),admin&&active)}
       ${admin&&active?html`<details><summary>Delivery settings</summary>
         <form class="row" @submit=${submit(ctx,async values=>{
           await post("expect",{dataset:d.id,...values});ctx.refresh();
