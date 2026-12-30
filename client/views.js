@@ -1,3 +1,6 @@
+import {readingQuality,freshness} from "./reading-quality.js";
+import {analysisLabels} from "./time-analysis.js";
+import {groupLabel} from "./series.js";
 import {calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {comparisonDetails} from "./period-comparison.js";
@@ -107,7 +110,7 @@ export function constraints(data){
 export function explain(ctx,w,m,data,revision,metrics){
   const filters=constraints(data);
   const store=personal(ctx);
-  const canCompare=m.aggregation==="sum"&&store.enabled;
+  const canCompare=m.aggregation==="sum"&&store.enabled&&!w.analysis;
   const points=/** @type {Item[]} */ (data.points);
   const measure=m.name||w.title;
   const zone=m.schema?.timeZone||"UTC";
@@ -120,13 +123,13 @@ export function explain(ctx,w,m,data,revision,metrics){
   function csv(){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
-        "Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
+        ...(w.analysis?["Time analysis"]:[]),"Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
         ...(data.previous||points[0]?.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
         ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify({...data.pageFilters,...data.pageAnyOf}),JSON.stringify(data.localFilters||{}),
         JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
-        p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
+        ...(w.analysis?[JSON.stringify(w.analysis)]:[]),p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
         ...previousColumns(p.previous??data.previous),
         ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
@@ -137,9 +140,22 @@ export function explain(ctx,w,m,data,revision,metrics){
     const page={...data.pageFilters,...data.pageAnyOf};
     render(html`
       ${m.description?html`<p>${m.description}</p>`:""}
+      <ol class="reading-flow" aria-label="Metric dependencies">
+        <li>${source||"Reported observations"}</li>
+        <li>${calculationLabel(m.aggregation||w.interval)} · ${measure} v${w.metricVersion}</li>
+        <li>${w.title}</li>
+      </ol>
       <dl class="metric-facts">
         <dt>Metric</dt><dd>${measure} · v${w.metricVersion}</dd>
         <dt>Calculation</dt><dd>${calculationLabel(m.aggregation||w.interval)} · ${data.unit}</dd>
+        ${m.valueField?html`<dt>Value field</dt><dd>${m.valueField}</dd>`:""}
+        ${m.weightField?html`<dt>Weight field</dt><dd>${m.weightField}</dd>`:""}
+        ${m.condition?html`<dt>Condition</dt><dd>${m.condition.field} = ${m.condition.equalsValue}</dd>`:""}
+        ${w.analysis?html`<dt>Time analysis</dt><dd>${analysisLabels(w.analysis).join(" · ")}
+          ${w.analysis.sparkline?" Daily trend":""}
+          ${w.analysis.holidays?.length?html`<details><summary>Excluded dates</summary>
+            ${w.analysis.holidays.join(", ")}</details>`:""}</dd>`:""}
+        <dt>Freshness</dt><dd>${freshness(m,data)}</dd>
         <dt>Period</dt><dd>${dateRange(data.from,data.to)} · ${zone}</dd>
         <dt>Filters</dt><dd>${appliedFilters(m,data)}</dd>
         ${Object.keys(page).length&&Object.keys(data.localFilters||{}).length?html`
@@ -158,9 +174,10 @@ export function explain(ctx,w,m,data,revision,metrics){
         ${m.denominatorField?m.valueField+" / "+m.denominatorField+" × 100":""}
         Incomplete pairs are excluded. A zero denominator has no rate.</p>`:""}
       ${m.aggregation!=="ratioOfSums"&&calculationHelp(m.aggregation)?html`<p>${calculationHelp(m.aggregation)}</p>`:""}
+      ${qualityDetails(data,w)}
       ${comparisonDetails(data)}
       ${m.key&&!data.emptyIntersection?html`<button type="button"
-        @click=${()=>previewMetric(ctx,m,data,w)}>Preview with these filters</button>`:""}`,body);
+        @click=${()=>previewMetric(ctx,m,data,w)}>${w.analysis?"Preview base metric without time analysis":"Preview with these filters"}</button>`:""}`,body);
   }
   return html`<span class="metric-tools">
     <button class="metric-info" type="button" aria-haspopup="dialog"
@@ -187,4 +204,29 @@ export function explain(ctx,w,m,data,revision,metrics){
         <button type="button" @click=${(/** @type {MouseEvent} */ event)=>{dismiss(event);csv();}}>Download CSV</button>
       </span>`:""}
   </span>`;
+}
+
+/** @param {Item} data @param {Item} widget */
+function qualityDetails(data,widget){
+  const quality=readingQuality(data,widget);
+  if(!quality)return "";
+  const {percent,observed,expected,missing,unusual,eligible,daily}=quality;
+  const limit=20;
+  return html`<section class="reading-quality">
+    <h3>${daily?"Daily trend coverage":"Period coverage"}</h3>
+    ${percent==null?html`<p>No scheduled periods in this range.</p>`:html`
+      <strong>${percent.toLocaleString("en",{maximumFractionDigits:2})}% · ${observed} of ${expected}</strong>
+      <progress max="100" value=${percent} aria-label="Periods with a numeric reading"></progress>
+      <p>At least one numeric value across all groups per scheduled ${daily?"day":data.interval}.
+        A reported zero counts. Missing readings stay empty.</p>`}
+    ${missing.length?html`<details><summary>Missing periods · ${missing.length}</summary>
+      <p>${missing.slice(0,limit).join(", ")}${missing.length>limit?" … narrow the range for more":""}</p></details>`:""}
+    ${eligible?html`<details><summary>Unusual readings · ${unusual.length}</summary>
+      <p>Values outside the quartiles by more than 1.5 times the interquartile range.
+        Each group needs eight readings. Review these values before drawing conclusions.</p>
+      ${unusual.slice(0,limit).map(p=>html`<p>${p.date} ${widget.groupBy?groupLabel(p.group):""}
+        · ${p.exactValue??p.value} ${data.unit}</p>`)}
+      ${unusual.length>limit?"Showing the first 20. Narrow the date range for more.":""}
+    </details>`:html`<p>Outlier checks require eight numeric readings in a group and exclude running totals.</p>`}
+  </section>`;
 }

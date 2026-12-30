@@ -14874,6 +14874,13 @@
                 "$ref": "#/components/schemas/TimeAnalysis"
               }
             ]
+          },
+          "emptyDisplay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional compact or guided presentation for missing measurements."
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
@@ -16245,6 +16252,13 @@
                 "$ref": "#/components/schemas/TimeAnalysis"
               }
             ]
+          },
+          "emptyDisplay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional compact or guided presentation for missing measurements."
           }
         },
         "description": "A reusable widget that contains no source IDs or filter values."
@@ -16509,6 +16523,13 @@
                 "$ref": "#/components/schemas/TimeAnalysis"
               }
             ]
+          },
+          "emptyDisplay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional compact or guided presentation for missing measurements."
           }
         },
         "description": "Version-pinned presentation and optional filter bindings."

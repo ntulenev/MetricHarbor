@@ -82,3 +82,33 @@ on any page of the draft. Reconnect any record link and tab membership.
 Filter coverage shows linked counts and the names of widgets that ignore each
 filter. Viewer preview offers desktop, tablet and mobile canvas widths. These
 are layout previews inside the current browser.
+
+## Interpret a reading
+
+Open **Info** for the selected widget. The flow shows available source information,
+the metric version and its destination. On the Metrics page expand Details to
+find published dashboards. Readers see only the information permitted by the
+published metric projection. A source may be described as reported observations
+when dataset names and input fields are unavailable.
+
+Freshness compares the last delivery time with the metric freshness limit.
+Coverage answers a separate question. It measures the percentage of scheduled
+periods with at least one numeric result after filtering, across all groups.
+Zero counts as observed. A missing or null result does not. This cannot tell
+whether every individual source row arrived. A total alone has no period grid.
+For KPIs, enable the daily trend to see daily coverage. Partial weeks start on
+Monday and partial months on the first. Calendar exclusions remove a bucket
+only if no included day remains. Local hours follow the source time zone.
+The dialog skips coverage for ranges beyond 30,000 hours on hourly charts or
+30,000 days on coarser charts to keep the reader responsive.
+
+The unusual readings list uses the first and third interpolated quartiles of
+each group in the selected range. A value more than 1.5 interquartile ranges
+below or above these quartiles is flagged for review. The calculation requires
+eight numeric values in a group and skips cumulative series. It cannot infer
+seasonality, explain an incident or alter a reading. The lists show the first
+20 examples. Narrow the date range to inspect further.
+
+Use **Display → When no values are available** to show the reason, a compact
+message or suggestions. The optional JSON field `emptyDisplay` is `compact`
+or `guidance`. Omit it for the default explanation. No option fabricates zero.

@@ -89,6 +89,9 @@ namespace MetricHarbor.Models;
 /// <param name="Analysis">
 /// Optional time analysis and working calendar.
 /// </param>
+/// <param name="EmptyDisplay">
+/// Optional compact or guided presentation for missing measurements.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
@@ -96,7 +99,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
     AxisBinding? RightAxis = null, string? Tab = null, ImmutableArray<FieldId>? Filters = null,
     bool Featured = false, string? Caption = null, WidgetId? Record = null,
-    ImmutableArray<string>? Columns = null, bool WholeMonths = false, TimeAnalysis? Analysis = null)
+    ImmutableArray<string>? Columns = null, bool WholeMonths = false, TimeAnalysis? Analysis = null,
+    string? EmptyDisplay = null)
 {
     /// <summary>
     /// Enumerates the original filter and the remaining linked dimensions.

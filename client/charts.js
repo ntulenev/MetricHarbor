@@ -1,5 +1,5 @@
 import {sparkPath} from "./time-analysis.js";
-import {emptyReason} from "./widget-scope.js";
+import {emptyMessage} from "./widget-scope.js";
 import {reportTypes,isAdvanced,pairSeries,toggleSeries} from "./advanced-series.js";
 import {chooseGroups} from "./group-picker.js";
 import {rankControls,changeCell} from "./ranking.js";
@@ -197,7 +197,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     render(
       html`${!points.length&&!right?.points.length
           ? html`<p>
-              ${emptyReason(data)}
+              ${emptyMessage(data,w)}
             </p>`
           : chart
             ? html`${enhanced?html`<div class="advanced-chart"></div>`:html`<div class="chart-range" role="group" aria-label="Visible range" hidden></div>
@@ -223,6 +223,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
                   <span>${data.unit}</span>${detail(points[0])}
                 </div>`
               : html`<div class="table-values"></div>`}
+        ${!numeric&&!chart&&points.length&&w.emptyDisplay?html`<small>${emptyMessage(data,w)}</small>`:""}
         ${data.goal?html`<div class="goal-line">
           ${chart?html`<i class="goal-sample" aria-hidden="true"></i>`:""}
           ${w.type!=="kpi"||data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
@@ -267,11 +268,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       if(!signal.aborted)advanced(stage,w,m,data,()=>chartPalette(w),signal,detail,pair);
       return;
     }
-    if(stage)stage.textContent="No numeric values. Open View values for the recorded dates and groups.";
+    if(stage)stage.textContent=emptyMessage(data,w);
     if (!node) return;
     if(points.every(p=>p.value==null)){
       node.replaceWith(Object.assign(document.createElement("p"),{
-        textContent:"No numeric values in this period. View values for the recorded dates and groups."
+        textContent:emptyMessage(data,w)
       }));
       return;
     }

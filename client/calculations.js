@@ -38,7 +38,13 @@ export function calculationInputs(data){
 
 /** @param {string} kind */
 export function calculationHelp(kind){
-  if(kind==="percentOfTotal")return "Share of the filtered sum in each period. Group by a dimension to compare shares.";
+  if(kind==="sum")return "Add the reported numbers in each period and group. Missing values are skipped.";
+  if(kind==="countRows")return "Count all matching observations, including rows with missing values.";
+  if(kind==="avg")return "Divide the sum of reported numbers by the number of non-missing values.";
+  if(kind==="min")return "Use the smallest non-missing value in each period and group.";
+  if(kind==="max")return "Use the largest non-missing value in each period and group.";
+  if(kind==="last")return "Use the final observation in each period and group.";
+  if(kind==="percentOfTotal")return "Divide each group sum by the filtered period sum and multiply by 100. A zero total gives no result.";
   if(kind==="weightedAvg")return "Only complete pairs contribute. Weights must be non-negative. Zero total weight gives no result.";
   if(kind==="ratioOfSums")return "Sum complete pairs, divide the totals and multiply by 100. A zero denominator gives no result.";
   if(kind==="countDistinct")return "Count each non-null value once per group and period.";
