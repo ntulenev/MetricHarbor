@@ -44,6 +44,9 @@ internal static class MetricRoutes
     /// </param>
     internal static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/projects/{projectId:guid}/metric-discovery",
+            (Guid projectId, string? search, HttpContext c, IMetrics metrics, CancellationToken t) =>
+                DiscoverAsync(c.Caller(), projectId, search, c, metrics, t));
         var g = api.MapGroup("/projects/{projectId:guid}/metrics");
         g.MapGet("", async (Guid projectId, Guid? dashboard, Guid? dataset, HttpContext c, IMetrics m,
             CancellationToken t) =>
@@ -81,6 +84,65 @@ internal static class MetricRoutes
             m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request.Query), t));
     }
     /// <summary>
+    /// Builds a compact, audience-specific catalog without returning dataset schemas.
+    /// </summary>
+    /// <param name="actor">
+    /// Current caller.
+    /// </param>
+    /// <param name="project">
+    /// Project in the current audience.
+    /// </param>
+    /// <param name="search">
+    /// Optional search text.
+    /// </param>
+    /// <param name="context">
+    /// Request with pagination controls.
+    /// </param>
+    /// <param name="metrics">
+    /// Authorized catalog.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Visible metadata and publication references.
+    /// </returns>
+    internal static async Task<object[]> DiscoverAsync(Actor actor, Guid project, string? search,
+        HttpContext context, IMetrics metrics, CancellationToken token)
+    {
+        var (offset, limit) = context.Window();
+        var matches = await metrics.DiscoverAsync(actor, new(project), search, offset, limit, token);
+        return matches.Select(entry =>
+        {
+            var m = entry.Metric;
+            var result = new Dictionary<string, object?>
+            {
+                ["key"] = m.Key,
+                ["name"] = m.Name,
+                ["version"] = m.Version,
+                ["current"] = entry.Current,
+                ["category"] = m.Category,
+                ["unit"] = m.Unit,
+                ["precision"] = m.Precision,
+                ["aggregation"] = m.Aggregation,
+                ["grain"] = m.Schema.Grain,
+                ["timeZone"] = m.Schema.TimeZone,
+                ["dimensions"] = m.Schema.Fields.Where(field => m.Dimensions.Contains(field.Key))
+                    .Select(field => new { field.Name, field.Key, field.Type }),
+                ["freshnessHours"] = m.FreshnessHours,
+                ["delivered"] = entry.Delivered,
+                ["publications"] = entry.Publications
+            };
+            if (actor.Channel != "public")
+            {
+                result["owner"] = m.Owner;
+                result["goal"] = m.Goal;
+            }
+            return (object)result;
+        }).ToArray();
+    }
+
+    /// <summary>
     /// Exposes only reporting dimensions and published metadata to readers.
     /// </summary>
     /// <param name="metric">
@@ -99,6 +161,7 @@ internal static class MetricRoutes
             ["id"] = metric.Id,
             ["key"] = metric.Key,
             ["name"] = metric.Name,
+            ["category"] = metric.Category,
             ["version"] = metric.Version,
             ["aggregation"] = metric.Aggregation,
             ["unit"] = metric.Unit,

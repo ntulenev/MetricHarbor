@@ -11,6 +11,26 @@ namespace MetricHarbor.Abstractions;
 public interface ICatalog
 {
     /// <summary>
+    /// Finds accessible metrics and publications before applying the page window.
+    /// </summary>
+    /// <param name="scope">
+    /// Verified reporting access.
+    /// </param>
+    /// <param name="search">
+    /// Literal text to find in visible metadata.
+    /// </param>
+    /// <param name="offset">
+    /// Number of matching definitions to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of matches.
+    /// </param>
+    /// <returns>
+    /// One page of metric matches.
+    /// </returns>
+    Task<MetricMatch[]> DiscoverAsync(ReportScope scope, string search, int offset, int limit);
+
+    /// <summary>
     /// Lists accessible definitions or the published projection.
     /// </summary>
     /// <param name="project">

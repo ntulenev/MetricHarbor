@@ -8,6 +8,33 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IMetrics
 {
     /// <summary>
+    /// Searches visible metric versions and resolves their published usage.
+    /// </summary>
+    /// <param name="actor">
+    /// Current caller.
+    /// </param>
+    /// <param name="project">
+    /// Project in the caller’s audience.
+    /// </param>
+    /// <param name="search">
+    /// Literal text to find in visible metadata.
+    /// </param>
+    /// <param name="offset">
+    /// Number of matching definitions to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum number of matches.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// One page of matching metric versions.
+    /// </returns>
+    Task<MetricMatch[]> DiscoverAsync(Actor actor, ProjectId project, string? search, int offset,
+        int? limit, CancellationToken token);
+
+    /// <summary>
     /// Evaluates an unsaved metric using the reporting engine.
     /// </summary>
     /// <param name="actor">

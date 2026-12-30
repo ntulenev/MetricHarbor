@@ -52,6 +52,9 @@ internal static class PublicRoutes
                 CancellationToken token) =>
                 boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
                     MetricRoutes.Query(c.Request.Query), token, publication));
+        group.MapGet("/metric-discovery",
+            (Guid projectId, string? search, HttpContext c, IMetrics metrics, CancellationToken t) =>
+                MetricRoutes.DiscoverAsync(Actor.Visitor, projectId, search, c, metrics, t));
         group.MapGet("/metrics", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics metrics,
             CancellationToken token) =>
         {

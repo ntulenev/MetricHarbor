@@ -44,7 +44,10 @@ namespace MetricHarbor.Models;
 /// <param name="DenominatorField">
 /// Optional same-dataset denominator for a percentage.
 /// </param>
+/// <param name="Category">
+/// Optional category for the metric catalog.
+/// </param>
 public sealed record Calculation(MetricKey Key, string Name, string Description, string Owner,
     DatasetId DatasetId, FieldKey? ValueField, string Aggregation, string Unit, int Precision,
     ImmutableArray<FieldKey> Dimensions, int? FreshnessHours = null, MetricGoal? Goal = null,
-    FieldKey? DenominatorField = null);
+    FieldKey? DenominatorField = null, string? Category = null);

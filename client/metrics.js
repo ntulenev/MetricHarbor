@@ -1,16 +1,17 @@
 import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
 import { format } from "./series.js";
-import { html, field, select, submit, table, heading, all } from "./ui.js";
+import { html, field, select, submit, table, heading, all, date } from "./ui.js";
 /** @import {Context,Item} from './ui.js' */
 /** @param {Context} ctx */
 export async function metrics(ctx) {
   const { api, project, show, id, run, go } = ctx;
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const pageSize=50;
-  let cursor=0;
+  let cursor=0,search="";
   /** @param {number} start @returns {Promise<Item[]>} */
-  const windowAt=start=>api("/metrics?cursor="+Math.max(0,start-1)+"&limit="+(pageSize+(start?2:1)));
+  const windowAt=start=>api("/metric-discovery?cursor="+start+"&limit="+(pageSize+1)+
+    "&search="+encodeURIComponent(search),"GET",undefined,undefined,ctx.signal);
   let metricPage=await windowAt(cursor);
   const old=id&&id!=="new"&&edit?await api("/metrics/"+encodeURIComponent(id)):undefined;
   /** @param {number} start */
@@ -85,9 +86,10 @@ export async function metrics(ctx) {
     }
   }
   function draw() {
-    const skip=cursor?1:0;
-    const metrics=metricPage.slice(skip,skip+pageSize);
-    const more=metricPage.length>skip+pageSize;
+    const metrics=metricPage.slice(0,pageSize);
+    const more=metricPage.length>pageSize;
+    const hint="Name, code, category"+(ctx.me.publicView?"":" or owner");
+    const suggestions=new Set(metrics.flatMap(m=>[m.name,m.key,m.category,m.owner]).filter(Boolean));
     /** @type {Item[]} */
     const fields = ds?.fields || [];
     show(
@@ -111,6 +113,7 @@ export async function metrics(ctx) {
                 const data = {
                   goal:target?{direction:d.direction,target}:null,
                   name: d.name,
+                  category:d.category.trim()||null,
                   key: old?.key || d.key,
                   description: d.description,
                   owner: d.owner,
@@ -152,7 +155,7 @@ export async function metrics(ctx) {
                 ${field("Metric name", "name", old?.name)}${old
                   ? html`<b>${old.key}</b>`
                   : field("Stable code", "key")}
-                ${field("Owner", "owner", old?.owner || ctx.me.name)}${field(
+                ${field("Category","category",old?.category??"","text",false)}${field("Owner", "owner", old?.owner || ctx.me.name)}${field(
                   "Description",
                   "description",
                   old?.description,
@@ -258,12 +261,31 @@ export async function metrics(ctx) {
                 </form>`
           : html`<p>Create an active dataset first.</p>`
         : ""}
+      ${!id?html`<form class="row discovery" role="search" @submit=${submit(ctx,async d=>{
+        search=d.search.trim();
+        await move(0);
+      })}>
+        <label>Search metrics
+          <input type="search" list="catalog-terms" maxlength="160" placeholder=${hint} name="search" .value=${search}>
+        </label>
+        <datalist id="catalog-terms">${[...suggestions].map(value=>html`<option value=${value}></option>`)}</datalist>
+        <button class="primary">Search</button>
+        ${search?html`<button type="button" @click=${()=>run(async()=>{search="";await move(0);})}>Clear search</button>`:""}
+        <small role="status">${metrics.length}${more?"+":""} visible versions${search?" matching “"+search+"”":""}</small>
+      </form>`:""}
       ${table(
         ["Metric", "Code", "Version", "Calculation", "Unit", ...(ctx.me.publicView ? [] : ["Owner"]), ""],
-        metrics.map((m,i) => [
-          m.name,
+        metrics.map(m => [
+          html`<strong>${m.name}</strong>${m.category?html`<br><small>${m.category}</small>`:""}
+            <details class="metric-usage"><summary>${m.grain==="instant"?"Instant":"Day"} · ${m.publications.length} published</summary>
+              <p>${m.timeZone} · ${m.grain==="instant"?"Timestamp":"Calendar day"}</p>
+              <p>Group by ${m.dimensions.map((/** @type {Item} */ f)=>f.name+" ("+f.type+")").join(", ")||"no dimensions"}</p>
+              <p>Last delivery ${date(m.delivered)}
+                ${m.freshnessHours?" · "+m.freshnessHours+"h limit":""}</p>
+              ${m.publications.map((/** @type {Item} */ b)=>html`<a href=${"#"+project.id+"/overview/"+b.dashboard}>${b.name}</a>`)}
+            </details>`,
           m.key,
-          m.version,
+          html`v${m.version}<br><small>${m.version===m.current?"Current":"Latest visible v"+m.current}</small>` ,
           m.aggregation==="ratioOfSums"?"Ratio of sums":m.aggregation,
           m.goal?html`${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
@@ -276,7 +298,7 @@ export async function metrics(ctx) {
             >
               Preview
             </button>
-            ${edit && metricPage[i+skip-1]?.key !== m.key
+            ${edit && m.version===m.current
               ? html`<button @click=${() => go("metrics/" + m.key)}>
                   Revise
                 </button>`

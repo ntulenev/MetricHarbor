@@ -46,6 +46,18 @@ public sealed class Metrics : IMetrics
     }
 
     /// <inheritdoc/>
+    public Task<MetricMatch[]> DiscoverAsync(Actor actor, ProjectId project, string? search, int offset,
+        int? limit, CancellationToken token)
+        => _work.RunAsync(async () =>
+    {
+        const int PAGE_SIZE = 50;
+        var scope = await _access.ReportAsync(actor, project);
+        scope.Demand("admin editor viewer");
+        var text = string.IsNullOrWhiteSpace(search) ? string.Empty : Label.Require(search);
+        return await _catalog.DiscoverAsync(scope, text, offset, limit ?? PAGE_SIZE);
+    }, false, token, snapshot: !actor.Service);
+
+    /// <inheritdoc/>
     public Task<(MetricDefinition[] Items, bool CanEdit)> ListAsync(Actor actor, ProjectId project,
         CancellationToken token, DashboardId? dashboard = null, int offset = 0, int? limit = null,
         DatasetId? dataset = null, MetricKey? key = null, int? version = null)
@@ -71,7 +83,7 @@ public sealed class Metrics : IMetrics
         var metric = new MetricDefinition(old?.Id ?? new(Guid.NewGuid()), input.Key, input.Name,
             input.Description, input.Owner, schema, input.ValueField, input.Aggregation, input.Unit,
             input.Precision, input.Dimensions, (old?.Version ?? 0) + 1, input.FreshnessHours, input.Goal,
-            input.DenominatorField);
+            input.DenominatorField, input.Category);
         await _catalog.SaveAsync(metric);
         await _registry.AuditAsync(project, s.Actor, "metric.save", metric.Id.ToString(), "ok", s.Channel);
         return metric;
@@ -87,7 +99,7 @@ public sealed class Metrics : IMetrics
         var schema = await _store.GetAsync(project, input.DatasetId);
         var metric = new MetricDefinition(new(Guid.NewGuid()), input.Key, input.Name, input.Description,
             input.Owner, schema, input.ValueField, input.Aggregation, input.Unit, input.Precision,
-            input.Dimensions, 1, input.FreshnessHours, input.Goal, input.DenominatorField);
+            input.Dimensions, 1, input.FreshnessHours, input.Goal, input.DenominatorField, input.Category);
         var result = await _catalog.QueryAsync(metric, query, _clock.Now);
         return result with
         {
