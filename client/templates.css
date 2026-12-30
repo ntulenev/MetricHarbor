@@ -1,0 +1,12 @@
+.template-slot,.template-file,.template-intro { max-width:1020px; overflow-wrap:anywhere; }
+.template-slot h3,.template-file h2 { margin:0 0 12px; }
+.template-slot p,.template-intro p { margin:4px 0 10px; }
+.template-slot h3 small { font-weight:400; margin-left:6px; }
+.template-slot .unresolved { color:var(--ink); display:block; padding:8px 12px; border-left:3px solid #d48742; }
+.template-slot .mapped { color:var(--accent); font-weight:650; }
+.template-slot :is(input,select),.template-intro input,.template-file input { width:100%; min-width:0; }
+.slot-pair { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:18px; align-items:center;
+  border-top:1px solid var(--line); padding-block:14px; }
+.slot-pair > * { min-width:0; }
+.template-next { margin-bottom:28px; }
+@media (max-width:680px) { .slot-pair { grid-template-columns:minmax(0,1fr); gap:8px; } }

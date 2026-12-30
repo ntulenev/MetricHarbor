@@ -26,6 +26,11 @@ export async function boards(ctx) {
   const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
+  if(edit&&id==="templates"){
+    const {templates}=await import("./templates.js");
+    if(!signal.aborted)await templates(ctx);
+    return;
+  }
   const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
@@ -43,6 +48,7 @@ export async function boards(ctx) {
             ${field("Dashboard name", "name")}<button class="primary">
               Create dashboard
             </button>
+            <button type="button" @click=${()=>go("overview/templates")}>Use a template</button>
           </form>`
         : ""}
       ${list.length
@@ -66,6 +72,10 @@ export async function boards(ctx) {
                     ? "· Unpublished changes"
                     : ""}</small
                 >
+                ${edit&&live?html`<button @click=${()=>run(async()=>{
+                  const {exportLayout}=await import("./templates.js");
+                  if(!signal.aborted)await exportLayout(ctx,live);
+                })}>Save template</button>`:""}
                 ${edit
                   ? html`<button @click=${() => go("design/" + b.id)}>
                       Edit

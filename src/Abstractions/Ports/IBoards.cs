@@ -10,6 +10,30 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IBoards
 {
     /// <summary>
+    /// Exports a current publication for explicit mapping in another project.
+    /// </summary>
+    /// <param name="actor">
+    /// Current editor.
+    /// </param>
+    /// <param name="project">
+    /// Source project.
+    /// </param>
+    /// <param name="id">
+    /// Source dashboard.
+    /// </param>
+    /// <param name="revision">
+    /// Expected publication revision.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Portable field and metric requirements and presentation settings.
+    /// </returns>
+    Task<DashboardTemplate> ExportAsync(Actor actor, ProjectId project, DashboardId id, long revision,
+        CancellationToken token);
+
+    /// <summary>
     /// Separates working copies from reader views.
     /// </summary>
     /// <param name="actor">

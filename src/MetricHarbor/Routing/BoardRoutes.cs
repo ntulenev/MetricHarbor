@@ -18,6 +18,9 @@ internal static class BoardRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/dashboards");
+        g.MapGet("/{id:guid}/template",
+            (Guid projectId, Guid id, long publication, HttpContext c, IBoards b, CancellationToken t) =>
+                b.ExportAsync(c.Caller(), new(projectId), new(id), publication, t));
         g.MapGet("", async (Guid projectId, bool? draft, HttpContext c, IBoards b, CancellationToken t) =>
         {
             var (offset, limit) = c.Window();
