@@ -1,3 +1,10 @@
+import {Decimal} from "decimal.js";
+
+const Reading=Decimal.clone({precision:40});
+
+/** @param {Item} point */
+export const readingNumber=point=>new Reading(point.exactValue??point.value);
+
 /** @import {Item} from "./ui.js" */
 /** @type {Record<string,string>} */
 export const names={

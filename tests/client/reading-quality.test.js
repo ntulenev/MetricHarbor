@@ -40,3 +40,10 @@ test("missing and stale messages never silently substitute zero",()=>{
   assert.equal(freshness({},{}),"No delivery");
   for(const name of Object.keys(names))assert.ok(calculationHelp(name),name);
 });
+
+test("outliers retain cent differences past the safe numeric precision of the browser",()=>{
+  const sample={...data,from:"2028-02-01",to:"2028-02-10"};
+  const points=[...expectedBuckets(sample)].map((date,i)=>({
+    date,value:1e15,exactValue:i===4?"999999999999999.99":"999999999999999.98"}));
+  assert.deepEqual(readingQuality({...sample,points},{}).unusual,[points[4]]);
+});

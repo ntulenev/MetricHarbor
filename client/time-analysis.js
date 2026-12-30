@@ -1,4 +1,4 @@
-import {isAdditive} from "./calculations.js";
+import {isAdditive,readingNumber} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
 export const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 export const modes=new Map([
@@ -54,13 +54,14 @@ export function sparkPath(points){
   if(valid.length<2)return null;
   const start=Date.parse(valid[0].date),span=Date.parse(valid.at(-1)?.date)-start;
   if(span<=0)return null;
-  const values=valid.map(p=>Number(p.value));
-  const min=Math.min(...values),range=Math.max(...values)-min;
+  const values=valid.map(readingNumber);
+  const min=values.reduce((a,b)=>a.lt(b)?a:b);
+  const range=values.reduce((a,b)=>a.gt(b)?a:b).minus(min);
   const path=valid.map((p,i)=>{
     const date=Date.parse(p.date);
-    const x=2+116*(date-start)/span,y=range?29-26*(values[i]-min)/range:16;
+    const x=2+116*(date-start)/span,y=range.isZero()?16:29-26*values[i].minus(min).div(range).toNumber();
     return (i&&date-Date.parse(valid[i-1].date)===day?"L":"M")+x+","+y+"l0.01,0";
   }).join(" ");
-  const delta=values[values.length-1]-values[0];
+  const delta=values[values.length-1].comparedTo(values[0]);
   return {path,trend:delta>0?"Up":delta<0?"Down":"Flat",from:valid[0].date,to:valid.at(-1)?.date};
 }

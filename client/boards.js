@@ -227,6 +227,9 @@ export async function boards(ctx) {
   function switchPage(p) {
     if (!draft) {
       if (tab === p) return;
+      period=linkedPeriod(p,period);
+      filterHistory.length=0;
+      linkNotice="";
       history.pushState({reloadPeriod:period}, "", url(p.id));
     }
     tab = p;
@@ -281,6 +284,8 @@ export async function boards(ctx) {
   }
   /** @param {Item} target @param {string} name */
   function reuse(target,name){
+    if(!name)return;
+    if(bottom(target)>1000){alert("This section has no more space.");return;}
     if(pending&&!confirm("Discard unapplied widget changes?"))return;
     pending=false;
     const preset=presets.get(name);
@@ -368,8 +373,8 @@ export async function boards(ctx) {
           "\nRemoved — " +
           names(removed) + "\nMetric versions — " + ([...exposed].join(", ") || "None") +
           (pages.some(p=>p.sections.some((/** @type {Item} */ s)=>s.widgets.some(
-            (/** @type {Item} */ w)=>w.rightAxis||w.showGoal||w.comparePrevious||metric(w).aggregation==="ratioOfSums")))
-            ?"\nReview the visible targets, previous readings and rate inputs before sharing.":""),
+            (/** @type {Item} */ w)=>w.rightAxis||w.showGoal||w.comparePrevious||w.analysis||metric(w).aggregation==="ratioOfSums")))
+            ?"\nReview targets, time calculations, reporting calendars and rate inputs before sharing.":""),
       )
     ) {
       await api(path + "/publish?audienceRevision=" + project.revision, "POST", undefined, revision);
@@ -437,14 +442,15 @@ export async function boards(ctx) {
     }
     /** @param {boolean} copy */
     function transfer(copy) {
-      const target =
-        sections.find(
-          (s) =>
-            s.id ===
-            document
-              .querySelector("#destination select")
-              ?.getAttribute("data-selected"),
-        ) || sections[0];
+      const destination=document.querySelector("#destination select");
+      const target=destination instanceof HTMLSelectElement?
+        sections.find(s=>s.id===destination.value):undefined;
+      if(!target){alert("Select a destination section.");return;}
+      if(!copy&&section===target)return;
+      if(target.widgets.length>=100||bottom(target)>1000){
+        alert("This section has no more space. Choose a different destination.");
+        return;
+      }
       if(!tab.sections.includes(target)){
         if(!copy&&hasDependents())return;
         if(w.record&&!confirm("The linked table is on this page. Continue without the record link?"))return;
@@ -606,6 +612,9 @@ export async function boards(ctx) {
               throw Error("Use two to eight distinct column names separated by |.");
             const analysis=w.rightAxis?null:readAnalysis(d,!!w.wholeMonths);
             if(d.detail&&d.record)throw Error("Choose a record table or a detail page.");
+            if(analysis&&w.tab&&section.panel?.mode)
+              throw Error("Ungroup this combined chart before changing its time analysis or calendar.");
+            if(analysis&&w.type==="table"&&hasDependents())return;
             w.emptyDisplay=d.emptyDisplay||null;
             w.columns=columns;
             w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
@@ -738,13 +747,7 @@ export async function boards(ctx) {
       </form>
       ${annotationEditor(w,signal,changed)}
       <hr />
-      <div
-        id="destination"
-        @change=${(/** @type {Event} */ e) => {
-          const el = /** @type {HTMLSelectElement} */ (e.target);
-          el.dataset.selected = el.value;
-        }}
-      >
+      <div id="destination">
         ${select(
           "Destination",
           "destination",
@@ -753,7 +756,7 @@ export async function boards(ctx) {
               s.id,
               p.name + " / " + s.name,
             ]),
-          ),
+          ),section.id,
         )}
       </div>
       ${w.tab?html`<small>Ungroup tabs to move or remove this chart.</small>`:""}
@@ -828,8 +831,7 @@ export async function boards(ctx) {
     const stacked = (preview&&device==="Mobile") || (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
-    let filtered = period.from !== defaults.from || period.to !== defaults.to ||
-      Object.keys(period).some((key) => key.startsWith("filter.") && period[key]);
+
     /** @type {Item[]} */
     const allSections = tab?.sections || [];
     const storageKey=["dashboard",ctx.me.id||ctx.me.name||"guest",project.id,id,tab?.id,preview].join("/");
@@ -894,22 +896,29 @@ export async function boards(ctx) {
     if(sharedHash){
       const restored=restoreFilters(sharedHash,tab?.id,fields);
       sharedHash="";
-      if(restored){period=restored;filtered=true;linkNotice="Shared filters applied.";}
+      if(restored){period=restored;linkNotice="Shared filters applied.";}
       else linkNotice="This shared view is invalid or out of date. Showing the current dashboard.";
       history.replaceState({...history.state,reloadPeriod:period},"",location.href);
     }
+    const filtered=period.from!==defaults.from||period.to!==defaults.to||
+      Object.keys(period).some(key=>key.startsWith("filter.")&&period[key]);
     const bindings=filterGroups(fields,period,!!tab?.syncFilters);
     /** @param {Item} widget @param {Item} metric @param {Item} point @param {Item} range */
     function explore(widget,metric,point,range){
       const next=crossFilter(bindings,period,widget,metric,point,range);
       const active=view.signal;
-      return !next?null:()=>{if(!active.aborted)applyFilters(next);};
+      return !next?null:()=>{
+        if(active.aborted)return;
+        applyFilters(next);
+        document.getElementById("undo-filter")?.focus({preventScroll:true});
+      };
     }
     async function share(){
       if(!confirm("The link includes selected dates and filter values. Share only with authorized readers."))return;
       const values=linkedPeriod(tab,period);
       const hash=fragment(values,tab.id);
-      if(!restoreFilters(hash,tab.id,fields))throw Error("Choose a shorter period or fewer filters to share.");
+      if(!restoreFilters(hash,tab.id,fields))
+        throw Error("Check filter choices and use a date range of up to two years before sharing.");
       const link=location.origin+url(tab.id)+hash;
       try{
         await navigator.clipboard.writeText(link);
@@ -1076,11 +1085,11 @@ export async function boards(ctx) {
               for(const id of f.ids)delete next["filter."+id];
               applyFilters(next);
             }}>${f.label} · ${describe(period["filter."+key])} ×</button>`:"")}
-          ${filterHistory.length?html`<button @click=${()=>{
+          ${filterHistory.length?html`<button id="undo-filter" @click=${()=>{
             period=filterHistory.pop()||defaults;linkNotice="";draw();
           }}>Undo filter</button>`:""}
           ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
-          <small id="share-result" role="status">${linkNotice}</small>
+          <small id="share-result" role="status" aria-live="polite">${linkNotice}</small>
         </div>`:""}
         ${draft&&filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}
           ${[...bindings].map(([key,f])=>period["filter."+key]?" · "+f.label+" = "+describe(period["filter."+key]):"")}
@@ -1209,7 +1218,7 @@ export async function boards(ctx) {
                     ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
                       ? metrics.length
-                        ? html`<button @click=${() => addWidget(s)}>
+                        ? html`<button ?disabled=${s.widgets.length>=100||bottom(s)>1000} @click=${() => addWidget(s)}>
                             + Add widget
                           </button>`
                         : html`<p>Define a metric first.</p>`

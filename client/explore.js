@@ -25,7 +25,9 @@ export function restoreFilters(hash,page,fields){
     for(const [key,value] of Object.entries(view.period)){
       if(key==="from"||key==="to")continue;
       if(!key.startsWith("filter.")||!fields.has(key.slice(7)))return null;
+      const field=fields.get(key.slice(7));
       const list=Array.isArray(value)?value:[value];
+      if(field?.enumerated&&list.some(v=>!field.choices.has(v)))return null;
       if(!list.length||list.length>50||new Set(list).size!==list.length||
         list.some(v=>typeof v!=="string"||!v.trim()||v.length>256||/[\u0000-\u001f]/.test(v)))return null;
       result[key]=value;
@@ -56,4 +58,29 @@ export function highlightKey(data,metric,widget){
   if(data.interval!=="total")return data.interval+"/"+data.timeZone;
   const field=metric.schema.fields.find((/** @type {Item} */ f)=>f.key===widget.groupBy);
   return field?"group/"+field.id:null;
+}
+
+const pendingView="metric-harbor.pending-view";
+const loginWindow=10*60*1000;
+
+/** Keep the fragment out of login requests. Use only this tab and only for the sign-in round trip.
+ * @param {Storage} storage @param {string} path @param {string} hash @param {number} now */
+export function rememberLink(storage,path,hash,now){
+  storage.removeItem(pendingView);
+  if(!hash.startsWith("#view=")||hash.length>maxSize)return;
+  storage.setItem(pendingView,JSON.stringify({path,hash,now}));
+}
+
+/** @param {Storage} storage @param {string} path @param {number} now */
+export function consumeLink(storage,path,now){
+  const saved=storage.getItem(pendingView);
+  if(!saved)return "";
+  storage.removeItem(pendingView);
+  try{
+    const view=JSON.parse(saved);
+    const age=now-view.now;
+    if(path===view.path&&age>=0&&age<loginWindow&&typeof view.hash==="string"&&
+      view.hash.startsWith("#view=")&&view.hash.length<=maxSize)return view.hash;
+  }catch{ /* Ignore stale browser state. */ }
+  return "";
 }

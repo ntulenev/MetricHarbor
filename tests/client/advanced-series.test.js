@@ -1,3 +1,4 @@
+import {compatiblePanel} from "../../client/report-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readingSlots,readPage} from "../../client/page-query.js";
@@ -106,4 +107,11 @@ test("conditional sums and counts are additive and shares stay separate from ord
   for(const aggregation of ["countDistinct","p95","percentOfTotal"])
     assert.throws(()=>checkChart(form,{...metric,aggregation}));
   assert.doesNotThrow(()=>checkChart({...form,type:"shareBar"},{...metric,aggregation:"percentOfTotal"}));
+});
+
+test("combined panels refuse time analysis but allow totals of conditional counts",()=>{
+  const metrics=[{aggregation:"countIf"},{aggregation:"sumIf"}];
+  const panel={mode:"matrix",totals:true};
+  assert.equal(compatiblePanel(panel,[{},{}],metrics).totals,true);
+  assert.throws(()=>compatiblePanel(panel,[{analysis:{mode:"rolling7"}},{}],metrics),/time analysis/);
 });

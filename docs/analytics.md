@@ -68,7 +68,10 @@ button for full screen where the browser supports it. Escape exits full screen.
 
 While signed in, choose **Copy filtered link** to share the page with another
 authorized reader. The address fragment contains dates and filter values.
-Treat the URL as sensitive. Sign in before opening it. A link does not grant
+Treat the URL as sensitive. When a sign-in is required, the portal keeps the
+fragment in this tab’s session storage for the redirect, accepts it once on the
+same page within ten minutes and checks the current filter choices. If storage
+is disabled, reopen the link after signing in. A link does not grant
 access, preserve a snapshot or share private notes. Changed or removed filter
 bindings can invalidate it.
 
