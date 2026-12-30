@@ -1,0 +1,56 @@
+import {test,expect} from "@playwright/test";
+import {isolated} from "../../build/isolated.mjs";
+import {readFileSync} from "node:fs";
+
+test("metric discovery limits versions, owner search and publication links to the audience",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const base=origin+"/api/v1/projects";
+    const auth={authorization:"Bearer "+await token("owner"),"content-type":"application/json"};
+    const read=async(url,options={})=>{
+      const response=await fetch(url,{headers:auth,...options});
+      expect(response.status,url).toBe(200);
+      return response.json();
+    };
+    const project=(await read(base)).find(p=>p.slug==="online-store");
+    const path=base+"/"+project.id;
+    const metric=await read(path+"/metrics/volume");
+    const data={...metric,category:"Fulfilment",datasetId:metric.schema.id,owner:"Catalog reviewer",
+      name:"Unreleased quantity"};
+    await read(path+"/metrics/volume",{method:"PATCH",headers:{...auth,"if-match":"1"},body:JSON.stringify(data)});
+    const discovery=path+"/metric-discovery?search=";
+    const matches=await read(discovery+"volume");
+    expect(matches.map(m=>m.key)).toEqual(["average","volume","volume"]);
+    const results=matches.filter(m=>m.key==="volume");
+    expect(results.map(m=>m.version)).toEqual([2,1]);
+    expect(results[1].publications[0].name).toBe("Sales overview");
+    expect(results[1].current).toBe(2);
+    expect(results[0].publications).toEqual([]);
+    expect((await read(discovery+"reviewer"))[0].category).toBe("Fulfilment");
+    expect((await read(discovery+"volume&cursor=2&limit=1"))[0].version).toBe(1);
+    const shared=await read(path+"/anonymous-viewer",{method:"PUT",
+      headers:{...auth,"if-match":String(project.revision)},body:JSON.stringify({enabled:true})});
+    const publicRoot=origin+"/public/v1/projects/"+shared.publicAddress+"/metric-discovery?search=";
+    for(const search of ["Fulfilment","Unreleased",metric.owner])
+      expect(await read(publicRoot+encodeURIComponent(search),{headers:{}})).toEqual([]);
+    const published=(await read(publicRoot+"volume",{headers:{}})).find(m=>m.key==="volume");
+    expect(published.current).toBe(1);
+    expect(published).not.toHaveProperty("owner");
+    expect(published).not.toHaveProperty("schema");
+    await page.goto(origin);
+    for(const name of ["Sign in","owner","Online Store","Metrics"])
+      await page.getByRole("link",{name,exact:true}).click();
+    const search=page.getByLabel("Search metrics");
+    await search.fill("fulFILment");
+    await search.press("Enter");
+    await expect(page.locator(".discovery [role=status]")).toContainText("1 visible");
+    await expect(page.locator("tbody")).toContainText("Unreleased quantity");
+    await page.getByRole("button",{name:"Clear search"}).click();
+    const row=page.locator("tr").filter({hasText:"Latest visible v2"});
+    await row.locator("summary").click();
+    await expect(row).toContainText("Last delivery");
+    await expect(row).toContainText("Store (text)");
+    await row.getByRole("link",{name:"Sales overview"}).click();
+    await expect(page.locator(".kpi").first()).toContainText("335");
+  });
+});

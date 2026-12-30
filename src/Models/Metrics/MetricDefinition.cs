@@ -55,10 +55,13 @@ public sealed class MetricDefinition
     /// <param name="denominatorField">
     /// Denominator paired with the value field for a ratio of sums.
     /// </param>
+    /// <param name="category">
+    /// Optional category of this revision.
+    /// </param>
     public MetricDefinition(MetricId id, MetricKey key, string name, string description, string owner,
         Dataset schema, FieldKey? valueField, string aggregation, string unit, int precision,
         ImmutableArray<FieldKey> dimensions, int version, int? freshnessHours, MetricGoal? goal = null,
-        FieldKey? denominatorField = null)
+        FieldKey? denominatorField = null, string? category = null)
     {
         const int MAX_PRECISION = 12;
         if (id == null || key == null || schema == null || schema.Archived || version < 1 ||
@@ -82,6 +85,7 @@ public sealed class MetricDefinition
         Name = Label.Require(name);
         Description = description;
         Owner = Label.Require(owner);
+        Category = category == null ? null : Label.Require(category);
         Schema = schema;
         ValueField = aggregation == "countRows" ? null : valueField;
         Aggregation = aggregation;
@@ -93,6 +97,11 @@ public sealed class MetricDefinition
         Goal = goal;
         DenominatorField = denominatorField;
     }
+
+    /// <summary>
+    /// Optional category shared with readers of the definition.
+    /// </summary>
+    public string? Category { get; }
 
     /// <summary>
     /// Denominator field of an optional percentage calculation.

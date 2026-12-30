@@ -28,6 +28,56 @@ public sealed class Catalog : ICatalog
     }
 
     /// <inheritdoc/>
+    public Task<MetricMatch[]> DiscoverAsync(ReportScope scope, string search, int offset, int limit)
+    {
+        var published = scope.Role == "viewer" || scope.Channel is "client" or "public";
+        return _db.QueryAsync("""
+            with visible as (
+              select v.definition,v.metric_id,v.version,v.dataset_id,v.schema_version,m.code,
+                max(v.version) over(partition by v.metric_id) as current_version
+              from metric_versions v join metrics m on m.id=v.metric_id and m.project_id=v.project_id
+              where v.project_id=$1 and ($2::uuid[] is null or v.dataset_id=any($2))
+                and (not $3 or exists(
+                  select from widget_metrics w join dashboards b on b.project_id=w.project_id
+                    and b.id=w.dashboard_id and b.published=w.revision
+                  where w.project_id=$1 and w.metric_id=v.metric_id and w.version=v.version))
+            ), matches as (
+              select * from visible
+              where $4='' or strpos(lower(code),lower($4))>0
+                or strpos(lower(definition->>'Name'),lower($4))>0
+                or strpos(lower(definition->>'Category'),lower($4))>0
+                or ($5 and strpos(lower(definition->>'Owner'),lower($4))>0)
+              order by code,version desc offset $6 limit $7
+            )
+            select m.*,d.last_imported_at,usage.ids,usage.names
+            from matches m join datasets d on d.project_id=$1 and d.id=m.dataset_id
+            cross join lateral (
+              select array_agg(b.id order by b.id) ids,
+                array_agg(r.definition->'Design'->>'Name' order by b.id) names
+              from dashboards b join dashboard_revisions r on r.project_id=$1
+                and r.dashboard_id=b.id and r.revision=b.published
+              where b.project_id=$1 and exists(
+                select from widget_metrics w where w.project_id=$1 and w.dashboard_id=b.id
+                and w.revision=b.published and w.metric_id=m.metric_id and w.version=m.version)
+                and ($2::uuid[] is null or not exists(
+                  select from widget_metrics p join metric_versions v on v.project_id=p.project_id
+                    and v.metric_id=p.metric_id and v.version=p.version
+                  where p.project_id=$1 and p.dashboard_id=b.id and p.revision=b.published
+                    and not (v.dataset_id=any($2))))
+            ) usage
+            order by m.code,m.version desc
+            """, row =>
+        {
+            var ids = row.IsDBNull(8) ? [] : row.GetFieldValue<Guid[]>(8);
+            var names = row.IsDBNull(9) ? [] : row.GetFieldValue<string[]>(9);
+            return new MetricMatch(Snapshot(row, scope.ProjectId), row.GetInt32(6),
+                row.IsDBNull(7) ? null : row.GetDateTime(7),
+                [.. ids.Select((id, i) => new MetricPublication(new(id), names[i]))]);
+        }, scope.ProjectId.Value, scope.Allowed?.Select(id => id.Value).ToArray(), published,
+            search, scope.Channel != "public", offset, limit);
+    }
+
+    /// <inheritdoc/>
     public Task<MetricDefinition[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard =
         null, int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null,
         MetricKey? key = null, int? version = null)

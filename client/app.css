@@ -367,6 +367,13 @@ h1, h2, header b, a {
   border-left: 4px solid var(--chart-coral);
   padding: 5px 10px;
 }
+.discovery { margin-block:12px 20px; }
+.discovery label { flex:0 1 24rem; max-width:100%; }
+.discovery input { width:100%; }
+.metric-usage { margin:6px 0 0; font-size:13px; }
+.metric-usage summary { color:var(--accent); cursor:pointer; }
+.metric-usage a { display:block; padding-block:5px; }
+.metric-usage p { margin-block:6px; }
 .sharing .row {
   align-items: center;
 }
