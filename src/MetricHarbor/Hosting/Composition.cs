@@ -49,6 +49,17 @@ internal static class Composition
         services.AddScoped<ISql, Session>();
         services.AddScoped<IWork>(provider => (IWork)provider.GetRequiredService<ISql>());
         services.AddScoped<ISourceSwitcher, SourceSwitcher>();
+        const string NOTIFICATIONS = "Notifications";
+        services.AddOptions<AlertOptions>().BindConfiguration(NOTIFICATIONS)
+            .Validate(x => x.Valid(), "Check approved alert routes and SMTP settings.").ValidateOnStart();
+        services.AddHttpClient<IAlertDelivery, AlertDelivery>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false
+            }).RemoveAllLoggers();
+        services.AddScoped<IAlertSubscriptions, AlertSubscriptions>();
+        services.AddScoped<INotifications, Notifications>();
         services.AddScoped<IAlerts, Alerts>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IQualityStore, QualityStore>();
@@ -107,7 +118,10 @@ internal static class Composition
             {
                 await using var scope = provider.CreateAsyncScope();
                 await using var alerts = provider.CreateAsyncScope();
-                await Task.WhenAll(scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token),
+                await using var deliveries = provider.CreateAsyncScope();
+                await Task.WhenAll(deliveries.ServiceProvider.GetRequiredService<INotifications>()
+                    .DispatchAsync(token),
+                    scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token),
                     alerts.ServiceProvider.GetRequiredService<IAlerts>().ScanAsync(token));
             }, provider.GetRequiredService<ILogger<QualityMonitor>>()));
         services.AddSingleton<IClock, Clock>();

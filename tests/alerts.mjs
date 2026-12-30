@@ -17,6 +17,9 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   const rule={kind:"above",threshold:10,enabled:true,severity:"critical",windowDays:1,consecutive:1,recovery:1};
   const scan=async()=>(await send(root+"/check","POST",{})).find(x=>x.key==="signals");
   for(const who of [reader,editor])await send(path+"/rule","PUT",rule,403,1,who);
+  assert.deepEqual(await send(root+"/subscriptions"),[]);
+  await send(root+"/subscriptions","GET",undefined,403,null,editor);
+  await send(root+"/subscriptions/unknown","PUT",{enabled:true,criticalOnly:false,quietFrom:0,quietUntil:0},404,1);
   await send(root,"GET",undefined,403,null,reader);
   await send(path+"/rule","PUT",{...rule,consecutive:0},400,1);
   await send(path+"/rule","PUT",rule,200,1);

@@ -18,6 +18,14 @@ internal static class AlertRoutes
     {
         const int DEFAULT_PAGE = 50;
         var group = api.MapGroup("/projects/{projectId:guid}/alerts");
+        group.MapGet("/subscriptions", (Guid projectId, HttpContext c, INotifications service,
+            CancellationToken t) => service.ListAsync(c.Caller(), new(projectId), t));
+        group.MapPut("/subscriptions/{alias}", async (Guid projectId, string alias, AlertSubscription input,
+            HttpContext c, INotifications service, CancellationToken t) =>
+        {
+            var result = await service.UpdateAsync(c.Caller(), new(projectId), alias, input, c.Expected(), t);
+            return c.Reply(result, result.Revision);
+        }).Produces<AlertChannel>();
         group.MapGet("", (Guid projectId, HttpContext c, IAlerts service, CancellationToken t) =>
             service.ListAsync(c.Caller(), new(projectId), t));
         group.MapPost("/check", (Guid projectId, HttpContext c, IAlerts service, CancellationToken t) =>
