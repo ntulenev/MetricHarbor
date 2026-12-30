@@ -80,13 +80,17 @@ namespace MetricHarbor.Models;
 /// <param name="Record">
 /// Same-page table to inspect in a dialog from a reading.
 /// </param>
+/// <param name="Columns">
+/// Ordered headers for a structured group label on a record table.
+/// </param>
 public sealed record Widget(WidgetId Id, string Type, string Title, MetricId MetricId, int MetricVersion,
     Layout Layout, string Interval, FieldKey? GroupBy = null, FieldId? FilterField = null,
     FieldId? LocalField = null, string? LocalValue = null, DateOnly? From = null, DateOnly? To = null,
     string? Color = null, bool ShowGoal = false, bool ComparePrevious = false, DetailLink? Detail = null,
     TableRanking? Ranking = null, ImmutableArray<ChartAnnotation>? Annotations = null,
     AxisBinding? RightAxis = null, string? Tab = null, ImmutableArray<FieldId>? Filters = null,
-    bool Featured = false, string? Caption = null, WidgetId? Record = null)
+    bool Featured = false, string? Caption = null, WidgetId? Record = null,
+    ImmutableArray<string>? Columns = null)
 {
     /// <summary>
     /// Enumerates the original filter and the remaining linked dimensions.

@@ -73,6 +73,30 @@ function consistent(widgets,data,dataset){
 }
 
 /**
+ * On a visibility change, retain only readings that stayed on screen. Reload the
+ * visible set together when a newly opened panel reports a different source generation.
+ * @param {Item[]} slots @param {Item|undefined} previous
+ * @param {(requested:Item[])=>Promise<Item>} load @param {(w:Item)=>string} dataset
+ * @param {AbortSignal} signal @returns {Promise<Item>}
+ */
+export async function visibleReadings(slots,previous,load,dataset,signal){
+  if(signal.aborted)return {};
+  if(!previous||previous.failure)return load(slots);
+  /** @type {Item} */
+  const retained={};
+  const missing=slots.filter(({id})=>{
+    if(!previous[id]||previous[id].failure)return true;
+    retained[id]=previous[id];
+    return false;
+  });
+  const added=missing.length?await load(missing):{};
+  if(signal.aborted)return {};
+  if(added.failure)return added;
+  const data=consistent(slots,{...retained,...added},dataset);
+  return data.changed?load(slots):data;
+}
+
+/**
  * Hold results until all windows agree. A retry consumes fresh reads after prefetch.
  * @param {Item[]} widgets @param {(start:number,count?:number)=>Promise<Item>} request
  * @param {(widget:Item)=>string} dataset @param {AbortSignal} signal

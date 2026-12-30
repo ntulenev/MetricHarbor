@@ -28,6 +28,19 @@ internal static class ProposalSchema
               "properties":{
                 "name":{"type":"string"},
                 "section":{"type":"string"},
+                "compact":{"type":"boolean"},
+                "syncFilters":{"type":"boolean"},
+                "subtitle":{"type":"string","maxLength":160},
+                "tables":{"type":"string","enum":["hidden","shown"]},
+                "visibility":{"type":"string","enum":["records","collapsed"]},
+                "year":{"type":"integer","minimum":1,"maximum":9999},
+                "panel":{"type":"object","additionalProperties":false,"required":["title","defaultTab"],
+                  "properties":{
+                    "title":{"type":"string"},"defaultTab":{"type":"string"},"help":{"type":"string"},
+                    "totals":{"type":"boolean"},
+                    "mode":{"type":"string","enum":["matrix","grouped","stack"]}
+                  }
+                },
                 "blocks":{"type":"array","maxItems":12,"items":{
                   "type":"object","additionalProperties":false,"required":["kind","placement","text"],
                   "properties":{
@@ -45,7 +58,14 @@ internal static class ProposalSchema
                     "title":{"type":"string"},
                     "interval":{"type":"string","enum":["total","day","week","month","hour"]},
                     "type":{"type":"string","enum":[
-                      "auto","kpi","bar","line","stackedBar","heatmap","dualAxis","table"]},
+                      "auto","kpi","bar","line","stackedBar","heatmap","dualAxis","table",
+                      "ring","shareBar","availability","quarterBar","labelBar"]},
+                    "tab":{"type":"string"},
+                    "caption":{"type":"string","maxLength":160},
+                    "featured":{"type":"boolean"},
+                    "record":{"type":"integer","minimum":0},
+                    "columns":{"type":"array","minItems":2,"maxItems":8,"items":{"type":"string"}},
+                    "filters":{"type":"array","items":{"type":"string"}},
                     "rightAxis":{"type":"object","additionalProperties":false,
                       "required":["key","version"],
                       "properties":{

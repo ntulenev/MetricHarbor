@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -54,7 +56,27 @@ namespace MetricHarbor.Models;
 /// <param name="RightMetric">
 /// Slot for the second metric of a dual-axis chart.
 /// </param>
+/// <param name="Tab">
+/// Label in the shared panel.
+/// </param>
+/// <param name="Filters">
+/// Additional dimension keys.
+/// </param>
+/// <param name="Featured">
+/// Highlight this reading.
+/// </param>
+/// <param name="Caption">
+/// Optional reading caption.
+/// </param>
+/// <param name="Record">
+/// Ordinal of a record table in this design.
+/// </param>
+/// <param name="Columns">
+/// Ordered headers for a structured group label on a record table.
+/// </param>
 public sealed record TemplateWidget(int Metric, string Type, string Title, Layout Layout, string Interval,
     FieldKey? GroupBy, FieldKey? Filter, FieldKey? Local, DateOnly? From, DateOnly? To, string? Color,
     bool ShowGoal, bool ComparePrevious, TableRanking? Ranking, int? DetailPage, bool External,
-    int? RightMetric = null);
+    int? RightMetric = null, string? Tab = null, ImmutableArray<FieldKey>? Filters = null,
+    bool Featured = false, string? Caption = null, int? Record = null,
+    ImmutableArray<string>? Columns = null);

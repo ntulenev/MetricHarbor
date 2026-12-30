@@ -72,6 +72,7 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
         foreach (var page in Pages)
         {
             var boxes = page.Arrange();
+            var ids = boxes.Select(_ => new WidgetId(Guid.NewGuid())).ToArray();
             var widgets = page.Widgets.Select((w, index) =>
             {
                 if (!pins.TryGetValue((w.Key, w.Version), out var metric))
@@ -83,10 +84,18 @@ public sealed record ProposalDefinition(int Format, string Name, ImmutableArray<
                         throw new Rejection("unknown_metric", index + 1, axis.Key.Value);
                     binding = new(new(Guid.NewGuid()), second.Id, second.Version);
                 }
-                return w.Bind(metric, boxes[index], binding);
+                if (w.Record is int target && (target < 0 || target >= ids.Length))
+                    throw new Rejection("invalid_widget");
+                return w.Bind(metric, boxes[index], binding) with
+                {
+                    Id = ids[index],
+                    Record = w.Record is int n ? ids[n] : null
+                };
             });
             pages.Add(new(new(Guid.NewGuid()), Label.Require(page.Name),
-                [new(new(Guid.NewGuid()), Label.Require(page.Section), [.. widgets], page.Blocks)]));
+                [new(new(Guid.NewGuid()), Label.Require(page.Section), [.. widgets], page.Blocks,
+                    page.Visibility, page.Panel, page.Year)], page.Tables, page.Compact, page.Subtitle,
+                page.SyncFilters));
         }
         var design = new Design(Label.Require(Name), pages.ToImmutable(), pages[0].Id, From, To);
         var draft = new Dashboard(project, new(Guid.NewGuid()), 1, design, null);

@@ -6,6 +6,16 @@ export function groupLabel(group) {
   return /^(\(|")|^\s|\s$/.test(group) ? JSON.stringify(group) : group;
 }
 
+/** Divide only a published group label. Preserve any extra separators in the final column.
+ * @param {string|null} label @param {number} count @returns {string[]} */
+export function recordParts(label,count){
+  const delimiter=" · ";
+  const parts=label?label.split(delimiter):[groupLabel(label)];
+  if(parts.length>count)parts.splice(count-1,parts.length-count+1,parts.slice(count-1).join(delimiter));
+  while(parts.length<count)parts.push("");
+  return parts;
+}
+
 /** @param {Item} result @param {Item} widget */
 export function chartData(result, widget) {
   /** @type {Item[]} */

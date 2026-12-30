@@ -1,3 +1,21 @@
+.report-mode .report-bar .table-switch { display:flex; flex-direction:row; align-items:center; gap:7px; }
+.report-mode .report-bar .table-switch input { width:16px; height:16px; margin:0; }
+.report-mode .year-select { width:min(190px,100%); }
+.report-mode .published-grid > div:has(.category-index:not([hidden])) { min-height:465px; }
+.report-mode .delivery:not(.stale) .metric-info { font-size:0; min-height:24px; width:24px; border-radius:50%; justify-content:center; }
+.report-mode .delivery:not(.stale) .metric-info::after { content:"i"; font-size:13px; font-family:Georgia,serif; font-style:italic; }
+.report-mode .widget-body:has(.report-plot) .delivery:not(.stale) { position:absolute; bottom:0; right:0; }
+.report-mode .widget-body:has(.report-plot) details > summary { width:fit-content; }
+.report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:34px; }
+.report-mode .grid-stack-item-content.featured { border-left-color:var(--chart-violet);
+  background:color-mix(in srgb,var(--chart-violet) 22%,var(--panel)); }
+.report-mode .canvas .published-grid:has(.panel-tabs) .widget-scope { font-size:12px; }
+.report-mode .published-grid > div:has(.kpi) .widget-body { flex-basis:auto; }
+.report-mode .published-grid > div:has(.kpi) .kpi { font-size:clamp(30px,13cqi,42px); }
+.report-download { float:right; margin:4px 0 8px 12px; }
+.report-download summary { color:var(--accent); cursor:pointer; padding:6px; }
+.report-bar { clear:both; }
+.report-bar[hidden] { display:none; }
 .report-mode .heading { margin-bottom:4px; }
 .report-mode h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.04em; }
 .report-mode .subtitle { margin:0 0 15px; color:var(--muted); }
@@ -22,7 +40,7 @@
 .report-mode .widget-body:has(.kpi) { position:static; }
 .report-mode .grid-stack-item-content { position:relative; }
 .report-mode .widget-body:has(.kpi) .delivery:not(.stale) { position:absolute; top:12px; right:14px; }
-.report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:56px; }
+
 .report-mode .widget-scope { font-size:11px; }
 .report-mode .widget-title { font-size:14px; }
 .report-mode .published-grid > div:has(.panel-tabs) { min-height:375px; }

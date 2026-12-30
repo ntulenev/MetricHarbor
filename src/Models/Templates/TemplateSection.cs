@@ -11,4 +11,14 @@ namespace MetricHarbor.Models;
 /// <param name="Widgets">
 /// Widgets in this section.
 /// </param>
-public sealed record TemplateSection(string Name, ImmutableArray<TemplateWidget> Widgets);
+/// <param name="Visibility">
+/// Optional section disclosure.
+/// </param>
+/// <param name="Panel">
+/// Optional grouping instructions.
+/// </param>
+/// <param name="Year">
+/// Optional planning year.
+/// </param>
+public sealed record TemplateSection(string Name, ImmutableArray<TemplateWidget> Widgets,
+    string? Visibility = null, ChartPanel? Panel = null, int? Year = null);

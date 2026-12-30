@@ -60,6 +60,11 @@ public sealed class Dashboard
                     Label.Require(w.Title);
                     if (w.Caption != null)
                         Label.Require(w.Caption);
+                    if (w.Columns is { } columns && (w.Type != "table" || w.GroupBy == null ||
+                        columns.IsDefault || columns.Length is < MIN_COLUMNS or > MAX_COLUMNS ||
+                        columns.Select(c => Label.Require(c)).Distinct(StringComparer.OrdinalIgnoreCase)
+                            .Count() != columns.Length))
+                        throw new Rejection("invalid_widget");
                     if (w.Record != null && (w.Detail != null || w.Interval == "hour" ||
                         w.Type is "table" or "dualAxis" || !page.Sections.Any(s =>
                             !s.Widgets.IsDefault && s.Widgets.Any(t =>
@@ -255,6 +260,8 @@ public sealed class Dashboard
     }
 
     private const int EVENTS_PER_WIDGET = 32;
+    private const int MIN_COLUMNS = 2;
+    private const int MAX_COLUMNS = 8;
     private const int MAX_PAGES = 50;
     private const int MAX_SECTION_WIDGETS = 100;
 }

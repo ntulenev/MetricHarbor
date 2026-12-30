@@ -17,8 +17,31 @@ namespace MetricHarbor.Models;
 /// <param name="Blocks">
 /// Optional member-only content without outbound links.
 /// </param>
+/// <param name="Tables">
+/// Initial record visibility.
+/// </param>
+/// <param name="Compact">
+/// Use the compact presentation.
+/// </param>
+/// <param name="Subtitle">
+/// Optional report introduction.
+/// </param>
+/// <param name="Visibility">
+/// Optional section disclosure.
+/// </param>
+/// <param name="Panel">
+/// Optional grouping instructions.
+/// </param>
+/// <param name="Year">
+/// Optional planning year.
+/// </param>
+/// <param name="SyncFilters">
+/// Offer one control for compatible linked dimensions with matching keys on this page.
+/// </param>
 public sealed record ProposalPage(string Name, string Section, ImmutableArray<ProposalWidget> Widgets,
-    ImmutableArray<DashboardBlock>? Blocks = null)
+    ImmutableArray<DashboardBlock>? Blocks = null, string? Tables = null, bool Compact = false,
+    string? Subtitle = null, string? Visibility = null, ChartPanel? Panel = null, int? Year = null,
+    bool SyncFilters = false)
 {
     /// <summary>
     /// Packs automatic tiles left to right, reserving explicit rectangles before placement.

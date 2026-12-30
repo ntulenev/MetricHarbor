@@ -5,8 +5,8 @@ import "./report-plot.css";
 /** @import {Item} from "./ui.js" */
 
 /** @param {HTMLElement} node @param {Item} w @param {Item} metric @param {Item} data
- * @param {string[]} palette @param {(p:Item)=>any} detail */
-export function reportPlot(node,w,metric,data,palette,detail){
+ * @param {string[]} palette @param {(p:Item)=>any} detail @param {AbortSignal} signal */
+export function reportPlot(node,w,metric,data,palette,detail,signal){
   node.className="report-plot";
   /** @type {Item[]} */
   const points=data.points.filter((/** @type {Item} */p)=>p.value!=null);
@@ -48,17 +48,21 @@ export function reportPlot(node,w,metric,data,palette,detail){
   }
   const model=plotRows(points,w.type,metric.aggregation==="ratioOfSums",data.unit);
   if(model.invalid){node.textContent="Groups do not share one population. Open View values.";return;}
-  draw(node,w.type,model.rows,model.names,palette,data.precision,data.unit,detail);
+  draw(node,w.type,model.rows,model.names,palette,data.precision,data.unit,detail,signal);
 }
 
 /** @param {HTMLElement} node @param {Item} panel @param {Item[]} members @param {Item} data
- * @param {(w:Item)=>string} color */
-export function combine(node,panel,members,data,color){
+ * @param {(w:Item)=>string} color @param {AbortSignal} signal */
+export function combine(node,panel,members,data,color,signal){
   const series=members.map(w=>data[w.id]);
   if(series.some(s=>!s?.points||s.from!==series[0].from||s.to!==series[0].to||s.timeZone!==series[0].timeZone))
     throw Error("Incompatible inputs");
   const rows=joinRows(series),names=members.map(w=>w.tab);
-  const columns=[members[0].groupBy.replaceAll("_"," "),...names.map((n,i)=>n+" ("+series[i].unit+")")];
+  const columns=[(members[0].groupBy||"Period").replaceAll("_"," "),...names.map((n,i)=>n+" ("+series[i].unit+")")];
+  const totals=panel.totals&&rows.length?["Total",...series.map(s=>{
+    const numbers=s.points.filter((/** @type {Item} */ p)=>p.value!=null);
+    return format(numbers.length?numbers.reduce((/** @type {number} */ sum,/** @type {Item} */ p)=>sum+p.value,0):null,s.precision);
+  })]:null;
   let order=-1,descending=true,limit=30;
   /** @param {number} i */
   const sort=i=>{descending=order===i?!descending:true;order=i;limit=30;list();};
@@ -68,11 +72,11 @@ export function combine(node,panel,members,data,color){
       if(av==null||bv==null)return Number(av==null)-Number(bv==null);
       return (av-bv)*(descending?-1:1);
     });
-    render(html`<div class="report-plot"></div>
-      <div class="matrix">
+    render(html`<div class="matrix">
         ${table([columns[0],...columns.slice(1).map((text,i)=>html`<button @click=${()=>sort(i)}>
           ${text} ${order===i?descending?"↓":"↑":"↕"}</button>`)],
-          sorted.slice(0,limit).map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision))]))}
+          [...sorted.slice(0,limit).map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision))]),
+            ...(totals&&limit>=rows.length?[totals]:[])])}
         ${limit<rows.length?html`<button @click=${()=>{limit+=30;list();}}>Show more</button>`:""}
       </div>${panel.help?html`<small>${panel.help}</small>`:""}`,node);
   }
@@ -86,13 +90,13 @@ export function combine(node,panel,members,data,color){
     ${table(columns,rows.map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.value??null,s.precision))]))}
     </details>`,node);
   draw(/** @type {HTMLElement} */(node.querySelector(".report-plot")),panel.mode,rows,names,colors,
-    Math.max(...series.map(s=>s.precision)),series[0].unit,()=>"");
+    Math.max(...series.map(s=>s.precision)),series[0].unit,()=>"",signal);
 }
 
 /** @param {HTMLElement} node @param {string} type @param {{label:string,cells:(Item|null)[]}[]} rows
  * @param {string[]} names @param {string[]} colors @param {number} precision @param {string} unit
- * @param {(p:Item)=>any} detail */
-function draw(node,type,rows,names,colors,precision,unit,detail){
+ * @param {(p:Item)=>any} detail @param {AbortSignal} signal */
+function draw(node,type,rows,names,colors,precision,unit,detail,signal){
   const shares=type==="shareBar",sla=type==="availability",stack=shares||type==="stack";
   const single=names.length===1;
   if(!names.length||!rows.length){node.textContent="No observations in this period";return;}
@@ -112,10 +116,16 @@ function draw(node,type,rows,names,colors,precision,unit,detail){
     {maximumFractionDigits:2,notation:"compact"}).format(n)+(shares?"%":"");
   /** @param {number} i */
   const color=i=>colors[i%colors.length];
-  const size=Math.max(1,Math.floor((node.clientWidth-(sla?90:52))/Math.max(70,stack?0:names.length*36)));
+  const monthly=rows.every(r=>/^\d{4}-\d{2}-01$/.test(r.label));
+  const axis=sla?70:50;
+  let width=node.clientWidth;
+  const sameYear=monthly&&rows.every(r=>r.label.slice(0,4)===rows[0].label.slice(0,4));
+  const shortMonths=()=>sameYear&&width-axis-4<Math.min(rows.length,6)*59;
+  const capacity=()=>Math.max(1,Math.floor((width-axis-4)/Math.max(shortMonths()?34:monthly?59:80,stack?0:names.length*34)));
+  let size=capacity();
   let start=0,pinned=false;
   /** @param {string} text */
-  const label=text=>/^\d{4}-\d{2}-01$/.test(text)&&rows.every(r=>r.label.endsWith("-01"))?
+  const label=text=>monthly?
     new Intl.DateTimeFormat("en",{month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(text)):text;
   /** @param {Item} p @param {string} key @param {number} i @param {boolean} lock */
   function inspect(p,key,i,lock){
@@ -132,8 +142,9 @@ function draw(node,type,rows,names,colors,precision,unit,detail){
   }
   function paint(){
     const part=rows.slice(start,start+size);
-    const showLabels=!stack&&node.clientWidth>(part.length*names.length*(sla?80:47)+50);
-    render(html`<div class="report-graph" style=${"--axis:"+(sla?82:50)+"px"}
+    const longest=part.reduce((len,r)=>r.cells.reduce((n,p)=>p?Math.max(n,value(p).length):n,len),0);
+    const showLabels=!stack&&width-axis-4>part.length*names.length*(longest*6.7+6);
+    render(html`<div class="report-graph" style=${"--axis:"+axis+"px"}
       @mouseleave=${()=>{if(!pinned)clear();}}
       @keydown=${(/** @type {KeyboardEvent} */e)=>{
         if(e.key==="Escape"){clear();return;}
@@ -151,7 +162,7 @@ function draw(node,type,rows,names,colors,precision,unit,detail){
           @focus=${()=>{pinned=false;inspect(p,r.label,i,false);}}
           @pointerenter=${()=>inspect(p,r.label,i,false)}
           @click=${()=>inspect(p,r.label,i,true)}>${showLabels?html`<b>${value(p)}</b>`:""}</button>`)}
-        </div><span title=${r.label}>${label(r.label)}</span></div>`)}
+        </div><span title=${label(r.label)}>${shortMonths()?label(r.label).split(" ")[0]:label(r.label)}</span></div>`)}
     </div>
     ${!single||shares?html`<div class="report-key">${names.map((n,i)=>html`<span><i style=${"background:"+color(i)}></i>${n}</span>`)}</div>`:""}
     ${rows.length>size?html`<div class="row"><button ?disabled=${!start} @click=${()=>{start-=size;paint();}}>Previous</button>
@@ -160,4 +171,13 @@ function draw(node,type,rows,names,colors,precision,unit,detail){
     <output aria-live="polite"></output>`,node);
   }
   paint();
+  const observer=new ResizeObserver(()=>{
+    if(signal.aborted||width===node.clientWidth)return;
+    width=node.clientWidth;
+    size=capacity();
+    start=Math.floor(start/size)*size;
+    clear();paint();
+  });
+  signal.addEventListener("abort",()=>observer.disconnect(),{once:true});
+  observer.observe(node);
 }

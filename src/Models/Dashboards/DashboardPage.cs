@@ -23,5 +23,9 @@ namespace MetricHarbor.Models;
 /// <param name="Subtitle">
 /// Optional public description below the page heading.
 /// </param>
+/// <param name="SyncFilters">
+/// Offer one control for compatible linked dimensions with matching keys on this page.
+/// </param>
 public sealed record DashboardPage(PageId Id, string Name, ImmutableArray<Section> Sections,
-    string? Tables = null, bool Compact = false, string? Subtitle = null);
+    string? Tables = null, bool Compact = false, string? Subtitle = null,
+    bool SyncFilters = false);

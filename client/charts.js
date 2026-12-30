@@ -6,7 +6,7 @@ import {eventBands,eventCaption,eventSpans,periodEvents} from "./event-range.js"
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
-import { chartData, format, canLabelLines, groupLabel, periodLabel } from "./series.js";
+import { chartData, format, canLabelLines, recordParts, groupLabel, periodLabel } from "./series.js";
 import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
 import {rateLabel} from "./rates.js";
@@ -123,13 +123,35 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const detail=point=>detailButton(ctx,w,m,data,point,signal);
     const linked=(w.detail||w.record)&&!draft;
     const pageSize=100;
+    let order="",descending=false;
+    const collator=new Intl.Collator(undefined,{numeric:true});
+    /** @param {Item} point @param {string} key */
+    function sortKey(point,key){
+      if(key==="value")return point.value;
+      if(key==="date")return point.date;
+      if(!w.columns)return groupLabel(point.group);
+      return recordParts(point.group,w.columns.length)[Number(key)];
+    }
     const ranking=w.ranking&&points.length?rankControls(w.ranking,points,()=>{
       const slot=target.querySelector(".table-values");
       if(slot)values(/** @type {HTMLElement} */(slot));
     }):null;
     /** @param {HTMLElement} slot @param {number} [start] */
     function values(slot,start=0) {
-      const rows=ranking?ranking.visible():points;
+      const rows=ranking?ranking.visible():!order?points:[...points].sort((a,b)=>{
+        const x=sortKey(a,order),y=sortKey(b,order);
+        if(x==null||y==null)return Number(x==null)-Number(y==null);
+        return (order==="value"?x-y:collator.compare(x,y))*(descending?-1:1);
+      });
+      /** @param {string} name @param {string} key @returns {any} */
+      function heading(name,key){
+        if(w.type!=="table"||ranking)return name;
+        return html`<button class="sort-reading" @click=${()=>{
+          descending=order===key?!descending:key==="value";order=key;values(slot);
+        }}>${name} ${order===key?descending?"↓":"↑":"↕"}</button>`;
+      }
+      /** @type {string[]} */
+      const labels=w.columns||["Group"];
       const total=pair?.labels.length??rows.length;
       const end=Math.min(start+pageSize,total);
       const subset=rows.slice(start,end);
@@ -146,9 +168,11 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           [periodLabel(label,data),...pair.series.map(s=>{
             const point=s.byDate.get(label);
             return format(point?.exactValue??point?.value??null,s.data.precision);
-          })])):table([ranking?"Rank":"Period", "Group", data.unit,...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
+          })])):table([ranking?"Rank":heading("Period","date"),
+          ...labels.map((title,i)=>heading(title,String(i))),heading(data.unit,"value"),...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
           ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p,i) => [
-          ranking?start+i+1:periodLabel(p.date,data),w.groupBy ? groupLabel(p.group) : "All",
+          ranking?start+i+1:periodLabel(p.date,data),
+          ...(w.columns?recordParts(p.group,w.columns.length):[w.groupBy ? groupLabel(p.group) : "All"]),
           format(p.exactValue ?? p.value, data.precision),
           ...(ranking?[format(p.previous?.exactValue,data.precision),
             changeCell(p,data.precision,w.ranking.highlight)]:[]),
@@ -220,7 +244,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     const stage=/** @type {HTMLElement|null} */(target.querySelector(".advanced-chart"));
     if(stage&&numeric&&reportTypes.includes(w.type)){
       const {reportPlot}=await import("./report-plot.js");
-      if(!signal.aborted)reportPlot(stage,w,m,data,chartPalette(w),detail);
+      if(!signal.aborted)reportPlot(stage,w,m,data,chartPalette(w),detail,signal);
       return;
     }
     if(stage&&numeric){

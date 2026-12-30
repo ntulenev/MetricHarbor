@@ -19,7 +19,9 @@ export function filterControl(key,field,period,api,pending,signal){
   let input;
   /** @type {string[]} */
   let options=[];
-  const stage=()=>pending.set(key,search?[search]:[...selected]);
+  const stage=()=>{
+    for(const id of field.ids)pending.set("filter."+id,search?[search]:[...selected]);
+  };
   stage();
 
   function close(){
@@ -32,14 +34,15 @@ export function filterControl(key,field,period,api,pending,signal){
     const form=input.form;
     if(!form||field.enumerated)return;
     const dates=new FormData(form);
-    const from=field.from||dates.get("from"),to=field.to||dates.get("to");
+    const from=dates.get("from"),to=dates.get("to");
     if(!from||!to||from>=to||loaded===from+"/"+to)return;
     const range=from+"/"+to;
     loaded=range;
     message="Loading values…";
     draw();
     try{
-      const names=await observedValues(api,field,from,to,signal);
+      const names=(await Promise.all(field.sources.map((/** @type {Item} */ source)=>
+        observedValues(api,source,source.from||String(dates.get("from")),source.to||String(dates.get("to")),signal)))).flat();
       if(signal.aborted||loaded!==range)return;
       const focused=options[active];
       choices.clear();

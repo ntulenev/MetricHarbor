@@ -60,6 +60,40 @@ public sealed class TemplateTests
             new("count"), aggregation, unit, 0, [new("team")], 1, null);
     }
 
+    [Fact]
+    public void ReportControlsRoundTripAndRecordTargetsAreRebound()
+    {
+        var metric = Definition();
+        var board = Source(metric);
+        var page = board.Design.Pages[0];
+        var section = page.Sections[0];
+        var first = section.Widgets[0];
+        var table = first with
+        {
+            Id = new(Guid.NewGuid()),
+            Type = "table",
+            Columns = ["Code", "Description"],
+            Layout = new(0, 6, 12, 6)
+        };
+        first = first with { Record = table.Id, Featured = true };
+        section = section with { Widgets = [first, table], Visibility = "records" };
+        page = page with { Sections = [section], Tables = "shown", Compact = true, SyncFilters = true };
+        var source = new Dashboard(board.ProjectId, board.Id, 1, new("Example", [page]), DateTime.UtcNow);
+        var template = DashboardTemplate.Capture(source, [metric]);
+        var destination = Definition();
+        var plan = Plan(template, destination) with { Widgets = [new("local", null), new("local", null)] };
+        var copy = plan.Bind(destination.Schema.ProjectId, [destination]);
+        Assert.True(copy.Design.Pages[0].Compact);
+        Assert.True(copy.Design.Pages[0].SyncFilters);
+        Assert.Equal(["Code", "Description"], copy.Widgets.Last().Columns!.Value.ToArray());
+        var invalid = table with { Columns = ["Label", "label"] };
+        var broken = page with { Sections = [section with { Widgets = [first, invalid] }] };
+        Assert.Throws<Rejection>(() => new Dashboard(board.ProjectId, board.Id, 1, new("Example", [broken]), null));
+        Assert.Equal("records", copy.Design.Pages[0].Sections[0].Visibility);
+        Assert.NotEqual(table.Id, copy.Widgets.Last().Id);
+        Assert.Equal(copy.Widgets.Last().Id, copy.Widgets.First().Record);
+    }
+
     private static Dashboard Source(MetricDefinition metric)
     {
         var widget = new Widget(new(Guid.NewGuid()), "line", "Daily", metric.Id, 1, new(0, 0, 6, 6),

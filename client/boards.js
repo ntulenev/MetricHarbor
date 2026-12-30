@@ -1,9 +1,9 @@
-import { seriesPath,readPage,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
+import { seriesPath,readPage,visibleReadings,readingSlots,defaultPeriod as initialPeriod } from "./page-query.js";
 import {sessionChoice,rememberChoice,visibleRequest,panelWidgets} from "./visibility.js";
 import {panelEditor,panelBar} from "./panels.js";
 import {rankingEditor} from "./ranking.js";
 import {filterControl} from "./filters.js";
-import {describe,labelFilters} from "./filter-values.js";
+import {describe,filterGroups} from "./filter-values.js";
 import {detailPicker,linkedPeriod} from "./details.js";
 import {targetLabel} from "./goals.js";
 import { personal } from "./views.js";
@@ -11,6 +11,7 @@ import { archive } from "./history.js";
 import "gridstack/dist/gridstack.min.css";
 import "./board.css";
 import "./report.css";
+import {exportReport} from "./report-export.js";
 import {monthWindow,inclusive} from "./report-period.js";
 import {
   html,
@@ -419,6 +420,7 @@ export async function boards(ctx) {
             if(next!==m||w.groupBy!==(d.group||null)||w.type!==d.type||d.interval==="hour")w.detail=null;
             w.metricId = next.id;
             w.metricVersion = next.version;
+            if(d.type!=="table"||next!==m||w.groupBy!==d.group)w.columns=null;
             w.type = d.type;
             if(["table","dualAxis","quarterBar"].includes(w.type)||d.interval==="hour")w.record=null;
             if(next!==m||reportTypes.includes(w.type)||w.type==="stackedBar"||w.type==="heatmap"||right)w.showGoal=false;
@@ -477,6 +479,11 @@ export async function boards(ctx) {
             const limit=Number(d.rowLimit);
             if(d.ranking&&(!Number.isInteger(limit)||limit<1||limit>100))
               throw Error("Choose a row limit between 1 and 100.");
+            const columns=d.columns?.trim()?d.columns.split("|").map((/** @type {string} */ c)=>c.trim()):null;
+            if(columns&&(columns.length<2||columns.length>8||columns.includes("")||
+              new Set(columns.map((/** @type {string} */ c)=>c.toLowerCase())).size!==columns.length))
+              throw Error("Use two to eight distinct column names separated by |.");
+            w.columns=columns;
             w.ranking=d.ranking?{sort:d.ranking,limit,highlight:!!d.highlight}:null;
             const [dashboard,page]=d.detail?.split("/")??[];
             if(dashboard&&d.record)throw Error("Choose a record table or a detail page.");
@@ -542,6 +549,9 @@ export async function boards(ctx) {
                   <input type="checkbox" name="comparePrevious" .checked=${!!w.comparePrevious}>
                   Compare with previous period</label>`:""}
                 ${rankingEditor(w)}
+                ${w.type==="table"&&w.groupBy?html`
+                  ${field("Record column names","columns",w.columns?.join(" | ")||"","text",false)}
+                  <small>For groups formatted as Code · Description, enter Code | Description. Leave empty for one column.</small>`:""}
                 ${w.rightAxis?"":detailPicker(published,w,dims,tab.id)}
                 ${w.rightAxis||w.interval==="hour"||w.type==="table"?"":select("Open record table","record",
                   [["","None"],...tab.sections.flatMap((/** @type {Item} */ s)=>s.widgets.filter(
@@ -645,7 +655,10 @@ export async function boards(ctx) {
       </div>`);
   }
   let expanded=false;
-  function draw() {
+  /** @type {Item|undefined} */
+  let readingsOnScreen;
+  /** @param {boolean} [visibilityOnly] */
+  function draw(visibilityOnly=false) {
     if (signal.aborted) return;
     if (pending) return;
     document.querySelector(".status")?.classList.remove("unapplied", "moved");
@@ -671,7 +684,7 @@ export async function boards(ctx) {
     function choose(key,value){
       choices.set(storageKey+key,value);
       rememberChoice(storageKey+key,value,draft);
-      draw();
+      draw(!draft);
     }
     const hideTables=!editing&&!!tab?.tables&&choice("/tables",tab.tables)==="hidden";
     const compact=!!tab?.compact&&!editing;
@@ -698,12 +711,12 @@ export async function boards(ctx) {
       dialog.onclose=()=>{controller.abort();current.removeEventListener("abort",close);dialog.remove();};
       dialog.showModal();
       const body=/** @type {HTMLElement} */(dialog.querySelector(".widget-body"));
-      fill(body,widget,metric(widget),reader,selection,null,revision,controller.signal,publicationChanged,metrics,null);
+      fill(body,widget,metric(widget),reader,{...period,...selection},null,revision,controller.signal,publicationChanged,metrics,null);
     }
     /** @param {Item} s */
     const collapsed=s=>!editing&&s.visibility==="collapsed"&&choice("/open/"+s.id,"no")!=="yes";
     /** @type {Map<string,Item>} */
-    const bindings = new Map();
+    const fields = new Map();
     /** @type {Map<string,string[]>} */
     const pendingFilters=new Map();
     for (const s of allSections)
@@ -712,19 +725,19 @@ export async function boards(ctx) {
         const f = definition.schema.fields.find(
           (/** @type {Item} */ f) => f.id === key,
         );
-        if (f && (!bindings.has(f.id)||!w.from)) {
-          bindings.set(f.id, {name:f.name, source:definition.schema.name||definition.name,
+        if (f && (!fields.has(f.id)||!w.from)) {
+          fields.set(f.id, {type:f.type,name:f.name, source:definition.schema.name||definition.name,
             key:f.key,metric:definition.key,version:w.metricVersion,from:w.from,to:w.to,
             enumerated:!!f.allowed?.length,choices:new Set(f.allowed||[])});
         }
       }
-    labelFilters(bindings);
+    const bindings=filterGroups(fields,period,!!tab?.syncFilters);
     /** @param {Item} widget */
     function scope(widget){
       const labels=[];
       for(const [id,field] of bindings){
         const value=period["filter."+id];
-        if(value)labels.push(field.label+(widget.filterField===id||widget.filters?.includes(id)?" = "+describe(value):" filter off"));
+        if(value)labels.push(field.label+(field.ids.some((/** @type {string} */ key)=>widget.filterField===key||widget.filters?.includes(key))?" = "+describe(value):" filter off"));
       }
       if(widget.localField){
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.id===widget.localField);
@@ -780,10 +793,17 @@ export async function boards(ctx) {
                   : ""}`,
         )}
         ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
+        ${compact&&!draft&&!ctx.me.publicView?html`<details class="report-download">
+          <summary>Export report</summary><div class="row">
+            <button @click=${()=>run(()=>report(false))}>Visible readings CSV</button>
+            <button @click=${()=>run(()=>report(true))}>Include hidden records and tabs</button>
+          </div></details>`:""}
         ${tab?.subtitle&&!editing?html`<p class="subtitle">${tab.subtitle}</p>`:""}
         ${editing&&tab?html`<div class="row">
           <label><input type="checkbox" .checked=${!!tab.compact}
             @change=${()=>{tab.compact=!tab.compact;changed();}}> Compact report</label>
+          <label><input type="checkbox" .checked=${!!tab.syncFilters}
+            @change=${()=>{tab.syncFilters=!tab.syncFilters;changed();}}> Share filters with matching field keys</label>
           <label>Page description<input maxlength="160" .value=${tab.subtitle||""}
             @change=${(/** @type {Event} */e)=>{tab.subtitle=/** @type {HTMLInputElement} */(e.target).value.trim()||null;changed();}}></label>
           <label>Record tables
@@ -791,7 +811,7 @@ export async function boards(ctx) {
             tab.tables=/** @type {HTMLSelectElement} */(e.target).value||null;changed();
           }}><option value="">Always visible</option><option value="hidden">Hidden by default</option>
             <option value="shown">Shown by default</option></select></label></div>`:""}
-        ${!editing&&years.length?html`<label>Planning year<select @change=${(/** @type {Event} */e)=>
+        ${!editing&&years.length?html`<label class="year-select">Planning year<select @change=${(/** @type {Event} */e)=>
           choose("/year",/** @type {HTMLSelectElement} */(e.target).value)}>
           ${years.map(y=>html`<option .selected=${year===y}>${y}</option>`)}
         </select></label>`:""}
@@ -1009,20 +1029,37 @@ export async function boards(ctx) {
       }));
     };
     const pageId=tab?.id;
-    const readings=pageId?readPage(slots,visibleRequest(allSlots,slots,(start,count)=>{
-      const url=seriesPath(path,pageId,period,revision,slots.length,start,count,draft);
+    /** @param {Item[]} requested */
+    function loadReadings(requested){
+      return readPage(requested,visibleRequest(allSlots,requested,(start,count)=>{
+      const url=seriesPath(path,pageId,period,revision,allSlots.length,start,count,draft);
       return api(url,draft?"POST":"GET",draft?design:undefined,draft?revision:undefined,signalForPage)
         .catch(error=>{
           if(!draft&&error.status===412&&!signalForPage.aborted)publicationChanged();
           throw error;
         });
-    }),widget=>metric(widget).schema.id,signalForPage):null;
+      }),widget=>metric(widget).schema.id,signalForPage);
+    }
+    const previous=visibilityOnly===true?readingsOnScreen:undefined;
+    readingsOnScreen=undefined;
+    const readings=pageId?visibleReadings(slots,previous,loadReadings,
+      widget=>metric(widget).schema.id,signalForPage):null;
+    readings?.then(data=>{
+      if(!draft&&!signalForPage.aborted&&!data.failure)readingsOnScreen=data;
+    });
+    /** @param {boolean} includeHidden */
+    async function report(includeHidden){
+      if(!readings||draft||signalForPage.aborted)return;
+      const all=allSections.filter(s=>!s.year||s.year===year).flatMap(s=>s.widgets);
+      const data=await (includeHidden?loadReadings(readingSlots(all)):readings);
+      if(!signalForPage.aborted)exportReport(includeHidden?all:pageWidgets,data,revision);
+    }
     if(bindings.size)readings?.then(data=>{
       if(signalForPage.aborted)return;
       for(const widget of pageWidgets){
         if(!widget.groupBy)continue;
         const field=metric(widget).schema.fields.find((/** @type {Item} */ f)=>f.key===widget.groupBy);
-        const choices=bindings.get(field?.id)?.choices;
+        const choices=fields.get(field?.id)?.choices;
         if(choices)for(const point of data[widget.id]?.points||[]){
           if(choices.size>=2000)break;
           if(point.group)choices.add(point.group);
@@ -1067,7 +1104,7 @@ export async function boards(ctx) {
           >
             <div class="widget-title">
 
-              <span>${!editing&&w.tab?s.panel.title:w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
+              <span>${!editing&&w.tab?s.panel?.title||w.title:w.title}${context ? html`<small class="widget-scope">${context}</small>` : ""}</span>
               ${!editing&&w.tab&&!combined?panelBar(s,w,value=>choose("/tab/"+s.id,value)):""}
               ${editing
                 ? html`<button
@@ -1107,7 +1144,7 @@ export async function boards(ctx) {
           body.classList.add("combined-report");
           Promise.all([readings,import("./report-plot.js")]).then(([data,plot])=>{
             if(requestSignal.aborted)return;
-            try{plot.combine(body,s.panel,ordered,data,widgetColor);}
+            try{plot.combine(body,s.panel,ordered,data,widgetColor,requestSignal);}
             catch{body.textContent="Cannot combine these readings. Check the filters and period.";body.dataset.degraded="true";}
             for(const member of ordered){receivedData();plotted();}
           });
