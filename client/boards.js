@@ -1,3 +1,4 @@
+import {align,editHistory,copySections,fromPreset} from "./design-tools.js";
 import {fragment,restoreFilters,crossFilter} from "./explore.js";
 import {repeat} from "lit-html/directives/repeat.js";
 import {projectPath,publicationPath,routeNames,resolveName} from "./routes.js";
@@ -233,8 +234,66 @@ export async function boards(ctx) {
     selected = undefined;
     draw();
   }
+  const edits=draft?editHistory(design):null;
+  const presets=/** @type {Map<string,Item>} */(new Map());
+  let device="Desktop",autoPreview=false,previewTimer=0;
+  /** @param {number} delta */
+  function restoreEdit(delta){
+    const snapshot=edits?.restore(delta);
+    if(!snapshot)return;
+    const currentPage=tab?.id,currentSection=section?.id,currentWidget=selected?.id;
+    pages.splice(0,pages.length,...snapshot.pages);
+    for(const key of Object.keys(design))if(!Object.hasOwn(snapshot,key))delete design[key];
+    Object.assign(design,snapshot,{pages});
+    tab=pages.find(p=>p.id===currentPage)||pages.find(p=>p.id===design.start)||pages[0];
+    section=tab?.sections.find((/** @type {Item} */ s)=>s.id===currentSection)||tab?.sections[0];
+    selected=section?.widgets.find((/** @type {Item} */ w)=>w.id===currentWidget);
+    dirty=JSON.stringify(design)!==JSON.stringify(board.design);
+    if(dirty)recovery.remember(design,revision);
+    else recovery.remember();
+    draw();
+  }
+  function checkpoint(){
+    edits?.checkpoint(design);
+    dirty=true;
+    recovery.remember(design,revision);
+    const undo=document.querySelector("#undo-edit"),redo=document.querySelector("#redo-edit");
+    if(undo instanceof HTMLButtonElement)undo.disabled=!edits?.canUndo();
+    if(redo instanceof HTMLButtonElement)redo.disabled=!edits?.canRedo();
+  }
+  /** @param {Item} [original] */
+  function duplicate(original){
+    const name=prompt(original?"Section title":"Page name",(original||tab).name+" copy")?.trim();
+    if(!name)return;
+    if(original){
+      const [copy]=copySections([original],uid);
+      copy.name=name;
+      tab.sections.splice(tab.sections.indexOf(original)+1,0,copy);
+      section=copy;
+    }else{
+      const copy={...structuredClone(tab),id:uid(),name,sections:copySections(tab.sections,uid)};
+      pages.splice(pages.indexOf(tab)+1,0,copy);
+      tab=copy;
+      section=tab.sections[0];
+    }
+    selected=undefined;
+    changed();
+  }
+  /** @param {Item} target @param {string} name */
+  function reuse(target,name){
+    if(pending&&!confirm("Discard unapplied widget changes?"))return;
+    pending=false;
+    const preset=presets.get(name);
+    if(!preset)return;
+    section=target;
+    selected=fromPreset(preset,uid,bottom(target));
+    target.widgets.push(selected);
+    mode="Data";
+    changed();
+    focusInspector();
+  }
   function changed() {
-    dirty = true; recovery.remember(design,revision);
+    checkpoint();
     draw();
   }
   let busy = false;
@@ -390,7 +449,7 @@ export async function boards(ctx) {
         if(!copy&&hasDependents())return;
         if(w.record&&!confirm("The linked table is on this page. Continue without the record link?"))return;
       }
-      const moved = copy ? { ...w, tab:null, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
+      const moved = copy ? { ...structuredClone(w), tab:null, id: uid(), rightAxis:w.rightAxis?{...w.rightAxis,id:uid()}:null } : w;
       if (!copy)
         section.widgets = section.widgets.filter(
           (/** @type {Item} */ x) => x.id !== w.id,
@@ -404,6 +463,16 @@ export async function boards(ctx) {
       changed();
     }
     return html`<b>Widget properties</b>
+      <label class="goal-option"><input type="checkbox" .checked=${autoPreview}
+        @change=${(/** @type {Event} */e)=>{autoPreview=/** @type {HTMLInputElement} */(e.target).checked;}}>
+        Live preview</label>
+      <small>When enabled, complete field changes apply to this unsaved draft.</small>
+      <button title="Keep a reusable widget in this editing session" @click=${()=>{
+        const name=prompt("Preset name for this session",w.title)?.trim();
+        if(!name||presets.has(name)&&!confirm("Replace this preset?"))return;
+        presets.set(name,structuredClone(w));
+        draw();
+      }}>Save widget preset</button>
       <div class="tabs">
         ${["Data", "Display", "Filters"].map(
           (t) =>
@@ -422,6 +491,14 @@ export async function boards(ctx) {
         @change=${(/** @type {Event} */ event)=>{
           const field=/** @type {HTMLSelectElement} */(event.target);
           const hint=field.form?.querySelector(".chart-hint");
+          if(autoPreview&&field.form){
+            const form=field.form;
+            const active=view.signal;
+            window.clearTimeout(previewTimer);
+            previewTimer=window.setTimeout(()=>{
+              if(!active.aborted&&autoPreview&&pending&&form.isConnected&&form.checkValidity())form.requestSubmit();
+            },350);
+          }
           if(field.name==="type"&&hint&&field.form){
             hint.textContent=chartHint(field.value);
             const paired=field.value==="dualAxis";
@@ -432,6 +509,7 @@ export async function boards(ctx) {
           }
         }}
         @input=${() => {
+          window.clearTimeout(previewTimer);
           pending = true;
           document.querySelector(".status")?.classList.add("unapplied");
         }}
@@ -744,7 +822,7 @@ export async function boards(ctx) {
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     restorePin=undefined;
     document.body.classList.toggle("viewer-preview",preview);
-    const stacked = (editing && compactDesigner.matches) ||
+    const stacked = (preview&&device==="Mobile") || (editing && compactDesigner.matches) ||
       tab?.sections.some((/** @type {Item} */ s)=>s.widgets.some(undersized));
     const defaults = defaultPeriod();
     let filtered = period.from !== defaults.from || period.to !== defaults.to ||
@@ -859,7 +937,10 @@ export async function boards(ctx) {
                 : "Published · " + date(board.publishedAt) + (project.anonymousViewer||ctx.me.publicView?" · Public":" · Members")}</small
             >
             ${editing
-              ? html`<div class="row board-actions"><button @click=${()=>{ ctx.refresh(); }}>Reload draft</button>
+              ? html`<div class="row board-actions">
+                <button id="undo-edit" ?disabled=${!edits?.canUndo()} @click=${()=>restoreEdit(-1)}>Undo</button>
+                <button id="redo-edit" ?disabled=${!edits?.canRedo()} @click=${()=>restoreEdit(1)}>Redo</button>
+                <button @click=${()=>{ ctx.refresh(); }}>Reload draft</button>
           <button @click=${()=>run(async()=>{
                 if(pending||dirty)throw Error("Save or reload the current changes first.");
                 await recovery.list();
@@ -897,6 +978,11 @@ export async function boards(ctx) {
             <button @click=${()=>run(()=>report(false))}>Visible readings CSV</button>
             <button @click=${()=>run(()=>report(true))}>Include hidden records and tabs</button>
           </div></details>`:""}
+        ${preview?html`<div class="row preview-width" role="group" aria-label="Preview width">
+          ${["Desktop","Tablet","Mobile"].map(size=>html`<button aria-pressed=${device===size}
+            @click=${()=>{device=size;draw();}}>${size}</button>`)}
+          <small>Canvas · ${device==="Desktop"?"available width":device==="Tablet"?"820 px":"390 px"}</small>
+        </div>`:""}
         ${tab?.subtitle&&!editing?html`<p class="subtitle">${tab.subtitle}</p>`:""}
         ${editing&&tab?html`<div class="row">
           <label><input type="checkbox" .checked=${!!tab.compact}
@@ -969,10 +1055,14 @@ export async function boards(ctx) {
               </button>`
             : ""}
         </form>
-        ${editing?coverage(allSections.flatMap(s=>s.widgets),bindings).map(f=>html`
-          <small class="effective-period">${f.label} applies to ${f.linked} of ${f.total} widgets. Review filter links.</small>`):""}
-        ${!draft?mine.view(tab?.id,period,values=>applyFilters(values)):""}
-        </div>
+        ${editing&&bindings.size?html`<details class="link-coverage">
+          <summary>Filter coverage · ${bindings.size} filters</summary>
+          ${coverage(allSections.flatMap(s=>s.widgets),bindings,true).map(f=>html`<div>
+            <meter min="0" max=${f.total} value=${f.linked}></meter>
+            <strong>${f.label}</strong> · ${f.linked} of ${f.total} linked
+            ${f.missing?.length?html`<small>Unlinked · ${f.missing.join(", ")}</small>`:""}
+          </div>`)}
+        </details>`:""}
         ${!draft&&tab?html`<div class="explore-row" aria-label="Current selection">
           ${filtered&& (period.from!==defaults.from||period.to!==defaults.to)?html`<button
             aria-label="Restore default dates" @click=${()=>applyFilters({...period,from:defaults.from,to:defaults.to})}>
@@ -1049,6 +1139,7 @@ export async function boards(ctx) {
                       >
                         Remove page
                       </button>
+                      <button ?disabled=${pages.length>=50} @click=${()=>duplicate()}>Duplicate page</button>
                       ${orderButtons(pages, tab, "page")}
                       <b>Sections</b>${sections.map(
                         (s) =>
@@ -1085,7 +1176,7 @@ export async function boards(ctx) {
                   : ""}
               </div>`
             : ""}
-          <div class="canvas">
+          <div class="canvas" data-device=${preview?device:""}>
             ${!tab ? html`<p class="empty">Add a page to begin.</p>` : ""}
             ${sections.map(
               (s) =>
@@ -1098,6 +1189,19 @@ export async function boards(ctx) {
                       <option value="collapsed">Collapsible</option></select></label>`:""}
                     ${editing?html`<label>Planning year<input type="number" min="1" max="9999" .value=${String(s.year||"")}
                       @change=${(/** @type {Event} */e)=>{s.year=Number(/** @type {HTMLInputElement} */(e.target).value)||null;changed();}}></label>`:""}
+                    ${editing?html`<details class="section-tools"><summary>Section tools</summary>
+                      <div class="row">
+                        <button @click=${()=>duplicate(s)}>Duplicate section</button>
+                        <button ?disabled=${s.widgets.length<1}
+                          title="Place widgets in rows, preserving size and reading order"
+                          @click=${()=>run(async()=>{align(s.widgets);changed();})}>Align widgets</button>
+                        ${presets.size?html`<label>Insert widget preset
+                          <select ?disabled=${s.widgets.length>=100} @change=${(/** @type {Event} */e)=>{
+                            const dropdown=/** @type {HTMLSelectElement} */(e.target);
+                            const name=dropdown.value;dropdown.value="";reuse(s,name);
+                          }}><option value="">Choose preset</option>${[...presets.keys()].map(name=>
+                            html`<option .value=${name}>${name}</option>`)}</select></label>`:""}
+                      </div></details>`:""}
                     ${editing?panelEditor(s,signal,changed):""}
                     ${editing?addContent(ctx,s,published,changed):""}
                     ${editing
@@ -1328,7 +1432,7 @@ export async function boards(ctx) {
                   }
                 }
               }
-              dirty = true; recovery.remember(design,revision);
+              checkpoint();
               document.querySelector(".status")?.classList.add("moved");
             });
         }

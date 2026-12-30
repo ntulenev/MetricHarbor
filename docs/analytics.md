@@ -65,3 +65,20 @@ authorized reader. The address fragment contains dates and filter values.
 Treat the URL as sensitive. Sign in before opening it. A link does not grant
 access, preserve a snapshot or share private notes. Changed or removed filter
 bindings can invalidate it.
+
+## Draft tools
+
+Enable **Live preview** in Widget properties to apply valid field changes after
+editing. Leave it off to apply several interdependent settings together. Both
+flows change only the unsaved draft. Undo and redo retain up to 30 changes in
+this editing session. Save draft and Publish still require explicit actions.
+
+Duplicate a page from the tree or a section from Section tools. Record links
+follow copied tables within the selection. **Align widgets** packs rows in
+reading order without resizing charts. **Save widget preset** keeps a named
+configuration in memory until leaving the designer. Insert it from Section tools
+on any page of the draft. Reconnect any record link and tab membership.
+
+Filter coverage shows linked counts and the names of widgets that ignore each
+filter. Viewer preview offers desktop, tablet and mobile canvas widths. These
+are layout previews inside the current browser.

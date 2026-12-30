@@ -9,10 +9,11 @@ function applies(widget,field){
 }
 
 /** @param {Item[]} widgets @param {Map<string,Item>} bindings */
-export function coverage(widgets,bindings){
+export function coverage(widgets,bindings,all=false){
   return [...bindings.values()].map(field=>({
     label:field.label, linked:widgets.filter(w=>applies(w,field)).length,total:widgets.length,
-  })).filter(f=>f.linked<f.total);
+    ...(all?{missing:widgets.filter(w=>!applies(w,field)).map(w=>w.title)}:{}),
+  })).filter(f=>all||f.linked<f.total);
 }
 
 /** @param {Item} widget @param {Map<string,Item>} bindings @param {Item} period */
