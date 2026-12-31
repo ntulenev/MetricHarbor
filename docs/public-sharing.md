@@ -1,5 +1,13 @@
 # Move public links to 3.0
 
+Before approval, inspect the catalog for both axes under **Review visitor access**.
+The catalog and signed-out view use the same published projection. Check public dimensions,
+fixed restrictions, dates, time zone, units and precision. **Preview CSV and reading**
+loads one sample from the selected revision with the visitor's default dates. The preview
+uses the download's headers and first row. The viewer can retrieve more rows and change
+any unlocked dates and filters. **Preview filter choices** shows observed values for
+the period you enter. Review these examples before granting access.
+
 A 2.x address could expose every current and future dashboard and support free-form metric queries. A 3.0 address opens an explicit set of approved revisions. The observations stay live. The visitor can vary dates and linked filters, inspect the displayed data and export those results. Treat the allowed results, labels, annotations and documentation links as public information.
 
 ## Before cutover

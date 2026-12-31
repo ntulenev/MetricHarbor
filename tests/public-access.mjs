@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {generatedDashboard} from "./generated-client.mjs";
 import {responseReader} from "./response-reader.mjs";
 import {randomUUID} from "node:crypto";
 
@@ -32,6 +33,20 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
   await send(review+(sales.revision+1),"GET",undefined,412);
   const expected=await send(review+sales.revision);
   const spec=await (await fetch(origin+"/openapi/v1.json")).json();
+  const project="/api/v1/projects/{projectId}";
+  const visitorProject="/public/v2/projects/{projectId}";
+  const validate=(route,body,method)=>responseReader(spec,route,method)(JSON.stringify(body));
+  validate(project+"/dashboards",boards);
+  const published=base+"/dashboards/"+sales.id;
+  await generatedDashboard(spec,send,base.slice(1),sales.id);
+  validate(project+"/dashboards/{id}/draft",await send(published+"/draft"));
+  validate(project+"/public-approvals/preview",preview,"post");
+  const catalog=path+"/"+sales.id+"/metrics?publication=";
+  for(const who of [reader,editor,monitor,viewer,writer])
+    await send(catalog+sales.revision,"GET",undefined,403,null,who);
+  await send(catalog+(sales.revision+1),"GET",undefined,412);
+  const projected=await send(catalog+sales.revision);
+  validate(project+"/public-approvals/{id}/metrics",projected);
   const read=responseReader(spec,"/api/v1/projects/{projectId}/public-approvals/{id}/widgets/{widget}/choices/{field}");
   assert.deepEqual(read(JSON.stringify(expected)),expected);
   assert.throws(()=>read(JSON.stringify({resource:origin,authorization_servers:[origin]})));
@@ -45,6 +60,7 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
   const pages=await fetch(visitor+"/dashboards");
   assert.equal(pages.headers.get("cache-control"),"no-store");
   const visible=await pages.json();
+  validate(visitorProject+"/dashboards",visible);
   assert.deepEqual(visible.map(b=>b.id),[sales.id]);
   assert.equal(visible[0].projectId,shared.publicAddress);
   assert.deepEqual(visible[0].design,preview.preview[0].design);
@@ -59,6 +75,8 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
     assert.equal((await fetch(visitor+resource)).status,404,resource);
   }
   const metrics=await (await fetch(visitor+"/metrics?dashboard="+sales.id)).json();
+  assert.deepEqual(metrics,projected);
+  validate(visitorProject+"/metrics",metrics);
   assert.ok(metrics.every(m=>!m.owner&&m.key!=="signals"));
   const average=sales.design.pages[0].sections[0].widgets.find(w=>w.title==="Average per observation");
   const metadata=metrics.find(m=>m.id===average.metricId);

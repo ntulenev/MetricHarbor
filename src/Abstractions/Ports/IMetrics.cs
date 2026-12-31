@@ -8,6 +8,36 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IMetrics
 {
     /// <summary>
+    /// Previews one published revision's visitor catalog for project approval.
+    /// </summary>
+    /// <param name="actor">
+    /// Authenticated project administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project under review.
+    /// </param>
+    /// <param name="dashboard">
+    /// Publication whose exposed dimensions are being checked.
+    /// </param>
+    /// <param name="publication">
+    /// Revision selected for approval.
+    /// </param>
+    /// <param name="offset">
+    /// Number of definitions to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum definitions to return.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// The visitor-scoped definitions for both chart axes, for public projection only.
+    /// </returns>
+    Task<MetricDefinition[]> VisitorPreviewAsync(Actor actor, ProjectId project, DashboardId dashboard,
+        long publication, int offset, int? limit, CancellationToken token);
+
+    /// <summary>
     /// Searches visible metric versions and resolves their published usage.
     /// </summary>
     /// <param name="actor">

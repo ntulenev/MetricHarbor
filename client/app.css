@@ -403,7 +403,11 @@ h1, h2, header b, a {
 .sharing .approval-preview { border-inline-start:3px solid var(--line); padding-inline-start:14px; }
 .sharing .approval-preview ul { padding-inline-start:22px; overflow-wrap:anywhere; }
 .choice-review fieldset { min-width:0; border:1px solid var(--line); padding:12px; }
-.choice-review output {
+.visitor-reading { margin:.75rem 0 1rem; border-inline-start:2px solid var(--line); padding-inline-start:.85rem; }
+.visitor-reading p { margin:.35rem 0; color:var(--muted); }
+.visitor-reading summary { padding-block:.4rem; cursor:pointer; }
+.export-review output { font: .9rem/1.5 monospace; overflow-wrap:anywhere; }
+.choice-review output,.export-review output {
   display:block;
   white-space:pre-wrap;
   max-height:12rem;

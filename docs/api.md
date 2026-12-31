@@ -168,6 +168,11 @@ The request limit is 2 MiB including the full JSON or MCP envelope. Send at most
 
 ## Published read
 
+Filter names use the lowercase prefix `filter.`. Repeat the same key with the exact
+same casing for alternative values. Differently cased prefixes, empty keys and mixed
+spellings of the same key return HTTP 422 before calculation or report capture.
+This rule also covers widget, page, preview, report replay and visitor queries.
+
 Define `volume` as sum of count with unit orders and dimension store. Publish a dashboard using that metric. The path `/metrics/volume/values?from=2028-02-29&to=2028-03-01&interval=day&filter.store=north` returns 20 for the sample. The start is inclusive and the end exclusive, in the dataset's time zone. Use version to request an older published definition. The catalog offers sum, countRows, avg, min, max, last, prepared and [statistical calculations](analytics.md). A prepared value requires exactly one non-null value per group.
 
 ## Streamable HTTP

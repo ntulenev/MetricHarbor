@@ -125,6 +125,8 @@ internal static class ApiContract
         if (resource == "public-approvals")
             op.Description = "Project administrator only. Review exact published revisions. " +
                 "PUT replaces the entire set. An empty set retires the address.";
+        if (resource == "public-approvals" && leaf == "metrics")
+            op.Description = "Project administrator preview of the visitor catalog for one revision.";
         if (resource == "public-approvals" && leaf == "{field}")
             op.Description = "Project administrator preview of observed visitor choices. " +
                 "This request does not grant access.";
@@ -205,9 +207,10 @@ internal static class ApiContract
             if (visitor && resource == "projects")
                 schema = RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
                     ("role", Text(), true));
-            if (visitor && leaf == "metrics")
+            var catalog = (visitor || resource == "public-approvals") && leaf == "metrics";
+            if (catalog)
                 schema = ArrayOf(new OpenApiSchemaReference("PublishedMetric", doc));
-            if (schema != null && (!list || resource is "metrics" or "members"))
+            if (schema != null && (!list || catalog || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
