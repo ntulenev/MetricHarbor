@@ -126,6 +126,8 @@ internal static class Composition
         services.AddSingleton<ISeriesCache, SeriesCache>();
         services.AddScoped<ICatalog, Catalog>();
         services.AddScoped<IMetrics, Metrics>();
+        services.AddScoped<IViewStore, ViewStore>();
+        services.AddScoped<ILiveViews, LiveViews>();
         services.AddScoped<IBoardStore, BoardStore>();
         services.AddScoped<IBoards, Boards>();
         services.AddScoped<IGrantStore, GrantStore>();
@@ -274,6 +276,7 @@ internal static class Composition
         }
 
         AlertRoutes.Map(api);
+        ViewRoutes.Map(api);
         QualityRoutes.Map(api);
         ProposalRoutes.Map(api);
         WorkspaceRoutes.Map(api);

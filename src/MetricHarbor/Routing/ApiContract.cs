@@ -121,6 +121,8 @@ internal static class ApiContract
                 "proposals" => "List proposals as an editor or administrator.",
                 _ => "Reject or adopt as a new draft using the reviewed audience revision."
             };
+        if (resource == "views")
+            op.Description = "Project members only. Personal selections remain private to their owner.";
         if (resource == "alerts")
             op.Description = leaf switch
             {
@@ -175,7 +177,7 @@ internal static class ApiContract
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
-                resource is not ("me" or "workspace" or "quality" or "alerts") &&
+                resource is not ("me" or "workspace" or "quality" or "alerts" or "views") &&
                 !calculation && leaf != "{batchId}"
                 || get && leaf == "members"))
             {

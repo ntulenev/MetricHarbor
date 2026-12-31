@@ -44,6 +44,7 @@ public static class Wire
         options.Converters.Add(new ScalarConverter<MetricId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<TemplateId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<DashboardId>(s => new(Guid.Parse(s))));
+        options.Converters.Add(new ScalarConverter<ViewId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<PageId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<WidgetId>(s => new(Guid.Parse(s))));
         options.Converters.Add(new ScalarConverter<SectionId>(s => new(Guid.Parse(s))));
