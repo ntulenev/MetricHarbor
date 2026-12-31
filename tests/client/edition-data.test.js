@@ -24,9 +24,10 @@ test("capture CSV distinguishes missing values and exact decimals from live data
 
 test("a correction replays the original period, selection and source",()=>{
   const q=new URLSearchParams(revisionQuery({dashboard:"board",page:"A",publication:3,id:"original",
-    selection:{from:"2028-02-29",to:"2028-03-01",filters:{area:"West"},anyOf:{team:["A","B"]}}}));
+    selection:{from:"2028-02-29",to:"2028-03-01",filters:{area:"West",empty:""},anyOf:{team:["A","B"]}}}));
   assert.equal(q.get("previous"),"original");
   assert.equal(q.get("filter.area"),"West");
+  assert.equal(q.get("filter.empty"),"");
   assert.deepEqual(q.getAll("filter.team"),["A","B"]);
   assert.equal(q.get("to"),"2028-03-01");
 });
@@ -42,6 +43,9 @@ test("capture confirms the applied selection and preserves all repeated values",
   form.set("from","2028-01-02");
   assert.equal(unapplied(applied,form,changes),true);
   assert.equal(selectionText({selection:{}}),"All page values");
+  const selectionLabels={a:"Store",b:"Store"};
+  assert.notEqual(selectionText({selection:{filters:{a:"West"}},selectionLabels}),
+    selectionText({selection:{filters:{b:"West"}},selectionLabels}));
   assert.equal(selectionText({selection:{anyOf:{a:["West","East"]}},selectionLabels:{a:"Store"}}),"Store = West or East");
 });
 

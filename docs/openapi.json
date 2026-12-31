@@ -17221,6 +17221,11 @@
               }
             ]
           },
+          "gap": {
+            "type": "boolean",
+            "description": "True only for a synthetic empty calendar bucket, never for a measured category with a null key.",
+            "default": false
+          },
           "exactValue": {
             "type": [
               "null",
@@ -18748,6 +18753,49 @@
         },
         "description": "Carries the explanation that becomes visible with an incomplete report."
       },
+      "ReportCalculation": {
+        "required": [
+          "analysis",
+          "groupBy",
+          "comparePrevious",
+          "wholeMonths",
+          "aggregation"
+        ],
+        "type": "object",
+        "properties": {
+          "analysis": {
+            "description": "Time transform, reporting calendar and trend settings, including an explicit unmodified analysis.",
+            "$ref": "#/components/schemas/TimeAnalysis"
+          },
+          "groupBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Dimension used for grouped points, absent for ungrouped readings.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "comparePrevious": {
+            "type": "boolean",
+            "description": "Whether an unshifted preceding period was requested."
+          },
+          "wholeMonths": {
+            "type": "boolean",
+            "description": "Whether the period was expanded to whole months."
+          },
+          "aggregation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pinned metric aggregation, unknown when reconstructing older captures from a publication."
+          }
+        },
+        "description": "Describes how to interpret a reading without consulting a potentially changed dashboard."
+      },
       "ReportCapacity": {
         "required": [
           "used",
@@ -18951,6 +18999,23 @@
             ],
             "description": "Current publication observed while opening this edition.",
             "format": "int64"
+          },
+          "originalAvailable": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether a linked original is still valid for comparison in this response, null for independent editions."
+          },
+          "selectionLabels": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Captured names of linked fields, absent for older editions."
           }
         },
         "description": "Captures one consistent page of immutable display readings for later approval."
@@ -19023,6 +19088,17 @@
               "boolean"
             ],
             "description": "True for grouped readings, false for totals and null for legacy captures with unknown grouping."
+          },
+          "calculation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Configured transform and calendar, absent for an unrecoverable legacy calculation.",
+                "$ref": "#/components/schemas/ReportCalculation"
+              }
+            ]
           }
         },
         "description": "Keeps one published aggregate and its position without storing the source dashboard."
@@ -19044,7 +19120,9 @@
           "dashboardName",
           "viewName",
           "from",
-          "to"
+          "to",
+          "selection",
+          "selectionLabels"
         ],
         "type": "object",
         "properties": {
@@ -19142,6 +19220,20 @@
             "type": "string",
             "description": "Exclusive requested end.",
             "format": "date"
+          },
+          "selection": {
+            "description": "Canonical period and page selections for distinguishing captures of the same page.",
+            "$ref": "#/components/schemas/MetricQuery"
+          },
+          "selectionLabels": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Captured names of linked fields, absent for older editions."
           }
         },
         "description": "Describes an edition without loading captured series."
@@ -19200,7 +19292,9 @@
           "previous",
           "publication",
           "status",
-          "signals"
+          "signals",
+          "selection",
+          "selectionLabels"
         ],
         "type": "object",
         "properties": {
@@ -19283,6 +19377,20 @@
               "$ref": "#/components/schemas/ReviewSignal"
             },
             "description": "Current operational signals overlapping the captured readings, visible only to editors."
+          },
+          "selection": {
+            "description": "Canonical period and page selections for distinguishing captures of the same page.",
+            "$ref": "#/components/schemas/MetricQuery"
+          },
+          "selectionLabels": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Captured names of linked fields, absent for older editions."
           },
           "hasAlerts": {
             "type": "boolean",

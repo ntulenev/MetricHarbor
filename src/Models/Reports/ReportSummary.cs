@@ -57,7 +57,7 @@ namespace MetricHarbor.Models;
 /// Canonical period and page selections for distinguishing captures of the same page.
 /// </param>
 /// <param name="SelectionLabels">
-/// Captured names of selected fields, absent for older editions.
+/// Captured names of linked fields, absent for older editions.
 /// </param>
 public sealed record ReportSummary(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,

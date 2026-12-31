@@ -21,7 +21,7 @@ export function revisionQuery(edition){
   /** @type {Item} */
   const period={from:selection.from,to:selection.to};
   for(const [key,value] of Object.entries({...selection.filters,...selection.anyOf}))
-    period["filter."+key]=value;
+    period["filter."+key]=Array.isArray(value)?value:[value];
   return captureQuery(edition.dashboard,edition.page,edition.publication,period,edition.id);
 }
 
@@ -74,7 +74,7 @@ export function selectionText(item){
     .map(([id,value])=>{
       const name=labels[id]||id;
       const duplicate=Object.values(labels).filter(n=>n===name).length>1;
-      return name+(duplicate?" ("+id.slice(0,8)+")":"")+" = "+asList(value).join(" or ");
+      return name+(duplicate?" ("+id.slice(0,8)+")":"")+" = "+(Array.isArray(value)?value:[value]).map(groupLabel).join(" or ");
     }).join(" · ")||"All page values";
 }
 
@@ -88,7 +88,7 @@ export function unapplied(period,form,pending){
 export function sameSource(current,original){
   /** @param {Item} s */
   const scope=s=>JSON.stringify([s.from,s.to,Object.entries({...s.filters,...s.anyOf}).sort()
-    .map(([key,v])=>[key,[...asList(v)].sort()])]);
+    .map(([key,v])=>[key,[...(Array.isArray(v)?v:[v])].sort()])]);
   return current.originalAvailable===true&&current.previous===original.id&&original.status==="published"&&
     original.dashboard===current.dashboard&&original.page===current.page&&original.publication===current.publication&&
     Date.parse(original.capturedAt)<=Date.parse(current.capturedAt)&&scope(original.selection)===scope(current.selection);

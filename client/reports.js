@@ -135,6 +135,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     if(prior&&!previous||controller.signal.aborted)return;
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
+    const unavailable=captured.previous&&captured.originalAvailable!==true;
     const state=captureState(captured);
     const capturedLabel=draft?"Preview draft":state.label;
     const csvKind=current?"live":state.file;
@@ -158,7 +159,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         ${tab("captured",capturedLabel)}
         ${tab("live","Live now",changed)}
         ${tab("compare","Compare with live",changed)}
-        ${edition.previous?tab("original","Compare with original"):""}
+        ${edition.previous?tab("original","Compare with original",!!unavailable):""}
       </div>
       <p><strong>${label}</strong> · ${edition.status} · Publication ${edition.publication}
         · Edition ${edition.id.slice(0,8)}</p>
@@ -168,12 +169,14 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         ${previous?html`<br>Original captured ${date(previous.capturedAt)}`:""}</p>
       ${changed?html`<p role="status">Publication changed. Live comparisons, approval and corrections are unavailable.
         Open the current page to prepare a new draft.</p>`:""}
+      ${unavailable?html`<p role="status">The original edition expired or was withdrawn.
+        ${draft?"Approval requires a new draft from the current page.":"You can still read this correction."}</p>`:""}
       ${captured.incomplete?html`<p><strong>Incomplete at capture.</strong>
         ${captured.reason||"Check for missing or stale data."}</p>`:""}
       ${current?.incomplete?html`<p><strong>Live readings are incomplete.</strong></p>`:""}
       ${previous?.incomplete?html`<p><strong>Original incomplete.</strong> ${previous.reason}</p>`:""}
       <div class="row">
-        ${edition.previous?html`<button @click=${()=>load(async()=>{
+        ${edition.previous&&!unavailable?html`<button @click=${()=>load(async()=>{
           const item=await original(edition);
           if(item)await detail(item.id,"captured",[...trail,id],item);
         })}>Open original edition</button>`:""}
@@ -187,12 +190,18 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       </div>
       ${edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
         /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior))}
-      ${editor&&mode==="captured"&&!changed&&edition.status==="draft"?html`<form class="panel work-form"
+      ${editor&&mode==="captured"&&!changed&&!unavailable&&edition.status==="draft"?html`<form class="panel work-form"
         @submit=${(/** @type {SubmitEvent} */ event)=>{
           event.preventDefault();
           const fields=new FormData(/** @type {HTMLFormElement} */(event.currentTarget));
           load(async()=>{
-            await api("/"+id+"/publish","POST",{reason:fields.get("reason")},edition.revision);
+            try{
+              await api("/"+id+"/publish","POST",{reason:fields.get("reason")},edition.revision);
+            }catch(problem){
+              if(!edition.previous||/** @type {Item} */(problem).status!==404)throw problem;
+              await detail(id,"captured",trail);
+              return;
+            }
             modified=true;
             notes.delete(id);
             await detail(id,"captured",trail);

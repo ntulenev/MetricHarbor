@@ -63,7 +63,7 @@ namespace MetricHarbor.Models;
 /// Whether a linked original is still valid for comparison in this response, null for independent editions.
 /// </param>
 /// <param name="SelectionLabels">
-/// Captured names of selected fields, absent for older editions.
+/// Captured names of linked fields, absent for older editions.
 /// </param>
 public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,

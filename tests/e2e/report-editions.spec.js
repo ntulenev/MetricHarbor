@@ -36,7 +36,7 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await page.setViewportSize({width:390,height:844});
       const store=page.getByRole("combobox",{name:"Store",exact:true});
       await store.fill("north");
-      await store.press("Escape");
+      await store.press("Tab");
       await button(page,"Report editions").click();
       const dialog=page.getByRole("dialog",{name:"Report editions"});
       await expect(dialog).toContainText("Store · All");
