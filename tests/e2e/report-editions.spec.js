@@ -34,8 +34,24 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await link(page,"Dashboards").click();
       await link(page,"Sales overview").click();
       await page.setViewportSize({width:390,height:844});
+      const store=page.getByRole("combobox",{name:"Store",exact:true});
+      await store.fill("north");
+      await store.press("Tab");
       await button(page,"Report editions").click();
       const dialog=page.getByRole("dialog",{name:"Report editions"});
+      await expect(dialog).toContainText("Store · All");
+      await expect(button(dialog,"Prepare draft")).toHaveCount(0);
+      await button(dialog,"Apply filters").click();
+      await button(page,"Report editions").click();
+      await expect(dialog).toContainText("Store · north");
+      await button(dialog,"Prepare draft").click();
+      await expect(dialog).toContainText("Store = north");
+      page.once("dialog",prompt=>prompt.accept());
+      await button(dialog,"Withdraw edition").click();
+      await dialog.getByRole("button",{name:/^Open report/}).click();
+      await expect(button(dialog,"Download withdrawn draft CSV")).toBeVisible();
+      await expect(button(dialog,"Download reviewed CSV")).toHaveCount(0);
+      await button(dialog,"All editions").click();
       const approve=async()=>{
         const publish=button(dialog,"Publish to project members");
         await expect(publish).toBeVisible();
@@ -60,11 +76,14 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await expect(button(report,"Publish to project members")).toHaveCount(0);
       await button(report,"Compare with live").click();
       await expect(report).toContainText("Captured and live readings");
+      await report.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+      await expect(button(report,"Close")).toBeInViewport();
+      await report.locator(".edition-mode").click();
       await button(report,"As reviewed").click();
       const file=viewer.waitForEvent("download");
       await button(report,"Download reviewed CSV").click();
       const csv=readFileSync(await (await file).path(),"utf8");
-      for(const field of ["Previous edition","Group state","Capture explanation",original,"Sales overview"])
+      for(const field of ["Previous edition","Group state","Capture explanation","Calculation","Selection labels","north",original,"Sales overview"])
         expect(csv).toContain(field);
       await button(report,"Open original edition").click();
       await button(report,"Back to correction").click();

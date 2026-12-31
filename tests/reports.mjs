@@ -113,6 +113,17 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(summary.to,"2028-03-01");
   assert.equal(summary.previous,draft.id);
   assert.equal(corrected.previous,draft.id);
+  assert.equal(corrected.originalAvailable,true);
+  assert.deepEqual(summary.selection,corrected.selection);
+  assert.deepEqual(summary.selectionLabels,{[widget.filterField]:"Area"});
+  // Simulate an existing pre-upgrade row rebound to a different filter under the same ID.
+  const replaceSelection=zone=>sql("update report_editions set definition=jsonb_set(definition,"+
+    "'{Selection,Filters,"+widget.filterField+"}',to_jsonb('"+zone+"'::text)) where id='"+draft.id+"'");
+  replaceSelection("East");
+  assert.equal((await send(updated)).originalAvailable,false);
+  assert.equal((await send(updated+selected+"&previous="+draft.id,"POST",{})).originalAvailable,false);
+  await send(updated+"/publish","POST",{},404,editor,corrected.revision);
+  replaceSelection("Central");
   assert.equal(exact(corrected),"22");
   await send(updated+"/publish","POST",{},200,editor,corrected.revision);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
@@ -125,6 +136,24 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path,"GET",undefined,404,reader);
   await send(path+"?live=true","GET",undefined,404,reader);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
+  assert.equal((await send(updated,"GET",undefined,200,reader)).originalAvailable,false);
+  // Expiry must not turn a retained correction's original into a reusable request ID.
+  const secondPath=root+"/"+randomUUID();
+  const second=await send(secondPath+selected,"POST",{},201);
+  await send(secondPath+"/publish","POST",{},200,editor,second.revision);
+  const linkedPath=root+"/"+randomUUID();
+  const linked=await send(linkedPath+selected+"&previous="+second.id,"POST",{},201);
+  await send(linkedPath+"/publish","POST",{},200,editor,linked.revision);
+  sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+second.id+"'");
+  await send(secondPath,"GET",undefined,404,reader);
+  await send(secondPath+selected.replace("Central","East"),"POST",{},409);
+  await send(root+"/"+randomUUID()+range,"POST",{},201);
+  assert.equal(sql("select count(*) from report_editions where id='"+second.id+"'"),"0");
+  await send(secondPath+selected,"POST",{},409);
+  const retained=await send(linkedPath,"GET",undefined,200,reader);
+  assert.equal(retained.originalAvailable,false);
+  assert.equal(retained.previous,second.id);
+  assert.equal(exact(retained),"22");
   const other="/"+projects.find(p=>p.slug==="engineering").id;
   await send(other+"/editions/"+corrected.id,"GET",undefined,404,reader);
   const grant=await send(base+"/integrations","POST",{subject:"sample-reader",profile:"viewer",
@@ -153,6 +182,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   const inbox=async()=>new Map((await send(base+"/reviews/inbox")).items.map(entry=>[entry.id,entry]));
   const before=await inbox();
   assert.deepEqual(before.get(otherPage.id).signals,[]);
+  assert.deepEqual(before.get(otherPage.id).selection,otherPage.selection);
+  assert.deepEqual(before.get(otherPage.id).selectionLabels,{[widget.filterField]:"Area"});
   assert.deepEqual(before.get(outside.id).signals,[]);
   const [signal]=before.get(affected.id).signals;
   assert.equal(signal.metric,"watch_only");
@@ -176,8 +207,12 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(sql("select count(*) from audit_entries where action='report.withdraw'"),"1");
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+missing.id+"'");
   await send(empty,"GET",undefined,404);
-  const daily={...widget,id:randomUUID(),type:"line",interval:"day",layout:{x:0,y:0,width:7,height:5}};
-  const nextPage={...page,id:randomUUID(),sections:[{...page.sections[0],widgets:[daily]}]};
+  const daily={...widget,id:randomUUID(),type:"line",interval:"day",groupBy:"zone",
+    analysis:{mode:"cumulative",weekdays:[1,2,3,4,5],holidays:["2028-02-25"]},
+    layout:{x:0,y:0,width:7,height:5}};
+  const trend={...widget,id:randomUUID(),title:"Trend",comparePrevious:true,analysis:{sparkline:true},
+    layout:{x:7,y:0,width:5,height:4}};
+  const nextPage={...page,id:randomUUID(),sections:[{...page.sections[0],widgets:[daily,trend]}]};
   await send(dashboard+"/draft","PUT",{...design,pages:[nextPage]},200,owner,5);
   await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,6);
   await send(updated,"GET",undefined,404,reader);
@@ -190,7 +225,26 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.deepEqual(calendar.readings[0].data.points.map(p=>[p.date,p.exactValue]),
     [["2028-02-28",null],["2028-02-29","22"]]);
   await send(dailyPath+"/publish","POST",{reason:"Only one reporting day"},200,editor,calendar.revision);
-  await send(dailyPath,"GET",undefined,200,reader);
+  const stored=await send(dailyPath,"GET",undefined,200,reader);
+  const [line,kpi]=stored.readings;
+  assert.equal(line.calculation.groupBy,"zone");
+  assert.equal(line.calculation.aggregation,"sum");
+  assert.equal(line.calculation.analysis.mode,"cumulative");
+  assert.deepEqual(line.calculation.analysis.weekdays,daily.analysis.weekdays);
+  assert.deepEqual(line.calculation.analysis.holidays,daily.analysis.holidays);
+  assert.equal(line.data.points[0].gap,true);
+  assert.equal(line.data.points[1].gap,undefined);
+  assert.equal(line.data.points[1].group,"Central");
+  assert.equal(kpi.calculation.comparePrevious,true);
+  assert.equal(kpi.calculation.analysis.sparkline,true);
+  assert.equal(kpi.data.previous.from,"2028-02-26");
+  assert.equal(kpi.data.sparkline[0].exactValue,"22");
+  await send(base+"/datasets/"+source.id+"/imports","POST",{batchId:randomUUID(),
+    schemaVersion:1,mode:"upsert",rows:[{observedAt:"2028-02-28T11:00:00Z",zone:"Central",amount:23}]});
+  const calculated=await send(dailyPath+"?live=true","GET",undefined,200,reader);
+  assert.deepEqual(calculated.readings[0].data.points.map(p=>p.exactValue),["23","45"]);
+  assert.deepEqual(calculated.readings[1].data.sparkline.map(p=>p.exactValue),["23","22"]);
+  assert.deepEqual((await send(dailyPath)).readings,stored.readings);
   sql("delete from memberships where project_id='"+project.id+
       "' and user_id=(select id from users where subject='reader')");
   await send(dailyPath,"GET",undefined,404,reader);

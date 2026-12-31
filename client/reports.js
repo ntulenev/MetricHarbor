@@ -1,12 +1,14 @@
 import {html,render,date,table} from "./ui.js";
 import {download} from "./csv.js";
 import {captureProblems,captureQuery,reportRows,reportTitle,reviewLabel,revisionQuery} from "./edition-data.js";
-import {captureHelp,reportContext,usage} from "./edition-context.js";
+export {unapplied} from "./edition-data.js";
+import {captureState,sameSource,selectionText} from "./edition-data.js";
+import {appliedScope,captureHelp,reportContext,usage} from "./edition-context.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx @param {string} dashboard @param {string} page
- * @param {string} [editionId] @param {{revision:number,period:Item,page?:Item,name?:string}} [source] @param {()=>void} [changed] */
+ * @param {string} [editionId] @param {{revision:number,period:Item,page?:Item,name?:string,pending?:boolean,resolve?:(apply:boolean)=>void}} [source] @param {()=>void} [changed] */
 export async function openReports(ctx,dashboard,page,editionId,source,changed){
   if(ctx.signal.aborted)return;
   const editor=["admin","editor"].includes(ctx.project.role)&&!ctx.project.archived;
@@ -55,10 +57,14 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       }
     }finally{busy=false;dialog.removeAttribute("aria-busy");}
   }
-  /** @param {string} title @param {unknown} content */
-  function frame(title,content){
+  /** @param {string} title @param {unknown} content @param {string} [mode] */
+  function frame(title,content,mode=""){
     if(controller.signal.aborted)return;
-    render(html`<div class="row"><h2 tabindex="-1">${title}</h2><button @click=${close}>Close</button></div>
+    render(html`<div class="edition-head">
+      <div><h2 tabindex="-1">${title}</h2>
+      ${mode?html`<button class="edition-mode" title="Return to report controls"
+        @click=${()=>{dialog.scrollTop=0;dialog.querySelector("h2")?.focus({preventScroll:true});}}>
+        ${mode} ↑</button>`:""}</div><button @click=${close}>Close</button></div>
       <p role="alert"></p>${content}`,dialog);
     delete dialog.dataset.edition;
     dialog.scrollTop=0;
@@ -75,8 +81,12 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       ${editor&&source?html`<div class="panel">
         <strong>${source.name} · ${source.page?.name}</strong>
         <p>${source.period.from} to ${source.period.to} (exclusive) · Publication ${source.revision}</p>
+        ${appliedScope(source)}
         ${usage(capacity)}
-        ${problems.length?captureHelp(problems):html`
+        ${source.pending?html`<p role="status">There are unapplied changes. Apply or discard them, then reopen Report editions.</p>
+          <div class="row"><button class="primary" @click=${()=>{close();source.resolve?.(true);}}>Apply filters</button>
+          <button @click=${()=>{close();source.resolve?.(false);}}>Discard changes</button></div>`:
+          problems.length?captureHelp(problems):html`
           <p>Capture all aggregate widgets with the applied filters, including other chart tabs.</p>
           <button class="primary" ?disabled=${capacity.used>=capacity.limit} @click=${()=>load(async()=>{
             const query=captureQuery(dashboard,page,source.revision,source.period);
@@ -85,22 +95,25 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
             await detail(created.id);
           })}>Prepare draft</button>`}</div>`:""}
       ${items.length?table(["Report","Captured","Status",""],items.map(item=>[
-        reportContext(item),date(item.capturedAt),item.status+(item.incomplete?" · Incomplete":""),
+        reportContext(item),date(item.capturedAt),(item.status==="withdrawn"?captureState(item).label:item.status)+(item.incomplete?" · Incomplete":""),
         html`<button aria-label=${reviewLabel(item)} @click=${()=>load(()=>detail(item.id))}>
           ${item.status==="draft"?"Preview draft":"Open report"}</button>`])):
         html`<p class="empty">No editions for this page yet.</p>`}`);
   }
 
-  /** @param {string} id */
-  async function original(id){
-    try{return await api("/"+id);}
+  /** @param {Item} correction */
+  async function original(correction){
+    try{
+      const item=await api("/"+correction.previous);
+      if(sameSource(correction,item))return item;
+    }
     catch(problem){
       if(/** @type {Item} */(problem).status!==404)throw problem;
-      const warning=dialog.querySelector('[role="alert"]');
-      if(warning){
-        warning.textContent="The original edition expired or is no longer available. You can still read this correction.";
-        warning.scrollIntoView({block:"nearest"});
-      }
+    }
+    const warning=dialog.querySelector('[role="alert"]');
+    if(warning){
+      warning.textContent="The original edition expired or is no longer available. You can still read this correction.";
+      warning.scrollIntoView({block:"nearest"});
     }
   }
 
@@ -118,11 +131,14 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     const current=(live||compare)&&!changed?await api(path+"?live=true"):null;
     if(current&&current.revision!==captured.revision)
       throw Error("The edition changed. Reopen it before comparing values.");
-    const previous=prior?await original(captured.previous):null;
+    const previous=prior?await original(captured):null;
     if(prior&&!previous||controller.signal.aborted)return;
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
-    const capturedLabel=draft?"Preview draft":edition.status==="withdrawn"?"Withdrawn":"As reviewed";
+    const unavailable=captured.previous&&captured.originalAvailable!==true;
+    const state=captureState(captured);
+    const capturedLabel=draft?"Preview draft":state.label;
+    const csvKind=current?"live":state.file;
     const label=current&&live?"Live now":prior?"Original and correction":
       current&&compare?"Captured and live readings":capturedLabel;
     const offsets=positions.get(id)??new Map();
@@ -143,41 +159,49 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         ${tab("captured",capturedLabel)}
         ${tab("live","Live now",changed)}
         ${tab("compare","Compare with live",changed)}
-        ${edition.previous?tab("original","Compare with original"):""}
+        ${edition.previous?tab("original","Compare with original",!!unavailable):""}
       </div>
       <p><strong>${label}</strong> · ${edition.status} · Publication ${edition.publication}
         · Edition ${edition.id.slice(0,8)}</p>
-      <p>${edition.selection.from} to ${edition.selection.to} (exclusive)</p>
+      <p>${edition.selection.from} to ${edition.selection.to} (exclusive) · ${selectionText(edition)}</p>
       <p>Captured ${date(captured.capturedAt)} · Available until ${date(edition.expiresAt)}
         ${current?html`<br>Live readings retrieved ${date(current.capturedAt)}`:""}
         ${previous?html`<br>Original captured ${date(previous.capturedAt)}`:""}</p>
       ${changed?html`<p role="status">Publication changed. Live comparisons, approval and corrections are unavailable.
         Open the current page to prepare a new draft.</p>`:""}
+      ${unavailable?html`<p role="status">The original edition expired or was withdrawn.
+        ${draft?"Approval requires a new draft from the current page.":"You can still read this correction."}</p>`:""}
       ${captured.incomplete?html`<p><strong>Incomplete at capture.</strong>
         ${captured.reason||"Check for missing or stale data."}</p>`:""}
       ${current?.incomplete?html`<p><strong>Live readings are incomplete.</strong></p>`:""}
       ${previous?.incomplete?html`<p><strong>Original incomplete.</strong> ${previous.reason}</p>`:""}
       <div class="row">
-        ${edition.previous?html`<button @click=${()=>load(async()=>{
-          const item=await original(edition.previous);
+        ${edition.previous&&!unavailable?html`<button @click=${()=>load(async()=>{
+          const item=await original(edition);
           if(item)await detail(item.id,"captured",[...trail,id],item);
         })}>Open original edition</button>`:""}
         ${other?"":html`<button @click=${()=>load(async()=>{
           // Recheck the grant and publication before downloading the exact displayed data.
           const check=await api(path+(current?"?live=true":""));
           if(check.revision!==edition.revision)throw Error("The edition changed. Reopen it before downloading.");
-          const kind=current?"live":draft?"draft":"reviewed";
+          const kind=csvKind;
           if(!controller.signal.aborted)download("report-"+id+"-"+kind+".csv",reportRows(edition,!!current,captured));
-        })}>Download ${current?"live":draft?"draft":"reviewed"} CSV</button>`}
+        })}>Download ${csvKind.replace("-"," ")} CSV</button>`}
       </div>
       ${edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
         /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior))}
-      ${editor&&mode==="captured"&&!changed&&edition.status==="draft"?html`<form class="panel work-form"
+      ${editor&&mode==="captured"&&!changed&&!unavailable&&edition.status==="draft"?html`<form class="panel work-form"
         @submit=${(/** @type {SubmitEvent} */ event)=>{
           event.preventDefault();
           const fields=new FormData(/** @type {HTMLFormElement} */(event.currentTarget));
           load(async()=>{
-            await api("/"+id+"/publish","POST",{reason:fields.get("reason")},edition.revision);
+            try{
+              await api("/"+id+"/publish","POST",{reason:fields.get("reason")},edition.revision);
+            }catch(problem){
+              if(!edition.previous||/** @type {Item} */(problem).status!==404)throw problem;
+              await detail(id,"captured",trail);
+              return;
+            }
             modified=true;
             notes.delete(id);
             await detail(id,"captured",trail);
@@ -202,11 +226,11 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
           modified=true;
           await list();
         })}>Withdraw edition</button>
-      </div>`:""}`);
+      </div>`:""}`,label);
     dialog.dataset.edition=id;
     if(retainPosition){
       dialog.scrollTop=scroll;
-      /** @type {HTMLButtonElement|null} */(dialog.querySelector("button[aria-pressed=true]"))?.focus({preventScroll:true});
+      /** @type {HTMLButtonElement|null} */(dialog.querySelector(scroll?".edition-mode":"button[aria-pressed=true]"))?.focus({preventScroll:true});
     }
   }
   frame("Report editions",html`<p role="status">Loading editions…</p>`);

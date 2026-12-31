@@ -1,4 +1,5 @@
 import {groupLabel,groupState} from "./series.js";
+import {asList} from "./filter-values.js";
 import {readingNumber} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
 
@@ -20,7 +21,7 @@ export function revisionQuery(edition){
   /** @type {Item} */
   const period={from:selection.from,to:selection.to};
   for(const [key,value] of Object.entries({...selection.filters,...selection.anyOf}))
-    period["filter."+key]=value;
+    period["filter."+key]=Array.isArray(value)?value:[value];
   return captureQuery(edition.dashboard,edition.page,edition.publication,period,edition.id);
 }
 
@@ -56,11 +57,48 @@ export function reportTitle(item){
   return [item.dashboardName,item.title,item.viewName].filter(Boolean).join(" · ");
 }
 
+/** @param {Item} edition */
+export function captureState(edition){
+  if(edition.status==="withdrawn")return edition.publishedAt?
+    {label:"Withdrawn publication",file:"withdrawn-publication"}:
+    {label:"Withdrawn draft",file:"withdrawn-draft"};
+  if(edition.status==="draft")return {label:"Draft",file:"draft"};
+  return {label:"As reviewed",file:"reviewed"};
+}
+
+/** @param {Item} item */
+export function selectionText(item){
+  if(!item.selection)return "Selection unavailable";
+  const labels=item.selectionLabels||{};
+  return Object.entries({...item.selection.filters,...item.selection.anyOf})
+    .map(([id,value])=>{
+      const name=labels[id]||id;
+      const duplicate=Object.values(labels).filter(n=>n===name).length>1;
+      return name+(duplicate?" ("+id.slice(0,8)+")":"")+" = "+(Array.isArray(value)?value:[value]).map(groupLabel).join(" or ");
+    }).join(" · ")||"All page values";
+}
+
+/** @param {Item} period @param {FormData} form @param {Map<string,string[]>} pending */
+export function unapplied(period,form,pending){
+  return form.get("from")!==period.from||form.get("to")!==period.to||
+    [...pending].some(([key,values])=>JSON.stringify([...values].sort())!==JSON.stringify([...asList(period[key])].sort()));
+}
+
+/** @param {Item} current @param {Item} original */
+export function sameSource(current,original){
+  /** @param {Item} s */
+  const scope=s=>JSON.stringify([s.from,s.to,Object.entries({...s.filters,...s.anyOf}).sort()
+    .map(([key,v])=>[key,[...(Array.isArray(v)?v:[v])].sort()])]);
+  return current.originalAvailable===true&&current.previous===original.id&&original.status==="published"&&
+    original.dashboard===current.dashboard&&original.page===current.page&&original.publication===current.publication&&
+    Date.parse(original.capturedAt)<=Date.parse(current.capturedAt)&&scope(original.selection)===scope(current.selection);
+}
+
 /** @param {Item} item */
 export function reviewLabel(item){
   const action=item.status==="draft"?"Preview draft":"Open report";
   return [action,reportTitle(item),item.from+" to "+item.to+" (exclusive)",
-    item.previous?"Correction":"",item.id.slice(0,8)].filter(Boolean).join(" · ");
+    item.previous?"Correction":"",selectionText(item),item.id.slice(0,8)].filter(Boolean).join(" · ");
 }
 
 /** Previously captured readings have no grouped flag. Infer only from observed categories.
@@ -72,6 +110,7 @@ export function hasGroups(reading){
 
 /** @param {boolean|null} grouped @param {Item} point */
 export function reportGroup(grouped,point){
+  if(point.gap)return "(Calendar gap)";
   if(grouped==null)return "Grouping unavailable";
   if(!grouped)return "All";
   if(point.group==="All")return JSON.stringify(point.group);
@@ -80,21 +119,25 @@ export function reportGroup(grouped,point){
 
 /** @param {Item} point */
 function pointKey(point){
-  return JSON.stringify([point.date,point.group]);
+  return JSON.stringify([point.date,!!point.gap,point.group]);
 }
 
 /** Compare decimals before display rounding. Keep calendar rows even when both results are null.
  * @param {Item[]} before @param {Item[]} after */
 export function changes(before,after){
-  const current=new Map(after.map(p=>[pointKey(p),p]));
+  // A filled bucket replaces its placeholder, regardless of the number of categories.
+  const filled=new Set([...before,...after].filter(p=>!p.gap).map(p=>p.date));
+  /** @param {Item} p */
+  const keep=p=>!p.gap||!filled.has(p.date);
+  const current=new Map(after.filter(keep).map(p=>[pointKey(p),p]));
   /** @param {Item|undefined} left @param {Item|undefined} right */
   function compare(left,right){
     const was=left?.exactValue,now=right?.exactValue;
-    const state=was==null?(now==null?"Unchanged":"Added"):
+    const state=!left?"Added":!right?"Missing":was==null?(now==null?"Unchanged":"Added"):
       now==null?"Missing":readingNumber({exactValue:was}).eq(now)?"Unchanged":"Changed";
     return {point:left??right,before:was,after:now,state};
   }
-  const aligned=before.map(p=>{
+  const aligned=before.filter(keep).map(p=>{
     const key=pointKey(p);
     const comparison=compare(p,current.get(key));
     current.delete(key);
@@ -113,23 +156,35 @@ export function reportRows(edition,live,captured=edition){
     "Last delivery","Stale","Dashboard","Dashboard ID","Page ID","Team view","Widget ID","Metric ID",
     "Status","Previous edition","Published UTC","Original capture UTC","Capture incomplete",
     "Capture explanation","Selection from","Selection until exclusive","Selection filters","Page filters",
-    "Widget filters","Group state","No matching filters","Result incomplete"]];
+    "Widget filters","Group state","No matching filters","Result incomplete",
+    "Calculation","Aggregation","Group by","Whole months","Reporting weekdays","Excluded dates",
+    "Previous from","Previous until exclusive","Previous exact value","Change","Relative percent","Percentage points",
+    "Target direction","Target","Target met","Daily trend","Rate","Selection labels"]];
   const selection=edition.selection||{};
   const selected=JSON.stringify({...selection.filters,...selection.anyOf});
   for(const reading of edition.readings){
-    const {title,data,widget,metric}=reading;
+    const {title,data,widget,metric,calculation}=reading;
+    const {analysis}=calculation||{};
+    const previous=data.previous;
+    const trend=data.sparkline?.map((/** @type {Item} */ p)=>[p.date,p.exactValue]);
+    const mode=calculation?(analysis?.mode||(calculation.comparePrevious?"previous":"ordinary")):"Unknown";
     const grouped=hasGroups(reading);
     const filters=JSON.stringify({...data.filters,...data.anyOf});
     const page=JSON.stringify({...data.pageFilters,...data.pageAnyOf});
     const local=JSON.stringify(data.localFilters||{});
     for(const point of data.points.length?data.points:[{}]){
-      const group=grouped==null?"Unknown":groupState(grouped?"category":null,point.group);
-      rows.push([live?"Live now":edition.status==="draft"?"Draft":"As reviewed",edition.capturedAt,
+      const group=point.gap?"Calendar gap":grouped==null?"Unknown":groupState(grouped?"category":null,point.group);
+      rows.push([live?"Live now":captureState(edition).label,edition.capturedAt,
         edition.id,edition.title,edition.publication,title,data.metricKey,data.version,data.from,data.to,data.timeZone,
         data.interval,filters,point.group,point.date,point.exactValue,data.unit,data.lastImportedAt,data.stale,
         edition.dashboardName,edition.dashboard,edition.page,edition.viewName,widget,metric,edition.status,
         edition.previous,edition.publishedAt,captured.capturedAt,captured.incomplete,captured.reason,
-        selection.from,selection.to,selected,page,local,group,data.emptyIntersection,edition.incomplete]);
+        selection.from,selection.to,selected,page,local,group,data.emptyIntersection,edition.incomplete,
+        mode,calculation?.aggregation,calculation?.groupBy,calculation?.wholeMonths,
+        analysis?.weekdays?.join(", "),analysis?.holidays?.join(", "),previous?.from,previous?.to,
+        previous?.exactValue,previous?.change,previous?.relativePercent,previous?.percentagePoints,
+        data.goal?.direction,data.goal?.target,data.goalMet,JSON.stringify(trend),JSON.stringify(point.rate),
+        JSON.stringify(edition.selectionLabels)]);
     }
   }
   return rows;

@@ -47,9 +47,16 @@ namespace MetricHarbor.Models;
 /// <param name="Signals">
 /// Current operational signals overlapping the captured readings, visible only to editors.
 /// </param>
+/// <param name="Selection">
+/// Canonical period and page selections for distinguishing captures of the same page.
+/// </param>
+/// <param name="SelectionLabels">
+/// Captured names of linked fields, absent for older editions.
+/// </param>
 public sealed record ReviewNotice(EditionId Id, DashboardId Dashboard, PageId Page, string Title,
     DateTime At, bool Incomplete, string? DashboardName, string? ViewName, DateOnly From, DateOnly To,
-    EditionId? Previous, long Publication, string Status, ImmutableArray<ReviewSignal> Signals)
+    EditionId? Previous, long Publication, string Status, ImmutableArray<ReviewSignal> Signals,
+    MetricQuery Selection, ImmutableDictionary<string, string>? SelectionLabels)
 {
     /// <summary>
     /// Whether a pinned reading overlaps a current metric alert.

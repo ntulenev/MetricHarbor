@@ -6,7 +6,9 @@ A saved live view remembers the selection and continues to read the latest obser
 ## Prepare a draft
 
 1. Open a published page as a project editor or administrator. Choose the dates and filters.
-2. Select **Report editions**. Check any incompatible widgets and the remaining project
+2. Select **Report editions**. Resolve any pending changes with **Apply filters** or
+   **Discard changes**, then reopen the dialog. Check the applied values, linked widget
+   counts and fixed dates. Check any incompatible widgets and the remaining project
    capacity, then choose **Prepare draft**. The report uses every supported
    aggregate widget on the page, including inactive chart tabs. Each widget keeps its
    own filter restrictions, effective period, reporting zone and pinned metric version.
@@ -38,6 +40,11 @@ values before rounding. Choose **Changes only** to hide unchanged rows in a mixe
 
 Download a CSV in either single-report view. Each row includes the exact decimal string,
 group state, effective and original filters, capture explanation and correction reference.
+The report and CSV identify the aggregation, grouping, running total or moving average,
+reporting calendar, target, previous value and daily trend where applicable. A running
+total already includes earlier readings. Earlier captures with unknown calculations
+are marked explicitly. Calendar gaps are separate from empty or missing groups.
+Withdrawn drafts and withdrawn publications carry distinct labels in the file and filename.
 Missing values are blank. A live export includes both the original and new capture times.
 
 Choose **Prepare corrected edition** to make a linked draft with the original selection.

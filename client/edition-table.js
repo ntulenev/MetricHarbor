@@ -1,4 +1,8 @@
 import {html,render,date,table} from "./ui.js";
+import {readingNumber,names as aggregations} from "./calculations.js";
+import {goalSummary} from "./goals.js";
+import {rateLabel} from "./rates.js";
+import {analysisLabels} from "./time-analysis.js";
 import {format} from "./series.js";
 import {changes,hasGroups,reportGroup} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
@@ -14,7 +18,35 @@ function value(exact,data){
   if(exact==null)return html`<span class="edition-muted">No value</span>`;
   const display=format(exact,data.precision);
   return html`<span><strong>${display}</strong> ${data.unit}
-    ${display.replaceAll(",","")!==exact?html`<small>Exact · ${exact}</small>`:""}</span>`;
+    ${!readingNumber({exactValue:exact}).eq(display.replaceAll(",",""))?html`<small>Exact · ${exact}</small>`:""}</span>`;
+}
+
+/** @param {Item} item */
+function calculationText(item){
+  const c=item.calculation;
+  if(!c)return "Calculation unavailable for this earlier capture";
+  const analysis=c.analysis;
+  return [aggregations[c.aggregation]||c.aggregation,
+    ...analysisLabels(analysis),c.comparePrevious&&!analysis?.mode?"Previous period":"",
+    c.wholeMonths?"Whole months":"",c.groupBy?"Grouped by "+c.groupBy:""].filter(Boolean).join(" · ");
+}
+
+/** @param {Item} item @param {string} label */
+function context(item,label){
+  const {data,calculation}=item;
+  const previous=data.previous;
+  const excluded=calculation?.analysis?.holidays;
+  return html`<div>
+    ${label?html`<strong>${label} · </strong>`:""}${calculationText(item)}
+    <small> · Last delivery ${date(data.lastImportedAt)} ${data.stale?"· Stale":""}</small>
+    ${excluded?.length?html`<details><summary>Excluded dates</summary>${excluded.join(", ")}</details>`:""}
+    ${data.goal?html`<p>${goalSummary(data)}</p>`:""}
+    ${previous?html`<p>Reference · ${previous.from} to ${previous.to} (exclusive) · ${value(previous.exactValue,data)}
+      ${previous.change==null?"":" · Change "+previous.change+" "+(previous.percentagePoints?"percentage points":data.unit)}
+      ${previous.relativePercent==null?"":" ("+previous.relativePercent+"%)"}</p>`:""}
+    ${data.sparkline?html`<details><summary>Daily trend · ${data.sparkline.length} readings</summary>
+      ${table(["Date","Value"],data.sparkline.map((/** @type {Item} */ p)=>[p.date,value(p.exactValue,data)]))}</details>`:""}
+  </div>`;
 }
 
 /** @param {Item} item @param {Map<string,number>} offsets @param {Item} [other]
@@ -42,11 +74,12 @@ export function reading(item,offsets,other,original=false){
       comparisons.slice(offset,offset+limit).map(r=>[r.point?.date||"Total",reportGroup(grouped,r.point||{}),
         value(r.before,data),value(r.after,data),r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>
-        [p.date||"Total",reportGroup(grouped,p),value(p.exactValue,data)]);
+        [p.date||"Total",reportGroup(grouped,p),p.rate?html`<div>${value(p.exactValue,data)}
+          <small>${rateLabel(p.rate)}</small></div>`:value(p.exactValue,data)]);
     render(html`<h3>${title} <small>${data.metricKey} v${data.version}</small></h3>
       <p>${data.from} to ${data.to} (exclusive) · ${data.timeZone} · ${data.interval}
         ${effective?html`<br>${effective}`:""}</p>
-      <small>Last delivery ${date(data.lastImportedAt)} ${data.stale?"· Stale":""}</small>
+      ${other?html`${context(original?other:item,names[0])}${context(original?item:other,names[1])}`:context(item,"")}
       ${changed?html`<div class="row edition-summary">
         <strong>${changed.length} of ${count} rows differ</strong>
         ${changed.length&&changed.length<count?html`<button aria-pressed=${differencesOnly}
