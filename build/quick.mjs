@@ -15,5 +15,6 @@ run("dotnet","test","src/MetricHarbor.slnx");
 run(process.execPath,"--test","tests/client/*.test.js");
 run(process.execPath,"tests/demo.mjs");
 run(process.execPath,"tests/quality.mjs");
+run(process.execPath,"tests/reports.mjs");
 run(process.execPath,"tests/proposals.mjs");
 console.log("Unit and integration checks passed in",Math.round((performance.now()-start)/1000),"seconds.");

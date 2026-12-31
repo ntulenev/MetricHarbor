@@ -4,11 +4,22 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 27 as supported,
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 28 as supported,
+       max(version)>=28 as has_editions,
        max(version)>=26 as has_subscriptions,
        max(version)>=11 as has_jobs, max(version)>=7 as has_address, max(version)=6 as has_sharing
 from schema_history \gset
 \if :supported
+\if :has_editions
+with held as (
+    update report_editions set status='draft',revision=revision+1,published_at=null,
+        definition=definition || jsonb_build_object('Status','draft','Revision',revision+1,
+            'PublishedAt',null,'Reason',null)
+    where status='published' returning project_id,id
+)
+insert into audit_entries(project_id,actor,action,resource,result,channel)
+select project_id,'recovery','report.quarantine',id::text,'ok','operations' from held;
+\endif
 \if :has_subscriptions
 delete from alert_subscriptions;
 \endif
