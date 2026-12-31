@@ -22,11 +22,18 @@ public sealed class ViewStore : IViewStore
     }
 
     /// <inheritdoc/>
-    public Task<LiveView[]> ListAsync(ProjectId project, UserId owner, DashboardId dashboard) =>
-        _db.QueryAsync(PROJECTION + """
+    public Task<LiveView[]> ListAsync(ProjectId project, UserId owner, DashboardId dashboard,
+        bool defaultsOnly)
+    {
+        var scope = defaultsOnly ? """
+             where project_id=$1 and dashboard_id=$2 and owner_id=$3 and is_default and not team
+             order by page_id
+            """ : """
              where project_id=$1 and dashboard_id=$2 and (owner_id=$3 or team)
              order by team, lower(name), id
-            """, Read, project.Value, dashboard.Value, owner.Value);
+            """;
+        return _db.QueryAsync(PROJECTION + scope, Read, project.Value, dashboard.Value, owner.Value);
+    }
 
     /// <inheritdoc/>
     public async Task<LiveView?> FindAsync(ProjectId project, UserId owner, ViewId id) =>

@@ -17,8 +17,9 @@ internal static class ViewRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/views");
-        g.MapGet("", (Guid projectId, Guid dashboard, HttpContext c, ILiveViews views,
-            CancellationToken t) => views.ListAsync(c.Caller(), new(projectId), new(dashboard), t));
+        g.MapGet("", (Guid projectId, Guid dashboard, bool? defaultsOnly, HttpContext c,
+            ILiveViews views, CancellationToken t) =>
+            views.ListAsync(c.Caller(), new(projectId), new(dashboard), defaultsOnly == true, t));
         g.MapGet("/{id:guid}", async (Guid projectId, Guid id, HttpContext c, ILiveViews views,
             CancellationToken t) =>
         {

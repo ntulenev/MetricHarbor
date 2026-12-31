@@ -1,5 +1,12 @@
 /** @import {Item} from "./ui.js" */
 
+/** A saved source can be private or shared. Verify non-default sources against the full list.
+ * @param {Item|null} state */
+export function defaultsOnly(state){
+  const source=state?.selectionScope;
+  return !source?.view||source.wasDefault===true;
+}
+
 /** History is a hint, never permission to drop a filter or restore another user's view.
  * @param {Item} state @param {Item} context @param {Item[]|null} views */
 export function selectionStatus(state,context,views){

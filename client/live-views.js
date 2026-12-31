@@ -1,4 +1,4 @@
-import {html,submit} from "./ui.js";
+import {html,render,submit} from "./ui.js";
 import {projectPath} from "./routes.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -61,10 +61,53 @@ export function publicationImpact(items,pages,metrics){
     (errors.length?" · Broken selections · "+errors.length+"\n"+affected.join("\n"):"");
 }
 
+/** Keep the same disclosure across page changes. Opening it updates only its own contents.
+ * @param {Context} ctx @param {Item} board @param {Item[]} items @param {Item[]} metrics
+ * @param {()=>void} redraw @param {boolean} partial */
+export function createViewMenu(ctx,board,items,metrics,redraw,partial){
+  const menu=document.createElement("details");
+  menu.className="live-views";
+  let loading=false,failed=false;
+  /** @type {()=>unknown} */
+  let contents;
+  function show(){
+    const focused=menu.querySelector("summary")===document.activeElement;
+    render(partial?html`<summary>My views · Team views</summary>
+      ${failed?html`<p role="alert">Could not load saved views.
+        <button @click=${load}>Retry</button></p>`:html`<small role="status">Loading views…</small>`}`:contents(),
+      menu);
+    if(focused)menu.querySelector("summary")?.focus({preventScroll:true});
+  }
+  async function load(){
+    if(!partial||loading||ctx.signal.aborted)return;
+    loading=true;
+    failed=false;
+    show();
+    try{
+      const list=await ctx.api("/views?dashboard="+board.id,"GET",undefined,undefined,ctx.signal);
+      if(ctx.signal.aborted)return;
+      items.splice(0,items.length,...list);
+      partial=false;
+    }catch{
+      failed=true;
+    }finally{
+      loading=false;
+      if(!ctx.signal.aborted)show();
+    }
+  }
+  menu.ontoggle=()=>{if(menu.open)void load();};
+  /** @param {Item} page @param {Item} period @param {Item|undefined} local */
+  return (page,period,local)=>{
+    contents=()=>viewContents(ctx,board,items,page,period,metrics,redraw,local);
+    show();
+    return menu;
+  };
+}
+
 /** @param {Context} ctx @param {Item} board @param {Item[]} items
  * @param {Item} page @param {Item} period @param {Item[]} metrics
  * @param {()=>void} redraw @param {Item|undefined} local */
-export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
+function viewContents(ctx,board,items,page,period,metrics,redraw,local){
   const path="/views?dashboard="+board.id;
   const editor=["admin","editor"].includes(ctx.project.role);
   const list=items.filter(v=>v.page===page.id&&!v.team);
@@ -151,7 +194,7 @@ export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
         </details>`:""}
       </div></li>`;
   }
-  return html`<details class="live-views"><summary>My views · ${list.length} · Team views · ${shared.length}
+  return html`<summary>My views · ${list.length} · Team views · ${shared.length}
     ${pending?" · Review required · "+pending:""}</summary>
     <div class="live-body">
       <small>Save dates and filters for this page across your devices. Data stays live.</small>
@@ -176,6 +219,5 @@ export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
       ${orphans.length?html`<section><h3>Removed pages</h3><ul>${orphans.map(row)}</ul></section>`:""}
       ${list.length?html`<section><h3>My views</h3><ul>${list.map(row)}</ul></section>`:""}
       ${shared.length?html`<section><h3>Team views</h3><ul>${shared.map(row)}</ul></section>`:""}
-    </div>
-  </details>`;
+    </div>`;
 }

@@ -34,6 +34,21 @@ public sealed record LiveView(ViewId Id, DashboardId Dashboard, PageId Page, str
     bool Default, long Revision, long Publication, ViewSelection Selection)
 {
     /// <summary>
+    /// Checks the independent team or personal allowance before adding a view.
+    /// </summary>
+    /// <param name="visible">
+    /// All team and current account selections on the target dashboard.
+    /// </param>
+    /// <param name="team">
+    /// Whether the new selection is shared with the project.
+    /// </param>
+    public static void RequireCapacity(IReadOnlyCollection<LiveView> visible, bool team)
+    {
+        if (visible.Count(view => view.Team == team) >= MAX_VIEWS)
+            throw new Rejection("too_large");
+    }
+
+    /// <summary>
     /// Verifies the saved publication and every linked choice before loading the view.
     /// </summary>
     /// <param name="board">
@@ -72,4 +87,6 @@ public sealed record LiveView(ViewId Id, DashboardId Dashboard, PageId Page, str
             }
         }
     }
+
+    private const int MAX_VIEWS = 50;
 }

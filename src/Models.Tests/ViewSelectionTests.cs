@@ -4,6 +4,24 @@ namespace MetricHarbor.Models.Tests;
 
 public sealed class ViewSelectionTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DashboardQuotasAreIndependentForPersonalAndTeamViews(bool team)
+    {
+        var day = new DateOnly(2028, 2, 29);
+        var board = new DashboardId(Guid.NewGuid());
+        var page = new PageId(Guid.NewGuid());
+        var selection = new ViewSelection(day, day.AddDays(1), "fixed", []);
+        var views = Enumerable.Range(1, 50).Select(i => new LiveView(new(Guid.NewGuid()),
+            board, page, "Selection " + i, team, false, 1, 1, selection)).ToArray();
+
+        LiveView.RequireCapacity(views[..49], team);
+        LiveView.RequireCapacity(views, !team);
+        var issue = Assert.Throws<Rejection>(() => LiveView.RequireCapacity(views, team));
+        Assert.Equal("too_large", issue.Code);
+    }
+
     [Fact]
     public void CompletePeriodsRespectLeapYearsAndQuarterBoundaries()
     {

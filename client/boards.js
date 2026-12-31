@@ -38,8 +38,8 @@ import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.j
 import "./advanced.css";
 import {monitored,relevant,watchMarkers} from "./alert-markers.js";
 import "./live-views.css";
-import {selectionStatus,validBindings} from "./selection-guard.js";
-import {viewMenu,effective,savedId,publicationImpact} from "./live-views.js";
+import {defaultsOnly,selectionStatus,validBindings} from "./selection-guard.js";
+import {createViewMenu,effective,savedId,publicationImpact} from "./live-views.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -150,7 +150,9 @@ export async function boards(ctx) {
     performance.clearMeasures(name);
     performance.measure(name,{start:openingTime});
   }
-  const savedViews=useViews?api("/views?dashboard="+id,"GET",undefined,undefined,signal)
+  const light=defaultsOnly(history.state);
+  const viewsPath="/views?dashboard="+id+(light?"&defaultsOnly=true":"");
+  const savedViews=useViews?api(viewsPath,"GET",undefined,undefined,signal)
     .catch(()=>null).finally(()=>markOpening("harbor-views")):null;
   /** @type {Item[]|null|undefined} */
   let signals=[];
@@ -218,6 +220,7 @@ export async function boards(ctx) {
   /** @type {Item[]|null} */
   const views=await savedViews;
   if(signal.aborted)return;
+  const viewMenu=views?createViewMenu(ctx,board,views,metrics,draw,light):null;
   /** @param {Item} p */
   function pageDefault(p){
     return views?.find(v=>v.default&&v.page===p?.id);
@@ -1012,7 +1015,7 @@ export async function boards(ctx) {
     if(!draft){
       if(useViews&&!validBindings(period,fields))return reviewSelection();
       const selectionScope={publication:revision,page:tab?.id,dashboard:id,account:ctx.me.id,
-        view:source?.id,revision:source?.revision};
+        view:source?.id,revision:source?.revision,wasDefault:!!source?.default};
       history.replaceState({...history.state,usePublished:undefined,pin:undefined,reloadPeriod:period,selectionScope},"",location.href);
     }
     const filtered=period.from!==defaults.from||period.to!==defaults.to||
@@ -1242,7 +1245,7 @@ export async function boards(ctx) {
             period=filterHistory.pop()||defaults;linkNotice="";draw();
           }}>Undo filter</button>`:""}
           ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
-          ${views?viewMenu(ctx,board,views,tab,linkedPeriod(tab,period),metrics,draw,mine.get(id+"/"+tab.id)):
+          ${viewMenu?viewMenu(tab,linkedPeriod(tab,period),mine.get(id+"/"+tab.id)):
             useViews?html`<small role="status">Saved views unavailable. Reload to try again.</small>`:""}
           <small id="share-result" role="status" aria-live="polite">${linkNotice}</small>
         </div>`:""}
