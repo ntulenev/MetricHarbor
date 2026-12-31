@@ -34,7 +34,10 @@ rehearsal if it differs from the tagged source or includes custom settings.
 ## Evidence to retain
 
 - Confirm the complete migration chain through 030, the signed-in total of 32,
-  the filtered edition, memberships, grant and saved selections where supported.
+  the filtered edition and saved selections where supported. Compare the published
+  dashboard design and all three memberships. Verify the reader can open the
+  publication but cannot list members. Confirm one viewer grant still works and
+  an independently revoked grant remains unusable.
 - Check retirement of public v1 links and refusal of the old address on v2.
   Preview a pinned publication, approve it at a fresh address, verify a widget
   reading, reject direct metric access and withdraw the approval.
@@ -46,7 +49,7 @@ rehearsal if it differs from the tagged source or includes custom settings.
   grant are unusable, the file is cancelled, the later write is absent, reports
   need approval again and review schedules and subscriptions are inactive.
 - Retain the successful JSON line per source including commit, predecessor and
-  candidate DLL digests, PostgreSQL image ID, applied migration numbers and
+  candidate DLL digests, UTC start and finish, PostgreSQL image ID, migrations and
   restored schema. The isolated database container, dump and scratch publish
   directory are removed after the scenario. A failed assertion stops the matrix.
 

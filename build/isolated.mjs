@@ -58,7 +58,7 @@ async function launchFixture(run, prepare, forwards, portal, identity) {
       const dll = resolve(process.env.HARBOR_DLL ??
         "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll");
       const cwd = process.env.HARBOR_DLL ? dirname(dll) : undefined;
-      if (prepare) await prepare({ sql, container, dll, env });
+      if (prepare) await prepare({ sql, container, dll, env, releasePortal: portal.release });
       execFileSync("dotnet", [dll, "migrate"], { env, cwd, stdio: "inherit" });
       async function launch(demo = false, candidate = dll) {
         env.Identity__Demo = String(demo);
