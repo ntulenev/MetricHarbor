@@ -51,8 +51,10 @@ public sealed record AlertWatch(MetricId Metric, MetricKey Key, int Version, str
     /// </returns>
     public AlertWatch Observe(AlertReading reading)
     {
-        if (!Rule.Enabled || Reading?.Day > reading.Day || State == "resolved" && Reading?.Day == reading.Day)
+        if (!Rule.Enabled || Reading?.Day > reading.Day)
             return this;
+        if (State == "resolved" && Reading?.Day == reading.Day)
+            return Reading == reading ? this : this with { Reading = reading, Revision = Revision + 1 };
         var active = reading.Active(Rule, Since.HasValue);
         var state = active ? Since.HasValue ? State : "open" :
             !reading.Violation.HasValue ? "unknown" : reading.Violation.Value ? "pending" : "healthy";

@@ -29,11 +29,12 @@ public sealed class MarkerStore : IMarkerStore
                 where w.project_id=$1 and w.dashboard_id=$2
             )
             select metric_id,version,definition#>>'{Rule,Severity}','active',
-                (definition->>'Since')::date
+                (definition->>'Since')::date, (definition#>>'{Reading,Day}')::date
             from visible join alert_watches using(project_id,metric_id,version)
             where definition->>'Since' is not null
             union all
             select v.metric_id,v.version,h.definition#>>'{Watch,Rule,Severity}',h.kind,
+                (h.definition#>>'{Watch,Reading,Day}')::date,
                 (h.definition#>>'{Watch,Reading,Day}')::date
             from visible v join lateral (
                 select e.definition,e.kind from alert_events e where e.project_id=v.project_id
@@ -42,7 +43,8 @@ public sealed class MarkerStore : IMarkerStore
                 order by e.id desc limit $3
             ) h on true
             """, r => new AlertMarker(new(r.GetGuid(0)), r.GetInt32(1), r.GetString(2),
-            r.GetString(3), r.GetFieldValue<DateOnly>(4)), project.Value, board.Value, MAX_CHANGES);
+            r.GetString(3), r.GetFieldValue<DateOnly>(4), r.GetFieldValue<DateOnly>(5)),
+            project.Value, board.Value, MAX_CHANGES);
 
     private const int MAX_CHANGES = 25;
     private readonly ISql _db;

@@ -36,13 +36,19 @@ async function open(page, origin, project, target, wave) {
   await page.waitForFunction(() => performance.getEntriesByName("harbor-plots").length > 0);
   const timing = await page.evaluate(() => ({
     origin:performance.timeOrigin,
+    documentEnd:Math.round(performance.getEntriesByType("navigation")[0].responseEnd),
+    scriptEnd:Math.round(performance.getEntriesByType("resource")
+      .find(r=>new URL(r.name).pathname==="/app.js")?.responseEnd??0),
     api:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.startsWith("/api/v1/"))
       .map(r => ({
-        route:new URL(r.name).pathname.includes("/dashboards/") ?
+        route:new URL(r.name).pathname.endsWith("/dashboards/names") ? "names" :
+          new URL(r.name).pathname.includes("/alerts/markers/") ? "markers" :
+          new URL(r.name).pathname.includes("/dashboards/") ?
           (new URL(r.name).pathname.endsWith("/series") ? "series" : "publication") :
           (new URL(r.name).pathname.endsWith("/me") ? "me" :
             new URL(r.name).pathname.endsWith("/metrics") ? "metrics" : "projects"),
-        start:Math.round(r.startTime), end:Math.round(r.responseEnd),
+        start:Math.round(r.startTime), request:Math.round(r.requestStart),
+        headers:Math.round(r.responseStart), end:Math.round(r.responseEnd),
         bytes:r.decodedBodySize,
         server:Object.fromEntries(r.serverTiming.filter(t => ["sql","app","db","pool","locks"].includes(t.name))
           .map(t => [t.name, Number(t.description || t.duration)]))
@@ -61,6 +67,7 @@ async function open(page, origin, project, target, wave) {
   });
   const start = timing.origin - performance.timeOrigin;
   return {...target, wave, start, end:start + timing.plots, data:timing.data, plots:timing.plots,
+    documentEnd:timing.documentEnd, scriptEnd:timing.scriptEnd,
     seriesStart:request.begin, seriesEnd:request.end, api:timing.api};
 }
 
@@ -81,7 +88,8 @@ async function validate(page, sample) {
   checkTotal(view.total, readings(project, range, 0)[0][1]);
   await page.waitForFunction(() => document.querySelectorAll(".widget-body .values table").length === 7);
   const tables = await page.locator(".widget-body .values table").evaluateAll(all => all.map(t => ({
-    unit:t.querySelector("thead th:last-child").textContent,
+    // The optional Explore column follows the reading. Validate its actual value column.
+    unit:t.tHead.rows[0].cells[2].textContent,
     points:[...t.querySelectorAll("tbody tr")].map(r => [
       r.cells[0].textContent.trim(), Number(r.cells[2].textContent.trim().replaceAll(",", ""))
     ])

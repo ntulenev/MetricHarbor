@@ -18,4 +18,8 @@ namespace MetricHarbor.Models;
 /// <param name="Day">
 /// Dataset day.
 /// </param>
-public sealed record AlertMarker(MetricId Metric, int Version, string Severity, string Kind, DateOnly Day);
+/// <param name="EvaluatedDay">
+/// Most recent evaluated day for an active rule or the day of a past transition.
+/// </param>
+public sealed record AlertMarker(MetricId Metric, int Version, string Severity, string Kind,
+    DateOnly Day, DateOnly EvaluatedDay);

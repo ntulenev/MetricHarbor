@@ -5,6 +5,22 @@ namespace MetricHarbor.Models.Tests;
 public sealed class AlertRuleTests
 {
     [Fact]
+    public void SameDayCorrectionRefreshesResolvedEvidenceWithoutReopening()
+    {
+        var day = new DateOnly(2028, 2, 29);
+        var reading = new AlertReading(day, 11, null, true, 1);
+        var closed = new AlertWatch(new(Guid.NewGuid()), new("orders"), 1, "Orders", "count",
+            new("above", 10, "warning", true), 5, reading, "resolved");
+        var corrected = closed.Observe(reading with { Value = 15 });
+        Assert.Equal("resolved", corrected.State);
+        Assert.Equal(6, corrected.Revision);
+        Assert.Equal(15, corrected.Reading!.Value);
+        Assert.Same(corrected, corrected.Observe(corrected.Reading));
+        Assert.Same(corrected, corrected.Observe(reading with { Day = day.AddDays(-1) }));
+        Assert.Equal("open", corrected.Observe(reading with { Day = day.AddDays(1) }).State);
+    }
+
+    [Fact]
     public void MovingMeanExcludesTodayAndGapsInterruptStreaks()
     {
         var rule = new AlertRule("baseline", 20, "warning", true, 2, 2, 2);

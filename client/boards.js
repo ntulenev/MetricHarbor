@@ -36,7 +36,7 @@ import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
 import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
-import {monitored,relevant} from "./alert-markers.js";
+import {monitored,relevant,watchMarkers} from "./alert-markers.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -134,14 +134,27 @@ export async function boards(ctx) {
       if(error.status!==404)throw error;
       return undefined;
     }) : undefined;
-  const [board,metrics,designer,signals] = await Promise.all([
+  /** @type {Item[]|null|undefined} */
+  let signals=[];
+  let denied=false;
+  /** @type {(()=>void)|undefined} */
+  let refreshAlerts;
+  if(!draft&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived){
+    signals=undefined;
+    const timeout=AbortSignal.timeout(15000);
+    watchMarkers(()=>api("/alerts/markers/"+id,"GET",undefined,undefined,AbortSignal.any([signal,timeout])),
+      signal,value=>{signals=value;refreshAlerts?.();},error=>{
+        denied=true;
+        refreshAlerts?.();
+        ctx.error(error);
+      });
+  }
+  const [board,metrics,designer] = await Promise.all([
     api(path + (draft ? "/draft" : "")),
     all(api,draft?"/metrics":"/metrics?dashboard="+id),
     draft ? import("./designer-grid.js").catch(()=>null) : null,
-    draft||ctx.me.demo||ctx.me.publicView||project.archived?[]:
-      api("/alerts/markers/"+id,"GET",undefined,undefined,signal).catch(()=>null),
   ]);
-  if (signal.aborted) return;
+  if (signal.aborted||denied) return;
   if (draft && !designer) {
     // Browsers remember failed imports for this document. Retry with a fresh document.
     show(html`<section class="panel" role="alert">
@@ -820,7 +833,7 @@ export async function boards(ctx) {
   let readingsOnScreen;
   /** @param {boolean} [visibilityOnly] */
   function draw(visibilityOnly=false) {
-    if (signal.aborted) return;
+    if (signal.aborted||denied) return;
     if (pending) return;
     document.querySelector(".status")?.classList.remove("unapplied", "moved");
     view.abort();
@@ -938,12 +951,37 @@ export async function boards(ctx) {
       }
       return labels;
     }
-    const changes=relevant(signals||[],readingSlots(tab?.sections.flatMap((/** @type {Item} */s)=>s.widgets)||[]));
-    const incidents=changes.filter(m=>m.kind==="active");
-    const past=changes.filter(m=>m.kind!=="active").sort((a,b)=>b.day.localeCompare(a.day));
-    /** @param {Item} m */
-    const changeLabel=m=>html`<li><strong>${metrics.find(x=>x.id===m.metric&&x.version===m.version)?.name} v${m.version}</strong>
-      · ${m.severity} · ${m.kind==="active"?"active since":m.kind==="resolve"?"resolved":m.kind} ${m.day}</li>`;
+    const alertHost=document.createElement("div");
+    function renderSummary(late=false){
+      const changes=relevant(signals||[],readingSlots(tab?.sections.flatMap((/** @type {Item} */s)=>s.widgets)||[]));
+      const incidents=changes.filter(m=>m.kind==="active");
+      const past=changes.filter(m=>m.kind!=="active").sort((a,b)=>b.day.localeCompare(a.day));
+      /** @param {Item} m */
+      const changeLabel=m=>html`<li><strong>${metrics.find(x=>x.id===m.metric&&x.version===m.version)?.name} v${m.version}</strong>
+        · ${m.severity} · ${m.kind==="active"?"active since":m.kind==="resolve"?"resolved":m.kind} ${m.day}
+        ${m.kind==="active"?` · evaluated through ${m.evaluatedDay}`:""}</li>`;
+      render(html`
+        ${signals===undefined?html`<small role="status">Checking metric alerts…</small>`:""}
+        ${signals===null?html`<small role="status">Alert status unavailable. Reload to try again.</small>`:""}
+        ${changes.length?html`<details class="monitor-summary">
+          <summary>${incidents.length?html`<strong class="incident-count">${incidents.length} active</strong>`:""}
+            Metric alerts · All groups · ${past.length} recent changes</summary>
+          ${late?html`<button @click=${()=>draw(true)}>Show on charts</button>`:""}
+          <p>Dashboard filters do not change these alerts. Latest 25 changes per metric.</p>
+          ${incidents.length?html`<h3>Active incidents</h3><ul>${incidents.map(changeLabel)}</ul>`:""}
+          ${past.length?html`<h3>Recent changes</h3><ul>${past.map(changeLabel)}</ul>`:""}
+          ${edit?html`<a href=${"#"+project.id+"/health/alerts"}>Open alert center</a>`:""}
+        </details>`:""}
+      `,alertHost);
+      alertHost.hidden=signals!=null&&!changes.length;
+    }
+    refreshAlerts=()=>{
+      if(denied){
+        view.abort();
+        show(html`<p role="alert">Access changed. Reload the dashboard.</p>`);
+      }else renderSummary(true);
+    };
+    renderSummary();
     show(
       html`${heading(
           compact?tab.name:design.name,
@@ -993,15 +1031,7 @@ export async function boards(ctx) {
                     </button>`
                   : ""}`,
         )}
-        ${signals===null?html`<small role="status">Alert status unavailable. Reload to try again.</small>`:""}
-        ${changes.length?html`<details class="monitor-summary">
-          <summary>${incidents.length?html`<strong class="incident-count">${incidents.length} active</strong>`:""}
-            Metric alerts · ${past.length} recent changes</summary>
-          <p>All groups on this page, independent of dashboard filters. Latest 25 changes per metric.</p>
-          ${incidents.length?html`<h3>Active incidents</h3><ul>${incidents.map(changeLabel)}</ul>`:""}
-          ${past.length?html`<h3>Recent changes</h3><ul>${past.map(changeLabel)}</ul>`:""}
-          ${edit?html`<a href=${"#"+project.id+"/health/alerts"}>Open alert center</a>`:""}
-        </details>`:""}
+        ${alertHost}
         ${!draft&&history.state?.detail?html`<button class="back-source" @click=${()=>history.back()}>Back to source</button>`:""}
         ${compact&&!draft&&!ctx.me.publicView?html`<details class="report-download">
           <summary>Export report</summary><div class="row">
