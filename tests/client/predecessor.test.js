@@ -28,7 +28,7 @@ test("ledger verification rejects missing, additional and repeated migrations",(
 });
 
 test("rollback checks require a revoked grant, a held edition and a paused schedule",async()=>{
-  const fixture={grant:"sample",source:{id:"dataset"},edition:"report",publication:3,
+  const fixture={grant:"sample",source:{id:"dataset"},edition:"report",correction:"replacement",publication:3,
     scheduled:true,team:{id:"shared",team:true,default:false,revision:1,selection:{}},
     personal:{id:"mine",team:false,default:true,revision:1,selection:{}}};
   const responses={
@@ -36,6 +36,8 @@ test("rollback checks require a revoked grant, a held edition and a paused sched
     "/views/shared":{...fixture.team,publication:3},
     "/views/mine":{...fixture.personal,publication:3},
     "/editions/report":{publication:3,status:"draft",readings:[{data:{points:[{exactValue:"20"}]}}]},
+    "/editions/replacement":{publication:3,previous:"report",status:"draft",
+      readings:[{data:{points:[{exactValue:"20"}]}}]},
     "/reviews":[{view:"shared",cadence:{enabled:false},viewRevision:1}],
     "/reviews/notifications":{subscribed:false}
   };
@@ -44,6 +46,7 @@ test("rollback checks require a revoked grant, a held edition and a paused sched
   for(const [entry,property,changed] of [
     [responses["/integrations"][0],"revoked",false],
     [responses["/editions/report"],"status","published"],
+    [responses["/editions/replacement"],"previous","another"],
     [responses["/reviews"][0].cadence,"enabled",true],
     [responses["/reviews/notifications"],"subscribed",true]
   ]){

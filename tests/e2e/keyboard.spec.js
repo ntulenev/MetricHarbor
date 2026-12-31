@@ -79,6 +79,8 @@ test("keyboard access to schema, receipt, dependencies, publication, filters and
     await activate(link("Online Store"));
     await activate(link("Members"));
     await activate(button("Disable anonymous viewing"));
+    await expect(page.locator(".sharing strong").first()).toHaveText("Private · Sign-in required");
+    await expect(button("Disable anonymous viewing")).toHaveCount(0);
     await expect(button("Review visitor access")).toBeVisible();
     await page.goto(address);
     await expect(page.getByRole("heading", { name: "Project unavailable" })).toBeVisible();

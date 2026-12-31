@@ -89,6 +89,12 @@ export async function seedModern(env,api,profile,source,board){
       revision:draft.revision});
     assert.equal(approved.status,"published");
     fixture.edition=id;
+    // Keep a linked replacement without altering the independent live-data control.
+    const correction=randomUUID();
+    const next=await api("/editions/"+correction+"?"+range+"&previous="+id,{body:{}});
+    assert.equal(next.previous,id);
+    await api("/editions/"+correction+"/publish",{body:{reason:"Confirmed scope"},revision:next.revision});
+    fixture.correction=correction;
   }
   if(profile.schedules){
     await api("/reviews/notifications?enabled=true",{subject:"reader",body:{}});
@@ -137,6 +143,13 @@ export async function verifyModern(api,fixture,restored=false){
     assert.equal(edition.publication,fixture.publication);
     assert.equal(edition.readings[0].data.points[0].exactValue,"20");
     await api(path,{subject:"reader",status:restored?404:200});
+    const correction="/editions/"+fixture.correction;
+    const replacement=await api(correction);
+    assert.equal(replacement.status,edition.status);
+    assert.equal(replacement.previous,fixture.edition);
+    assert.equal(replacement.publication,fixture.publication);
+    assert.equal(replacement.readings[0].data.points[0].exactValue,"20");
+    await api(correction,{subject:"reader",status:restored?404:200});
   }
   if(fixture.scheduled){
     const schedule=(await api("/reviews")).find(item=>item.view===fixture.team.id);

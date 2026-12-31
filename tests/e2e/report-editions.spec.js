@@ -21,6 +21,17 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await expect(button(viewer,"Stop updates")).toBeVisible();
 
       await login(page,"owner");
+      await link(page,"Project health").click();
+      await link(page,"Report reviews").click();
+      await page.locator("summary").filter({hasText:"Public sharing inventory"}).click();
+      await page.getByRole("checkbox",{name:"Include Sales overview"}).check();
+      const worksheet=page.waitForEvent("download");
+      await button(page,"Download migration worksheet (CSV)").click();
+      const plan=readFileSync(await (await worksheet).path(),"utf8");
+      for(const field of ["Sales overview","Unknown or unlogged clients","Unverified","Unassigned"])
+        expect(plan).toContain(field);
+      expect(sql("select count(*) from public_approvals")).toBe("0");
+      await link(page,"Dashboards").click();
       await link(page,"Sales overview").click();
       await page.setViewportSize({width:390,height:844});
       await button(page,"Report editions").click();
