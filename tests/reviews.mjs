@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import {responseReader} from "./response-reader.mjs";
 
-export async function reviews({send,base,reader,editor,foreign,restart,sql}){
+export async function reviews({send,base,reader,editor,foreign,restart,sql,origin}){
+  const spec=await (await fetch(origin+"/openapi/v1.json")).json();
+  const route="/api/v1/projects/{projectId}/reviews";
+  const list=responseReader(spec,route);
+  const updated=responseReader(spec,route+"/{view}","put");
   const listed=await send(base+"/dashboards");
   const board=listed.find(b=>b.design.name==="Monitoring");
   const page=board.design.pages[0];
@@ -40,6 +45,8 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
     team.id+"'"),"t");
   assert.equal((await get(root+"/capacity")).annual,13);
   assert.equal(created.status,"scheduled");
+  assert.equal(updated(JSON.stringify(created)).draft,null);
+  assert.equal(list(JSON.stringify(await get(root)))[0].draft,null);
   await send(url,"PUT",enable,412,1);
   await restart(false);
   let current;
@@ -50,6 +57,7 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   }
   assert.equal(current.status,"prepared",JSON.stringify(current));
   assert.ok(current.next<current.following);
+  assert.equal(list(JSON.stringify(await get(root)))[0].draft,current.draft);
   const queue=await get(root+"/inbox");
   assert.equal(queue.items.filter(item=>item.id===current.draft).length,1);
   const edition=base+"/editions/"+current.draft;

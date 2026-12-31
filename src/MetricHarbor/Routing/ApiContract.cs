@@ -29,6 +29,16 @@ internal static class ApiContract
             }
         };
         parts.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+        // Nullable references already have a separate null branch. A shared scalar must
+        // reject null even when its first occurrence was an optional property.
+        foreach (var (name, definition) in parts.Schemas)
+        {
+            if (definition is OpenApiSchema scalar &&
+                scalar.Type == (JsonSchemaType.String | JsonSchemaType.Null) &&
+                (name.EndsWith("Id", StringComparison.Ordinal) ||
+                    name.EndsWith("Key", StringComparison.Ordinal) || name == nameof(ProjectSlug)))
+                scalar.Type = JsonSchemaType.String;
+        }
         parts.Schemas["ApiProblem"] = Problem();
         parts.Schemas["PublishedMetric"] = PublishedMetric();
         parts.Responses ??= new Dictionary<string, IOpenApiResponse>();
