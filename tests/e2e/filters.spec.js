@@ -25,7 +25,7 @@ test("search, intersect and clear linked values without accepting a stale read",
     await expect(picker).toBeHidden();
     await button("Apply filters").click();
     const applied=page.locator('.explore-row button[title="Remove filter"]');
-    await expect(applied).toContainText("Store Â· north or south");
+    await expect(applied).toContainText("Store · north or south");
     await expect(kpi).toContainText("335");
     await button("Clear Store").click();
     await expect(store).toHaveValue("");

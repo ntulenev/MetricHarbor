@@ -38,7 +38,7 @@ import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.j
 import "./advanced.css";
 import {monitored,relevant,watchMarkers} from "./alert-markers.js";
 import "./live-views.css";
-import {defaultsOnly,selectionStatus,validBindings} from "./selection-guard.js";
+import {defaultsOnly,selectionPath,selectionStatus,validBindings} from "./selection-guard.js";
 import {createViewMenu,effective,savedId,publicationImpact} from "./live-views.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -151,7 +151,7 @@ export async function boards(ctx) {
     performance.measure(name,{start:openingTime});
   }
   const light=defaultsOnly(history.state);
-  const viewsPath="/views?dashboard="+id+(light?"&defaultsOnly=true":"");
+  const viewsPath=selectionPath(id,history.state);
   const savedViews=useViews?api(viewsPath,"GET",undefined,undefined,signal)
     .catch(()=>null).finally(()=>markOpening("harbor-views")):null;
   /** @type {Item[]|null|undefined} */
