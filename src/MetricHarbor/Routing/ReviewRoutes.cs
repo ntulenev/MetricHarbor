@@ -19,6 +19,13 @@ internal static class ReviewRoutes
         var group = api.MapGroup("/projects/{projectId:guid}/reviews");
         group.MapGet("", (Guid projectId, HttpContext c, IReviews reviews,
             CancellationToken t) => reviews.ListAsync(c.Caller(), new(projectId), t));
+        group.MapGet("/inbox", (Guid projectId, HttpContext c, IReviews reviews,
+            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), true, t));
+        group.MapGet("/notifications", (Guid projectId, HttpContext c, IReviews reviews,
+            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), false, t));
+        group.MapPost("/notifications", (Guid projectId, bool enabled, HttpContext c,
+            IReviews reviews, CancellationToken t) =>
+            reviews.SubscribeAsync(c.Caller(), new(projectId), enabled, t));
         group.MapPut("/{view:guid}", async (Guid projectId, Guid view, HttpContext c,
             ReviewCadence cadence, IReviews reviews, CancellationToken t) =>
         {

@@ -133,6 +133,23 @@ public sealed class Reviews : IReviews
         }
     }
 
+    /// <inheritdoc/>
+    public Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, CancellationToken token)
+        => _work.RunAsync(async () =>
+        {
+            var scope = await AuthorizeAsync(actor, project, false, !drafts);
+            return await _store.FeedAsync(project, new(Guid.Parse(scope.Actor)), drafts, _clock.Now);
+        }, false, token);
+
+    /// <inheritdoc/>
+    public Task<bool> SubscribeAsync(Actor actor, ProjectId project, bool enabled, CancellationToken token)
+        => _work.RunAsync(async () =>
+        {
+            var scope = await AuthorizeAsync(actor, project, true, true);
+            await _store.SubscribeAsync(project, new(Guid.Parse(scope.Actor)), enabled);
+            return enabled;
+        }, false, token);
+
     private async Task<bool> PrepareAsync(ReviewDue task)
     {
         var project = await _registry.LoadAsync(task.Project, true);
@@ -182,12 +199,15 @@ public sealed class Reviews : IReviews
         return selected;
     }
 
-    private async Task<Scope> AuthorizeAsync(Actor actor, ProjectId project, bool write)
+    private async Task<Scope> AuthorizeAsync(Actor actor, ProjectId project, bool write,
+        bool member = false)
     {
         if (actor == Actor.Visitor || actor.Service || actor.Channel == "demo")
             throw new Rejection("forbidden");
         var scope = await _access.EnterAsync(actor, project, write, false);
-        scope.Demand(write ? "admin" : "admin editor");
+        if (scope.Project.Archived)
+            throw new Rejection("forbidden");
+        scope.Demand(member ? "admin editor viewer" : write ? "admin" : "admin editor");
         return scope;
     }
 

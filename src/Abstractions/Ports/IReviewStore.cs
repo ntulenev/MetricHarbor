@@ -93,4 +93,41 @@ public interface IReviewStore
     /// Completion of the insert.
     /// </returns>
     Task RecordAsync(ProjectId project, ReviewSchedule completed);
+
+    /// <summary>
+    /// Gets authorized report summaries for a single project.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="user">
+    /// Member requesting updates.
+    /// </param>
+    /// <param name="drafts">
+    /// Whether to show pending drafts.
+    /// </param>
+    /// <param name="now">
+    /// UTC clock.
+    /// </param>
+    /// <returns>
+    /// Recent report summaries.
+    /// </returns>
+    Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now);
+
+    /// <summary>
+    /// Persists or removes the notification preference.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="user">
+    /// Current member.
+    /// </param>
+    /// <param name="enabled">
+    /// Subscribe to new reports.
+    /// </param>
+    /// <returns>
+    /// Completion of the preference change.
+    /// </returns>
+    Task SubscribeAsync(ProjectId project, UserId user, bool enabled);
 }

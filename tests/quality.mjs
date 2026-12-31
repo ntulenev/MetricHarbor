@@ -1,3 +1,4 @@
+import {reviews} from "./reviews.mjs";
 import {alerts} from "./alerts.mjs";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
@@ -72,6 +73,7 @@ await isolated(async ({origin,token,sql,restart})=>{
     "' and user_id='"+user("editor")+"'");
   changeRole("editor");
   await alerts({send,base,reader,editor,user,foreign});
+  await reviews({send,base,reader,editor,foreign,restart});
   await configure(rule,403,2,editor);
   const ack={action:"acknowledge"};
   await change(ack,issue.revision,403,reader);

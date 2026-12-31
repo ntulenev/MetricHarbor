@@ -121,6 +121,13 @@ internal static class ApiContract
                 "proposals" => "List proposals as an editor or administrator.",
                 _ => "Reject or adopt as a new draft using the reviewed audience revision."
             };
+        if (resource == "reviews")
+            op.Description = leaf switch
+            {
+                "notifications" => "Private opt-in report updates for the signed-in member.",
+                "{view}" => "An administrator can schedule a team view. Use revision 1 to begin.",
+                _ => "Draft queue and schedules for editors and administrators."
+            };
         if (resource == "alerts")
             op.Description = leaf switch
             {
@@ -175,7 +182,7 @@ internal static class ApiContract
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
-                resource is not ("me" or "workspace" or "quality" or "alerts") &&
+                resource is not ("me" or "workspace" or "quality" or "reviews" or "alerts") &&
                 !calculation && leaf != "{batchId}"
                 || get && leaf == "members"))
             {

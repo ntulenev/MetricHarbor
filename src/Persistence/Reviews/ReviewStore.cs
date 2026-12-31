@@ -73,6 +73,52 @@ public sealed class ReviewStore : IReviewStore
             completed.LastPeriod, completed.Draft!.Value);
     }
 
+    /// <inheritdoc/>
+    public async Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now)
+    {
+        var enrolled = (await _db.QueryAsync("""
+            select exists(select from review_preferences where project_id=$1 and user_id=$2)
+            """, r => r.GetBoolean(0), project.Value, user.Value)).Single();
+        if (!drafts && !enrolled)
+            return new(false, []);
+        var rows = await _db.QueryAsync("""
+            with visible as (
+                select e.*,coalesce(e.published_at,e.captured_at) as stamp
+                from report_editions e join dashboards d on d.project_id=e.project_id
+                    and d.id=e.dashboard_id and d.published=e.publication
+                where e.project_id=$1 and e.expires_at>$2 and
+                  (($3 and e.status='draft') or (not $3 and e.status='published' and
+                    e.published_at >= (select since_at from review_preferences
+                      where project_id=$1 and user_id=$4)))
+                order by stamp desc,e.id limit $5
+            )
+            select v.id,v.dashboard_id,v.page_id,v.title,v.stamp,v.incomplete,
+              $3 and exists(select from widget_metrics w join alert_watches a
+                  using(project_id,metric_id,version)
+                where w.project_id=$1 and w.dashboard_id=v.dashboard_id
+                  and w.revision=v.publication and a.definition->>'Since' is not null),
+              $3 and exists(select from widget_metrics w join metric_versions m
+                  using(project_id,metric_id,version)
+                join quality_issues q using(project_id,dataset_id)
+                where w.project_id=$1 and w.dashboard_id=v.dashboard_id and w.revision=v.publication
+                  and q.state in ('open','acknowledged'))
+            from visible v order by v.stamp desc,v.id
+            """, r => new ReviewNotice(new(r.GetGuid(0)), new(r.GetGuid(1)), new(r.GetGuid(2)),
+            r.GetString(3), r.GetDateTime(4), r.GetBoolean(5), r.GetBoolean(6), r.GetBoolean(7)),
+            project.Value, now, drafts, user.Value, FEED_LIMIT);
+        return new(enrolled, [.. rows]);
+    }
+
+    /// <inheritdoc/>
+    public async Task SubscribeAsync(ProjectId project, UserId user, bool enabled)
+    {
+        await _db.ExecuteAsync(enabled
+            ? "insert into review_preferences values ($1,$2,now()) on conflict do nothing"
+            : "delete from review_preferences where project_id=$1 and user_id=$2",
+            project.Value, user.Value);
+    }
+
+    private const int FEED_LIMIT = 100;
     private const int BATCH = 25;
 
     private readonly ISql _db;

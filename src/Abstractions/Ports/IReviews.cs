@@ -61,4 +61,44 @@ public interface IReviews
     /// Completion of this pass.
     /// </returns>
     Task ScanAsync(CancellationToken token);
+
+    /// <summary>
+    /// Loads drafts for editors or publication notices for members.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="drafts">
+    /// Use the editor queue.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Visible reports.
+    /// </returns>
+    Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, CancellationToken token);
+
+    /// <summary>
+    /// Changes the current member notification preference.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="enabled">
+    /// Subscribe to new reports.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Current notification state.
+    /// </returns>
+    Task<bool> SubscribeAsync(Actor actor, ProjectId project, bool enabled, CancellationToken token);
 }
