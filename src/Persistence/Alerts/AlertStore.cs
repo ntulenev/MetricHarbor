@@ -26,10 +26,10 @@ public sealed class AlertStore : IAlertStore
         """, r => JsonSerializer.Deserialize<AlertWatch>(r.GetString(0))!, project.Value);
 
     /// <inheritdoc/>
-    public Task<ProjectId[]> DueAsync() => _db.QueryAsync("""
-        select distinct project_id from alert_watches join projects using(project_id)
-        where not archived and next_due<=now()
-        """, r => new ProjectId(r.GetGuid(0)));
+    public Task<(ProjectId Project, DateTime DueAt)[]> DueAsync() => _db.QueryAsync("""
+        select project_id,min(next_due) from alert_watches join projects using(project_id)
+        where not archived and next_due<=now() group by project_id
+        """, r => (new ProjectId(r.GetGuid(0)), r.GetDateTime(1)));
 
     /// <inheritdoc/>
     public async Task SaveAsync(ProjectId project, AlertWatch watch, AlertEvent? entry, DateTime? next)

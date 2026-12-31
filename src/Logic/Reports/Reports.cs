@@ -50,7 +50,7 @@ public sealed class Reports : IReports, IReportCapture
     public Task<(ReportEdition Edition, bool Created)> DraftAsync(Actor actor, ProjectId project,
         EditionId id,
         DashboardId dashboard, PageId page, long publication, MetricQuery query,
-        EditionId? previous, CancellationToken token) => _work.RunAsync(async () =>
+        EditionId? previous, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         return await PrepareAsync(project, id, dashboard, page, publication, query,
@@ -65,7 +65,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, CancellationToken token) => _work.RunAsync(async () =>
+        PageId page, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
         await SourceAsync(project, dashboard, page);
@@ -74,7 +74,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> ReadAsync(Actor actor, ProjectId project, EditionId id, bool live,
-        CancellationToken token) => _work.RunAsync(async () =>
+        CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
         var now = _clock.Now;
@@ -95,7 +95,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> ApproveAsync(Actor actor, ProjectId project, EditionId id, long expected,
-        string? reason, CancellationToken token) => _work.RunAsync(async () =>
+        string? reason, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         var now = _clock.Now;
@@ -115,7 +115,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> WithdrawAsync(Actor actor, ProjectId project, EditionId id, long expected,
-        CancellationToken token) => _work.RunAsync(async () =>
+        CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         var edition = await _store.FindAsync(project, id, _clock.Now) ?? throw new Rejection("not_found");

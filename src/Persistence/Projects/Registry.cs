@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
 
@@ -122,9 +124,7 @@ public sealed class Registry : IRegistry
     public async Task<Project> LoadAsync(ProjectId project, bool write)
     {
         var rowLock = write ? "for update" : _db.Snapshot ? "" : "for share";
-        var header = (await _db.QueryAsync(
-            "select slug,name,archived,revision,anonymous_viewer,public_address from " +
-            "projects where project_id=$1 " + rowLock,
+        var header = await LoadHeaderAsync(project, rowLock,
             r => new
             {
                 Slug = r.GetString(0),
@@ -135,13 +135,31 @@ public sealed class Registry : IRegistry
                 AnonymousViewer = r.GetBoolean(4),
                 Address = r.IsDBNull(5) ? null :
                 new ProjectId(r.GetGuid(5))
-            }, project.Value)).SingleOrDefault() ??
-                throw new Rejection("not_found");
+            });
         var members = await _db.QueryAsync(
             "select user_id,role from memberships where project_id=$1 order by user_id", r =>
             new Member(new(r.GetGuid(0)), r.GetString(1)), project.Value);
         return new(project, new(header.Slug), header.Name, header.Archived, header.Revision, [.. members],
             header.AnonymousViewer, header.Address);
+    }
+
+    private async Task<T> LoadHeaderAsync<T>(ProjectId project, string rowLock,
+        Func<Npgsql.NpgsqlDataReader, T> read) where T : class
+    {
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var rows = await _db.QueryAsync(
+                "select slug,name,archived,revision,anonymous_viewer,public_address from " +
+                "projects where project_id=$1 " + rowLock, read, project.Value);
+            return rows.SingleOrDefault() ?? throw new Rejection("not_found");
+        }
+        finally
+        {
+            if (rowLock.Length > 0)
+                Operations.RecordWork(Operations.ProjectLock, _db.Category,
+                    Stopwatch.GetElapsedTime(started));
+        }
     }
 
     /// <inheritdoc/>

@@ -116,18 +116,18 @@ public sealed class Reviews : IReviews
     /// <inheritdoc/>
     public async Task ScanAsync(CancellationToken token)
     {
-        var due = await _work.RunAsync(() => _store.DueAsync(_clock.Now), false, token);
+        var due = await _work.RunAsync(Workload.Review, () => _store.DueAsync(_clock.Now), false, token);
         foreach (var task in due)
         {
             token.ThrowIfCancellationRequested();
             try
             {
-                await _work.RunAsync(() => PrepareAsync(task), false, token);
+                await _work.RunAsync(Workload.Review, () => PrepareAsync(task), false, token);
             }
             catch (Exception error) when (!token.IsCancellationRequested)
             {
                 // Capture and progress roll back together. Record failure in a fresh transaction.
-                await _work.RunAsync(async () =>
+                await _work.RunAsync(Workload.Review, async () =>
                 {
                     await _registry.LoadAsync(task.Project, true);
                     if (await CurrentAsync(task) is { } current)
@@ -186,6 +186,7 @@ public sealed class Reviews : IReviews
     private async Task<bool> PrepareAsync(ReviewDue task)
     {
         var project = await _registry.LoadAsync(task.Project, true);
+        Operations.RecordWork(Operations.QueueLag, Workload.Review, _clock.Now - task.DueAt);
         var schedule = await CurrentAsync(task);
         if (schedule == null)
             return false;

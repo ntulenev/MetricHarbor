@@ -24,21 +24,39 @@ public sealed class Session : ISql, IWork
     }
 
     /// <inheritdoc/>
-    public async Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token,
-        bool snapshot = false)
+    public Task<T> RunAsync<T>(Func<Task<T>> action, bool global, CancellationToken token,
+        bool snapshot = false) => RunAsync(Workload.General, action, global, token, snapshot);
+
+    /// <inheritdoc/>
+    public async Task<T> RunAsync<T>(Workload workload, Func<Task<T>> action, bool global,
+        CancellationToken token, bool snapshot = false)
     {
-        var begin = Stopwatch.GetTimestamp();
-        await using var db = await _database.OpenAsync(token);
-        Operations.RecordDuration(Operations.Pool, Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
-        var isolation = snapshot ? System.Data.IsolationLevel.RepeatableRead :
-            System.Data.IsolationLevel.ReadCommitted;
-        await using var tx = await db.BeginTransactionAsync(isolation, token);
-        Snapshot = snapshot;
-        _connection = (NpgsqlConnection)db;
-        _token = token;
+        var waiting = Stopwatch.GetTimestamp();
+        System.Data.Common.DbConnection connection;
         try
         {
-            begin = Stopwatch.GetTimestamp();
+            connection = await _database.OpenAsync(token);
+        }
+        catch
+        {
+            Operations.RecordWork(Operations.Acquisition, workload, Stopwatch.GetElapsedTime(waiting));
+            throw;
+        }
+        await using var db = connection;
+        var elapsed = Stopwatch.GetElapsedTime(waiting);
+        Operations.RecordDuration(Operations.Pool, elapsed.TotalMilliseconds);
+        Operations.RecordWork(Operations.Acquisition, workload, elapsed);
+        var isolation = snapshot ? System.Data.IsolationLevel.RepeatableRead :
+            System.Data.IsolationLevel.ReadCommitted;
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            await using var tx = await db.BeginTransactionAsync(isolation, token);
+            Category = workload;
+            Snapshot = snapshot;
+            _connection = (NpgsqlConnection)db;
+            _token = token;
+            var begin = Stopwatch.GetTimestamp();
             await ExecuteAsync(global ? "select pg_advisory_xact_lock(790433)" :
                 "select pg_advisory_xact_lock_shared(790433)");
             Operations.RecordDuration(Operations.Locks, Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
@@ -59,8 +77,13 @@ public sealed class Session : ISql, IWork
         {
             _connection = null;
             Snapshot = false;
+            Category = Workload.General;
+            Operations.RecordWork(Operations.Transaction, workload, Stopwatch.GetElapsedTime(started));
         }
     }
+
+    /// <inheritdoc/>
+    public Workload Category { get; private set; }
 
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(string sql, params object?[] values)

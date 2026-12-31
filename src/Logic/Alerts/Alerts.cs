@@ -144,16 +144,18 @@ public sealed class Alerts : IAlerts
     /// <inheritdoc/>
     public async Task ScanAsync(CancellationToken token)
     {
-        var projects = await _work.RunAsync(_store.DueAsync, false, token);
+        var projects = await _work.RunAsync(Workload.Alert, _store.DueAsync, false, token);
         List<Exception> failures = [];
-        foreach (var project in projects)
+        foreach (var (project, dueAt) in projects)
         {
             token.ThrowIfCancellationRequested();
             try
             {
-                await _work.RunAsync(async () =>
+                await _work.RunAsync(Workload.Alert, async () =>
                 {
-                    if (!(await _registry.LoadAsync(project, true)).Archived)
+                    var current = await _registry.LoadAsync(project, true);
+                    Operations.RecordWork(Operations.QueueLag, Workload.Alert, _clock.Now - dueAt);
+                    if (!current.Archived)
                         await EvaluateAsync(project);
                     return true;
                 }, false, token);

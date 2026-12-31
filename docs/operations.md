@@ -10,6 +10,23 @@ Subscribe to `harbor.tools` for MCP outcomes even when HTTP returns 200. Track `
 
 Subscribe a .NET meter listener to `MetricHarbor`. The duration histograms `harbor.request`, `harbor.pool`, `harbor.locks`, `harbor.database` and `harbor.import` use milliseconds. Pool measures acquiring a connection and locks measures the coordination lock. Database measures individual successful command durations including project locks. Import includes validation and idempotent replay. Group by channel and outcome. `harbor.freshness` samples seconds since the latest import on queried datasets. This sample needs an independent schedule monitor for datasets nobody reads.
 
+The same meter separates contention by one fixed `workload` label. `report` covers
+interactive edition requests, `review` covers scheduled review processing, `alert`
+covers due monitor scans and `general` covers the remaining transactions. No project,
+user, filter or connection string appears in these labels.
+
+| Histogram (ms) | Scope |
+| --- | --- |
+| `harbor.work.pool` | Connection acquisition, including failed and cancelled attempts |
+| `harbor.work.transaction` | Transaction start through commit or rollback, including coordination and project locks |
+| `harbor.work.project` | Round trip to acquire a project row lock, including the header query. Snapshot reads without a lock do not emit this sample |
+| `harbor.work.lag` | Due time to processing after the project lock. One sample per attempted review or oldest due watch per project scan, including retry deferrals in the due time |
+
+Compare distributions across the same time window. Durations overlap, so adding them
+would double count waits. Lag measures dispatched work only. A stalled worker can
+produce no samples at all. Check worker liveness separately and keep the application
+and database clocks synchronized. Negative lag from clock skew is clamped to zero.
+
 The host returns X-Trace-Id and logs the route template, response status and duration. Correlate with ASP.NET Core and Npgsql activity events using the same trace. Count 409 and 412 separately from server errors. Do not collect authorization headers, form contents, request paths with identifiers, SQL parameter values or raw MCP arguments. Keep failed job logs restricted to operators. Browser diagnostics in CI are synthetic screenshots only with three-day retention.
 
 Feed rounded five-minute aggregates to `node build/check-health.mjs` on standard input. Exit zero is healthy. An invalid feed or a threshold breach exits nonzero. Connect the exit status to the installation's on-call receiver. Supply a JSON object with all of these fields.
