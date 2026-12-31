@@ -84,12 +84,12 @@ export async function start(doc, request) {
   const address=()=>location.pathname+location.search+location.hash;
   const initialRoute=address();
   const destination=location.hash&&!location.hash.startsWith("#view=")?"/"+location.hash:location.pathname;
-  // History traversal restores the analysis. An explicit browser reload opens the
-  // published defaults, including newly published dates and filter bindings.
+  // A reload resets transient filters. Retain the identity of a saved selection for revalidation.
   const navigation=performance.getEntriesByType("navigation")[0];
-  if(history.state?.reloadPeriod&&navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
+  if(history.state?.reloadPeriod&&!history.state.selectionScope?.view&&
+    navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
     history.replaceState(null,"",location.href);
-  let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod);
+  let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod,false,!publicView);
   /** @param {boolean} publication */
   function projectsForRoute(publication){
     const pid=location.hash.slice(1).split("/")[0];
@@ -212,7 +212,7 @@ export async function start(doc, request) {
       if(!route)return unavailable();
       const {page,sub,slug,alias}=route;
       let id=route.id;
-      let early=first?opening:preload(api,location.hash,signal,history.state?.reloadPeriod);
+      let early=first?opening:preload(api,location.hash,signal,history.state?.reloadPeriod,false,!publicView&&!account.demo);
       opening=new Map();
       /** @type {Item[]} */
       const projects=await (slug?api("/projects?slug="+slug):first&&initialProjects||projectsForRoute(early.size>0));
@@ -228,7 +228,7 @@ export async function start(doc, request) {
           if(alias)id=resolveName(names,alias);
           boardName=names.get(id)||"";
           if(!boardName)return unavailable();
-          if(!early.size)early=preload(api,"#"+pid+"/overview/"+id+"/"+sub,signal,history.state?.reloadPeriod,!!alias);
+          if(!early.size)early=preload(api,"#"+pid+"/overview/"+id+"/"+sub,signal,history.state?.reloadPeriod,!!alias,!account.demo&&!project.archived);
         }else{
           replace(projectPath(project.slug,[page,id,sub].filter(Boolean).join("/")));
         }

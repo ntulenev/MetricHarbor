@@ -38,6 +38,7 @@ import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.j
 import "./advanced.css";
 import {monitored,relevant,watchMarkers} from "./alert-markers.js";
 import "./live-views.css";
+import {selectionStatus,validBindings} from "./selection-guard.js";
 import {viewMenu,effective,savedId,publicationImpact} from "./live-views.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -143,7 +144,14 @@ export async function boards(ctx) {
       return undefined;
     }) : undefined;
   const useViews=mine.enabled&&!draft&&!project.archived;
-  const savedViews=useViews?api("/views?dashboard="+id,"GET",undefined,undefined,signal).catch(()=>null):null;
+  const openingTime=performance.now();
+  function markOpening(/** @type {string} */ name){
+    if(signal.aborted)return;
+    performance.clearMeasures(name);
+    performance.measure(name,{start:openingTime});
+  }
+  const savedViews=useViews?api("/views?dashboard="+id,"GET",undefined,undefined,signal)
+    .catch(()=>null).finally(()=>markOpening("harbor-views")):null;
   /** @type {Item[]|null|undefined} */
   let signals=[];
   let denied=false;
@@ -165,6 +173,7 @@ export async function boards(ctx) {
     draft ? import("./designer-grid.js").catch(()=>null) : null,
   ]);
   if (signal.aborted||denied) return;
+  markOpening("harbor-metadata");
   if (draft && !designer) {
     // Browsers remember failed imports for this document. Retry with a fresh document.
     show(html`<section class="panel" role="alert">
@@ -214,17 +223,33 @@ export async function boards(ctx) {
     return views?.find(v=>v.default&&v.page===p?.id);
   }
   const starting=pageDefault(tab);
-  if(!sharedHash&&!history.state?.reloadPeriod&&starting){
-    if(starting.publication!==revision){
-      show(html`${heading("Default view needs review")}
-        <p role="alert">${starting.name} was saved for an earlier publication. Its filters have not been applied.</p>
+  /** @type {Item|undefined} */
+  let source;
+  /** @param {boolean} [unavailable] */
+  function reviewSelection(unavailable=false){
+    view.abort();
+    show(html`${heading(unavailable?"Saved views unavailable":"Default view needs review")}
+      <section class="panel">
+        <p role="alert">${unavailable?"Your saved filters could not be checked.":
+          "This selection no longer matches the dashboard or saved view."}
+          Readings are paused to avoid showing different dates or filters.</p>
+        <div class="row"><button class="primary" @click=${()=>ctx.refresh()}>Retry</button>
         <button @click=${()=>{
-          history.replaceState({reloadPeriod:defaultPeriod()},"",url(tab.id));
+          history.replaceState({usePublished:revision},"",url(tab.id));
           ctx.refresh();
-        }}>Open published defaults to review My views</button>`);
-      return;
+        }}>Open published defaults</button></div>
+        <small>Published defaults use the dashboard dates and clear your personal filters.</small>
+      </section>`);
+  }
+  if(useViews&&!sharedHash){
+    const status=selectionStatus(history.state,{publication:revision,page:tab?.id,account:ctx.me.id,dashboard:id},views);
+    if(status==="unavailable"||status==="review")return reviewSelection(status==="unavailable");
+    if(status==="restore")source=views?.find(v=>v.id===history.state.selectionScope.view);
+    if(status==="default"&&starting){
+      if(starting.publication!==revision)return reviewSelection();
+      source=starting;
+      period=effective(starting);
     }
-    period=effective(starting);
   }
   if(fromView){
     const key=savedId(sharedHash);
@@ -236,6 +261,7 @@ export async function boards(ctx) {
         <a href=${url(tab?.id)}>Open the dashboard without this view</a>`);
       return;
     }
+    source=opened;
     period=effective(opened);
     sharedHash="";
   }
@@ -290,7 +316,9 @@ export async function boards(ctx) {
       const start=pageDefault(p);
       if(start&&start.publication!==revision&&
         !confirm("The default view needs review. Open published defaults and inspect My views?"))return;
-      period=start?(start.publication===revision?effective(start):defaultPeriod()):linkedPeriod(p,period);
+      if(useViews&&!views){go("overview/"+id+"/"+p.id);return;}
+      source=start?.publication===revision?start:undefined;
+      period=start?(source?effective(source):defaultPeriod()):linkedPeriod(p,period);
       filterHistory.length=0;
       linkNotice="";
       history.pushState({reloadPeriod:period}, "", url(p.id));
@@ -402,9 +430,14 @@ export async function boards(ctx) {
     if (dirty) throw Error('There are newer edits. Save again before publishing.');
   }
   async function publish() {
+    let published=false;
+    await write(async()=>{ published=await confirmPublication(); });
+    if(published&&!signal.aborted)go("overview/" + id);
+  }
+  async function confirmPublication() {
     if (dirty) await save();
     const impact=live?publicationImpact(await api("/views?dashboard="+id),pages,metrics):"";
-    if(signal.aborted)return;
+    if(signal.aborted)return false;
     /** @type {Item[]} */
     const before = live?.design.pages || [];
     const exposed = new Set();
@@ -443,8 +476,9 @@ export async function boards(ctx) {
       )
     ) {
       await api(path + "/publish?audienceRevision=" + project.revision, "POST", undefined, revision);
-      go("overview/" + id);
+      return true;
     }
+    return false;
   }
   function download() {
     const link = document.createElement("a");
@@ -884,12 +918,12 @@ export async function boards(ctx) {
   /** @param {boolean} [visibilityOnly] */
   function draw(visibilityOnly=false) {
     if (signal.aborted||denied) return;
+  markOpening("harbor-metadata");
     if (pending) return;
     document.querySelector(".status")?.classList.remove("unapplied", "moved");
     view.abort();
     view = new AbortController();
     const editing = draft && !preview;
-    if(!draft)history.replaceState({...history.state,pin:undefined,reloadPeriod:period},"",location.href);
     const reader = {...ctx, explore:draft?undefined:explore, openRecords, signal:view.signal, refresh:draw, navigate:ctx.refresh, pin:restorePin,
       project:preview?{...project,role:"viewer"}:project, me:preview?{...ctx.me,preview:true}:ctx.me};
     restorePin=undefined;
@@ -971,9 +1005,15 @@ export async function boards(ctx) {
     if(sharedHash){
       const restored=restoreFilters(sharedHash,tab?.id,fields);
       sharedHash="";
-      if(restored){period=restored;linkNotice="Shared filters applied.";}
-      else linkNotice="This shared view is invalid or out of date. Showing the current dashboard.";
-      history.replaceState({...history.state,reloadPeriod:period},"",location.href);
+      if(!restored)return reviewSelection();
+      period=restored;
+      linkNotice="Shared filters applied.";
+    }
+    if(!draft){
+      if(useViews&&!validBindings(period,fields))return reviewSelection();
+      const selectionScope={publication:revision,page:tab?.id,dashboard:id,account:ctx.me.id,
+        view:source?.id,revision:source?.revision};
+      history.replaceState({...history.state,usePublished:undefined,pin:undefined,reloadPeriod:period,selectionScope},"",location.href);
     }
     const filtered=period.from!==defaults.from||period.to!==defaults.to||
       Object.keys(period).some(key=>key.startsWith("filter.")&&period[key]);
@@ -1057,7 +1097,8 @@ export async function boards(ctx) {
             ${!draft&&tab&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived
               ?html`<button @click=${()=>run(async()=>{
                 const {openReports}=await import("./reports.js");
-                await openReports(ctx,id,tab.id,undefined,{revision,period:linkedPeriod(tab,period)});
+                const capture={revision,period:linkedPeriod(tab,period),page:tab,name:board.design.name};
+                await openReports(ctx,id,tab.id,undefined,capture);
               })}>Report editions</button>`:""}
             ${editing
               ? html`<div class="row board-actions">
@@ -1077,7 +1118,7 @@ export async function boards(ctx) {
                     }}
                   >
                     Preview as viewer</button
-                  ><button class="primary" @click=${() => run(() => write(publish))}>
+                  ><button class="primary" @click=${() => run(publish)}>
                     Publish
                   </button></div>`
               : draft

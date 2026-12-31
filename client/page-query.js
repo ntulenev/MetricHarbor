@@ -126,8 +126,9 @@ export async function readPage(widgets,request,dataset,signal){
  * start its first series request while the account and metric metadata are in flight.
  * @param {Api} api @param {string} route @param {AbortSignal} signal @param {Item|undefined} period
  * @param {boolean} [namedPage]
+ * @param {boolean} [member] Wait for the account selection before requesting readings.
  */
-export function preload(api,route,signal,period,namedPage=false){
+export function preload(api,route,signal,period,namedPage=false,member=false){
   const [pid,page,id,sub]=route.slice(1).split("/");
   /** @type {Map<string,Promise<any> & {cancel:()=>void}>} */
   const early=new Map();
@@ -152,7 +153,7 @@ export function preload(api,route,signal,period,namedPage=false){
     const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>
       s.widgets.reduce((/** @type {number} */ total,/** @type {Item} */ w)=>total+(w.rightAxis?1:0),
         n+s.widgets.length),0);
-    if(count&&!globalThis.history?.state?.detail)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
+    if(count&&!member&&!globalThis.history?.state?.detail)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
     // Load only when this page needs the group renderer. An interrupted download is
     // handled by the widget after data arrival, so its values remain available.
     if(selected.sections.some((/** @type {Item} */ section)=>section.widgets.some(
@@ -160,6 +161,7 @@ export function preload(api,route,signal,period,namedPage=false){
         ["hour","total"].includes(widget.interval))))
       import("./chart-engine.js").catch(()=>{});
   }).catch(()=>{}); // The normal navigation displays errors from the same promise.
+  if(member)start("/views?dashboard="+id);
   start("/metrics?dashboard="+id+"&limit=200&cursor=0");
   return early;
 }
