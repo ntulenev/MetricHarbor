@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export async function reviews({send,base,reader,editor,foreign,restart}){
+export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   const listed=await send(base+"/dashboards");
   const board=listed.find(b=>b.design.name==="Monitoring");
   const page=board.design.pages[0];
@@ -21,7 +21,7 @@ export async function reviews({send,base,reader,editor,foreign,restart}){
   await send(root+"/inbox","GET",undefined,403,null,reader);
   await send(url,"PUT",enable,403,1,editor);
   await send(foreign+"/reviews/"+team.id,"PUT",enable,404,1);
-  await send(url,"PUT",{...enable,frequency:"daily"},400,1);
+  await send(url,"PUT",{...enable,frequency:"daily"},422,1);
   const created=await send(url,"PUT",enable,200,1);
   assert.equal(created.status,"scheduled");
   await send(url,"PUT",enable,412,1);
@@ -57,5 +57,16 @@ export async function reviews({send,base,reader,editor,foreign,restart}){
   assert.equal(resumed.next,current.next);
   await restart(false);
   assert.deepEqual((await get(root)).find(item=>item.view===team.id),resumed);
+  await send(base+"/views/"+team.id,"PUT",{...selection,name:"Revised"},200,team.revision,editor);
+  sql("update review_schedules set due_at=now() where view_id='"+team.id+"'");
+  await restart(false);
+  for(let i=0;i<100;i++){
+    current=(await get(root)).find(item=>item.view===team.id);
+    if(!current.cadence.enabled)break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  assert.equal(current.status,"review");
+  assert.equal(current.cadence.enabled,false);
+  assert.equal(current.draft,resumed.draft);
   console.log("Recurring reviews, restart, permission checks, approval and opt-in notices passed");
 }

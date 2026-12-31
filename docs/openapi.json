@@ -525,6 +525,79 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/sharing-inventory": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingInventory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/metric-discovery": {
       "get": {
         "tags": [
@@ -1750,6 +1823,381 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/reviews": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Draft queue and schedules for editors and administrators.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewSchedule"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/reviews/inbox": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Draft queue and schedules for editors and administrators.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFeed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/reviews/notifications": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Private opt-in report updates for the signed-in member.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFeed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Private opt-in report updates for the signed-in member.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/reviews/{view}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "An administrator can schedule a team view. Use revision 1 to begin.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCadence"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSchedule"
                 }
               }
             }
@@ -18032,6 +18480,191 @@
         },
         "description": "Describes an edition without loading captured series."
       },
+      "ReviewCadence": {
+        "required": [
+          "frequency",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "description": "Weekly from Monday or monthly from the first."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether automatic drafts are enabled."
+          }
+        },
+        "description": "Selects the completed reporting period and the next two run dates."
+      },
+      "ReviewFeed": {
+        "required": [
+          "subscribed",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "subscribed": {
+            "type": "boolean",
+            "description": "Member opted into new reports."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewNotice"
+            },
+            "description": "Accessible report summaries."
+          }
+        },
+        "description": "Private inbox or member notifications for published reports."
+      },
+      "ReviewNotice": {
+        "required": [
+          "id",
+          "dashboard",
+          "page",
+          "title",
+          "at",
+          "incomplete",
+          "hasAlerts",
+          "hasIssues"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Edition requested by the reader.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "dashboard": {
+            "description": "Source dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Source page.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "title": {
+            "type": "string",
+            "description": "Captured display title."
+          },
+          "at": {
+            "type": "string",
+            "description": "Publication or capture time.",
+            "format": "date-time"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "Whether the captured values need review."
+          },
+          "hasAlerts": {
+            "type": "boolean",
+            "description": "Whether this dashboard has an active alert."
+          },
+          "hasIssues": {
+            "type": "boolean",
+            "description": "Whether a dashboard source has an open issue."
+          }
+        },
+        "description": "One actionable report edition with dashboard-level delivery context."
+      },
+      "ReviewSchedule": {
+        "required": [
+          "view",
+          "name",
+          "viewRevision",
+          "cadence",
+          "zone",
+          "next",
+          "revision",
+          "status",
+          "attempts"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "description": "Team view identity.",
+            "$ref": "#/components/schemas/ViewId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name at approval."
+          },
+          "viewRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Approved selection revision.",
+            "format": "int64"
+          },
+          "cadence": {
+            "description": "Reporting frequency and activation.",
+            "$ref": "#/components/schemas/ReviewCadence"
+          },
+          "zone": {
+            "type": "string",
+            "description": "Project reporting zone at approval."
+          },
+          "next": {
+            "type": "string",
+            "description": "Next exclusive reporting cutoff.",
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Write precondition.",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "Last outcome without sensitive exception details."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Consecutive failures for this run.",
+            "format": "int32"
+          },
+          "lastPeriod": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last successful exclusive cutoff.",
+            "format": "date"
+          },
+          "draft": {
+            "type": "string",
+            "description": "Most recent prepared edition.",
+            "format": "uuid"
+          },
+          "skipped": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of missed periods before this draft.",
+            "format": "int32",
+            "default": 0
+          },
+          "following": {
+            "type": "string",
+            "description": "Calculates the boundary after the next run.",
+            "format": "date"
+          }
+        },
+        "description": "One recurring draft per team view, pinned to an approved selection revision."
+      },
       "RowId": {
         "type": "string",
         "description": "Stable row identity independent of its display label.",
@@ -18414,6 +19047,100 @@
           }
         },
         "description": "Shared result for browser, REST and tools."
+      },
+      "SharingEntry": {
+        "required": [
+          "dashboard",
+          "name",
+          "revision",
+          "widgets",
+          "metrics",
+          "records",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "dashboard": {
+            "description": "Published dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "name": {
+            "type": "string",
+            "description": "Publication name."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Exact revision under review.",
+            "format": "int64"
+          },
+          "widgets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Widget count.",
+            "format": "int32"
+          },
+          "metrics": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of metric versions.",
+            "format": "int32"
+          },
+          "records": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Record links requiring review.",
+            "format": "int32"
+          },
+          "targets": {
+            "type": "array",
+            "description": "Other dashboards addressed by drill-downs."
+          }
+        },
+        "description": "Publication dependencies to review before switching public links."
+      },
+      "SharingInventory": {
+        "required": [
+          "enabled",
+          "revision",
+          "dashboards"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Current project switch."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Version for concurrent review.",
+            "format": "int64"
+          },
+          "dashboards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharingEntry"
+            },
+            "description": "Current published revisions."
+          }
+        },
+        "description": "Project scope visible to an administrator during sharing review."
       },
       "TableRanking": {
         "required": [

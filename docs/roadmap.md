@@ -2,7 +2,7 @@
 
 **[Roadmap to 3.0.0](roadmap-3.0.md)** — Stabilize alerts, save and share live views, preserve dated reports, schedule reviews and let administrators approve individual dashboards for public access.
 
-The latest stable release is [2.12.1](release-2.12.md). The latest candidate is [2.15.0-rc.1](release-2.15.md). [Release history](../README.md#release-and-operations) records the changes and verification scope.
+The latest stable release is [2.12.1](release-2.12.md). The latest candidate is [2.16.0-rc.1](release-2.16.md). [Release history](../README.md#release-and-operations) records the changes and verification scope.
 
 ## Earlier milestones
 

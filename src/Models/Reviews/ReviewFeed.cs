@@ -9,4 +9,5 @@ namespace MetricHarbor.Models;
 /// <param name="Items">
 /// Accessible report summaries.
 /// </param>
-public sealed record ReviewFeed(bool Subscribed, System.Collections.Immutable.ImmutableArray<ReviewNotice> Items);
+public sealed record ReviewFeed(bool Subscribed,
+    System.Collections.Immutable.ImmutableArray<ReviewNotice> Items);

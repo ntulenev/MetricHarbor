@@ -10,6 +10,8 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
+**[2.16.0-rc.1](docs/release-2.16.md)** adds the recurring review inbox, report subscriptions and a public sharing inventory.
+
 **[2.15.0-rc.1](docs/release-2.15.md)** adds [dated report editions](docs/report-editions.md), approvals, live comparisons, revisions and CSV downloads.
 
 **[2.14.0-rc.1](docs/release-2.14.md)** adds [named personal and team views](docs/live-views.md), cross-device favorites and repair of stale selections.

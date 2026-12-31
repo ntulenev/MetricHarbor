@@ -75,7 +75,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   changeRole("editor");
   await alerts({send,base,reader,editor,user,foreign,restart});
   await savedViews({send,base,reader,editor,foreign});
-  await reviews({send,base,reader,editor,foreign,restart});
+  await reviews({send,base,reader,editor,foreign,restart,sql});
   await configure(rule,403,2,editor);
   const ack={action:"acknowledge"};
   await change(ack,issue.revision,403,reader);
