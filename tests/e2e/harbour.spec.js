@@ -96,8 +96,10 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
         const chart=await plot.boundingBox(),box=await readout.boundingBox();
         return !!box&&box.y>=chart.y+chart.height;
       }).toBe(true);
-      const scale = await plot.locator("svg text").filter({hasText:/^25$/}).boundingBox();
-      expect((await readout.boundingBox()).x).toBeGreaterThan(scale.x + scale.width);
+      const ticks=await plot.locator("svg text").filter({hasText:/^[0-9.,]+$/}).evaluateAll(nodes=>
+        nodes.map(node=>node.getBoundingClientRect().bottom));
+      expect(ticks.length).toBeGreaterThan(1);
+      expect((await readout.boundingBox()).y).toBeGreaterThanOrEqual(Math.max(...ticks));
       await plot.press("ArrowLeft");
       await expect(readout).toContainText("2028-02-28");
       await plot.press("Escape");

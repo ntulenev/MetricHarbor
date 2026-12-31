@@ -1,4 +1,4 @@
-import {groupLabel} from "./series.js";
+import {groupLabel,groupState} from "./series.js";
 import {readingNumber} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
 
@@ -121,7 +121,7 @@ export function reportRows(edition,live,captured=edition){
     const page=JSON.stringify({...data.pageFilters,...data.pageAnyOf});
     const local=JSON.stringify(data.localFilters||{});
     for(const point of data.points.length?data.points:[{}]){
-      const group=!grouped?"Ungrouped":point.group==null?"Missing":point.group===""?"Empty":"Value";
+      const group=groupState(grouped?"category":null,point.group);
       rows.push([live?"Live now":edition.status==="draft"?"Draft":"As reviewed",edition.capturedAt,
         edition.id,edition.title,edition.publication,title,data.metricKey,data.version,data.from,data.to,data.timeZone,
         data.interval,filters,point.group,point.date,point.exactValue,data.unit,data.lastImportedAt,data.stale,

@@ -177,6 +177,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       const total=pair?.labels.length??visible.length;
       const end=Math.min(start+pageSize,total);
       const subset=visible.slice(start,end);
+      const actions=linked&&!pair?subset.map(point=>point.gap?"":detail(point)):[];
+      const showActions=actions.some(Boolean);
       const rates=!!points[0]?.rate;
       render(html`${ranking?.controls()}
         ${sparse?html`<label class="row"><input type="checkbox" .checked=${includeGaps}
@@ -196,13 +198,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             return format(point?.exactValue??point?.value??null,s.data.precision);
           })])):table([ranking?"Rank":heading("Period","date"),
           ...labels.map((title,i)=>heading(title,String(i))),heading(data.unit,"value"),...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
-          ...(rates?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p,i) => [
+          ...(rates?["Paired inputs"]:[]),...(showActions?["Explore"]:[])], subset.map((p,i) => [
           ranking?start+i+1:periodLabel(p.date,data),
           ...(w.columns?recordParts(p.group,w.columns.length):[w.groupBy ? p.gap?p.name:groupLabel(p.group) : "All"]),
           p.gap?"No observation":format(p.exactValue ?? p.value, data.precision),
           ...(ranking?[format(p.previous?.exactValue,data.precision),
             changeCell(p,data.precision,w.ranking.highlight)]:[]),
-          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(linked?[p.gap?"":detail(p)]:[])
+          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(showActions?[actions[i]]:[])
         ]))}`,slot);
     }
     const enhanced=isAdvanced(w.type)||reportTypes.includes(w.type);
