@@ -26,6 +26,8 @@ test("saved defaults cannot widen on server failure or after Back across a publi
     await link("Sign in").click();
     await link("reader").click();
     await link("Online Store").click();
+    const viewReads=[];
+    page.on("request",r=>{if(r.url().includes("/views?dashboard="))viewReads.push(new URL(r.url()));});
     const queries=[];
     page.on("request",r=>{if(r.url().includes("/series?"))queries.push(r.url());});
     await page.route("**/views?dashboard=*",r=>r.fulfill({status:503,json:{code:"unavailable"}}),{times:1});
@@ -36,6 +38,10 @@ test("saved defaults cannot widen on server failure or after Back across a publi
     await button("Retry").click();
     await expect(page.locator(".kpi").first()).toContainText("20");
     expect(queries.every(url=>url.includes("north"))).toBe(true);
+    expect(viewReads.map(url=>url.searchParams.get("defaultsOnly"))).toEqual(["true","true"]);
+    await page.locator("details.live-views summary").click();
+    await expect(page.getByText("Northern orders",{exact:true})).toBeVisible();
+    expect(viewReads.map(url=>url.searchParams.get("defaultsOnly"))).toEqual(["true","true",null]);
     await link("Metrics").click();
     const path=boards+"/"+board.id;
     const draft=await api(path+"/draft");

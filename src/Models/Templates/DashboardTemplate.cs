@@ -70,10 +70,17 @@ public sealed record DashboardTemplate(TemplateId Id, string Name, ImmutableArra
                 dimensions.ToImmutable()));
         }
         var indexes = board.Widgets.Select((w, index) => (w.Id, index)).ToDictionary(x => x.Id, x => x.index);
-        string? Text(string? value) => value == null ? null : Portable(value);
-        ChartPanel? Panel(ChartPanel? panel) => panel == null ? null :
-            new(Portable(panel.Title), Portable(panel.DefaultTab), Text(panel.Help), panel.Mode,
-                panel.Totals);
+        string? Text(string? value)
+        {
+            return value == null ? null : Portable(value);
+        }
+
+        ChartPanel? Panel(ChartPanel? panel)
+        {
+            return panel == null ? null :
+                    new(Portable(panel.Title), Portable(panel.DefaultTab), Text(panel.Help), panel.Mode,
+                        panel.Totals);
+        }
 
         TemplateWidget Copy(Widget w)
         {

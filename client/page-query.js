@@ -1,5 +1,6 @@
 /** @import {Api,Item} from "./ui.js" */
 import {routeNames,resolveName} from "./routes.js";
+import {selectionPath} from "./selection-guard.js";
 export const pageLimit=16;
 
 /** Expand the dashboard's visible tiles in the same order as the server.
@@ -161,7 +162,7 @@ export function preload(api,route,signal,period,namedPage=false,member=false){
         ["hour","total"].includes(widget.interval))))
       import("./chart-engine.js").catch(()=>{});
   }).catch(()=>{}); // The normal navigation displays errors from the same promise.
-  if(member)start("/views?dashboard="+id);
+  if(member)start(selectionPath(id,globalThis.history?.state));
   start("/metrics?dashboard="+id+"&limit=200&cursor=0");
   return early;
 }

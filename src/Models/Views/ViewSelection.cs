@@ -43,7 +43,11 @@ public sealed record ViewSelection(DateOnly From, DateOnly To, string Period,
         var end = new DateOnly(today.Year, firstMonth, 1);
         if (end.Year == 1 && end.Month <= months)
             throw new Rejection("invalid_period");
-        return this with { From = end.AddMonths(-months), To = end };
+        return this with
+        {
+            From = end.AddMonths(-months),
+            To = end
+        };
     }
 
     /// <summary>

@@ -19,6 +19,9 @@ public interface ILiveViews
     /// <param name="dashboard">
     /// Target dashboard.
     /// </param>
+    /// <param name="defaultsOnly">
+    /// Restrict the result to the current account's personal page defaults.
+    /// </param>
     /// <param name="token">
     /// Request cancellation.
     /// </param>
@@ -26,7 +29,7 @@ public interface ILiveViews
     /// Visible selections.
     /// </returns>
     Task<LiveView[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        CancellationToken token);
+        bool defaultsOnly, CancellationToken token);
 
     /// <summary>
     /// Opens a validated selection.

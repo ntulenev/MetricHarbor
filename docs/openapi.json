@@ -3429,6 +3429,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "defaultsOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -19011,9 +19018,11 @@
             "$ref": "#/components/schemas/Series"
           },
           "grouped": {
-            "type": "boolean",
-            "description": "Whether null groups represent missing categories rather than an overall total.",
-            "default": false
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True for grouped readings, false for totals and null for legacy captures with unknown grouping."
           }
         },
         "description": "Keeps one published aggregate and its position without storing the source dashboard."

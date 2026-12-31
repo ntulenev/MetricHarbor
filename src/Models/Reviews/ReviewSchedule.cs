@@ -69,8 +69,13 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
             skipped++;
         return this with
         {
-            Status = "prepared", Draft = draft, LastPeriod = end, Next = Cadence.Shift(end, true),
-            Attempts = 0, Skipped = skipped, Revision = Revision + 1
+            Status = "prepared",
+            Draft = draft,
+            LastPeriod = end,
+            Next = Cadence.Shift(end, true),
+            Attempts = 0,
+            Skipped = skipped,
+            Revision = Revision + 1
         };
     }
 
@@ -89,7 +94,10 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
             throw new Rejection("invalid_request");
         return this with
         {
-            Cadence = Cadence with { Enabled = false },
+            Cadence = Cadence with
+            {
+                Enabled = false
+            },
             Revision = Revision + 1,
             Status = reason
         };
@@ -111,7 +119,12 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
         return this with
         {
             Status = permanent ? "review" : pause ? "failed" : "retrying",
-            Cadence = Cadence with { Enabled = !pause }, Attempts = attempts, Revision = Revision + 1
+            Cadence = Cadence with
+            {
+                Enabled = !pause
+            },
+            Attempts = attempts,
+            Revision = Revision + 1
         };
     }
 

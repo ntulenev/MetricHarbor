@@ -147,12 +147,18 @@ public sealed class MetricDefinition
     /// <summary>
     /// Numeric weight paired with each value before aggregation.
     /// </summary>
-    public FieldKey? WeightField { get; }
+    public FieldKey? WeightField
+    {
+        get;
+    }
 
     /// <summary>
     /// Exact match applied after the external filters.
     /// </summary>
-    public MetricCondition? Condition { get; }
+    public MetricCondition? Condition
+    {
+        get;
+    }
 
     /// <summary>
     /// Optional category shared with readers of the definition.

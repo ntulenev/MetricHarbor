@@ -22,9 +22,9 @@ public interface IAlertStore
     /// Finds projects with pending checks.
     /// </summary>
     /// <returns>
-    /// Active tenant identifiers.
+    /// Active tenant identifiers and the oldest due instant for each scan.
     /// </returns>
-    Task<ProjectId[]> DueAsync();
+    Task<(ProjectId Project, DateTime DueAt)[]> DueAsync();
 
     /// <summary>
     /// Writes state and optional transition together.

@@ -51,12 +51,12 @@ public sealed class LiveViews : ILiveViews
 
     /// <inheritdoc/>
     public Task<LiveView[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        CancellationToken token) => _work.RunAsync(async () =>
+        bool defaultsOnly, CancellationToken token) => _work.RunAsync(async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
         if (!await _boards.PublishedAsync(project, [dashboard]))
             throw new Rejection("not_found");
-        var views = await _views.ListAsync(project, Owner(scope), dashboard);
+        var views = await _views.ListAsync(project, Owner(scope), dashboard, defaultsOnly);
         return views.Select(Resolve).ToArray();
     }, false, token, snapshot: true);
 
@@ -87,9 +87,11 @@ public sealed class LiveViews : ILiveViews
             if (current.Dashboard != input.Dashboard || current.Team != input.Team)
                 throw new Rejection("invalid_request");
         }
-        else if ((await _views.ListAsync(project, owner, input.Dashboard))
-            .Count(v => v.Team == input.Team) >= MAX_VIEWS)
-            throw new Rejection("too_large");
+        else
+        {
+            var visible = await _views.ListAsync(project, owner, input.Dashboard, defaultsOnly: false);
+            LiveView.RequireCapacity(visible, input.Team);
+        }
         var next = Resolve(new(id ?? new ViewId(Guid.NewGuid()), input.Dashboard, input.Page,
             Label.Require(input.Name), input.Team, input.Default, (expected ?? 0) + 1,
             input.Publication, input.Selection));
@@ -173,11 +175,13 @@ public sealed class LiveViews : ILiveViews
     }
 
     private LiveView Resolve(LiveView view) =>
-        view with { Selection = view.Selection.Resolve(DateOnly.FromDateTime(_clock.Now)) };
+        view with
+        {
+            Selection = view.Selection.Resolve(DateOnly.FromDateTime(_clock.Now))
+        };
 
     private static UserId Owner(Scope scope) => new(Guid.Parse(scope.Actor));
 
-    private const int MAX_VIEWS = 50;
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IViewStore _views;

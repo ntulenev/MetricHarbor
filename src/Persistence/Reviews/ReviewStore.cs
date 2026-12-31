@@ -49,10 +49,10 @@ public sealed class ReviewStore : IReviewStore
     /// <inheritdoc/>
     public Task<ReviewDue[]> DueAsync(DateTime now) =>
         _db.QueryAsync("""
-            select project_id,view_id,owner_id,revision from review_schedules
+            select project_id,view_id,owner_id,revision,due_at from review_schedules
             where due_at <= $1 order by due_at,project_id,view_id limit $2
             """, r => new ReviewDue(new(r.GetGuid(0)), new(r.GetGuid(1)), new(r.GetGuid(2)),
-            r.GetInt64(3)), now, BATCH);
+            r.GetInt64(3), r.GetDateTime(4)), now, BATCH);
 
     /// <inheritdoc/>
     public async Task<bool> ActiveAsync(ProjectId project, UserId owner) =>

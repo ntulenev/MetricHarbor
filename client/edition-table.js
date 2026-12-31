@@ -25,7 +25,7 @@ export function reading(item,offsets,other,original=false){
   const target=document.createElement("section");
   target.className="edition-reading";
   target.dataset.widget=widget;
-  const grouped=hasGroups(item)||!!other&&hasGroups(other);
+  const grouped=hasGroups(item)??(other?hasGroups(other):null);
   const delta=other?changes(original?other.data.points:data.points,original?data.points:other.data.points):null;
   const changed=delta?.filter(r=>r.state!=="Unchanged");
   const count=delta?.length??data.points.length;

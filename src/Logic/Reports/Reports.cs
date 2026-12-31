@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -50,7 +51,7 @@ public sealed class Reports : IReports, IReportCapture
     public Task<(ReportEdition Edition, bool Created)> DraftAsync(Actor actor, ProjectId project,
         EditionId id,
         DashboardId dashboard, PageId page, long publication, MetricQuery query,
-        EditionId? previous, CancellationToken token) => _work.RunAsync(async () =>
+        EditionId? previous, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         return await PrepareAsync(project, id, dashboard, page, publication, query,
@@ -65,7 +66,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
-        PageId page, CancellationToken token) => _work.RunAsync(async () =>
+        PageId page, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
         await SourceAsync(project, dashboard, page);
@@ -74,7 +75,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> ReadAsync(Actor actor, ProjectId project, EditionId id, bool live,
-        CancellationToken token) => _work.RunAsync(async () =>
+        CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
         var now = _clock.Now;
@@ -85,7 +86,8 @@ public sealed class Reports : IReports, IReportCapture
         edition = edition with
         {
             CurrentPublication = revision,
-            DashboardName = edition.DashboardName ?? name
+            DashboardName = edition.DashboardName ?? name,
+            Readings = edition.ResolveGrouping(source, revision)
         };
         if (!live)
             return edition;
@@ -95,7 +97,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> ApproveAsync(Actor actor, ProjectId project, EditionId id, long expected,
-        string? reason, CancellationToken token) => _work.RunAsync(async () =>
+        string? reason, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         var now = _clock.Now;
@@ -115,7 +117,7 @@ public sealed class Reports : IReports, IReportCapture
 
     /// <inheritdoc/>
     public Task<ReportEdition> WithdrawAsync(Actor actor, ProjectId project, EditionId id, long expected,
-        CancellationToken token) => _work.RunAsync(async () =>
+        CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
         var edition = await _store.FindAsync(project, id, _clock.Now) ?? throw new Rejection("not_found");
@@ -180,7 +182,12 @@ public sealed class Reports : IReports, IReportCapture
         for (var index = 0; index < widgets.Length; index++)
         {
             var widget = widgets[index];
-            var safe = values[index] with { Link = null, SourceToken = null, Generation = null };
+            var safe = values[index] with
+            {
+                Link = null,
+                SourceToken = null,
+                Generation = null
+            };
             var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe,
                 inputs[index].query.GroupBy != null);
             reading = reading.WithGaps(inputs[index].query);
@@ -190,7 +197,12 @@ public sealed class Reports : IReports, IReportCapture
             incomplete |= reading.RequiresReview();
             readings.Add(reading);
         }
-        return edition with { Readings = readings.ToImmutable(), Incomplete = incomplete, CapturedAt = now };
+        return edition with
+        {
+            Readings = readings.ToImmutable(),
+            Incomplete = incomplete,
+            CapturedAt = now
+        };
     }
 
     private async Task<(DashboardPage Page, long Revision, string Name)> SourceAsync(ProjectId project,

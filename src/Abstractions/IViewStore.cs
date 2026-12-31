@@ -19,10 +19,13 @@ public interface IViewStore
     /// <param name="dashboard">
     /// Target dashboard.
     /// </param>
+    /// <param name="defaultsOnly">
+    /// Restrict the result to the current account's personal page defaults.
+    /// </param>
     /// <returns>
     /// Visible views for the dashboard.
     /// </returns>
-    Task<LiveView[]> ListAsync(ProjectId project, UserId owner, DashboardId dashboard);
+    Task<LiveView[]> ListAsync(ProjectId project, UserId owner, DashboardId dashboard, bool defaultsOnly);
 
     /// <summary>
     /// Finds a private or shared selection visible to this account.

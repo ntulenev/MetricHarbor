@@ -1,3 +1,6 @@
+using System.Diagnostics.Metrics;
+
+using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
 using MetricHarbor.Persistence;
 
@@ -32,7 +35,9 @@ public sealed class MigrationTests
             var rule = new AlertRule("above", 2, "critical", true);
             var watch = new AlertWatch(metric, new MetricKey("visits"), 1, "Visits", "items", rule, 2)
                 .Observe(new AlertReading(DateOnly.FromDateTime(now), 3, null, true, 1));
-            await events.SaveAsync(project, watch, new(now, "raised", null, null, watch), now);
+            await events.SaveAsync(project, watch, new(now, "raised", null, null, watch), DateTime.UnixEpoch);
+            var due = Assert.Single(await events.DueAsync());
+            Assert.Equal((project, DateTime.UnixEpoch), due);
             await events.SaveAsync(project, watch, new(now, "comment", null, "Private", watch), now);
             await events.SaveAsync(project, watch, new(now, "recovered", null, null, watch), now);
             Assert.Null(await deliveries.LeaseAsync(project, channel, now.AddHours(10)));
@@ -50,15 +55,66 @@ public sealed class MigrationTests
             await events.SaveAsync(project, watch, new(now, "raised", null, null, watch), now);
             var pending = await deliveries.LeaseAsync(project, channel, now);
             Assert.NotNull(pending);
-            var disabled = channel with { Revision = 3, Subscription = policy with { Enabled = false } };
+            var disabled = channel with
+            {
+                Revision = 3,
+                Subscription = policy with
+                {
+                    Enabled = false
+                }
+            };
             await deliveries.SaveAsync(project, disabled);
             await deliveries.CompleteAsync(pending, now.AddHours(1));
             Assert.Null(await deliveries.LeaseAsync(project, channel, now.AddHours(2)));
-            var resumed = channel with { Revision = 4 };
+            var resumed = channel with
+            {
+                Revision = 4
+            };
             await deliveries.SaveAsync(project, resumed);
             Assert.Null(await deliveries.LeaseAsync(project, resumed, now.AddHours(2)));
             return true;
         }, false, default);
+    }
+
+    private static async Task VerifyWorkloadAsync(Session session)
+    {
+        var registry = new Registry(session);
+        var unknown = new ProjectId(Guid.NewGuid());
+        var samples = new List<(string Stage, string Workload)>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, source) =>
+        {
+            if (instrument.Meter.Name == "MetricHarbor" && instrument.Name.StartsWith("harbor.work."))
+                source.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<double>((instrument, value, tags, _) =>
+        {
+            var tag = Assert.Single(tags.ToArray());
+            Assert.Equal("workload", tag.Key);
+            Assert.Equal("ms", instrument.Unit);
+            Assert.True(value >= 0);
+            samples.Add((instrument.Name, Assert.IsType<string>(tag.Value)));
+        });
+        listener.Start();
+        await Assert.ThrowsAsync<Rejection>(() => session.RunAsync(Workload.Alert,
+            () => registry.LoadAsync(unknown, true), false, default));
+        Assert.Equal(Workload.General, session.Category);
+        await Assert.ThrowsAsync<Rejection>(() => session.RunAsync(Workload.Report,
+            () => registry.LoadAsync(unknown, false), false, default, snapshot: true));
+        await session.RunAsync(Workload.Review, () => Task.FromResult(true), false, default);
+        await session.RunAsync(() => Task.FromResult(true), false, default);
+        Assert.Equal(
+            [
+                ("harbor.work.pool", "alert"),
+                ("harbor.work.project", "alert"),
+                ("harbor.work.transaction", "alert"),
+                ("harbor.work.pool", "report"),
+                ("harbor.work.transaction", "report"),
+                ("harbor.work.pool", "review"),
+                ("harbor.work.transaction", "review"),
+                ("harbor.work.pool", "general"),
+                ("harbor.work.transaction", "general")
+            ], samples);
     }
 
     [Theory]
@@ -85,5 +141,6 @@ public sealed class MigrationTests
         await Task.WhenAll(database.MigrateAsync(default), database.MigrateAsync(default));
         Assert.True(await database.ReadyAsync(default));
         await VerifyDeliveryLeaseAsync(new Session(database));
+        await VerifyWorkloadAsync(new Session(database));
     }
 }

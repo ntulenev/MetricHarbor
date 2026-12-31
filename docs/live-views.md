@@ -10,6 +10,12 @@ the view and choose fixed dates or the last completed calendar month or quarter 
 Choose **Default for this page** to apply it on a fresh visit. A link with filters and
 Back navigation take precedence over defaults. Saving a new default clears the previous one.
 
+Opening the dashboard requests personal defaults only. Expanding **My views** loads
+the full list. History entries also check the original account, publication and saved
+revision before restoring a selection. If your defaults cannot be checked, choose
+**Retry** or explicitly **Open published defaults**. Readings and exports stay
+unavailable until the selection is resolved.
+
 Use **Open** to apply a view. Under **Manage**, rename, duplicate or delete it.
 **Replace with current filters** records the displayed dates as fixed dates.
 **Import this browser’s saved view** copies a legacy selection only when you request it.

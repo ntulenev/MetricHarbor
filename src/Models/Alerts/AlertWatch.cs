@@ -54,7 +54,11 @@ public sealed record AlertWatch(MetricId Metric, MetricKey Key, int Version, str
         if (!Rule.Enabled || Reading?.Day > reading.Day)
             return this;
         if (State == "resolved" && Reading?.Day == reading.Day)
-            return Reading == reading ? this : this with { Reading = reading, Revision = Revision + 1 };
+            return Reading == reading ? this : this with
+            {
+                Reading = reading,
+                Revision = Revision + 1
+            };
         var active = reading.Active(Rule, Since.HasValue);
         var state = active ? Since.HasValue ? State : "open" :
             !reading.Violation.HasValue ? "unknown" : reading.Violation.Value ? "pending" : "healthy";
@@ -65,7 +69,10 @@ public sealed record AlertWatch(MetricId Metric, MetricKey Key, int Version, str
             Since = active ? Since ?? reading.Day : null,
             Assignee = active ? Assignee : null
         };
-        return next == this ? this : next with { Revision = Revision + 1 };
+        return next == this ? this : next with
+        {
+            Revision = Revision + 1
+        };
     }
 
     /// <summary>
@@ -89,11 +96,16 @@ public sealed record AlertWatch(MetricId Metric, MetricKey Key, int Version, str
             "comment" when Valid(input.Comment) => this,
             "resolve" when Valid(input.Comment) => this with
             {
-                State = "resolved", Since = null, Assignee = null
+                State = "resolved",
+                Since = null,
+                Assignee = null
             },
             _ => throw new Rejection("invalid_request")
         };
-        return next with { Revision = Revision + 1 };
+        return next with
+        {
+            Revision = Revision + 1
+        };
     }
 
     private static bool Valid(string? note) => !string.IsNullOrWhiteSpace(note)

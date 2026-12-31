@@ -26,6 +26,9 @@ public sealed record MetricCondition(FieldKey Field, string EqualsValue)
         if (field == null || field.Prepared || string.IsNullOrEmpty(EqualsValue) ||
             field.Canonical(EqualsValue) is not { } value || !field.Allows(value))
             throw new Rejection("incompatible_aggregation");
-        return this with { EqualsValue = value };
+        return this with
+        {
+            EqualsValue = value
+        };
     }
 }

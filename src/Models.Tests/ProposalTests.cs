@@ -9,9 +9,19 @@ public sealed class ProposalTests
     {
         var metric = Definition();
         var tile = Tile();
-        var trend = tile with { Interval = "week", Filter = new("team") };
-        var breakdown = tile with { GroupBy = new("team") };
-        var plan = Plan(tile, trend, breakdown, tile with { Layout = new(0, 0, 4, 3) });
+        var trend = tile with
+        {
+            Interval = "week",
+            Filter = new("team")
+        };
+        var breakdown = tile with
+        {
+            GroupBy = new("team")
+        };
+        var plan = Plan(tile, trend, breakdown, tile with
+        {
+            Layout = new(0, 0, 4, 3)
+        });
         var result = plan.Build(metric.Schema.ProjectId, [metric]);
         Assert.Null(result.PublishedAt);
         var widgets = result.Widgets.ToArray();
@@ -35,16 +45,43 @@ public sealed class ProposalTests
             Assert.Equal(code, Assert.Throws<Rejection>(() => plan.Build(project, [metric])).Code);
         }
 
-        Refuse("invalid_dashboard", Plan(tile) with { Format = 2 });
+        Refuse("invalid_dashboard", Plan(tile) with
+        {
+            Format = 2
+        });
         Refuse("invalid_dashboard", Plan([.. Enumerable.Repeat(tile, 17)]));
-        Refuse("unknown_metric", Plan(tile with { Version = 2 }));
-        Refuse("invalid_widget", Plan(tile with { Type = "other" }));
-        Refuse("invalid_dimension", Plan(tile with { Filter = new("count") }));
-        Refuse("incompatible_aggregation", Plan(tile with { Calculation = "avg" }));
-        Refuse("invalid_period", Plan(tile with { Interval = "other" }));
-        Refuse("invalid_goal", Plan(tile with { ShowGoal = true }));
-        Refuse("invalid_widget", Plan(tile with { Layout = new(0, 0, 1, 1) }));
-        var box = tile with { Layout = new(0, 0, 4, 3) };
+        Refuse("unknown_metric", Plan(tile with
+        {
+            Version = 2
+        }));
+        Refuse("invalid_widget", Plan(tile with
+        {
+            Type = "other"
+        }));
+        Refuse("invalid_dimension", Plan(tile with
+        {
+            Filter = new("count")
+        }));
+        Refuse("incompatible_aggregation", Plan(tile with
+        {
+            Calculation = "avg"
+        }));
+        Refuse("invalid_period", Plan(tile with
+        {
+            Interval = "other"
+        }));
+        Refuse("invalid_goal", Plan(tile with
+        {
+            ShowGoal = true
+        }));
+        Refuse("invalid_widget", Plan(tile with
+        {
+            Layout = new(0, 0, 1, 1)
+        }));
+        var box = tile with
+        {
+            Layout = new(0, 0, 4, 3)
+        };
         Refuse("overlap", Plan(box, box));
         Assert.Throws<Rejection>(() => Plan(tile).Build(new(Guid.NewGuid()), [metric]));
     }

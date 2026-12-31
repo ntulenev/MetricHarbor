@@ -15,4 +15,7 @@ namespace MetricHarbor.Models;
 /// <param name="Revision">
 /// Version read before the transaction.
 /// </param>
-public sealed record ReviewDue(ProjectId Project, ViewId View, UserId Owner, long Revision);
+/// <param name="DueAt">
+/// UTC eligibility time, including retry deferrals.
+/// </param>
+public sealed record ReviewDue(ProjectId Project, ViewId View, UserId Owner, long Revision, DateTime DueAt);

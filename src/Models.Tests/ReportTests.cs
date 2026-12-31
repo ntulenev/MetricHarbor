@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Models.Tests;
@@ -60,15 +61,46 @@ public sealed class ReportTests
             AnyOf: choices.Add("region", ["West", "East"]));
         var draft = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
             3, "Summary", now, now.AddDays(1), true, 1, "draft", null, null, query, []);
-        void Replay(MetricQuery selection) =>
+        void Replay(MetricQuery selection)
+        {
             draft.RequireReplay(draft.Dashboard, draft.Page, draft.Publication, selection, null);
-        Replay(query with { AnyOf = choices.Add("region", ["East", "West", "East"]) });
+        }
+
+        Replay(query with
+        {
+            AnyOf = choices.Add("region", ["East", "West", "East"])
+        });
         Assert.Throws<Rejection>(() => Replay(query with { GroupBy = new("region") }));
         Assert.Throws<Rejection>(() => Replay(query with { Interval = "day" }));
         Assert.Throws<Rejection>(() => Replay(query with { Empty = true }));
         Assert.Throws<Rejection>(() => Replay(query with { Filters = filters.Add("region", "East") }));
         Assert.Throws<Rejection>(() => Replay(query with { AnyOf = choices.Add("region", ["East"]) }));
         Assert.Throws<Rejection>(() => Replay(query with { From = query.To }));
+    }
+
+    [Fact]
+    public void LegacyGroupingRequiresTheSamePublicationAndPage()
+    {
+        var day = new DateOnly(2028, 2, 29);
+        var filters = ImmutableDictionary<string, string>.Empty;
+        var query = new MetricQuery(day, day.AddDays(1), "total", null, filters);
+        var widget = new Widget(new(Guid.NewGuid()), "bar", "Sales", new(Guid.NewGuid()), 1,
+            new(0, 0, 4, 5), "total", new("region"));
+        var page = new DashboardPage(new(Guid.NewGuid()), "Sales",
+            [new Section(new(Guid.NewGuid()), "Daily", [widget])]);
+        var data = new Series(new("orders"), 1, "orders", 0, day, query.To, "UTC", "total",
+            filters, [new(null, null, 2)], null, false, null);
+        var now = new DateTime(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var captured = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), page.Id, 3,
+            "Sales", now, now.AddDays(1), false, 1, "draft", null, null, query,
+            [new(widget.Id, widget.Title, widget.MetricId, widget.Layout, data)]);
+        Assert.True(captured.ResolveGrouping(page, 3).Single().Grouped);
+        Assert.Null(captured.ResolveGrouping(page, 4).Single().Grouped);
+        Assert.Null(captured.ResolveGrouping(page with
+        {
+            Id = new(Guid.NewGuid())
+        }, 3).Single().Grouped);
+        Assert.Null(captured.Readings.Single().Grouped);
     }
 
     [Fact]
@@ -85,8 +117,20 @@ public sealed class ReportTests
         Assert.Equal(0m, filled.Data.Points[0].Value);
         Assert.Equal("2028-02-29", filled.Data.Points[1].Date);
         Assert.Null(filled.Data.Points[1].Value);
-        Assert.False(row.WithGaps(query with { Holidays = [from.AddDays(1)] }).RequiresReview());
-        Assert.True((row with { Data = data with { Stale = true } })
-            .WithGaps(query with { Holidays = [from.AddDays(1)] }).RequiresReview());
+        Assert.False(row.WithGaps(query with
+        {
+            Holidays = [from.AddDays(1)]
+        }).RequiresReview());
+        Assert.True((row with
+        {
+            Data = data with
+            {
+                Stale = true
+            }
+        })
+            .WithGaps(query with
+            {
+                Holidays = [from.AddDays(1)]
+            }).RequiresReview());
     }
 }

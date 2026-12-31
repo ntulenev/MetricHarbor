@@ -9,6 +9,7 @@ export async function savedViews({send,base,reader,editor,foreign}){
   const page=board.design.pages[0];
   const field=page.sections.flatMap(s=>s.widgets).find(w=>w.filterField).filterField;
   const list=root+"?dashboard="+board.id;
+  const defaults=list+"&defaultsOnly=true";
   const body={name:"My selection",dashboard:board.id,page:page.id,publication:board.revision,
     default:true,team:false,selection:{period:"fixed",from:"2028-02-01",to:"2028-03-01",
       filters:[{field,values:["north","south"]}]}};
@@ -18,6 +19,8 @@ export async function savedViews({send,base,reader,editor,foreign}){
   assert.equal(first.revision,1);
   assert.deepEqual((await get(target)).selection,body.selection);
   assert.deepEqual(await get(list),[first]);
+  assert.deepEqual(await get(defaults),[first]);
+  assert.deepEqual(await get(defaults,editor),[]);
   assert.deepEqual(await get(list,editor),[]);
   await get(target,editor,404);
   await get(foreign+"/views/"+first.id,undefined,404);
@@ -46,6 +49,9 @@ export async function savedViews({send,base,reader,editor,foreign}){
   assert.deepEqual(await get(link),team);
   assert.deepEqual((await get(list,editor)).map(v=>v.id),[team.id]);
   const copy=await create({...body,default:false});
+  assert.deepEqual(await get(defaults),[second]);
+  assert.deepEqual(await get(defaults,editor),[]);
+  assert.deepEqual(await get(list+"&defaultsOnly=false"),await get(list));
   const personal=root+"/"+copy.id;
   await send(link,"PUT",shared,403,team.revision,reader);
   await send(link,"DELETE",undefined,403,team.revision,reader);

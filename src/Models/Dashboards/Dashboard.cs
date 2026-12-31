@@ -279,7 +279,10 @@ public sealed class Dashboard
                     w with { Annotations = [.. notes.Where(e => e.Public)] } : w)]
             })]
         });
-        return new(ProjectId, Id, Revision, Design with { Pages = [.. pages] }, PublishedAt, Template);
+        return new(ProjectId, Id, Revision, Design with
+        {
+            Pages = [.. pages]
+        }, PublishedAt, Template);
     }
 
     /// <summary>
@@ -318,7 +321,10 @@ public sealed class Dashboard
                         })]
                 })]
         });
-        return new(address, Id, Revision, Design with { Pages = [.. pages] }, PublishedAt);
+        return new(address, Id, Revision, Design with
+        {
+            Pages = [.. pages]
+        }, PublishedAt);
     }
 
     private const int EVENTS_PER_WIDGET = 32;

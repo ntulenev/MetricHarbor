@@ -11,9 +11,13 @@ public sealed class ReportSourceTests
     public async Task SwitchKeepsMonthlyPeriodsAndRecordLinksAsync()
     {
         var project = new ProjectId(Guid.NewGuid());
-        Dataset Schema(string key) => Dataset.Define(project, new(key), key, "UTC", "instant",
+        Dataset Schema(string key)
+        {
+            return Dataset.Define(project, new(key), key, "UTC", "instant",
             [new(new(Guid.NewGuid()), new("team"), "Team", "text", true, true, []),
              new(new(Guid.NewGuid()), new("count"), "Count", "number", true, false, [])]);
+        }
+
         var old = Schema("previous");
         var target = Schema("replacement");
         var metric = new MetricDefinition(new(Guid.NewGuid()), new("volume"), "Volume", "", "Editor",

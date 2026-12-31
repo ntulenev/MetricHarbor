@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -144,16 +145,18 @@ public sealed class Alerts : IAlerts
     /// <inheritdoc/>
     public async Task ScanAsync(CancellationToken token)
     {
-        var projects = await _work.RunAsync(_store.DueAsync, false, token);
+        var projects = await _work.RunAsync(Workload.Alert, _store.DueAsync, false, token);
         List<Exception> failures = [];
-        foreach (var project in projects)
+        foreach (var (project, dueAt) in projects)
         {
             token.ThrowIfCancellationRequested();
             try
             {
-                await _work.RunAsync(async () =>
+                await _work.RunAsync(Workload.Alert, async () =>
                 {
-                    if (!(await _registry.LoadAsync(project, true)).Archived)
+                    var current = await _registry.LoadAsync(project, true);
+                    Operations.RecordWork(Operations.QueueLag, Workload.Alert, _clock.Now - dueAt);
+                    if (!current.Archived)
                         await EvaluateAsync(project);
                     return true;
                 }, false, token);
@@ -179,13 +182,23 @@ public sealed class Alerts : IAlerts
         var definitions = metrics.ToDictionary(m => (m.Id, m.Version));
         var archived = (await _data.ListAsync(project)).Where(d => d.Archived)
             .Select(d => d.Id).ToHashSet();
-        bool Archived(AlertWatch w) => archived.Contains(definitions[(w.Metric, w.Version)].Schema.Id);
+        bool Archived(AlertWatch w)
+        {
+            return archived.Contains(definitions[(w.Metric, w.Version)].Schema.Id);
+        }
+
         foreach (var watch in active.Where(Archived))
         {
             var disabled = watch with
             {
-                Rule = watch.Rule with { Enabled = false }, State = "disabled", Since = null,
-                Revision = watch.Revision + 1, Assignee = null
+                Rule = watch.Rule with
+                {
+                    Enabled = false
+                },
+                State = "disabled",
+                Since = null,
+                Revision = watch.Revision + 1,
+                Assignee = null
             };
             await _store.SaveAsync(project, disabled,
                 new(now, watch.Since == null ? "disabled" : "retired", null, null, disabled), null);

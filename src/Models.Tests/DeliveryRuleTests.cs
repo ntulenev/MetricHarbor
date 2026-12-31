@@ -15,8 +15,14 @@ public sealed class DeliveryRuleTests
         Assert.Equal(TimeSpan.FromHours(23), due.Until - due.From);
         Assert.Equal(now, due.Due);
         Assert.Equal(due.Start.AddDays(-1), rule.Latest(now.AddTicks(-1), zone)!.Start);
-        Assert.Equal(new DateOnly(2026, 3, 23), (rule with { Period = "weekly" }).Latest(now, zone)!.Start);
-        Assert.Null((rule with { Period = "off" }).Latest(now, zone));
+        Assert.Equal(new DateOnly(2026, 3, 23), (rule with
+        {
+            Period = "weekly"
+        }).Latest(now, zone)!.Start);
+        Assert.Null((rule with
+        {
+            Period = "off"
+        }).Latest(now, zone));
     }
 
     [Fact]
@@ -25,16 +31,33 @@ public sealed class DeliveryRuleTests
         var rule = new DeliveryRule("weekly", 0, new("team"), ["East", "West"], 3);
         var window = rule.Window(new(2026, 1, 5), TimeZoneInfo.Utc);
         var empty = new WindowCoverage(0, [], null, null, null);
-        string Status(WindowCoverage evidence) => rule.Assess(window, evidence, window.Due).Status;
+        string Status(WindowCoverage evidence)
+        {
+            return rule.Assess(window, evidence, window.Due).Status;
+        }
+
         Assert.Equal("pending", rule.Assess(window, empty, window.Due.AddSeconds(-1)).Status);
         Assert.Equal("missing_delivery", Status(empty));
         Assert.Equal("old_observations", Status(empty with
         {
-            Delivered = window.Until, LastObservation = window.From.AddDays(-1)
+            Delivered = window.Until,
+            LastObservation = window.From.AddDays(-1)
         }));
-        Assert.Equal("missing_groups", Status(empty with { Rows = 4, Present = ["East"] }));
-        Assert.Equal("incomplete", Status(empty with { Rows = 2, Present = rule.Groups }));
-        Assert.Equal("complete", Status(empty with { Rows = 3, Present = rule.Groups }));
+        Assert.Equal("missing_groups", Status(empty with
+        {
+            Rows = 4,
+            Present = ["East"]
+        }));
+        Assert.Equal("incomplete", Status(empty with
+        {
+            Rows = 2,
+            Present = rule.Groups
+        }));
+        Assert.Equal("complete", Status(empty with
+        {
+            Rows = 3,
+            Present = rule.Groups
+        }));
     }
 
     [Fact]
