@@ -1,20 +1,33 @@
-import {isAdditive} from "./calculations.js";
-import {Decimal} from "decimal.js";
-import {calendar,groupLabel} from "./series.js";
+import {isAdditive,readingNumber} from "./calculations.js";
+import {readingCalendar,groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {number} value */
 export const nines=value=>Math.min(6,-Math.log10(Math.max(0,1-value/100)));
-/** @param {number} value */
+/** @param {number|string} value */
 export function percentLabel(value){
-  if(value<100&&value>99.99994)return ">99.9999%";
-  return new Intl.NumberFormat("en",{maximumFractionDigits:4}).format(value)+"%";
+  const percent=readingNumber({value});
+  if(percent.lt(100)&&percent.gt("99.99994"))return ">99.9999%";
+  if(percent.gt(0)&&percent.lt("0.00005"))return "<0.0001%";
+  return percent.toDecimalPlaces(4).toFixed()+"%";
 }
 
 /** @param {Item[]} points */
 export function columnSum(points){
-  const values=points.filter(p=>p.value!=null);
-  return values.length?values.reduce((sum,p)=>sum.plus(p.exactValue??p.value),new Decimal(0)).toString():null;
+  let total=readingNumber({value:0}),known=false;
+  for(const p of points){
+    if(p.value==null)continue;
+    total=total.plus(p.exactValue??p.value);
+    known=true;
+  }
+  return known?total.toFixed():null;
+}
+
+/** Preserve the decimal percentage until drawing positions.
+ * @param {Item} point @param {string} total */
+export function shareOf(point,total){
+  if(total==="0"||point.value==null)return null;
+  return readingNumber(point).times(100).dividedBy(total).toFixed();
 }
 
 /** @param {Item} panel @param {Item[]} members @param {Item[]} metrics */
@@ -32,6 +45,9 @@ export function compatiblePanel(panel,members,metrics){
 export function joinRows(series){
   /** @type {Map<string,(Item|null)[]>} */
   const rows=new Map();
+  if(series.length){
+    for(const label of readingCalendar(series[0]))rows.set(label, Array(series.length).fill(null));
+  }
   series.forEach((s,i)=>{
     for(const point of s.points){
       const key=point.group==null&&point.date?point.date:groupLabel(point.group);
@@ -45,37 +61,48 @@ export function joinRows(series){
 }
 
 /** @param {Item[]} points @param {string} type @param {boolean} rate @param {string} unit
- * @param {Item} [range] */
-export function plotRows(points,type,rate,unit,range){
+ * @param {Item} [range] @param {Item} [widget] */
+export function plotRows(points,type,rate,unit,range,widget){
   /** @type {Map<string,Map<string,Item>>} */
   const buckets=new Map();
+  /** @type {Set<string>} */
   const keys=new Set();
+  const measuredPeriods=new Set();
+  const grouped=type==="shareBar"||widget?.groupBy||points.some(p=>p.group!=null);
   /** @param {string} date */
   const period=date=>type==="quarterBar"?date.slice(0,4)+" Q"+Math.ceil(Number(date.slice(5,7))/3):date;
-  if(range?.interval==="month"){
-    for(const month of calendar(range.from,range.to,"month"))buckets.set(period(month),new Map());
-  }
+  const dates=range?new Set(readingCalendar(range,widget?.analysis)):null;
+  for(const date of dates??[])buckets.set(period(date),new Map());
   for(const p of points){
+    if(dates&&range?.interval&&range.interval!=="total"&&!dates.has(p.date))continue;
     const label=period(p.date);
-    const group=p.group==null?unit:groupLabel(p.group);
+    measuredPeriods.add(label);
+    const group=grouped?groupLabel(p.group):unit;
+    keys.add(group);
     const entries=buckets.get(label)||new Map();
-    const prev=entries.get(group);
-    entries.set(group,prev?{value:prev.value+p.value,group:p.group}:p);
     buckets.set(label,entries);
-    if(type!=="shareBar"||p.value>0)keys.add(group);
+    if(p.value==null)continue;
+    const prev=entries.get(group);
+    if(!prev)entries.set(group,p);
+    else{
+      const amount=readingNumber(prev).plus(p.exactValue??p.value);
+      entries.set(group,{value:amount.toNumber(),exactValue:amount.toFixed(),group:p.group});
+    }
   }
   const names=[...keys].sort();
   if(names.length*buckets.size>200000)throw Error("Filter to fewer groups before displaying this chart.");
   let invalid=false;
   const rows=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([label,entries])=>{
-    const total=[...entries.values()].reduce((sum,p)=>sum+p.value,0);
-    if(type==="shareBar"&&rate&&total>0&&Math.abs(total-100)>0.001)invalid=true;
+    const total=type==="shareBar"?columnSum([...entries.values()]):null;
+    const zeroTotal=total==="0";
+    if(rate&&total&&!zeroTotal&&readingNumber({value:total}).minus(100).abs().gt("0.001"))invalid=true;
     const cells=names.map(name=>{
       const p=entries.get(name);
-      if(!p||type!=="shareBar")return p??null;
-      return total?{...p,share:100*p.value/total}:null;
+      if(!p||total==null)return p??null;
+      const exactShare=shareOf(p,total);
+      return {...p,exactShare,share:exactShare==null?null:Number(exactShare)};
     });
-    return {label,cells};
+    return {label,cells,zeroTotal,emptyMeasure:measuredPeriods.has(label)&&entries.size===0};
   });
   return {names,rows,invalid};
 }

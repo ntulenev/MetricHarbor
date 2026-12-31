@@ -3,7 +3,7 @@ import {filterControl} from "./filters.js";
 import {html,render,field,table,select} from "./ui.js";
 import {calculationLabel,dateRange,metricDialog,dimensions} from "./metric-dialog.js";
 import {goalSummary} from "./goals.js";
-import {format} from "./series.js";
+import {format,groupLabel} from "./series.js";
 import {monthWindow} from "./report-period.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -37,7 +37,7 @@ export function previewMetric(ctx,metric,reading,widget){
         const results=document.createElement('div');
         out.replaceChildren(results);
         render(html`${table(["Period","Group",metric.unit],rows.slice(0,100).map(p=>[
-          p.date||"Total",p.group??"—",format(p.exactValue??p.value,result.precision)]))}
+          p.date||"Total",grouping.groupBy?groupLabel(p.group):"All",format(p.exactValue??p.value,result.precision)]))}
           ${rows.length>100?"Showing the first 100 results. Narrow the period or filters.":""}`,results);
       }else if(out)out.textContent=value==null?"No observations in this selection":
         format(value,result.precision)+" "+metric.unit+(result.goal?" · "+goalSummary(result):"");

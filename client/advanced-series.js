@@ -1,6 +1,7 @@
 import {isAdditive} from "./calculations.js";
 /** @import {Item} from "./ui.js" */
-import {calendar} from "./series.js";
+import {tickStep} from "./timeline-scale.js";
+import {readingCalendar} from "./series.js";
 export const reportTypes=["ring","shareBar","availability","quarterBar","labelBar"];
 export const chartChoices=["kpi",["labelBar","Labeled bars"],["ring","Ring"],["shareBar","100% stacked bars"],
   ["availability","Availability (nines)"],["quarterBar","Calendar quarters"],"line","bar",["stackedBar","Stacked bars"],["heatmap","Heatmap"],["dualAxis","Dual axis"],"table"];
@@ -48,7 +49,7 @@ export function checkChart(form,metric,right){
 export function pairSeries(left,right,metric,other){
   if(["from","to","timeZone","interval"].some(key=>left[key]!==right[key]))
     throw Error("The two series cover different periods. Reload the dashboard.");
-  const labels=calendar(left.from,left.to,left.interval);
+  const labels=readingCalendar(left);
   const series=[left,right].map((data,slot)=>{
     const source=slot?other:metric;
     const name=(slot?"Right":"Left")+" · "+source.name+" ("+data.unit+")";
@@ -68,8 +69,11 @@ export function pairedScale(readings){
   const positive=bounds.some(b=>b.high>0)||!negative;
   const zero=negative?(positive ? .5 : 0):1;
   const ticks=negative?(positive?[-1,-.5,0,.5,1]:[-1,-.75,-.5,-.25,0]):[0,.25,.5,.75,1];
-  return bounds.map(({extent})=>{
-    const magnitude=extent||1;
+  const intervals=negative&&positive?2:4;
+  return bounds.map(({extent},slot)=>{
+    const data=readings[slot];
+    const whole=data.precision===0&&data.points.every((/** @type {Item} */ p)=>p.value==null||Number.isInteger(p.value));
+    const magnitude=whole?tickStep(extent,intervals,true)*intervals:extent||1;
     /** @param {number} value */
     const position=value=>zero-value/magnitude*(negative&&positive ? .5 : 1);
     return {position,ticks:ticks.map(f=>f*magnitude)};

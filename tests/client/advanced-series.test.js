@@ -115,3 +115,16 @@ test("combined panels refuse time analysis but allow totals of conditional count
   assert.equal(compatiblePanel(panel,[{},{}],metrics).totals,true);
   assert.throws(()=>compatiblePanel(panel,[{analysis:{mode:"rolling7"}},{}],metrics),/time analysis/);
 });
+
+test("count ticks stay integral without forcing the paired rate to round",()=>{
+  for(const count of [0,1,2,30,33,999999,-8]){
+    const [orders,rate]=pairedScale([
+      {precision:0,points:[{value:count}]},
+      {precision:3,points:[{value:0.500}]}
+    ]);
+    assert.ok(orders.ticks.every(Number.isInteger));
+    assert.ok(orders.position(count)>=0&&orders.position(count)<=1);
+    assert.equal(orders.position(0),rate.position(0));
+    assert.ok(rate.ticks.includes(0.25));
+  }
+});

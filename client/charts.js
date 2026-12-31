@@ -9,7 +9,7 @@ import {eventBands,eventCaption,eventSpans,periodEvents} from "./event-range.js"
 import {reader} from "./chart-reader.js";
 import {explain} from "./views.js";
 import { timeline } from "./timeline.js";
-import { chartData, format, canLabelLines, recordParts, groupLabel, periodLabel } from "./series.js";
+import { chartData, calendarRows, format, canLabelLines, recordParts, groupLabel, periodLabel } from "./series.js";
 import { isolatedPoint, paletteFor } from "./chart-style.js";
 import { html, render, table, date } from "./ui.js";
 import {rateLabel} from "./rates.js";
@@ -136,6 +136,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       (!!ctx.explore&&w.interval!=="hour"&&w.type!=="quarterBar"&&w.type!=="kpi"&&
         (w.groupBy||!w.from&&w.interval!=="total"&&!w.wholeMonths));
     const pageSize=100;
+    /** @type {ReturnType<typeof calendarRows>|undefined} */
+    let calendarPage;
+    let includeGaps=reportTypes.includes(w.type)||isAdvanced(w.type);
     let order="",descending=false;
     const collator=new Intl.Collator(undefined,{numeric:true});
     /** @param {Item} point @param {string} key */
@@ -165,10 +168,22 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
       /** @type {string[]} */
       const labels=w.columns||["Group"];
-      const total=pair?.labels.length??rows.length;
+      if(chart&&!pair&&data.interval!=="total"&&!calendarPage){
+        // Keep the original table available when an oversized plot falls back to raw values.
+        try{calendarPage=calendarRows(data,w);}catch{calendarPage=undefined;}
+      }
+      const sparse=calendarPage&&calendarPage.length>rows.length;
+      const visible=calendarPage&&sparse&&includeGaps?calendarPage:rows;
+      const total=pair?.labels.length??visible.length;
       const end=Math.min(start+pageSize,total);
-      const subset=rows.slice(start,end);
-      render(html`${ranking?.controls()}${total>pageSize?html`
+      const subset=visible.slice(start,end);
+      const actions=linked&&!pair?subset.map(point=>point.gap?"":detail(point)):[];
+      const showActions=actions.some(Boolean);
+      const rates=!!points[0]?.rate;
+      render(html`${ranking?.controls()}
+        ${sparse?html`<label class="row"><input type="checkbox" .checked=${includeGaps}
+          @change=${()=>{includeGaps=!includeGaps;values(slot);}}> Include missing periods</label>`:""}
+        ${total>pageSize?html`
         <div class="row table-navigation">
           <button ?disabled=${!start} @click=${()=>values(slot,0)}>First</button>
           <button ?disabled=${!start} @click=${()=>values(slot,start-pageSize)}>Previous</button>
@@ -183,13 +198,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
             return format(point?.exactValue??point?.value??null,s.data.precision);
           })])):table([ranking?"Rank":heading("Period","date"),
           ...labels.map((title,i)=>heading(title,String(i))),heading(data.unit,"value"),...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
-          ...(subset[0]?.rate?["Paired inputs"]:[]),...(linked?["Explore"]:[])], subset.map((p,i) => [
+          ...(rates?["Paired inputs"]:[]),...(showActions?["Explore"]:[])], subset.map((p,i) => [
           ranking?start+i+1:periodLabel(p.date,data),
-          ...(w.columns?recordParts(p.group,w.columns.length):[w.groupBy ? groupLabel(p.group) : "All"]),
-          format(p.exactValue ?? p.value, data.precision),
+          ...(w.columns?recordParts(p.group,w.columns.length):[w.groupBy ? p.gap?p.name:groupLabel(p.group) : "All"]),
+          p.gap?"No observation":format(p.exactValue ?? p.value, data.precision),
           ...(ranking?[format(p.previous?.exactValue,data.precision),
             changeCell(p,data.precision,w.ranking.highlight)]:[]),
-          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(p.rate?[rateLabel(p.rate)]:[]),...(linked?[detail(p)]:[])
+          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(showActions?[actions[i]]:[])
         ]))}`,slot);
     }
     const enhanced=isAdvanced(w.type)||reportTypes.includes(w.type);

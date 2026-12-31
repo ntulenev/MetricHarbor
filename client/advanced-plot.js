@@ -1,4 +1,5 @@
 import {html,svg} from "lit-html";
+import {timeTick} from "./series.js";
 import {scale,labelIndices} from "./timeline-scale.js";
 import {intensity,stack} from "./advanced-series.js";
 import {eventBands} from "./event-range.js";
@@ -11,13 +12,26 @@ function tick(value){
   return label.length>7||Number(label)===0&&value!==0?value.toExponential(1):label;
 }
 
+/** @param {Item} frame @param {number} span */
+function dateTicks(frame,span){
+  const {labels,interval,spansYears}=frame;
+  const wide=interval==="hour"&&spansYears;
+  const padding=wide?58:42;
+  const indices=labelIndices(Math.max(0,span-padding*2),labels.length,padding*2+16);
+  /** @param {number} x */
+  const clamp=x=>Math.max(padding,Math.min(frame.width-padding,x));
+  /** @param {number} i */
+  const label=i=>timeTick(labels[i],interval,spansYears);
+  return {indices,clamp,label};
+}
+
 /** @param {Item} frame */
 function heatmap(frame){
   const {width,rows,labels,prefix,events,domain}=frame;
   const left=Math.round(Math.max(32,Math.min(132,width*.29)));
   const span=width-left-8,pitch=span/labels.length;
   const top=10,height=Math.max(26,Math.min(42,Math.floor(160/rows.length))),bottom=top+height*rows.length;
-  const indices=labelIndices(Math.max(0,span-88),labels.length,100);
+  const {indices,clamp,label}=dateTicks(frame,span);
   const clip=Math.max(0,Math.floor((left-36)/7));
   return {left,span,top,bottom,graphic:html`<svg width="100%" height=${bottom+28} aria-hidden="true">
     <defs><pattern id=${prefix+"empty"} width="7" height="7" patternUnits="userSpaceOnUse">
@@ -38,8 +52,8 @@ function heatmap(frame){
     </g>`)}
     ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="1"
       width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
-    ${indices.map(i=>svg`<text x=${Math.max(42,Math.min(width-42,left+pitch*(i+.5)))}
-      y=${bottom+19} text-anchor="middle">${labels[i].slice(5)}</text>`)}
+    ${indices.map(i=>svg`<text x=${clamp(left+pitch*(i+.5))}
+      y=${bottom+19} text-anchor="middle">${label(i)}</text>`)}
     <rect class="bucket-cursor" width=${pitch} height=${height} y=${top}
       fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>
   </svg>`};
@@ -52,7 +66,7 @@ function dualAxis(frame){
   const top=30,bottom=174,height=bottom-top;
   /** @param {number} i */
   const x=i=>left+pitch*(i+.5);
-  const indices=labelIndices(Math.max(0,span-88),labels.length,100);
+  const {indices,clamp,label}=dateTicks(frame,span);
   const layers=rows.map((/** @type {Item} */ row)=>{
     const axis=axes[row.slot],right=row.slot===1;
     /** @param {number} n */
@@ -79,7 +93,7 @@ function dualAxis(frame){
     ${layers}
     ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="10"
       width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
-    ${indices.map(i=>svg`<text x=${x(i)} y="197" text-anchor="middle">${labels[i].slice(5)}</text>`)}
+    ${indices.map(i=>svg`<text x=${clamp(x(i))} y="197" text-anchor="middle">${label(i)}</text>`)}
     <rect class="bucket-cursor" width=${pitch} height=${height} y=${top}
       fill="var(--ink)" fill-opacity=".08" stroke="var(--ink)" visibility="hidden"/>
   </svg>`};
@@ -101,7 +115,7 @@ export function plot(frame){
   /** @param {number} n */
   const y=n=>top+axis.position(n);
   const size=Math.max(1,Math.min(52,pitch*.78));
-  const indices=labelIndices(Math.max(0,span-78),labels.length,96);
+  const {indices,clamp,label}=dateTicks(frame,span);
   const marks=stacks.map((bar,i)=>svg`<g>
     ${bar.segments.map((seg,j)=>!seg||seg.end===seg.base?"":svg`<rect
       x=${x(i)-size/2} width=${size} y=${Math.min(y(seg.base),y(seg.end))}
@@ -122,8 +136,8 @@ export function plot(frame){
     ${marks}
     ${eventBands(events).map(b=>svg`<rect x=${left+pitch*b.first} y="1"
       width=${Math.max(2,pitch*(b.last-b.first+1)-1)} height="5" fill="var(--ink)"/>`)}
-    ${indices.map(i=>svg`<text x=${Math.max(42,Math.min(width-42,x(i)))} y="177"
-      text-anchor="middle">${labels[i].length>10?labels[i].slice(5):labels[i].slice(5,10)}</text>`)}
+    ${indices.map(i=>svg`<text x=${clamp(x(i))} y="177"
+      text-anchor="middle">${label(i)}</text>`)}
     <rect class="bucket-cursor" width=${pitch} height=${bottom-top} y=${top}
       fill="var(--ink)" fill-opacity=".08" stroke="var(--ink)" visibility="hidden"/>
   </svg>`};

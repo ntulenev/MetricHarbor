@@ -458,7 +458,13 @@
 
 .metric-tools { display:inline-flex; vertical-align:middle; gap:3px; }
 .metric-tools .info-symbol { display:none; }
-.widget-body .metric-tools > button { background:transparent; padding:2px 6px; font-size:inherit; min-height:0; color:var(--accent); }
+.widget-body .metric-tools > button { background:transparent; padding:2px 6px; font-size:inherit; min-height:28px; color:var(--accent); }
+.widget-body .metric-tools > button:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+@media (max-width:760px), (pointer:coarse) {
+  .widget-body .metric-tools { gap:6px; }
+  .widget-body .metric-tools > button { min-height:40px; min-width:40px; font-size:13px; }
+  .report-mode .grid-stack-item-content:has(.kpi) .widget-title { padding-right:88px; }
+}
 .metric-actions {
   position:fixed;
   inset:auto;
