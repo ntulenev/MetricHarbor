@@ -121,6 +121,43 @@ transaction timing use the [workload histograms](operations.md). The collected
 p95 values are for individual one-second intervals. Keep them separate from
 percentiles computed over every page open.
 
+#### Investigating a slow navigation
+
+The local usage matrix keeps the original scores even when an entire wave stalls.
+Both `samples` and `warmup` include a `navigation` object per viewer. The browser
+reads the timing entries in the existing evaluation after the plots mark. There
+are no extra requests, injected scripts or DevTools sessions during the wave.
+Inspect one slow sample and its peers in the same wave before comparing cases.
+
+1. On the runner clock, subtract the matching `navigationWaves.start` and the
+   viewer's scheduled `delay` from `navigation.dispatch` to check late starts.
+   The runner calls Playwright at `dispatch` and sees its load callback at
+   `gotoDone`. The latter includes any delay in observing a completed load.
+   `peakLag` measures the largest delay beyond a 100 ms runner timer, measured
+   at `lagAt`. The wave ends after collecting all page timings and before table
+   checks. A large delay shows runner interference without identifying its cause.
+2. The sample's `start` is the browser origin relative to the runner origin.
+   Estimate dispatch to navigation by subtracting `navigation.dispatch` from
+   `start`. Check alignment using `cached-clock` or `bypass-clock`. Each records
+   the best of five clock exchanges before and after the cases on one viewer.
+   Add `usagePlan.timeOrigin + offset` to the estimate for a clock correction.
+   Treat differences within the reported uncertainty or clock drift as ambiguous.
+3. All browser milestones use milliseconds from navigation start. Compare
+   `fetchStart`, DNS and connection boundaries, then `requestStart` to identify
+   a delay before the browser sent the document request. Compare `responseStart`
+   minus `requestStart` with `navigation.app`, the server duration through the
+   start of the response. HTTP queuing, transport and scheduling can all affect
+   this first-byte interval. A small app duration alone cannot exclude a wait
+   before the first middleware. Check `transferSize` and `status` for context.
+   A missing server timer or a wholly cached response leaves `app` null.
+4. Compare the sample's `documentEnd`, `scriptEnd` and API timings with
+   `navigation.domInteractive`, `domContentLoaded`, `loadEnd`, `firstPaint`
+   and `contentfulPaint`. An unobserved paint stays null. Neither paint event
+   implies that all charts have been drawn. The original `data` and `plots`
+   marks remain the two latency checks. Never subtract a stall from either.
+
+#### Supplemental runs
+
 Two additional diagnostics use fresh restores of the identical seed. Copy the
 three seed files described above into separate directories for these labels
 before execution. Keep the same Release publish and runtime settings throughout.
@@ -343,7 +380,9 @@ with browser timeOrigin and the wave boundaries when inspecting local traces.
 Use the application timer through response start and the database, coordination
 and connection timers already supplied on each metadata and series call. Compare
 them with browser queue, transfer, decode and frame timings. Database time includes
-coordination. Do not sum overlapping durations. Request completion and middleware
+coordination. On batched snapshot reads the lock timer measures delivery of
+the first result. It can include lookup work and network buffering, as described in
+[operations](operations.md). Do not sum overlapping durations. Request completion and middleware
 histograms are aggregate evidence. No per-request server completion or SQL span is
 inferred from them. Use the existing trace ID in matching local logs when available.
 

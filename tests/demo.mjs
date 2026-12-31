@@ -157,11 +157,16 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     versionTag,
   );
   const html=await (await fetch(origin + "/")).text();
-  for(const path of ["/online-store","/engineering/reports","/engineering/reports/summary","/projects/admin"]){
+  for(const path of ["/","/index.html","/online-store","/engineering/reports","/engineering/reports/summary","/projects/admin"]){
     const shell=await fetch(origin+path);
     assert.equal(shell.status,200);
     assert.equal(await shell.text(),html);
     assert.match(shell.headers.get("cache-control"),/no-cache/);
+    const shellTiming=/^app;dur=\d+\.\d+$/;
+    assert.match(shell.headers.get("server-timing"),shellTiming);
+    const cached=await fetch(origin+path,{headers:{"if-none-match":shell.headers.get("etag")}});
+    assert.equal(cached.status,304);
+    assert.match(cached.headers.get("server-timing"),shellTiming);
   }
   for(const path of ["/missing.css","/api/v1/missing","/public/nothing","/health/missing","/openapi/missing"]){
     const missing=await fetch(origin+path);
@@ -190,6 +195,7 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   for(const path of ["app.js","app.css","ui.js","workspace.js","chart-engine.js","designer-grid.js"]){
     const url=origin+"/"+path;
     const file=await fetch(url);
+    assert.equal(file.headers.has("server-timing"),false);
     assert.equal(file.headers.get("cache-control"),"no-cache");
     const digest=createHash("sha256").update(new Uint8Array(await file.arrayBuffer())).digest("hex");
     const stale=(digest[0]==="a"?"b":"a")+digest.slice(1);
