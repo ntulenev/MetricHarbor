@@ -143,12 +143,14 @@ internal static class ApiContract
                 "withdraw" => "Withdraw the report from all readers.",
                 "editions" => "Retained reports on this page. Drafts are visible to editors only.",
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
-                _ => "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives."
+                _ => "Capture with a caller-provided UUID. Creation returns 201 and Location. " +
+                    "An identical retry returns 200. Repeat filter.<field UUID> for alternatives."
             };
         if (resource == "reviews")
             op.Description = leaf switch
             {
                 "notifications" => "Private opt-in report updates for the signed-in member.",
+                "capacity" => "Retention capacity and projected usage for the current project.",
                 "{view}" => "An administrator can schedule a team view. Use revision 1 to begin.",
                 _ => "Draft queue and schedules for editors and administrators."
             };
@@ -208,7 +210,9 @@ internal static class ApiContract
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
                 !calculation && leaf is not ("{batchId}" or "editions")
-                || get && leaf == "members"))
+                && resource != "sharing-inventory" || get && leaf == "members" ||
+                resource == "views" && leaf == "{id}" ||
+                resource == "editions" && leaf == "{id}"))
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))
                     Header(response, "ETag", "Quoted resource revision.");
@@ -216,6 +220,8 @@ internal static class ApiContract
             if (created)
                 Header(response, "Location", "Address of the created resource.");
         }
+        if (created && resource == "editions" && responses["200"] is OpenApiResponse replay)
+            Header(replay, "ETag", "Quoted revision of the existing edition.");
         if (leaf == "anonymous-viewer")
             responses["410"] = new OpenApiResponse { Description = "Project-wide sharing retired." };
         foreach (var status in _errors.Where(code => !visitor || code is 400 or 404 or 412 or 422 or 500))

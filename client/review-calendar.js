@@ -11,3 +11,11 @@ export function nextRuns(time,zone,cadence){
     return local.toISOString().slice(0,10);
   });
 }
+
+/** Account for a replaced schedule only once in the annual projection.
+ * @param {Record<string,number>} capacity @param {string} frequency
+ * @param {{frequency:string,enabled:boolean}} [previous] */
+export function projectedRuns(capacity,frequency,previous){
+  const before=previous?.enabled?capacity[previous.frequency]:0;
+  return capacity.annual-before+capacity[frequency];
+}

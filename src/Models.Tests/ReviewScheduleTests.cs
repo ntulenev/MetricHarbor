@@ -31,6 +31,41 @@ public sealed class ReviewScheduleTests
         Assert.Throws<Rejection>(() => (weekly with { Frequency = "hourly" }).Boundary(schedule.Next));
     }
 
+    [Fact]
+    public void PausingPreservesHistoryAndRefusesDueWork()
+    {
+        var schedule = Schedule(new("monthly", true));
+        var prepared = schedule.Complete(schedule.Next, new(Guid.NewGuid()));
+        var paused = prepared.Pause("view changed");
+        Assert.False(paused.Cadence.Enabled);
+        Assert.Equal(prepared.Draft, paused.Draft);
+        Assert.Equal(prepared.Revision + 1, paused.Revision);
+        Assert.Throws<Rejection>(() => paused.Complete(paused.Next, new(Guid.NewGuid())));
+        Assert.Throws<Rejection>(() => prepared.Pause("prepared"));
+    }
+
+    [Fact]
+    public void AnnualDemandIncludesOccupiedSlotsAndReleasesExpiredCorrections()
+    {
+        var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
+        var weekly = new ReviewCadence("weekly", true);
+        var enabled = Enumerable.Range(0, 4)
+            .Select(_ => Schedule(weekly) with { Next = new(2028, 1, 3) }).ToArray();
+        var projected = ReportCapacity.Measure(0, enabled);
+        Assert.Equal(212, projected.Annual);
+        Assert.Equal("report_capacity", Assert.Throws<Rejection>(() =>
+            ReportCapacity.RequireSchedule(now, [], enabled)).Code);
+        enabled[0] = enabled[0].Pause();
+        Assert.Equal(159, ReportCapacity.Measure(0, enabled).Annual);
+        var corrections = Enumerable.Repeat(now.AddDays(365), 41).ToArray();
+        ReportCapacity.RequireSchedule(now, corrections, enabled);
+        Assert.Throws<Rejection>(() => ReportCapacity.RequireSchedule(now,
+            [.. corrections, now.AddDays(365)], enabled));
+        ReportCapacity.RequireSchedule(now, [.. corrections, now.AddDays(1)], enabled);
+        ReportCapacity.RequireSlot(199);
+        Assert.Throws<Rejection>(() => ReportCapacity.RequireSlot(200));
+    }
+
     private static ReviewSchedule Schedule(ReviewCadence cadence) =>
         new(new(Guid.NewGuid()), "Orders", 1, cadence, "UTC", new(2028, 1, 1), 2, "scheduled", 0);
 }

@@ -17,6 +17,11 @@ await isolated(async ({origin,token,sql,restart})=>{
     },body:JSON.stringify(body)});
     const result=await response.json();
     assert.equal(response.status,status,method+" "+path+" "+response.status+" "+result.code);
+    if(response.ok){
+      if(/\/views\/[0-9a-f-]{36}$|\/public-approvals(?:\/preview)?$/.test(path)||path.endsWith("/views")&&method==="POST")
+        assert.equal(response.headers.get("etag"),'"'+result.revision+'"',path);
+      if(path.endsWith("/sharing-inventory"))assert.equal(response.headers.get("etag"),null);
+    }
     return result;
   }
   const projects=await send("");

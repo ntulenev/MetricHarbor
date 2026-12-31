@@ -76,7 +76,21 @@
 .combined-tools .row { flex-wrap: wrap; gap: 8px; padding-block: 4px; }
 .combined-tools .metric-tools { margin-inline-start: auto; }
 
-.edition-dialog { width:min(94vw,54rem); padding:clamp(14px,3vw,26px); }
+.schedule-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  align-items:end; gap:.75rem; }
+.report-list p { margin:0; }
+.report-list td small,.edition-dialog td small { display:block; margin-top:.25rem; }
+.report-list td button,.edition-dialog td button { white-space:normal; }
+.review-signals { margin:0; padding:0; list-style:none; }
+.review-signals li+li { margin-top:.5rem; }
+.review-signals a { display:inline-block; padding-block:.3rem; }
+.edition-dialog { width:min(94vw,60rem); padding:clamp(14px,3vw,26px); overflow-wrap:anywhere; }
+.edition-muted { color:var(--muted); }
+.edition-summary { margin-top:.75rem; }
+.edition-dialog .row + .row { margin-top:.75rem; }
+.edition-dialog > .overflow th:first-child { width:36%; }
+.edition-dialog > .overflow th:last-child { width:9rem; }
+.edition-dialog td button:focus-visible { outline-offset:-2px; }
 .edition-dialog h2 { margin:0 auto 0 0; }
 .edition-dialog .row { flex-wrap:wrap; }
 .edition-dialog [role=alert]:empty { display:none; }
@@ -90,10 +104,17 @@
 .edition-reading p { margin:.4rem 0; }
 .edition-reading .overflow { margin-top:.75rem; }
 .edition-reading td:nth-child(3) { font-variant-numeric:tabular-nums; }
-@media(max-width:620px){
+@media(max-width:760px){
+  .edition-dialog button,.report-list button,.report-list select { min-height:44px; }
+  .review-signals a { padding-block:.55rem; }
   .edition-dialog :is(table,tbody) { display:block; }
   .edition-dialog thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .edition-dialog tr { display:grid; border-bottom:1px solid var(--line); padding:8px; }
   .edition-dialog td { display:grid; grid-template-columns:6rem minmax(0,1fr); gap:8px; padding:4px; }
-  .edition-dialog td::before { content:attr(data-label); font-weight:600; }
+  .edition-dialog td::before { content:attr(data-label) / ""; color:var(--muted); font-weight:600; }
+  .edition-dialog td[data-label=""] { display:block; }
+  .edition-dialog td[data-label=""]::before { content:none; }
+}
+@media(max-width:360px) {
+  .edition-dialog td { grid-template-columns:1fr; gap:2px; }
 }

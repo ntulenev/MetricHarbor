@@ -34,7 +34,12 @@ await isolated(async ({origin,token,sql,restart})=>{
   const widget={id:randomUUID(),type:"kpi",interval:"total",metricId:metric.id,metricVersion:1,
     title:"Signal total",layout:{x:0,y:0,width:4,height:4},filterField:source.fields[0].id};
   const page={id:randomUUID(),name:"Status",sections:[{id:randomUUID(),name:"Summary",widgets:[widget]}]};
-  const design={name:"Monitoring",pages:[page],from:"2028-02-29",to:"2028-03-01"};
+  const watchMetric=await send(base+"/metrics","POST",{key:"watch_only",name:"Watched",owner:"Editor",
+    description:"",datasetId:source.id,valueField:"amount",dimensions:["zone"],precision:2,unit:"items",
+    aggregation:"sum"},201);
+  const watchPage={id:randomUUID(),name:"Watched page",sections:[{id:randomUUID(),name:"Alerts",
+    widgets:[{...widget,id:randomUUID(),metricId:watchMetric.id,title:"Watched total"}]}]};
+  const design={name:"Monitoring",pages:[page,watchPage],from:"2028-02-29",to:"2028-03-01"};
   await send(dashboard+"/draft","PUT",design,200,owner,1);
   const publish=()=>dashboard+"/publish?audienceRevision="+project.revision;
   await send(publish(),"POST",{},200,owner,2);
@@ -45,7 +50,27 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+selected,"POST",{},403,reader);
   await send(path+range+"&filter."+randomUUID()+"=East","POST",{},422);
   await send(path+range.replace("publication=3","publication=2"),"POST",{},412);
-  const draft=await send(path+selected,"POST",{},200,editor);
+  async function simultaneous(target){
+    const replies=await Promise.all([editor,owner].map(who=>fetch(origin+"/api/v1/projects"+target,{
+      method:"POST",headers:{authorization:"Bearer "+who,"content-type":"application/json"},body:"{}"})));
+    assert.deepEqual(replies.map(r=>r.status).sort(),[200,201]);
+    const pair=await Promise.all(replies.map(async reply=>{
+      const edition=await reply.json();
+      assert.equal(reply.headers.get("etag"),'"'+edition.revision+'"');
+      const expected=reply.status===201?"/api/v1/projects"+target.split("?")[0]:null;
+      assert.equal(reply.headers.get("location"),expected);
+      return edition;
+    }));
+    assert.deepEqual(pair[0],pair[1]);
+    return pair[0];
+  }
+  const draft=await simultaneous(path+selected);
+  assert.equal(draft.dashboardName,design.name);
+  assert.equal(draft.readings[0].grouped,false);
+  await send(path+selected+"&interval=day","POST",{},422);
+  await send(path+selected+"&groupBy=zone","POST",{},422);
+  await send(path+selected+"&interval=total&interval=day","POST",{},422);
+  assert.equal((await send(path+selected+"&filter."+widget.filterField+"=Central","POST",{})).id,draft.id);
   assert.equal(draft.status,"draft");
   assert.equal(draft.incomplete,false);
   const exact=edition=>edition.readings[0].data.points[0].exactValue;
@@ -71,7 +96,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(exact(await send(path+"?live=true","GET",undefined,200,reader)),"22");
   assert.equal((await send(root+scope,"GET",undefined,200,reader)).length,1);
   const empty=root+"/"+randomUUID();
-  const missing=await send(empty+selected.replace("Central","West"),"POST",{});
+  const missing=await send(empty+selected.replace("Central","West"),"POST",{},201);
   assert.equal(missing.incomplete,true);
   await send(empty+"/publish","POST",{reason:"  "},400,editor,missing.revision);
   const accepted=await send(empty+"/publish","POST",{reason:"Late delivery"},200,editor,missing.revision);
@@ -79,7 +104,14 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(accepted.incomplete,true);
   const updated=root+"/"+randomUUID();
   await send(updated+selected.replace("Central","East")+"&previous="+draft.id,"POST",{},409);
-  const corrected=await send(updated+selected+"&previous="+draft.id,"POST",{});
+  const corrected=await simultaneous(updated+selected+"&previous="+draft.id);
+  await send(updated+selected+"&previous="+draft.id+"&interval=day","POST",{},422);
+  await send(updated+selected,"POST",{},409);
+  const summary=(await send(root+scope)).find(item=>item.id===corrected.id);
+  assert.equal(summary.dashboardName,design.name);
+  assert.equal(summary.from,"2028-02-29");
+  assert.equal(summary.to,"2028-03-01");
+  assert.equal(summary.previous,draft.id);
   assert.equal(corrected.previous,draft.id);
   assert.equal(exact(corrected),"22");
   await send(updated+"/publish","POST",{},200,editor,corrected.revision);
@@ -99,10 +131,47 @@ await isolated(async ({origin,token,sql,restart})=>{
     datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()},201);
   assert.ok(grant.id);
   await send(updated,"GET",undefined,403,await token("sample-reader"));
+  // Distinguish current signals from capture-time coverage and other pages on the same board.
+  const health=base+"/quality";
+  const rule=await send(health+"/rules/"+source.id,"PUT",{period:"daily",graceHours:0,
+    minimumRows:1,groupField:"zone",groups:["Nearby","Remote"]},200,owner,1);
+  const start=rule.latest.window.from.slice(0,10),end=rule.latest.window.until.slice(0,10);
+  const deliver=zone=>send(base+"/datasets/"+source.id+"/imports","POST",{batchId:randomUUID(),
+    schemaVersion:1,mode:"upsert",rows:[{observedAt:start+"T10:00:00Z",zone,amount:2}]});
+  await deliver("Nearby");
+  await send(health+"/check","POST",{});
+  await send(base+"/alerts/watch_only/1/rule","PUT",{kind:"above",threshold:0,enabled:true,
+    severity:"critical",windowDays:1,consecutive:1,recovery:1},200,owner,1);
+  await send(base+"/alerts/check","POST",{});
+  const day=range.replace("2028-02-29",start).replace("2028-03-01",end);
+  const captured=async(period,zone)=>send(root+"/"+randomUUID()+period+"&filter."+widget.filterField+
+    "="+zone,"POST",{},201);
+  const otherPage=await captured(day,"Nearby");
+  const affected=await captured(day.replace(page.id,watchPage.id),"Remote");
+  const outside=await captured(day.replace(page.id,watchPage.id).replace("from="+start,
+    "from=2001-01-01").replace("to="+end,"to=2001-01-02"),"Remote");
+  const inbox=async()=>new Map((await send(base+"/reviews/inbox")).items.map(entry=>[entry.id,entry]));
+  const before=await inbox();
+  assert.deepEqual(before.get(otherPage.id).signals,[]);
+  assert.deepEqual(before.get(outside.id).signals,[]);
+  const [signal]=before.get(affected.id).signals;
+  assert.equal(signal.metric,"watch_only");
+  assert.equal(signal.from,start);
+  assert.equal(signal.alertSince,start);
+  assert.ok(signal.issue);
+  assert.equal(before.get(affected.id).incomplete,true);
+  await deliver("Remote");
+  await send(health+"/check","POST",{});
+  const after=(await inbox()).get(affected.id);
+  assert.equal(after.incomplete,true);
+  assert.equal(after.hasIssues,false);
+  assert.equal(after.hasAlerts,true);
+  console.log("Review signals match the captured metric, group and period without rewriting coverage");
   await send(dashboard+"/draft","PUT",design,200,owner,3);
   const active=(await send("")).find(p=>p.id===project.id);
   await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,4);
   await send(updated+"?live=true","GET",undefined,412,reader);
+  assert.equal((await send(updated,"GET",undefined,200,reader)).currentPublication,5);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
   assert.equal(sql("select count(*) from audit_entries where action='report.withdraw'"),"1");
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+missing.id+"'");
@@ -116,7 +185,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   const dailyPath=root+"/"+randomUUID();
   const nextRange=selected.replace(page.id,nextPage.id).replace("publication=3","publication=7")
     .replace("from=2028-02-29","from=2028-02-28");
-  const calendar=await send(dailyPath+nextRange,"POST",{});
+  const calendar=await send(dailyPath+nextRange,"POST",{},201);
   assert.equal(calendar.incomplete,true);
   assert.deepEqual(calendar.readings[0].data.points.map(p=>[p.date,p.exactValue]),
     [["2028-02-28",null],["2028-02-29","22"]]);
@@ -126,6 +195,42 @@ await isolated(async ({origin,token,sql,restart})=>{
       "' and user_id=(select id from users where subject='reader')");
   await send(dailyPath,"GET",undefined,404,reader);
   await send(root+scope.replace(page.id,nextPage.id),"GET",undefined,404,reader);
+  // Populate only this isolated project, then race two distinct requests for the last slot.
+  const occupied=()=>Number(sql("select count(*) from report_editions where expires_at>now() and project_id='"+
+    project.id+"'"));
+  sql(`insert into report_editions(project_id,id,dashboard_id,page_id,publication,title,revision,status,
+    captured_at,expires_at,incomplete,previous_id,definition)
+    select project_id,seed.uuid,dashboard_id,page_id,publication,title,revision,status,captured_at,
+    expires_at,incomplete,previous_id,jsonb_set(definition,'{Id,Value}',to_jsonb(seed.uuid))
+    from report_editions cross join (select gen_random_uuid() uuid from generate_series(1,${199-occupied()})) seed
+    where id='${calendar.id}'`);
+  assert.equal(occupied(),199);
+  const scheduled=await send(base+"/views","POST",{name:"Review period",team:true,default:false,
+    dashboard:board.id,page:nextPage.id,publication:7,
+    selection:{from:"2028-02-01",to:"2028-03-01",period:"fixed",filters:[]}},201);
+  const configure=await send(base+"/reviews/"+scheduled.id,"PUT",{enabled:true,frequency:"weekly"},
+    409,owner,1);
+  assert.equal(configure.code,"report_capacity");
+  assert.deepEqual(await send(base+"/reviews"),[]);
+  const race=await Promise.all([owner,editor].map(async who=>{
+    const url=root+"/"+randomUUID()+nextRange;
+    const response=await fetch(origin+"/api/v1/projects"+url,{method:"POST",
+      headers:{authorization:"Bearer "+who,"content-type":"application/json"},body:"{}"});
+    const result=await response.json();
+    if(response.ok)assert.equal(response.headers.get("etag"),'"'+result.revision+'"');
+    return {url,status:response.status,result};
+  }));
+  assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+  const loser=race.find(r=>r.status===409);
+  const winner=race.find(r=>r.status===201);
+  assert.equal(loser.result.code,"report_capacity");
+  assert.equal(occupied(),200);
+  assert.deepEqual(await send(winner.url,"POST",{}),winner.result);
+  sql("update report_editions set expires_at=now() where id='"+winner.result.id+"'");
+  await send(loser.url,"POST",{},201);
+  assert.equal(occupied(),200);
+  assert.equal(sql("select count(*) from report_editions where id='"+winner.result.id+"'"),"0");
+  console.log("Atomic last slot, identical retries, canonical selection and expiration passed");
   console.log("Linked corrections, withdrawal, approval audit, scope and expiration passed");
   console.log("Report approval, stale revisions and incomplete captures passed");
   console.log("Published page capture, exact values, restart, replay, corrections and draft privacy passed");

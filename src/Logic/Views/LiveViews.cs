@@ -33,8 +33,11 @@ public sealed class LiveViews : ILiveViews
     /// <param name="registry">
     /// Project audit history for shared changes.
     /// </param>
+    /// <param name="reviews">
+    /// Schedules pinned to team selections.
+    /// </param>
     public LiveViews(IWork work, IAccess access, IViewStore views, IBoardStore boards,
-        ICatalog catalog, IClock clock, IRegistry registry)
+        ICatalog catalog, IClock clock, IRegistry registry, IReviewStore reviews)
     {
         _work = work;
         _access = access;
@@ -43,6 +46,7 @@ public sealed class LiveViews : ILiveViews
         _catalog = catalog;
         _clock = clock;
         _registry = registry;
+        _reviews = reviews;
     }
 
     /// <inheritdoc/>
@@ -90,6 +94,8 @@ public sealed class LiveViews : ILiveViews
             Label.Require(input.Name), input.Team, input.Default, (expected ?? 0) + 1,
             input.Publication, input.Selection));
         await CheckAsync(project, next);
+        if (next.Team && id != null)
+            await SuspendAsync(project, id, scope, "view changed");
         await _views.SaveAsync(project, owner, next);
         if (next.Team)
             await _registry.AuditAsync(project, scope.Actor, id == null ? "views.share" : "views.edit",
@@ -106,6 +112,8 @@ public sealed class LiveViews : ILiveViews
         if (current.Team)
             scope.Demand("admin editor");
         Revision.Check(expected, current.Revision);
+        if (current.Team)
+            await SuspendAsync(project, id, scope, "view deleted");
         await _views.RemoveAsync(project, id);
         if (current.Team)
             await _registry.AuditAsync(project, scope.Actor, "views.revoke", id.ToString(), "ok",
@@ -132,6 +140,16 @@ public sealed class LiveViews : ILiveViews
         await _views.FavoriteAsync(project, owner, dashboard, selected);
         return await _views.FavoritesAsync(project, owner);
     }, false, token);
+
+    private async Task SuspendAsync(ProjectId project, ViewId view, Scope scope, string reason)
+    {
+        var schedule = (await _reviews.ListAsync(project)).SingleOrDefault(item => item.View == view);
+        if (schedule == null)
+            return;
+        await _reviews.SuspendAsync(project, schedule.Pause(reason));
+        await _registry.AuditAsync(project, scope.Actor, "reviews.schedule", view.ToString(),
+            reason, scope.Channel);
+    }
 
     private async Task<Scope> AuthorizeAsync(Actor actor, ProjectId project, bool write)
     {
@@ -167,4 +185,5 @@ public sealed class LiveViews : ILiveViews
     private readonly ICatalog _catalog;
     private readonly IClock _clock;
     private readonly IRegistry _registry;
+    private readonly IReviewStore _reviews;
 }

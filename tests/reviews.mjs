@@ -22,7 +22,11 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   await send(url,"PUT",enable,403,1,editor);
   await send(foreign+"/reviews/"+team.id,"PUT",enable,404,1);
   await send(url,"PUT",{...enable,frequency:"daily"},422,1);
+  await send(root+"/capacity","GET",undefined,403,null,reader);
+  const empty=await get(root+"/capacity");
+  assert.deepEqual(empty,{used:0,limit:200,weekly:53,monthly:13,annual:0,retentionDays:365,firstExpiry:null});
   const created=await send(url,"PUT",enable,200,1);
+  assert.equal((await get(root+"/capacity")).annual,13);
   assert.equal(created.status,"scheduled");
   await send(url,"PUT",enable,412,1);
   await restart(false);
@@ -39,6 +43,17 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   const edition=base+"/editions/"+current.draft;
   const draft=await get(edition);
   assert.equal(draft.status,"draft");
+  assert.equal(draft.dashboardName,board.design.name);
+  assert.equal(draft.viewName,team.name);
+  assert.equal(draft.currentPublication,board.revision);
+  const notice=queue.items.find(item=>item.id===draft.id);
+  assert.equal(notice.viewName,team.name);
+  assert.equal(notice.dashboardName,board.design.name);
+  assert.equal(notice.from,draft.selection.from);
+  assert.equal(notice.to,draft.selection.to);
+  const usage=await get(root+"/capacity");
+  assert.equal(usage.used,1);
+  assert.ok(usage.firstExpiry);
   assert.equal(draft.selection.to,current.lastPeriod);
   assert.deepEqual(draft.selection.anyOf[field],values);
   assert.deepEqual(draft.readings[0].data.pageAnyOf.zone,values);
@@ -48,6 +63,7 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   assert.deepEqual((await news()).items,[]);
   await send(edition+"/publish","POST",{reason:"Checked all available values"},200,draft.revision,editor);
   assert.equal((await news()).items[0].id,current.draft);
+  assert.deepEqual((await news()).items[0].signals,[]);
   assert.equal((await get(root+"/inbox")).items.some(row=>row.id===current.draft),false);
   await send(root+"/notifications?enabled=false","POST",{},200,null,reader);
   assert.deepEqual((await news()).items,[]);
@@ -57,16 +73,23 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql}){
   assert.equal(resumed.next,current.next);
   await restart(false);
   assert.deepEqual((await get(root)).find(item=>item.view===team.id),resumed);
-  await send(base+"/views/"+team.id,"PUT",{...selection,name:"Revised"},200,team.revision,editor);
-  sql("update review_schedules set due_at=now() where view_id='"+team.id+"'");
-  await restart(false);
-  for(let i=0;i<100;i++){
-    current=(await get(root)).find(item=>item.view===team.id);
-    if(!current.cadence.enabled)break;
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-  assert.equal(current.status,"review");
+  const revised=await send(base+"/views/"+team.id,"PUT",{...selection,name:"Revised"},200,team.revision,editor);
+  current=(await get(root)).find(item=>item.view===team.id);
+  assert.equal(current.status,"view changed");
   assert.equal(current.cadence.enabled,false);
   assert.equal(current.draft,resumed.draft);
+  assert.equal((await get(root+"/capacity")).annual,0);
+  assert.equal(sql("select due_at is null from review_schedules where view_id='"+team.id+"'"),"t");
+  await send(url,"PUT",enable,412,resumed.revision);
+  const repaired=await send(url,"PUT",enable,200,current.revision);
+  assert.equal(repaired.cadence.enabled,true);
+  await send(base+"/views/"+team.id,"DELETE",undefined,200,revised.revision,editor);
+  const removed=(await get(root)).find(item=>item.view===team.id);
+  assert.equal(removed.status,"view deleted");
+  assert.equal(removed.cadence.enabled,false);
+  await send(url,"PUT",enable,404,removed.revision);
+  await restart(false);
+  assert.deepEqual((await get(root)).find(item=>item.view===team.id),removed);
+  assert.equal((await get(root+"/capacity")).used,1);
   console.log("Recurring reviews, restart, permission checks, approval and opt-in notices passed");
 }

@@ -6,10 +6,12 @@ A saved live view remembers the selection and continues to read the latest obser
 ## Prepare a draft
 
 1. Open a published page as a project editor or administrator. Choose the dates and filters.
-2. Select **Report editions** and **Prepare draft**. The report uses every supported
+2. Select **Report editions**. Check any incompatible widgets and the remaining project
+   capacity, then choose **Prepare draft**. The report uses every supported
    aggregate widget on the page, including inactive chart tabs. Each widget keeps its
    own filter restrictions, effective period, reporting zone and pinned metric version.
-3. Review the exact values, units and last deliveries. A dash marks an unavailable result.
+3. Review the formatted readings, units and last deliveries. The table shows the exact
+   decimal beneath any rounded result. **No value** marks an unavailable reading.
    A measured zero remains zero. Entirely absent reporting days, weeks and months appear
    as missing rows. Calendar exclusions apply before checking for gaps. Missing individual
    group members cannot be inferred when another group reported for the same period.
@@ -25,11 +27,24 @@ Copies already downloaded remain with their recipients.
 
 ## Compare and correct
 
-Open an edition and choose **As reviewed** or **Live now**. Both use the same dates
-and restrictions. The CSV names its source and capture time, uses exact decimal strings
-and leaves missing values blank. Use **Prepare corrected edition** to make a new linked
-draft with the original selection. Publishing the correction keeps the original unchanged.
-Choose **Open original edition** while the original is still available.
+Check the dashboard, page, team view, period and edition identifier before approving
+a draft. The review queue separates coverage at capture from current alerts and delivery
+issues. The latter can change while a draft awaits approval.
+
+Choose **Preview draft** for unpublished results or **As reviewed** for an approved
+edition. **Live now** recalculates the same selection. **Compare with live** aligns
+each widget by period and group. The table marks changed, added, missing and unchanged
+values before rounding. Choose **Changes only** to hide unchanged rows in a mixed table.
+
+Download a CSV in either single-report view. Each row includes the exact decimal string,
+group state, effective and original filters, capture explanation and correction reference.
+Missing values are blank. A live export includes both the original and new capture times.
+
+Choose **Prepare corrected edition** to make a linked draft with the original selection.
+Publishing the correction keeps the original unchanged. Choose **Compare with original**
+to see the differences or **Open original edition** to inspect the earlier report.
+**Back to correction** returns to the newer edition. If the original expires or is
+withdrawn, the correction remains readable under its own access and retention rules.
 
 For example, morning and afternoon readings of 12 and 8 give a reviewed total of 20.
 Correcting 8 to 10 makes the live reading 22. Publishing a corrected edition makes both
@@ -61,12 +76,46 @@ A retired page, project archive, access removal or expiration prevents reading.
   revoked access and withdrawn reports before reopening. To roll back, restore the
   matching pre-upgrade installation and account for later writes separately.
 
+## Schedule capacity and recovery
+
+Editors and administrators can check `GET /api/v1/projects/{projectId}/reviews/capacity`.
+`used` counts all unexpired editions. `firstExpiry` gives the earliest UTC release
+time. `annual` estimates demand from enabled schedules over the 365-day window.
+Plan for up to 53 weekly or 13 monthly runs per schedule. For example, three
+weekly reviews and two monthly reviews budget 185 slots. Allow headroom for
+manual captures and corrections. Four weekly schedules cannot fit.
+
+Before enabling a schedule, the server checks the annual budget and projects
+each run against actual expirations in the reporting zone. This forecast
+reserves no slots. Later manual captures can still fill the project. Every
+capture checks the same 200-edition quota under the project write lock. A
+failed transaction releases its slot. A full project returns HTTP 409 with
+`report_capacity`. An oversized draft returns HTTP 413 with `too_large`.
+
+When capacity runs out a scheduled capture pauses with **capacity reached**.
+Wait for expirations, reduce the cadence or pause other schedules, then
+explicitly re-enable the affected schedule. Withdrawing an edition preserves
+its audit history and consumes capacity until expiry. Editing a team view
+pauses the associated schedule immediately. Review the new filters before
+enabling it again. Deleting the view retires its schedule. A replacement
+view requires a new schedule.
+
+The review inbox separates immutable capture-time coverage from current
+signals. Alerts apply to the captured metric version across all groups when
+the active incident overlaps the widget period. Delivery issues concern
+the same dataset and period. Missing-group issues are restricted by the
+applicable field selections. The inbox identifies the most recent matching
+issue for each widget. Late deliveries can resolve current signals without
+changing the captured readings. Notifications for readers omit these signals.
+
 ## Authenticated REST
 
 Use the prefix `/api/v1/projects/{projectId}/editions`. Each ID is a UUID.
 Use a fresh edition ID for a capture. Retrying an identical capture with the same ID
-while retained returns the existing result. Reusing the ID for a different selection
-returns 409.
+while retained returns the existing result. A new edition returns 201 with its Location.
+An identical retry returns 200. Both include the edition ETag. Equivalent repeated field values are deduplicated and sorted.
+Reusing the ID for a changed selection returns 409. An invalid period or grouping
+returns 422, including during replay. Corrections follow the same rules.
 
 | Method and suffix | Purpose |
 | --- | --- |

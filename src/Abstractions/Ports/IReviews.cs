@@ -25,6 +25,23 @@ public interface IReviews
     Task<SharingInventory> InventoryAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
+    /// Returns report capacity before preparing a draft or configuring a schedule.
+    /// </summary>
+    /// <param name="actor">
+    /// Project editor or administrator.
+    /// </param>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Retained usage and enabled schedule demand.
+    /// </returns>
+    Task<ReportCapacity> CapacityAsync(Actor actor, ProjectId project, CancellationToken token);
+
+    /// <summary>
     /// Lists schedules for the review inbox.
     /// </summary>
     /// <param name="actor">

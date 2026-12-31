@@ -31,6 +31,8 @@ public sealed class ReportStore : IReportStore
     /// <inheritdoc/>
     public async Task InsertAsync(ProjectId project, ReportEdition edition)
     {
+        if (_db.Snapshot)
+            throw new InvalidOperationException("Report capture requires a project write transaction.");
         var document = JsonSerializer.Serialize(edition);
         if (Encoding.UTF8.GetByteCount(document) > BYTE_LIMIT)
             throw new Rejection("too_large");
@@ -38,10 +40,9 @@ public sealed class ReportStore : IReportStore
             delete from report_editions where project_id=$1 and expires_at<=$2
             """, project.Value, edition.CapturedAt);
         var count = await _db.QueryAsync("""
-            select count(*) from report_editions where project_id=$1
-            """, r => r.GetInt64(0), project.Value);
-        if (count.Single() >= PROJECT_LIMIT)
-            throw new Rejection("too_large");
+            select count(*)::int from report_editions where project_id=$1
+            """, r => r.GetInt32(0), project.Value);
+        ReportCapacity.RequireSlot(count.Single());
         await _db.ExecuteAsync("""
             insert into report_editions(project_id,id,dashboard_id,page_id,publication,title,
                 revision,status,captured_at,expires_at,incomplete,previous_id,definition)
@@ -55,14 +56,17 @@ public sealed class ReportStore : IReportStore
     public Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
         bool editor, DateTime now) => _db.QueryAsync("""
             select id,publication,title,captured_at,expires_at,incomplete,revision,status,published_at,
-                previous_id from report_editions
+                previous_id,definition->>'DashboardName',definition->>'ViewName',
+                (definition#>>'{Selection,From}')::date,(definition#>>'{Selection,To}')::date
+            from report_editions
             where project_id=$1 and dashboard_id=$2 and page_id=$3 and expires_at>$4
                 and ($5 or status='published') order by captured_at desc,id
             """, r => new ReportSummary(new(r.GetGuid(0)), dashboard, page, r.GetInt64(1),
             r.GetString(2), r.GetDateTime(3), r.GetDateTime(4), r.GetBoolean(5), r.GetInt64(6),
             r.GetString(7), r.IsDBNull(8) ? null : r.GetDateTime(8),
-            r.IsDBNull(9) ? null : new(r.GetGuid(9))), project.Value, dashboard.Value, page.Value, now,
-            editor);
+            r.IsDBNull(9) ? null : new(r.GetGuid(9)), r.IsDBNull(10) ? null : r.GetString(10),
+            r.IsDBNull(11) ? null : r.GetString(11), r.GetFieldValue<DateOnly>(12),
+            r.GetFieldValue<DateOnly>(13)), project.Value, dashboard.Value, page.Value, now, editor);
 
     /// <inheritdoc/>
     public async Task UpdateAsync(ProjectId project, ReportEdition edition)
@@ -77,6 +81,5 @@ public sealed class ReportStore : IReportStore
     }
 
     private const int BYTE_LIMIT = 2 * 1024 * 1024;
-    private const int PROJECT_LIMIT = 200;
     private readonly ISql _db;
 }

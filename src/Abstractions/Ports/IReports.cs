@@ -38,9 +38,10 @@ public interface IReports
     /// Request lifetime.
     /// </param>
     /// <returns>
-    /// The previous response on replay, or a new draft.
+    /// The edition and whether this operation created it.
     /// </returns>
-    Task<ReportEdition> DraftAsync(Actor actor, ProjectId project, EditionId id,
+    Task<(ReportEdition Edition, bool Created)> DraftAsync(Actor actor, ProjectId project,
+        EditionId id,
         DashboardId dashboard, PageId page, long publication, MetricQuery query,
         EditionId? previous, CancellationToken token);
 

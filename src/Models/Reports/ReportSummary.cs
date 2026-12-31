@@ -39,6 +39,19 @@ namespace MetricHarbor.Models;
 /// <param name="Previous">
 /// Original edition for a corrected result.
 /// </param>
+/// <param name="DashboardName">
+/// Original dashboard name where available.
+/// </param>
+/// <param name="ViewName">
+/// Team view used for scheduled capture.
+/// </param>
+/// <param name="From">
+/// Requested first day.
+/// </param>
+/// <param name="To">
+/// Exclusive requested end.
+/// </param>
 public sealed record ReportSummary(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,
-    bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous);
+    bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous,
+    string? DashboardName, string? ViewName, DateOnly From, DateOnly To);

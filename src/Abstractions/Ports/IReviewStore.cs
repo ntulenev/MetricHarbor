@@ -8,6 +8,34 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IReviewStore
 {
     /// <summary>
+    /// Reads expiration times without fetching report payloads.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="now">
+    /// UTC time for retained editions.
+    /// </param>
+    /// <returns>
+    /// One expiry per occupied slot.
+    /// </returns>
+    Task<DateTime[]> ExpirationsAsync(ProjectId project, DateTime now);
+
+    /// <summary>
+    /// Stops a schedule after a team view change without changing its approving owner.
+    /// </summary>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="state">
+    /// Paused schedule.
+    /// </param>
+    /// <returns>
+    /// Completion of the write.
+    /// </returns>
+    Task SuspendAsync(ProjectId project, ReviewSchedule state);
+
+    /// <summary>
     /// Lists configured views.
     /// </summary>
     /// <param name="project">

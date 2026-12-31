@@ -75,6 +75,27 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
     }
 
     /// <summary>
+    /// Requires explicit approval before a removed, changed or paused source can run again.
+    /// </summary>
+    /// <param name="reason">
+    /// Operator-visible cause for this pause.
+    /// </param>
+    /// <returns>
+    /// A disabled schedule retaining its history.
+    /// </returns>
+    public ReviewSchedule Pause(string reason = "paused")
+    {
+        if (reason is not ("paused" or "view changed" or "view deleted" or "capacity reached"))
+            throw new Rejection("invalid_request");
+        return this with
+        {
+            Cadence = Cadence with { Enabled = false },
+            Revision = Revision + 1,
+            Status = reason
+        };
+    }
+
+    /// <summary>
     /// Suspends invalid schedules and limits retries after temporary errors.
     /// </summary>
     /// <param name="permanent">

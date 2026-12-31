@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
-/// One actionable report edition with dashboard-level delivery context.
+/// One actionable report edition with current delivery context for captured readings.
 /// </summary>
 /// <param name="Id">
 /// Edition requested by the reader.
@@ -21,11 +23,41 @@ namespace MetricHarbor.Models;
 /// <param name="Incomplete">
 /// Whether the captured values need review.
 /// </param>
-/// <param name="HasAlerts">
-/// Whether this dashboard has an active alert.
+/// <param name="DashboardName">
+/// Name of the dashboard at capture, when recorded.
 /// </param>
-/// <param name="HasIssues">
-/// Whether a dashboard source has an open issue.
+/// <param name="ViewName">
+/// Name of the team view for scheduled captures.
+/// </param>
+/// <param name="From">
+/// Requested first day.
+/// </param>
+/// <param name="To">
+/// Exclusive requested end.
+/// </param>
+/// <param name="Previous">
+/// Original report for a linked correction.
+/// </param>
+/// <param name="Publication">
+/// Revision of the source dashboard.
+/// </param>
+/// <param name="Status">
+/// Publication state for the requested queue.
+/// </param>
+/// <param name="Signals">
+/// Current operational signals overlapping the captured readings, visible only to editors.
 /// </param>
 public sealed record ReviewNotice(EditionId Id, DashboardId Dashboard, PageId Page, string Title,
-    DateTime At, bool Incomplete, bool HasAlerts, bool HasIssues);
+    DateTime At, bool Incomplete, string? DashboardName, string? ViewName, DateOnly From, DateOnly To,
+    EditionId? Previous, long Publication, string Status, ImmutableArray<ReviewSignal> Signals)
+{
+    /// <summary>
+    /// Whether a pinned reading overlaps a current metric alert.
+    /// </summary>
+    public bool HasAlerts => Signals.Any(signal => signal.HasAlerts);
+
+    /// <summary>
+    /// Whether a pinned reading overlaps a current delivery issue.
+    /// </summary>
+    public bool HasIssues => Signals.Any(signal => signal.HasIssues);
+}
