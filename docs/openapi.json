@@ -2395,6 +2395,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -2460,6 +2476,22 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
             }
           }
         ],
@@ -2589,7 +2621,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "An administrator can schedule a team view. Use revision 1 to begin.",
+        "description": "Administrator only. Use If-Match 1 to begin. Enabling also requires viewRevision and publication from the reviewed team view.",
         "parameters": [
           {
             "name": "projectId",
@@ -2623,7 +2655,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewCadence"
+                "$ref": "#/components/schemas/ReviewScheduleInput"
               }
             }
           },
@@ -19259,7 +19291,10 @@
       "ReviewFeed": {
         "required": [
           "subscribed",
-          "items"
+          "items",
+          "total",
+          "cursor",
+          "nextCursor"
         ],
         "type": "object",
         "properties": {
@@ -19273,6 +19308,34 @@
               "$ref": "#/components/schemas/ReviewNotice"
             },
             "description": "Accessible report summaries."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total visible items at the time of this snapshot.",
+            "format": "int32"
+          },
+          "cursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Offset of the first item on this page.",
+            "format": "int32"
+          },
+          "nextCursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Offset for the next page, absent when the last item is visible.",
+            "format": "int32"
           }
         },
         "description": "Private inbox or member notifications for published reports."
@@ -19492,6 +19555,14 @@
             "format": "int32",
             "default": 0
           },
+          "retiredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC removal time of a deleted team view for the bounded history list.",
+            "format": "date-time"
+          },
           "following": {
             "type": "string",
             "description": "Calculates the boundary after the next run.",
@@ -19499,6 +19570,46 @@
           }
         },
         "description": "One recurring draft per team view, pinned to an approved selection revision."
+      },
+      "ReviewScheduleInput": {
+        "required": [
+          "frequency",
+          "enabled",
+          "viewRevision",
+          "publication"
+        ],
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "description": "Weekly or monthly calendar."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Approve the reviewed source or pause the current schedule."
+          },
+          "viewRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Revision of the team view presented to the administrator.",
+            "format": "int64"
+          },
+          "publication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Dashboard publication reviewed with that selection.",
+            "format": "int64"
+          }
+        },
+        "description": "Schedule command with both source preconditions required for enabling automatic drafts."
       },
       "ReviewSignal": {
         "required": [
