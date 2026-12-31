@@ -9,7 +9,7 @@ namespace MetricHarbor.Logic;
 /// <summary>
 /// Coordinates calendar captures against the current publication and member list.
 /// </summary>
-public sealed class Reviews : IReviews
+public sealed class Reviews : IReviews, IReviewGuard
 {
     /// <summary>
     /// Connects the review workflow to its dependencies.
@@ -61,7 +61,7 @@ public sealed class Reviews : IReviews
         {
             await AuthorizeAsync(actor, project, false);
             var expires = await _store.ExpirationsAsync(project, _clock.Now);
-            var capacity = ReportCapacity.Measure(expires.Length, await _store.ListAsync(project));
+            var capacity = ReportCapacity.Measure(expires.Length, await EnabledAsync(project));
             return capacity with
             {
                 FirstExpiry = expires.Length > 0 ? expires.Min() : null
@@ -73,28 +73,53 @@ public sealed class Reviews : IReviews
         _work.RunAsync(async () =>
         {
             await AuthorizeAsync(actor, project, false);
-            return await _store.ListAsync(project);
-        }, false, token);
+            var enabled = await _store.EnabledAsync(project);
+            var paused = await _store.PausedAsync(project);
+            // An older installation can already contain a stale approval. Return its actual write revision.
+            return enabled.Select(s => s.Eligible ? s.Schedule :
+                s.Schedule.Pause("review") with
+                {
+                    Revision = s.Schedule.Revision
+                }).Concat(paused).ToArray();
+        }, false, token, snapshot: true);
+
+    /// <inheritdoc/>
+    public async Task InvalidateAsync(ProjectId project, string actor, string channel)
+    {
+        foreach (var (schedule, eligible) in await _store.EnabledAsync(project))
+        {
+            if (eligible)
+                continue;
+            var paused = schedule.Pause("review");
+            await _store.SuspendAsync(project, paused);
+            await _registry.AuditAsync(project, actor, "reviews.schedule", schedule.View.ToString(),
+                paused.Status, channel);
+        }
+    }
+
+    private async Task<ReviewSchedule[]> EnabledAsync(ProjectId project) =>
+        (await _store.EnabledAsync(project)).Where(s => s.Eligible).Select(s => s.Schedule).ToArray();
 
     /// <inheritdoc/>
     public Task<ReviewSchedule> ConfigureAsync(Actor actor, ProjectId project, ViewId view,
-        ReviewCadence cadence, long expected, CancellationToken token) =>
+        ReviewCadence cadence, long? viewRevision, long? publication, long expected,
+        CancellationToken token) =>
         _work.RunAsync(async () =>
         {
             var scope = await AuthorizeAsync(actor, project, true);
-            var all = await _store.ListAsync(project);
-            var current = all.SingleOrDefault(r => r.View == view);
+            var current = await _store.FindAsync(project, view);
             Revision.Check(expected, current?.Revision ?? INITIAL_REVISION);
             ReviewSchedule next;
             if (!cadence.Enabled)
             {
-                if (current == null)
+                if (current == null || current.Status == "view deleted")
                     throw new Rejection("not_found");
                 next = current.Pause();
             }
             else
             {
                 var selected = await ValidateViewAsync(project, view);
+                ReviewSchedule.RequireApproval(selected, viewRevision, publication);
                 var zone = (await _registry.SettingsAsync(scope.Project)).Preferences.Zone;
                 var cutoff = cadence.Boundary(LocalDay(zone));
                 next = new(view, selected.Name, selected.Revision, cadence, zone, cutoff,
@@ -104,14 +129,16 @@ public sealed class Reviews : IReviews
                     {
                         Status = "already captured",
                         Revision = expected + 1,
-                        Draft = current?.ViewRevision == selected.Revision ? existing : null
+                        Draft = current?.ViewRevision == selected.Revision && current.Draft == existing
+                            ? existing : null
                     };
                 var now = _clock.Now;
+                var all = await EnabledAsync(project);
                 ReportCapacity.RequireSchedule(now, await _store.ExpirationsAsync(project, now),
                     [.. all.Where(item => item.View != view), next]);
             }
             var owner = (await _access.AccountAsync(actor)).Id;
-            await _store.SaveAsync(project, owner, next, null);
+            await _store.SaveAsync(project, owner, next, next.DueAt(_clock.Now));
             await _registry.AuditAsync(project, scope.Actor, "reviews.schedule", view.ToString(),
                 next.Status, scope.Channel);
             return next;
@@ -141,8 +168,7 @@ public sealed class Reviews : IReviews
                         var failed = error is Rejection { Code: "report_capacity" }
                             ? current.Pause("capacity reached")
                             : current.Fail(!transient && error is Rejection);
-                        await _store.SaveAsync(task.Project, task.Owner, failed,
-                            _clock.Now.AddMinutes(RETRY_MINUTES));
+                        await _store.SaveAsync(task.Project, task.Owner, failed, failed.DueAt(_clock.Now));
                         await _registry.AuditAsync(task.Project, task.Owner.ToString(), "reviews.capture",
                             task.View.ToString(), failed.Status, "worker");
                     }
@@ -153,12 +179,13 @@ public sealed class Reviews : IReviews
     }
 
     /// <inheritdoc/>
-    public Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, CancellationToken token)
+    public Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts,
+        (int Cursor, int Limit) window, CancellationToken token)
         => _work.RunAsync(async () =>
         {
             var scope = await AuthorizeAsync(actor, project, false, !drafts);
-            return await _store.FeedAsync(project, new(Guid.Parse(scope.Actor)), drafts, _clock.Now);
-        }, false, token);
+            return await _store.FeedAsync(project, new(Guid.Parse(scope.Actor)), drafts, _clock.Now, window);
+        }, false, token, snapshot: true);
 
     /// <inheritdoc/>
     public Task<bool> SubscribeAsync(Actor actor, ProjectId project, bool enabled, CancellationToken token)
@@ -216,7 +243,7 @@ public sealed class Reviews : IReviews
                 selected.Publication, query, task.Owner.ToString(), selected.Name);
             await _store.RecordAsync(project.Id, completed);
         }
-        await _store.SaveAsync(project.Id, task.Owner, completed, null);
+        await _store.SaveAsync(project.Id, task.Owner, completed, completed.DueAt(_clock.Now));
         return true;
     }
 
@@ -228,9 +255,11 @@ public sealed class Reviews : IReviews
                 .Any(board => board.Revision == selected.Publication);
     }
 
-    private async Task<ReviewSchedule?> CurrentAsync(ReviewDue due) =>
-        (await _store.ListAsync(due.Project)).SingleOrDefault(s =>
-            s.View == due.View && s.Revision == due.Revision && s.Cadence.Enabled);
+    private async Task<ReviewSchedule?> CurrentAsync(ReviewDue due)
+    {
+        var current = await _store.FindAsync(due.Project, due.View, due.Revision);
+        return current is { Cadence.Enabled: true } ? current : null;
+    }
 
     private DateOnly LocalDay(string zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(_clock.Now,
@@ -260,7 +289,6 @@ public sealed class Reviews : IReviews
         return scope;
     }
 
-    private const int RETRY_MINUTES = 5;
     private const int INITIAL_REVISION = 1;
 
     private readonly IWork _work;

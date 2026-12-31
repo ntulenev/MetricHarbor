@@ -262,7 +262,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   const scheduled=await send(base+"/views","POST",{name:"Review period",team:true,default:false,
     dashboard:board.id,page:nextPage.id,publication:7,
     selection:{from:"2028-02-01",to:"2028-03-01",period:"fixed",filters:[]}},201);
-  const configure=await send(base+"/reviews/"+scheduled.id,"PUT",{enabled:true,frequency:"weekly"},
+  const configure=await send(base+"/reviews/"+scheduled.id,"PUT",{enabled:true,frequency:"weekly",
+    viewRevision:scheduled.revision,publication:scheduled.publication},
     409,owner,1);
   assert.equal(configure.code,"report_capacity");
   assert.deepEqual(await send(base+"/reviews"),[]);

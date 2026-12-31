@@ -27,9 +27,13 @@ public sealed class DirectoryService : IDirectoryService
     /// <param name="boards">
     /// Current dashboard publications.
     /// </param>
+    /// <param name="reviews">
+    /// Review approvals affected by changes to the project.
+    /// </param>
     public DirectoryService(IRegistry registry, IWork work, IAccess access, IBootstrap bootstrap,
-        IBoardStore boards)
+        IBoardStore boards, IReviewGuard reviews)
     {
+        _reviews = reviews;
         _registry = registry;
         _work = work;
         _access = access;
@@ -83,6 +87,7 @@ public sealed class DirectoryService : IDirectoryService
             if (blocked && state.Role(user) == "admin")
             {
                 await _registry.SaveAsync(state.SuspendAdministrator(user));
+                await _reviews.InvalidateAsync(p.Id, admin.Id.ToString(), actor.Channel);
             }
             await _registry.AuditAsync(p.Id, admin.Id.ToString(), blocked ? "block" : "unblock",
                 user.ToString(), "ok", actor.Channel);
@@ -122,6 +127,8 @@ public sealed class DirectoryService : IDirectoryService
         var updated = user != null ? p.Assign(user, role, expected) : p.Configure(name ?? p.Name, archived ??
             p.Archived, expected);
         await _registry.SaveAsync(updated);
+        if (updated.Archived || user != null && p.Role(user) == "admin" && role != "admin")
+            await _reviews.InvalidateAsync(project, s.Actor, actor.Channel);
         await _registry.AuditAsync(project, s.Actor, user != null ? "role." + (role ?? "remove") :
             archived == null ? "rename" : archived.Value ? "archive" : "restore", user?.ToString() ??
             (name == null ? project.ToString() : $"{p.Name} → {updated.Name}"), "ok", actor.Channel);
@@ -140,6 +147,7 @@ public sealed class DirectoryService : IDirectoryService
         var state = await _registry.LoadAsync(project, true);
         var next = state.Handover(outgoing, replacement, expected);
         await _registry.SaveAsync(next);
+        await _reviews.InvalidateAsync(project, account.Id.ToString(), actor.Channel);
         await _registry.AuditAsync(project, account.Id.ToString(), "admin.transfer",
             $"{outgoing} to {replacement}", "ok", actor.Channel);
         return next.Revision;
@@ -228,6 +236,8 @@ public sealed class DirectoryService : IDirectoryService
         var updated = current.Configure(name, false, expected);
         await _registry.SaveAsync(updated);
         await _registry.SaveSettingsAsync(project, value, request);
+        if (settings.Preferences.Zone != value.Zone)
+            await _reviews.InvalidateAsync(project, scope.Actor, actor.Channel);
         var change = $"{current.Name} → {request ?? updated.Name}";
         await _registry.AuditAsync(project, scope.Actor, request == null ? "settings" : "rename.request",
             change, "ok", actor.Channel);
@@ -281,6 +291,7 @@ public sealed class DirectoryService : IDirectoryService
         var account = await _access.AccountAsync(actor);
         return account.Portal ? account : throw new Rejection("forbidden");
     }
+    private readonly IReviewGuard _reviews;
     private readonly IRegistry _registry;
     private readonly IWork _work;
     private readonly IBoardStore _boards;

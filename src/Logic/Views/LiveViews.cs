@@ -145,10 +145,11 @@ public sealed class LiveViews : ILiveViews
 
     private async Task SuspendAsync(ProjectId project, ViewId view, Scope scope, string reason)
     {
-        var schedule = (await _reviews.ListAsync(project)).SingleOrDefault(item => item.View == view);
+        var schedule = await _reviews.FindAsync(project, view);
         if (schedule == null)
             return;
-        await _reviews.SuspendAsync(project, schedule.Pause(reason));
+        await _reviews.SuspendAsync(project,
+            schedule.Pause(reason, reason == "view deleted" ? _clock.Now : null));
         await _registry.AuditAsync(project, scope.Actor, "reviews.schedule", view.ToString(),
             reason, scope.Channel);
     }

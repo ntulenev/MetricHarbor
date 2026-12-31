@@ -73,6 +73,12 @@ public interface IReviews
     /// <param name="cadence">
     /// Requested calendar.
     /// </param>
+    /// <param name="viewRevision">
+    /// Reviewed team view revision when enabling the schedule.
+    /// </param>
+    /// <param name="publication">
+    /// Reviewed publication when enabling the schedule.
+    /// </param>
     /// <param name="expected">
     /// Current revision.
     /// </param>
@@ -83,7 +89,8 @@ public interface IReviews
     /// Saved schedule.
     /// </returns>
     Task<ReviewSchedule> ConfigureAsync(Actor actor, ProjectId project, ViewId view,
-        ReviewCadence cadence, long expected, CancellationToken token);
+        ReviewCadence cadence, long? viewRevision, long? publication, long expected,
+        CancellationToken token);
 
     /// <summary>
     /// Prepares the next batch of due drafts.
@@ -108,13 +115,17 @@ public interface IReviews
     /// <param name="drafts">
     /// Use the editor queue.
     /// </param>
+    /// <param name="window">
+    /// Validated cursor and page size.
+    /// </param>
     /// <param name="token">
     /// Cancellation request.
     /// </param>
     /// <returns>
     /// Visible reports.
     /// </returns>
-    Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, CancellationToken token);
+    Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, (int Cursor, int Limit) window,
+        CancellationToken token);
 
     /// <summary>
     /// Changes the current member notification preference.

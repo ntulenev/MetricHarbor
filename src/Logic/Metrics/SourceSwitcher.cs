@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using MetricHarbor.Abstractions;
+using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Logic;
@@ -25,8 +26,13 @@ public sealed class SourceSwitcher : ISourceSwitcher
     /// <param name="clock">
     /// UTC publication time.
     /// </param>
-    public SourceSwitcher(IDataStore data, ICatalog catalog, IBoardStore boards, IClock clock)
+    /// <param name="reviews">
+    /// Review approvals affected by changes to the project.
+    /// </param>
+    public SourceSwitcher(IDataStore data, ICatalog catalog, IBoardStore boards, IClock clock,
+        IReviewGuard reviews)
     {
+        _reviews = reviews;
         _data = data;
         _catalog = catalog;
         _boards = boards;
@@ -93,6 +99,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
             await _boards.SaveAsync(published);
             await _boards.RecordPublisherAsync(published, publisher);
         }
+        await _reviews.InvalidateAsync(project, publisher.ToString(), "workspace");
     }
 
     private static Widget Bind(Widget widget, Dictionary<MetricId, MetricDefinition> changes, Dataset target)
@@ -130,6 +137,7 @@ public sealed class SourceSwitcher : ISourceSwitcher
         };
     }
 
+    private readonly IReviewGuard _reviews;
     private readonly IDataStore _data;
     private readonly ICatalog _catalog;
     private readonly IBoardStore _boards;

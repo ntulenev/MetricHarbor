@@ -32,9 +32,13 @@ public sealed class Boards : IBoards, IDraftPreview
     /// <param name="clock">
     /// Supplies UTC times for validity and freshness decisions.
     /// </param>
+    /// <param name="reviews">
+    /// Review approvals affected by changes to the project.
+    /// </param>
     public Boards(IWork work, IAccess access, IBoardStore store, ICatalog catalog, IRegistry registry,
-        IClock clock)
+        IClock clock, IReviewGuard reviews)
     {
+        _reviews = reviews;
         _work = work;
         _access = access;
         _store = store;
@@ -165,7 +169,10 @@ public sealed class Boards : IBoards, IDraftPreview
         }
         await _store.SaveAsync(board);
         if (input == null)
+        {
             await _store.RecordPublisherAsync(board, new(Guid.Parse(s.Actor)));
+            await _reviews.InvalidateAsync(project, s.Actor, s.Channel);
+        }
         if (hadContext || board.HasContext())
             await _registry.AuditAsync(project, s.Actor,
                 input == null ? "dashboard.context.publish" : "dashboard.context.save",
@@ -467,6 +474,7 @@ public sealed class Boards : IBoards, IDraftPreview
     }
 
     private const int WIDGET_LIMIT = 16;
+    private readonly IReviewGuard _reviews;
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IBoardStore _store;

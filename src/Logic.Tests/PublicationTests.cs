@@ -1,4 +1,5 @@
 using MetricHarbor.Abstractions;
+using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Logic;
 using MetricHarbor.Models;
 
@@ -50,7 +51,7 @@ public sealed class PublicationTests
                 return Task.FromResult(Array.Empty<Series>());
             });
         var service = new Boards(work.Object, access.Object, store.Object, catalog.Object,
-            Mock.Of<IRegistry>(), clock.Object);
+            Mock.Of<IRegistry>(), clock.Object, Mock.Of<IReviewGuard>());
         Task<Dashboard> PublishAsync()
         {
             return service.SaveAsync(actor, project.Id, draft.Id, null, draft.Revision, CancellationToken.None);

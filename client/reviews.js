@@ -1,4 +1,4 @@
-import {nextRuns,projectedRuns} from "./review-calendar.js";
+import {nextRuns,completedPeriod,projectedRuns,reviewedSource,approval} from "./review-calendar.js";
 import {html,heading,all,date,table} from "./ui.js";
 import {captureProblems,reviewLabel} from "./edition-data.js";
 import {captureHelp,reportContext,usage} from "./edition-context.js";
@@ -31,10 +31,25 @@ function rows(ctx,entries,drafts){
   ])):html`<p>${drafts?"No drafts awaiting review.":"No new report editions."}</p>`;
 }
 
-/** @param {Context} ctx */
-export async function notices(ctx){
+const PAGE_SIZE=50;
+
+/** @param {Context} ctx @param {Item} feed @param {(cursor:number)=>Promise<void>} move */
+function navigation(ctx,feed,move){
+  if(!feed.cursor&&feed.nextCursor==null)return html`<p>${feed.total} total</p>`;
+  return html`<div class="row">
+    <button ?disabled=${!feed.cursor}
+      @click=${()=>ctx.run(()=>move(Math.max(0,feed.cursor-PAGE_SIZE)))}>Newer</button>
+    <span role="status">${feed.items.length?`${feed.cursor+1}–${feed.cursor+feed.items.length} of ${feed.total}`:
+      `No further items · ${feed.total} total`}</span>
+    <button ?disabled=${feed.nextCursor==null}
+      @click=${()=>ctx.run(()=>move(feed.nextCursor))}>Older</button>
+  </div>`;
+}
+
+/** @param {Context} ctx @param {number} [cursor] */
+export async function notices(ctx,cursor=0){
   const root="/reviews/notifications";
-  const feed=await ctx.api(root);
+  const feed=await ctx.api(root+"?cursor="+cursor+"&limit="+PAGE_SIZE);
   if(ctx.signal.aborted)return;
   ctx.show(html`${heading("Report updates",html`<button @click=${()=>ctx.go("overview")}>Dashboards</button>`)}
     <section class="panel work-form report-list">
@@ -43,15 +58,15 @@ export async function notices(ctx){
         await ctx.api(root+"?enabled="+!feed.subscribed,"POST",{});
         await notices(ctx);
       })}>${feed.subscribed?"Stop updates":"Subscribe to reports"}</button>
-      ${feed.subscribed?rows(ctx,feed.items,false):""}
+      ${feed.subscribed?html`${navigation(ctx,feed,offset=>notices(ctx,offset))}${rows(ctx,feed.items,false)}`:""}
     </section>`);
 }
 
 /** @param {Context} ctx */
 export async function reviews(ctx){
   const admin=ctx.project.role==="admin";
-  const [schedules,queue,boards,inventory,capacity]=await Promise.all([
-    ctx.api("/reviews"),ctx.api("/reviews/inbox"),admin?all(ctx.api,"/dashboards/names"):[],
+  let [schedules,queue,boards,inventory,capacity]=await Promise.all([
+    ctx.api("/reviews"),ctx.api("/reviews/inbox?limit="+PAGE_SIZE),admin?all(ctx.api,"/dashboards/names"):[],
     admin?ctx.api("/sharing-inventory"):null,ctx.api("/reviews/capacity")]);
   /** @type {Set<string>} */
   const selectedBoards=new Set();
@@ -59,18 +74,56 @@ export async function reviews(ctx){
   let views=[];
   /** @type {Item|undefined} */
   let publication;
+  /** @type {Map<string,string>} */
+  let names=new Map();
+  let saving=false;
+  /** @param {number} cursor */
+  async function move(cursor){
+    queue=await ctx.api("/reviews/inbox?limit="+PAGE_SIZE+"&cursor="+cursor);
+    draw();
+  }
+  /** @param {string} board */
+  async function load(board){
+    const [list,source,metrics]=await Promise.all([ctx.api("/views?dashboard="+board),
+      ctx.api("/dashboards/"+board),all(ctx.api,"/metrics?dashboard="+board)]);
+    if(ctx.signal.aborted||board!==dashboard)return;
+    publication=source;
+    views=list.filter((/** @type {Item} */ v)=>v.team);
+    names=new Map(metrics.flatMap(m=>m.schema.fields.map((/** @type {Item} */ f)=>[f.id,f.name])));
+  }
   let dashboard="",selected="",frequency="monthly",loading=false,warning="";
   /** @param {string} id */
   const existing=id=>schedules.find((/** @type {Item} */ s)=>s.view===id);
   /** @param {string} id @param {string} cadence @param {boolean} enabled */
   async function change(id,cadence,enabled){
+    const selectedView=views.find(view=>view.id===id);
+    if(saving||enabled&&!selectedView)return;
+    const before=enabled&&selectedView?reviewedSource(selectedView,publication,names):"";
+    const previous=existing(id)?.revision||1;
+    saving=true;
+    draw();
     try{
-      await ctx.api("/reviews/"+id,"PUT",{frequency:cadence,enabled},existing(id)?.revision||1);
+      const body=enabled&&selectedView?approval(cadence,selectedView):{frequency:cadence,enabled:false};
+      await ctx.api("/reviews/"+id,"PUT",body,previous);
       ctx.refresh();
     }catch(error){
-      if(/** @type {Item} */(error).code!=="report_capacity")throw error;
-      warning="There is no room for all planned captures before current editions expire. "+
-        "Reduce the frequency or pause another schedule.";
+      const code=/** @type {Item} */(error).code;
+      if(code==="stale_revision"||code==="not_found"){
+        [schedules,capacity]=await Promise.all([ctx.api("/reviews"),ctx.api("/reviews/capacity"),
+          ...(enabled?[load(dashboard)]:[])]);
+        const latest=views.find(view=>view.id===id);
+        const changed=enabled?(latest?reviewedSource(latest,publication,names):"Team view removed"):"";
+        if(enabled&&!latest)selected="";
+        warning="Nothing saved. Review the changes before confirming again. "+
+          (before?`Previously reviewed: ${before}. Current: ${changed}. `:"")+
+          (existing(id)?.revision!==previous&&existing(id)?
+            `Schedule v${previous} → v${existing(id).revision} · ${existing(id).status}.`:"");
+      }else if(code==="report_capacity"){
+        warning="There is no room for all planned captures before current editions expire. "+
+          "Reduce the frequency or pause another schedule.";
+      }else throw error;
+    }finally{
+      saving=false;
       draw();
     }
   }
@@ -85,10 +138,7 @@ export async function reviews(ctx){
     draw();
     if(board){
       try{
-        const [list,source]=await Promise.all([ctx.api("/views?dashboard="+board),ctx.api("/dashboards/"+board)]);
-        if(board!==dashboard)return;
-        publication=source;
-        views=list.filter((/** @type {Item} */ v)=>v.team);
+        await load(board);
       }finally{
         if(board===dashboard){loading=false;draw();}
       }
@@ -97,7 +147,9 @@ export async function reviews(ctx){
   function draw(){
     if(ctx.signal.aborted)return;
     const zone=ctx.project.zone||"UTC";
-    const planned=nextRuns(new Date(),zone,frequency);
+    const now=new Date();
+    const planned=nextRuns(now,zone,frequency);
+    const [from,to]=completedPeriod(now,zone,frequency);
     const chosen=views.find(v=>v.id===selected);
     const page=publication?.design.pages.find((/** @type {Item} */ p)=>p.id===chosen?.page);
     const stale=chosen&&(!page||publication?.revision!==chosen.publication);
@@ -106,40 +158,42 @@ export async function reviews(ctx){
     const excess=projected>capacity.limit;
     ctx.show(html`${heading("Report reviews",html`<button @click=${()=>ctx.go("health")}>Project health</button>`)}
       <section class="panel work-form report-list"><h2>Awaiting approval</h2>
-      <p>Up to 100 recent drafts. Coverage reflects the original capture.
-        Current alerts and delivery issues can change after capture.</p>
+      <p>Coverage reflects the original capture. Current alerts and delivery issues can change after capture.</p>
+      ${navigation(ctx,queue,move)}
       ${rows(ctx,queue.items,true)}</section>
       <section class="panel work-form report-list"><h2>Schedules</h2>
       ${usage(capacity)}
       <p>Enabled schedules can create up to ${capacity.annual} drafts per year.
         Leave room for manual captures and corrections.</p>
       ${admin?html`<p>A schedule uses the team filters and replaces the view dates with the last completed week or month.
-        The first draft is due immediately. Readers see editions only after approval.</p>
-        <div class="schedule-form"><label>Dashboard<select .value=${dashboard}
+        The first draft is due immediately unless this period was already captured. Readers see editions only after approval.</p>
+        <div class="schedule-form"><label>Dashboard<select .value=${dashboard} ?disabled=${saving}
           @change=${(/** @type {Event} */e)=>ctx.run(()=>selectBoard(/** @type {HTMLSelectElement} */(e.target).value))}>
           <option value="">Choose dashboard</option>${boards.map(b=>html`<option value=${b.id}>${b.name}</option>`)}
         </select></label>
-        <label>Team view<select .value=${selected} ?disabled=${!views.length}
+        <label>Team view<select .value=${selected} ?disabled=${saving||!views.length}
           @change=${(/** @type {Event} */e)=>{selected=/** @type {HTMLSelectElement} */(e.target).value;
             warning="";frequency=existing(selected)?.cadence.frequency||"monthly";draw();}}>
           <option value="">${loading?"Loading…":"Choose view"}</option>
-          ${views.map(v=>html`<option value=${v.id}>${v.name}</option>`)}</select></label>
-        <label>Frequency<select .value=${frequency}
+          ${views.map(v=>html`<option value=${v.id} ?selected=${selected===v.id}>${v.name}</option>`)}</select></label>
+        <label>Frequency<select .value=${frequency} ?disabled=${saving}
           @change=${(/** @type {Event} */e)=>{frequency=/** @type {HTMLSelectElement} */(e.target).value;warning="";draw();}}>
           <option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
-        <button class="primary" ?disabled=${!selected||stale||problems.length||excess||capacity.used>=capacity.limit}
+        <button class="primary" ?disabled=${saving||!chosen||stale||problems.length||excess||capacity.used>=capacity.limit}
           @click=${()=>ctx.run(()=>change(selected,frequency,true))}>
           ${existing(selected)?"Update and enable":"Schedule drafts"}</button></div>
-        ${selected?html`<div role="status">
-          <strong>${page?.name||"Page unavailable"} · ${projected} of ${capacity.limit} slots per year</strong>
+        ${chosen?html`<div role="status">
+          <strong>${reviewedSource(chosen,publication,names)}</strong>
+          <p>Latest complete period · ${from} to ${to} (exclusive) · ${zone}</p>
+          <strong>${projected} of ${capacity.limit} slots per year</strong>
           <p>${excess?"This exceeds the edition limit. Reduce the frequency or pause another schedule.":
             "This estimate covers scheduled drafts only. Existing editions may limit the available space."}</p>
-          ${stale?html`<p>Review the team view on the current publication before enabling this schedule.</p>`:""}
+          ${stale?html`<p>Review the team view on the current publication (v${publication?.revision}) before enabling this schedule.</p>`:""}
           ${captureHelp(problems)}
           <small>Next two calendar boundaries · ${zone} · ${planned.join(" and ")}</small></div>`:""}
         ${warning?html`<p role="alert">${warning}</p>`:""}
         ${dashboard&&!loading&&!views.length?html`<p>Publish a team view for this dashboard to schedule it.</p>`:""}`:""}
-        ${schedules.length?table(["Team view","Frequency","Status","Due dates",""],
+        ${schedules.length?table(["Team view","Frequency","Status","Next cutoffs",""],
           schedules.map((/** @type {Item} */ s)=>[s.name,s.cadence.frequency,
             html`<span>${s.status==="review"?"Review source or permissions":s.status}
               ${s.skipped?` · ${s.skipped} periods skipped`:""}
@@ -147,9 +201,11 @@ export async function reviews(ctx){
               ${!s.cadence.enabled&&admin?html`<small>${s.status==="view deleted"?
                 "Schedule a new team view to replace this one.":"Select the team view above to review and enable."}</small>`:""}</span>`,
             s.cadence.enabled?`${s.next} / ${s.following} · ${s.zone}`:"Paused",
-            admin&&s.cadence.enabled?html`<button aria-label=${"Pause "+s.name}
+            admin&&s.cadence.enabled?html`<button ?disabled=${saving} aria-label=${"Pause "+s.name}
               @click=${()=>ctx.run(()=>change(s.view,s.cadence.frequency,false))}>Pause</button>`:""
-          ])):html`<p>No scheduled reports.</p>`}</section>
+          ])):html`<p>No scheduled reports.</p>`}
+        ${schedules.some((/** @type {Item} */ s)=>s.status==="view deleted")?
+          html`<small>Showing up to 25 recently retired schedules.</small>`:""}</section>
       ${inventory?sharingPreview(ctx,inventory,selectedBoards,draw):""}`);
   }
   draw();

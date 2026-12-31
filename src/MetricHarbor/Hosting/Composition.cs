@@ -62,6 +62,7 @@ internal static class Composition
         services.AddScoped<INotifications, Notifications>();
         services.AddScoped<IMarkerStore, MarkerStore>();
         services.AddScoped<IReviews, Reviews>();
+        services.AddScoped<IReviewGuard, Reviews>();
         services.AddScoped<IReviewStore, ReviewStore>();
         services.AddScoped<IAlerts, Alerts>();
         services.AddScoped<IAlertStore, AlertStore>();

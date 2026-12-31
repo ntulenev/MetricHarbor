@@ -36,7 +36,35 @@ public interface IReviewStore
     Task SuspendAsync(ProjectId project, ReviewSchedule state);
 
     /// <summary>
-    /// Lists configured views.
+    /// Finds a single schedule, optionally pinned to the revision selected by the worker.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="view">
+    /// Stored team selection identifier.
+    /// </param>
+    /// <param name="revision">
+    /// Required revision when processing a queued item.
+    /// </param>
+    /// <returns>
+    /// Matching schedule, if present.
+    /// </returns>
+    Task<ReviewSchedule?> FindAsync(ProjectId project, ViewId view, long? revision = null);
+
+    /// <summary>
+    /// Checks the current source, owner and zone of enabled schedules only.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <returns>
+    /// Enabled schedules and whether each still has its approved prerequisites.
+    /// </returns>
+    Task<(ReviewSchedule Schedule, bool Eligible)[]> EnabledAsync(ProjectId project);
+
+    /// <summary>
+    /// Lists paused views with a bounded history for retired selections.
     /// </summary>
     /// <param name="project">
     /// Owning project.
@@ -44,7 +72,7 @@ public interface IReviewStore
     /// <returns>
     /// Current schedules.
     /// </returns>
-    Task<ReviewSchedule[]> ListAsync(ProjectId project);
+    Task<ReviewSchedule[]> PausedAsync(ProjectId project);
 
     /// <summary>
     /// Finds the next bounded batch.
@@ -83,13 +111,13 @@ public interface IReviewStore
     /// <param name="state">
     /// Validated schedule.
     /// </param>
-    /// <param name="retry">
-    /// Override after a transient failure.
+    /// <param name="dueAt">
+    /// UTC eligibility time or null when paused.
     /// </param>
     /// <returns>
     /// Completion of the write.
     /// </returns>
-    Task SaveAsync(ProjectId project, UserId owner, ReviewSchedule state, DateTime? retry);
+    Task SaveAsync(ProjectId project, UserId owner, ReviewSchedule state, DateTime? dueAt);
 
     /// <summary>
     /// Finds an existing run after a pause or restart.
@@ -137,10 +165,14 @@ public interface IReviewStore
     /// <param name="now">
     /// UTC clock.
     /// </param>
+    /// <param name="window">
+    /// Validated cursor and page size.
+    /// </param>
     /// <returns>
     /// Recent report summaries.
     /// </returns>
-    Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now);
+    Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now,
+        (int Cursor, int Limit) window);
 
     /// <summary>
     /// Persists or removes the notification preference.

@@ -136,3 +136,39 @@ returns 422, including during replay. Corrections follow the same rules.
 Use [the regression checks](implementation.md#current-default) with disposable databases.
 The [report scenario](../tests/reports.mjs) covers corrections, role isolation, restart,
 stale revisions, missing periods, approval, withdrawal and loss of access.
+
+## Recurring review approvals
+
+An administrator opens **Project health → Report reviews**, selects a dashboard,
+team view and frequency, and checks the page, filters and most recently completed
+period in the project time zone. The schedule replaces saved dates with complete
+weeks or months. The first eligible draft is queued immediately. A period already
+captured for the same view and frequency waits for the next boundary.
+A changed selection cannot claim a draft from an earlier selection as its own.
+
+For example, to enable monthly drafts, send `PUT /api/v1/projects/{projectId}/reviews/{view}`
+with the current schedule revision in `If-Match` (use `"1"` for a new schedule).
+Copy both source revisions from the team view the administrator reviewed.
+
+```json
+{"enabled":true,"frequency":"monthly","viewRevision":2,"publication":7}
+```
+
+Missing source pins return 428. Stale pins or a stale schedule revision return
+412 without scheduling any work. The portal keeps the chosen frequency, reloads
+the selection and shows the previous and current details for explicit approval.
+A pause needs only `enabled: false`, the frequency and the schedule revision.
+
+Republishing a dashboard, switching its data source, changing the project zone,
+archiving the project, removing the approving administrator's rights or changing
+the team selection suspends affected schedules. The previous draft reference is
+retained. Restore the source and explicitly approve the schedule again.
+The schedule list shows up to 25 retired team views. Their run history remains
+available for duplicate prevention. Suspended schedules consume no annual demand.
+
+`GET /reviews/inbox` and `GET /reviews/notifications` use the project prefix
+`/api/v1/projects/{projectId}`. Use `cursor` (zero-based offset, default 0)
+and `limit` (1–200, default 50). Each response includes `total`, `cursor`,
+`nextCursor`, `subscribed` and `items`. A null next cursor marks the final page.
+The queue orders newest first with a stable identifier tie-breaker. Each request
+reads a fresh snapshot. Restart at the first page after approving drafts.

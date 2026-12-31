@@ -72,12 +72,7 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
             var end = latest > item.Next ? latest : item.Next;
             while (true)
             {
-                var midnight = end.ToDateTime(TimeOnly.MinValue);
-                while (zone.IsInvalidTime(midnight))
-                    midnight = midnight.AddMinutes(1);
-                var due = zone.IsAmbiguousTime(midnight)
-                    ? new DateTimeOffset(midnight, zone.GetAmbiguousTimeOffsets(midnight).Max()).UtcDateTime
-                    : TimeZoneInfo.ConvertTimeToUtc(midnight, zone);
+                var due = ReviewCadence.Midnight(end, zone);
                 if (due >= horizon)
                     break;
                 runs.Add(due < now ? now : due);
