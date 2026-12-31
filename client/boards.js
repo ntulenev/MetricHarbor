@@ -1099,8 +1099,24 @@ export async function boards(ctx) {
             >
             ${!draft&&tab&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived
               ?html`<button @click=${()=>run(async()=>{
-                const {openReports}=await import("./reports.js");
-                const capture={revision,period:linkedPeriod(tab,period),page:tab,name:board.design.name};
+                const {openReports,unapplied}=await import("./reports.js");
+                const form=/** @type {HTMLFormElement|null} */(document.getElementById("board-period"));
+                if(!form||view.signal.aborted)return;
+                const widgets=allSections.flatMap(s=>s.widgets);
+                const keys=[...bindings.keys()];
+                const scope=coverage(widgets,bindings,true).map((field,index)=>({
+                  ...field,value:period["filter."+keys[index]]
+                }));
+                const pending=unapplied(period,new FormData(form),pendingFilters);
+                const resolve=(/** @type {boolean} */ apply)=>{
+                  if(!pending||view.signal.aborted)return;
+                  if(!apply){draw();return;}
+                  expanded=true;
+                  form.parentElement?.removeAttribute("hidden");
+                  form.requestSubmit();
+                };
+                const capture={revision,period:linkedPeriod(tab,period),page:tab,name:board.design.name,
+                  scope,pending,resolve,fixed:widgets.filter(w=>w.from)};
                 await openReports(ctx,id,tab.id,undefined,capture);
               })}>Report editions</button>`:""}
             ${editing
@@ -1186,7 +1202,7 @@ export async function boards(ctx) {
             <label class="table-switch"><input type="checkbox" .checked=${hideTables}
               @change=${()=>choose("/tables",hideTables?"shown":"hidden")}> Hide tables</label>`:""}
         </div>`:""}
-        <div ?hidden=${compact&&!expanded}><form
+        <div ?hidden=${compact&&!expanded}><form id="board-period"
           class="row"
           @submit=${submit(ctx, async (d) => {
             if (d.from >= d.to) throw Error("End must be after start.");

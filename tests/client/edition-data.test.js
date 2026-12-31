@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+import {captureState,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
 
 test("report selection preserves dates and repeated linked restrictions only",()=>{
   const q=new URLSearchParams(captureQuery("board","page",7,{from:"2028-02-29",to:"2028-03-01",
@@ -29,6 +29,55 @@ test("a correction replays the original period, selection and source",()=>{
   assert.equal(q.get("filter.area"),"West");
   assert.deepEqual(q.getAll("filter.team"),["A","B"]);
   assert.equal(q.get("to"),"2028-03-01");
+});
+
+test("capture confirms the applied selection and preserves all repeated values",()=>{
+  const applied={from:"2028-01-01",to:"2028-02-01","filter.a":["West","East"]};
+  const form=new FormData();
+  form.set("from",applied.from);
+  form.set("to",applied.to);
+  const changes=new Map([["filter.a",["East","West"]]]);
+  assert.equal(unapplied(applied,form,changes),false);
+  assert.equal(unapplied(applied,form,new Map([["filter.a",["East"]]])),true);
+  form.set("from","2028-01-02");
+  assert.equal(unapplied(applied,form,changes),true);
+  assert.equal(selectionText({selection:{}}),"All page values");
+  assert.equal(selectionText({selection:{anyOf:{a:["West","East"]}},selectionLabels:{a:"Store"}}),"Store = West or East");
+});
+
+test("a stale correction cannot use a later capture or a different selection",()=>{
+  const source={id:"old",status:"published",selection:{filters:{store:"West"}},capturedAt:"2028-03-01"};
+  const current={...source,id:"new",previous:"old",originalAvailable:true,capturedAt:"2028-03-02"};
+  assert.equal(sameSource(current,source),true);
+  assert.equal(sameSource({...current,originalAvailable:false},source),false);
+  assert.equal(sameSource(current,{...source,capturedAt:"2028-03-03"}),false);
+  assert.equal(sameSource(current,{...source,selection:{}}),false);
+});
+
+test("withdrawn reports keep their approval state and calculation evidence in CSV",()=>{
+  const data={points:[{date:"2028-01-02",exactValue:"43"}],sparkline:[{date:"2028-01-01",exactValue:"23"}],
+    goal:{direction:"atLeast",target:"42"},previous:{exactValue:"26"}};
+  const calculation={analysis:{mode:"cumulative",weekdays:[1,2],holidays:["2028-01-03"]},groupBy:"region"};
+  const edition={status:"withdrawn",readings:[{data,calculation},{data}]};
+  const [headers,row,legacy]=reportRows(edition,false);
+  assert.equal(row[0],"Withdrawn draft");
+  assert.equal(captureState(edition).file,"withdrawn-draft");
+  assert.equal(reportRows({...edition,publishedAt:"2028-01-10"},false)[1][0],"Withdrawn publication");
+  assert.equal(legacy[headers.indexOf("Calculation")],"Unknown");
+  for(const [name,value] of Object.entries({"Calculation":"cumulative","Previous exact value":"26",
+    "Excluded dates":"2028-01-03","Group by":"region","Target":"42","Daily trend":'[["2028-01-01","23"]]'}))
+    assert.equal(row[headers.indexOf(name)],value);
+});
+
+test("a gap gives way to observed categories including null readings without a phantom unchanged row",()=>{
+  const date="2028-01-03",gap={date,gap:true,group:null,exactValue:null};
+  const points=[{date,group:null,exactValue:null},{date,group:"North",exactValue:"0"}];
+  assert.deepEqual(changes([gap],points).map(row=>row.state),["Added","Added"]);
+  assert.deepEqual(changes(points,[gap]).map(row=>row.state),["Missing","Missing"]);
+  assert.equal(changes([gap],[gap])[0].state,"Unchanged");
+  const [headers,row]=reportRows({readings:[{grouped:true,data:{points:[gap]}}]},false);
+  assert.equal(row[headers.indexOf("Group state")],"Calendar gap");
+  assert.notEqual(reportGroup(true,gap),reportGroup(true,{group:"(Calendar gap)"}));
 });
 
 test("capture preflight names unsupported sections and widgets and checks the aggregate limit",()=>{

@@ -1,12 +1,25 @@
 import {html,date} from "./ui.js";
-import {reportTitle} from "./edition-data.js";
+import {asList} from "./filter-values.js";
+import {reportTitle,selectionText} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {Item} item */
 export function reportContext(item){
   return html`<div><strong>${reportTitle(item)}</strong>
     <small>${item.from} to ${item.to} (exclusive) · Publication ${item.publication}</small>
+    <small>${selectionText(item)}</small>
     <small>${item.previous?"Correction of "+item.previous.slice(0,8)+" · ":""}Edition ${item.id.slice(0,8)}</small></div>`;
+}
+
+/** @param {Item} source */
+export function appliedScope(source){
+  return html`<strong>Applied selection</strong>
+    ${source.scope?.length?html`<ul>${source.scope.map((/** @type {Item} */ field)=>html`
+      <li>${field.label} · ${field.value?asList(field.value).join(" or "):"All"}
+        · ${field.linked} of ${field.total} widgets linked</li>`)}</ul>`:html`<p>All page values</p>`}
+    ${source.fixed?.length?html`<details><summary>Fixed dates on ${source.fixed.length} widgets</summary>
+      <ul>${source.fixed.map((/** @type {Item} */ w)=>html`<li>${w.title} · ${w.from} to ${w.to} (exclusive)</li>`)}</ul>
+    </details>`:""}`;
 }
 
 /** @param {string[]} issues */
