@@ -182,7 +182,10 @@ public sealed class Reports : IReports, IReportCapture
         }
         await _store.InsertAsync(project, result);
         await _registry.AuditAsync(project, actor, "report.capture", id.ToString(), "ok", channel);
-        return (result with { OriginalAvailable = available }, true);
+        return (result with
+        {
+            OriginalAvailable = available
+        }, true);
     }
 
     private async Task<ReportEdition> RenderAsync(ProjectId project, ReportEdition edition,

@@ -130,7 +130,10 @@ public sealed class AdvancedChartTests
         var ratio = Percentage("ratioOfSums", new("attempts"));
         Assert.Equal("incompatible_aggregation",
             Assert.Throws<Rejection>(() => Build(ratio, share)).Code);
-        Build(ratio, share with { Type = "bar" });
+        Build(ratio, share with
+        {
+            Type = "bar"
+        });
         var board = Build(Percentage("percentOfTotal", null), share);
         Assert.Throws<Rejection>(() => board.RequireBindings([ratio], false));
         // Historical readings remain available to the grouped fallback and raw values.
