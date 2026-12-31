@@ -83,7 +83,10 @@ public sealed class AccessTests
             .ReturnsAsync((owner, false, false, (string?)null));
         var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
             Mock.Of<IClock>());
-        Task<UserId> ReadAsync() => access.ReadMemberAsync(actor, project);
+        Task<UserId> ReadAsync()
+        {
+            return access.ReadMemberAsync(actor, project);
+        }
         Assert.Equal(owner, await ReadAsync());
         Assert.Equal("forbidden", (await Assert.ThrowsAsync<Rejection>(ReadAsync)).Code);
         Assert.Equal("forbidden", (await Assert.ThrowsAsync<Rejection>(ReadAsync)).Code);
