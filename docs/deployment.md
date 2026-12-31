@@ -85,7 +85,7 @@ The database operator owns encrypted daily snapshots, a separate off-volume copy
 
 ## Disposable checks
 
-Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built host. The second test compares the full synthetic inventory, including an active link and grant, before quarantine. For Kubernetes use Docker, kind, kubectl, Helm 3, OpenSSL and Playwright Chromium. Set OPENSSL to the executable if needed. Pull postgres:17-alpine, busybox:1.37.0 and kindest/node:v1.34.0 first. If kubectl is a wrapper, point KUBECTL to the actual binary so the runner can stop port forwarding before each rollout. Build both images for the checked-out version.
+Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built host. The second test requires Playwright Chromium and compares the full synthetic inventory, including an active link and grant, before quarantine. It uses a disposable key ring and verifies recovery through reader sign-in. See the [verification instructions](implementation.md). For Kubernetes use Docker, kind, kubectl, Helm 3, OpenSSL and Playwright Chromium. Set OPENSSL to the executable if needed. Pull postgres:17-alpine, busybox:1.37.0 and kindest/node:v1.34.0 first. If kubectl is a wrapper, point KUBECTL to the actual binary so the runner can stop port forwarding before each rollout. Build both images for the checked-out version.
 
 ```sh
 version=$(node --input-type=module -e 'import {versionTag} from "./tests/version.mjs"; console.log(versionTag.slice(1))')

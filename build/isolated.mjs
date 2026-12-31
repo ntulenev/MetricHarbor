@@ -74,9 +74,14 @@ async function launchFixture(run, prepare, forwards, portal, identity) {
       }
       portal.release();
       let host = await launch();
-      const restart = async (demo, candidate) => {
+      const stop = async () => {
+        if (host.exitCode !== null || host.signalCode !== null) return;
+        const exited = once(host, "exit");
         host.kill();
-        await once(host, "exit");
+        await exited;
+      };
+      const restart = async (demo, candidate) => {
+        await stop();
         host = await launch(demo, candidate);
         return host.pid;
       };
@@ -89,9 +94,6 @@ async function launchFixture(run, prepare, forwards, portal, identity) {
             )
           ).json()
         ).access_token;
-      const stop=async()=>{
-        if(host.exitCode===null){host.kill();await once(host,"exit");}
-      };
       await run({ origin, issuer, token, restart, sql, container, env, dll, stop, pid:host.pid });
     } finally {
       for (const child of children) if (child.exitCode === null) child.kill();

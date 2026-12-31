@@ -63,6 +63,61 @@ async function verify(env,profile,expectedTag,fixture,restored=false){
   return api;
 }
 
+function restoreCopy(name,{env,sql,container},schema){
+  assert.ok(["interrupted","restored","forward_copy"].includes(name));
+  sql("create database "+name);
+  run("docker",["exec",container,"pg_restore","-U","postgres","-d",name,"-e","/tmp/before.dump"]);
+  const query=input=>sql("\\connect "+name+"\n"+input);
+  verifyLedger(query,schema);
+  const settings={...env,Identity__AllowPublicViewing:"false",
+    Database__Connection:env.Database__Connection.replace("Database=postgres","Database="+name)};
+  assert.notEqual(settings.Database__Connection,env.Database__Connection);
+  function quarantine(){
+    query("\\set restored_database "+name+"\n"+readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
+    assert.equal(query("select count(*) from integration_grants where not revoked"),"0");
+    assert.equal(query("select count(*) from projects where anonymous_viewer or public_address is not null"),"0");
+    if(schema>=28)assert.equal(query("select count(*) from audit_entries where actor='recovery' "+
+      "and action='report.quarantine'"),"2");
+    if(schema>=29){
+      assert.equal(query("select count(*) from review_schedules where due_at is not null"),"0");
+      assert.equal(query("select count(*) from review_preferences"),"0");
+    }
+  }
+  return {query,settings,quarantine};
+}
+
+function verifyFailedCutover(context,profile,fixture){
+  const {query,settings}=restoreCopy("interrupted",context,profile.schema);
+  const inventory="select count(*) from observations;select count(*) from audit_entries;"+
+    "select count(*) from integration_grants where not revoked;select count(*) from report_editions";
+  const before=query(inventory);
+  // Fail after 030 has retired the old address, just before the transaction can commit.
+  query(`create function fail_cutover() returns trigger language plpgsql as $test$
+    begin raise exception 'synthetic cutover failure'; end $test$;
+    create trigger fail_cutover after insert on schema_history
+    for each row when(new.version=30) execute function fail_cutover();`);
+  assert.throws(()=>run("dotnet",[context.dll,"migrate"],{
+    env:settings,cwd:join(context.dll,".."),stdio:"pipe"
+  }),error=>String(error.stderr).includes("synthetic cutover failure"));
+  verifyLedger(query,profile.schema);
+  assert.equal(query(inventory),before);
+  assert.equal(query("select public_address from projects where anonymous_viewer"),fixture.address);
+  assert.equal(query("select to_regclass('public_approvals') is null"),"t");
+}
+
+async function verifyForward(context,profile,fixture){
+  const {query,settings,quarantine}=restoreCopy("forward_copy",context,profile.schema);
+  quarantine();
+  run("dotnet",[context.dll,"migrate"],{env:settings,cwd:join(context.dll,".."),stdio:"inherit"});
+  verifyLedger(query,targetSchema);
+  assert.equal(query("select count(*) from public_approvals"),"0");
+  await open(context.dll,settings,async()=>{
+    const api=await verify(settings,profile,versionTag,fixture,true);
+    await verifyPending(api,fixture,query,true);
+    assert.equal((await fetch(settings.ASPNETCORE_URLS+"/public/v2/projects/"+fixture.address)).status,404);
+  });
+}
+
 async function rehearse(profile){
   const root=resolve("src/Host.Tests/bin/TestRuns/previous-"+randomUUID());
   mkdirSync(root,{recursive:true});
@@ -79,7 +134,8 @@ async function rehearse(profile){
     run(npm?process.execPath:"npm",npm?[npm,"ci"]:["ci"],{cwd:root,stdio:"inherit"});
     run("dotnet",["publish","src/MetricHarbor","-c","Release","-o",join(root,"published")],
       {cwd:root,stdio:"inherit"});
-    await isolated(async({env,sql,container,stop,dll})=>{
+    await isolated(async context=>{
+      const {env,sql,container,stop,dll}=context;
       const ledger=verifyLedger(sql,targetSchema);
       const api=await verify(env,profile,versionTag,fixture);
       assert.equal(sql("select count(*) from public_approvals"),"0");
@@ -90,16 +146,10 @@ async function rehearse(profile){
       }
       // Freeze the candidate before restoring the independent, pre-upgrade backup.
       await stop();
-      sql("create database restored");
-      run("docker",["exec",container,"pg_restore","-U","postgres","-d","restored","-e","/tmp/before.dump"]);
-      const restored=input=>sql("\\connect restored\n"+input);
-      verifyLedger(restored,schema);
-      restored("\\set restored_database restored\n"+readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
-      assert.equal(restored("select count(*) from integration_grants where not revoked"),"0");
-      assert.equal(restored("select count(*) from projects where anonymous_viewer or public_address is not null"),"0");
-      const frozen={...env,Identity__AllowPublicViewing:"false",
-        Database__Connection:env.Database__Connection.replace("Database=postgres","Database=restored")};
-      assert.notEqual(frozen.Database__Connection,env.Database__Connection);
+      const rollbackStart=Date.now();
+      if(schema===29)verifyFailedCutover(context,profile,fixture);
+      const {query:restored,settings:frozen,quarantine}=restoreCopy("restored",context,schema);
+      quarantine();
       await open(previous,frozen,async()=>{
         const original=await verify(frozen,profile,tag,fixture,true);
         if(profile.modern){
@@ -107,7 +157,10 @@ async function rehearse(profile){
           assert.equal((await fetch(frozen.ASPNETCORE_URLS+"/public/v1/projects/"+fixture.address)).status,404);
         }
       });
+      const rollbackMs=Date.now()-rollbackStart;
+      if(schema===29)await verifyForward(context,profile,fixture);
       console.log(JSON.stringify({tag,commit,schema,startedAt,finishedAt:new Date().toISOString(),
+        rollbackMs,failedCutoverAndForward:schema===29,
         previousSha256:digest(previous),candidate:versionTag,
         candidateSha256:digest(dll),postgresImage:run("docker",["inspect","--format","{{.Image}}",container],
           {encoding:"utf8"}).trim(),applied:ledger.slice(schema),restoredSchema:schema}));

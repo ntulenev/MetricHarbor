@@ -48,9 +48,15 @@ rehearsal if it differs from the tagged source or includes custom settings.
   Quarantine it before starting the matching predecessor. Verify the old link and
   grant are unusable, the file is cancelled, the later write is absent, reports
   need approval again and review schedules and subscriptions are inactive.
+- For ledger 029 the runner also restores a copy and deliberately fails the
+  migration when recording 030. It checks that 029 and the original address
+  remain intact, then exercises rollback and forward recovery on separate
+  copies of the untouched dump. Forward recovery quarantines before migration
+  and verifies reader access, drafts, cancelled files and paused schedules on 030.
 - Retain the successful JSON line per source including commit, predecessor and
   candidate DLL digests, UTC start and finish, PostgreSQL image ID, migrations and
-  restored schema. The isolated database container, dump and scratch publish
+  restored schema. The rollback interval includes failure injection for 029.
+  The isolated database container, dump and scratch publish
   directory are removed after the scenario. A failed assertion stops the matrix.
 
 This check runs published application binaries with a disposable identity issuer.
