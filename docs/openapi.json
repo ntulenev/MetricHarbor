@@ -2314,6 +2314,72 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/reviews/capacity": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Retention capacity and projected usage for the current project.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCapacity"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/reviews/inbox": {
       "get": {
         "tags": [
@@ -11756,7 +11822,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Capture with a caller-provided UUID. Initial success and identical retries return 200 with the edition and ETag. Repeat filter.<field UUID> for alternatives.",
+        "description": "Capture with a caller-provided UUID. Creation returns 201 and Location. An identical retry returns 200. Repeat filter.<field UUID> for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -11841,7 +11907,31 @@
             "description": "OK",
             "headers": {
               "ETag": {
+                "description": "Quoted revision of the existing edition.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEdition"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
                 "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Address of the created resource.",
                 "schema": {
                   "type": "string"
                 }
@@ -18651,6 +18741,78 @@
         },
         "description": "Carries the explanation that becomes visible with an incomplete report."
       },
+      "ReportCapacity": {
+        "required": [
+          "used",
+          "annual"
+        ],
+        "type": "object",
+        "properties": {
+          "used": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Unexpired editions, including withdrawals and corrections.",
+            "format": "int32"
+          },
+          "annual": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Conservative calendar demand for the enabled schedules in a retention window.",
+            "format": "int32"
+          },
+          "firstExpiry": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC time of the earliest slot release, if any.",
+            "format": "date-time"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Maximum unexpired editions in a project.",
+            "format": "int32"
+          },
+          "weekly": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Upper bound for weekly cutoffs during retention.",
+            "format": "int32"
+          },
+          "monthly": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Upper bound for monthly cutoffs during retention.",
+            "format": "int32"
+          },
+          "retentionDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Lifetime of each edition after capture.",
+            "format": "int32"
+          }
+        },
+        "description": "Bounds retained reports and forecasts competition between recurring and existing editions."
+      },
       "ReportEdition": {
         "required": [
           "id",
@@ -18758,6 +18920,30 @@
               "string"
             ],
             "description": "Explanation published with an incomplete edition."
+          },
+          "dashboardName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dashboard name at capture, absent for legacy editions."
+          },
+          "viewName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Team view name for scheduled reports and their corrections."
+          },
+          "currentPublication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Current publication observed while opening this edition.",
+            "format": "int64"
           }
         },
         "description": "Captures one consistent page of immutable display readings for later approval."
@@ -18823,6 +19009,11 @@
           "data": {
             "description": "Resolved results with exact decimals and effective restrictions.",
             "$ref": "#/components/schemas/Series"
+          },
+          "grouped": {
+            "type": "boolean",
+            "description": "Whether null groups represent missing categories rather than an overall total.",
+            "default": false
           }
         },
         "description": "Keeps one published aggregate and its position without storing the source dashboard."
@@ -18840,7 +19031,11 @@
           "revision",
           "status",
           "publishedAt",
-          "previous"
+          "previous",
+          "dashboardName",
+          "viewName",
+          "from",
+          "to"
         ],
         "type": "object",
         "properties": {
@@ -18914,6 +19109,30 @@
                 "$ref": "#/components/schemas/EditionId"
               }
             ]
+          },
+          "dashboardName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Original dashboard name where available."
+          },
+          "viewName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Team view used for scheduled capture."
+          },
+          "from": {
+            "type": "string",
+            "description": "Requested first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive requested end.",
+            "format": "date"
           }
         },
         "description": "Describes an edition without loading captured series."
@@ -18965,8 +19184,14 @@
           "title",
           "at",
           "incomplete",
-          "hasAlerts",
-          "hasIssues"
+          "dashboardName",
+          "viewName",
+          "from",
+          "to",
+          "previous",
+          "publication",
+          "status",
+          "signals"
         ],
         "type": "object",
         "properties": {
@@ -18995,16 +19220,71 @@
             "type": "boolean",
             "description": "Whether the captured values need review."
           },
+          "dashboardName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the dashboard at capture, when recorded."
+          },
+          "viewName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Name of the team view for scheduled captures."
+          },
+          "from": {
+            "type": "string",
+            "description": "Requested first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive requested end.",
+            "format": "date"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Original report for a linked correction.",
+                "$ref": "#/components/schemas/EditionId"
+              }
+            ]
+          },
+          "publication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Revision of the source dashboard.",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "Publication state for the requested queue."
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewSignal"
+            },
+            "description": "Current operational signals overlapping the captured readings, visible only to editors."
+          },
           "hasAlerts": {
             "type": "boolean",
-            "description": "Whether this dashboard has an active alert."
+            "description": "Whether a pinned reading overlaps a current metric alert."
           },
           "hasIssues": {
             "type": "boolean",
-            "description": "Whether a dashboard source has an open issue."
+            "description": "Whether a pinned reading overlaps a current delivery issue."
           }
         },
-        "description": "One actionable report edition with dashboard-level delivery context."
+        "description": "One actionable report edition with current delivery context for captured readings."
       },
       "ReviewSchedule": {
         "required": [
@@ -19102,6 +19382,75 @@
           }
         },
         "description": "One recurring draft per team view, pinned to an approved selection revision."
+      },
+      "ReviewSignal": {
+        "required": [
+          "title",
+          "metric",
+          "version",
+          "from",
+          "to",
+          "alertSince",
+          "issue"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Widget title at capture."
+          },
+          "metric": {
+            "description": "Metric used by this widget.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Captured metric version.",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "description": "First local day of the effective reading.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "First day outside the reading.",
+            "format": "date"
+          },
+          "alertSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First day of the active metric alert, if it overlaps this period.",
+            "format": "date"
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Most recent unresolved delivery issue for this reading, if present.",
+                "$ref": "#/components/schemas/QualityIssueId"
+              }
+            ]
+          },
+          "hasAlerts": {
+            "type": "boolean",
+            "description": "Whether a current alert overlaps this reading."
+          },
+          "hasIssues": {
+            "type": "boolean",
+            "description": "Whether there is an overlapping unresolved delivery issue."
+          }
+        },
+        "description": "Current health of a captured metric and period, independent of immutable capture-time coverage."
       },
       "RowId": {
         "type": "string",

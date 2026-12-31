@@ -47,7 +47,8 @@ public sealed class Reports : IReports, IReportCapture
     }
 
     /// <inheritdoc/>
-    public Task<ReportEdition> DraftAsync(Actor actor, ProjectId project, EditionId id,
+    public Task<(ReportEdition Edition, bool Created)> DraftAsync(Actor actor, ProjectId project,
+        EditionId id,
         DashboardId dashboard, PageId page, long publication, MetricQuery query,
         EditionId? previous, CancellationToken token) => _work.RunAsync(async () =>
     {
@@ -57,9 +58,10 @@ public sealed class Reports : IReports, IReportCapture
     }, false, token);
 
     /// <inheritdoc/>
-    public Task<ReportEdition> CaptureAsync(ProjectId project, EditionId id, DashboardId dashboard,
+    public async Task<ReportEdition> CaptureAsync(ProjectId project, EditionId id, DashboardId dashboard,
         PageId page, long publication, MetricQuery query, string actor, string viewName) =>
-        PrepareAsync(project, id, dashboard, page, publication, query, actor, "scheduler", null, viewName);
+        (await PrepareAsync(project, id, dashboard, page, publication, query, actor, "scheduler",
+            null, viewName)).Edition;
 
     /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
@@ -126,7 +128,8 @@ public sealed class Reports : IReports, IReportCapture
         return next;
     }, false, token);
 
-    private async Task<ReportEdition> PrepareAsync(ProjectId project, EditionId id, DashboardId dashboard,
+    private async Task<(ReportEdition Edition, bool Created)> PrepareAsync(ProjectId project, EditionId id,
+        DashboardId dashboard,
         PageId page, long publication, MetricQuery query, string actor, string channel, EditionId? previous,
         string? viewName = null)
     {
@@ -137,7 +140,7 @@ public sealed class Reports : IReports, IReportCapture
         if (existing != null)
         {
             existing.RequireReplay(dashboard, page, publication, query, previous);
-            return existing;
+            return (existing, false);
         }
         Revision.Check(publication, revision);
         if (previous != null)
@@ -154,7 +157,7 @@ public sealed class Reports : IReports, IReportCapture
         var result = await RenderAsync(project, draft, source, now);
         await _store.InsertAsync(project, result);
         await _registry.AuditAsync(project, actor, "report.capture", id.ToString(), "ok", channel);
-        return result;
+        return (result, true);
     }
 
     private async Task<ReportEdition> RenderAsync(ProjectId project, ReportEdition edition,

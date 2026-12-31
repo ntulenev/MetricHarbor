@@ -112,8 +112,8 @@ changing the captured readings. Notifications for readers omit these signals.
 
 Use the prefix `/api/v1/projects/{projectId}/editions`. Each ID is a UUID.
 Use a fresh edition ID for a capture. Retrying an identical capture with the same ID
-while retained returns the existing result. Creation and replay both return 200
-with the edition ETag. Equivalent repeated field values are deduplicated and sorted.
+while retained returns the existing result. A new edition returns 201 with its Location.
+An identical retry returns 200. Both include the edition ETag. Equivalent repeated field values are deduplicated and sorted.
 Reusing the ID for a changed selection returns 409. An invalid period or grouping
 returns 422, including during replay. Corrections follow the same rules.
 

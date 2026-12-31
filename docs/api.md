@@ -59,8 +59,8 @@ Use a signed-in project member for these operations. The visitor API does not ex
 | Task | Project routes |
 | --- | --- |
 | [Live views](live-views.md) | `GET /views?dashboard={id}`, `POST /views` and `GET`, `PUT` or `DELETE /views/{id}`. Favorites use `GET /views/favorites` and `POST /views/favorites?dashboard={id}&selected=true`. |
-| [Report editions](report-editions.md) | List with `GET /editions?dashboard={id}&page={page}`. Capture with `POST /editions/{id}`. Use `GET /editions/{id}` for the capture or add `?live=true` to compare. Apply `POST` to `/editions/{id}/publish` or `/editions/{id}/withdraw` with the current revision. |
-| [Review calendar](release-2.16.md) | Editors and administrators read `GET /reviews` and `GET /reviews/inbox`. Administrators configure `PUT /reviews/{view}` with the schedule revision and inspect `GET /sharing-inventory`. |
+| [Report editions](report-editions.md) | List with `GET /editions?dashboard={id}&page={page}`. Capture with `POST /editions/{id}`. Expect 201 and `Location` for a new ID, 200 on an identical retry and `ETag` on both responses. Use `GET /editions/{id}` for the capture or add `?live=true` to compare. Apply `POST` to `/editions/{id}/publish` or `/editions/{id}/withdraw` with the current revision. |
+| [Review calendar](release-2.16.md) | Editors and administrators read `GET /reviews`, `GET /reviews/capacity` and `GET /reviews/inbox`. Administrators configure `PUT /reviews/{view}` with the schedule revision and inspect `GET /sharing-inventory`. |
 | Member notices | Opt in with `POST /reviews/notifications?enabled=true` and list with `GET /reviews/notifications`. Use `enabled=false` to unsubscribe. |
 
 ### Service grants
