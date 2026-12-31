@@ -22,8 +22,9 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
       assert.equal(+sql("select count(*) from schema_history"), scripts.length);
       assert.equal(
         sql("select coalesce(public_address::text,'private') from projects where slug='engineering'"),
-        version >= 6 ? project : "private",
+        "private",
       );
+      assert.equal(sql("select count(*) from public_approvals"),"0");
       assert.equal(sql(inventory),"84\n6\n2\n2");
       checkDays(sql);
       const response = await fetch(origin+"/api/v1/projects/"+project+"/dashboards", {

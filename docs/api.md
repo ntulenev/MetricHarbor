@@ -25,18 +25,31 @@ Use a Project Admin identity for member edits and enabling sharing. A Portal Adm
 | `GET /users` and `GET /members` | Find an account ID and review existing assignments. |
 | `PUT /members/{userId}` | Assign or replace a role with `{"role":"viewer"}`, `editor` or `admin`. |
 | `DELETE /members/{userId}` | Remove membership while retaining at least one administrator. |
-| `PUT /anonymous-viewer` | Set `{"enabled":true}` or `{"enabled":false}`. The response contains `anonymousViewer` and the new `revision`. |
+| `GET /public-approvals` | Read the project revision, address and current approved dashboard revisions. |
+| `POST /public-approvals/preview` | Project a proposed selection as visitor layouts without changing access. |
+| `PUT /public-approvals` | Replace the full approved selection. Return the updated revision, address and approvals. |
+| `PUT /anonymous-viewer` | Emergency withdrawal with `{"enabled":false}`. Legacy enable requests from administrators return 410. |
 
 ### Public links
 
-The normal installation serves `/?view=public#{publicAddress}/overview` for explicitly shared projects. Its data requests use the following GET paths under **`/public/v1/projects/{publicAddress}`**. The project root returns only the ID, display name and viewer role. The other paths supply published content.
+Use a project administrator account. Read the current project revision from `GET /public-approvals` and the dashboard IDs and published revisions from `GET /dashboards`. Send the same body to the preview and approval endpoints with the project revision in `If-Match`. For example, to approve only revision 3 of one dashboard, use
 
-- `/dashboards`, `/dashboards/{id}` and `/dashboards/{id}/widgets/{widgetId}/data`
-- `/metrics` and `/metrics/{key}/values`
+```json
+{"publications":[{"dashboard":"11111111-1111-4111-8111-111111111111","revision":3}],"rotate":false}
+```
 
-Read `publicAddress` after enabling. Disabling retires that address permanently. `Identity__AllowPublicViewing=false` disables public reads across the installation. To publish on a shared project include `?audienceRevision={projectRevision}` alongside the dashboard If-Match header. Confirm the audience again after a conflict.
+Check the projected pages in `preview`. A stale revision returns 412. Read fresh versions and review again. Use `"rotate":true` for a replacement address or `{"publications":[]}` to withdraw every approval. Every selection replaces the previous list. A newly published revision requires separate approval even on an already shared project. Publishing still requires the dashboard revision and `?audienceRevision={projectRevision}` when sharing is enabled.
 
-Every read checks the project's current sharing state. Private and archived projects return 404. The public interface provides no project directory, raw observation routes, writes, drafts, membership or integration access. Authenticated REST and MCP continue to require their own credentials. Archiving resets public access and revokes service grants. Restoring a project leaves both off.
+Open `/?view=public#{publicAddress}/overview` using the returned address. Visitor GET requests use **`/public/v2/projects/{publicAddress}`**. The project root returns the address as its ID, project display name and viewer role. The following resources are scoped to approved current publications.
+
+- `/dashboards` and `/dashboards/{id}` return visitor layouts.
+- `/metrics?dashboard={id}` returns only definitions pinned by the visible widgets.
+- `/dashboards/{id}/pages/{page}/series` and `/dashboards/{id}/widgets/{widgetId}/data` return calculated results. CSV downloads use those results.
+- `/dashboards/{id}/widgets/{widgetId}/choices/{field}` returns observed choices for a linked filter within widget restrictions.
+
+For data, series and choices include the date range and current publication, for example `?from=2028-01-01&to=2028-04-01&publication=3`. Private, archived and unapproved resources are unavailable. Visitors cannot issue arbitrary metric queries, inspect records, access member content or use MCP. Signed-in APIs keep their own credentials.
+
+Public v1 GET requests return 410. Follow the [migration guide](public-sharing.md) to replace project-wide links. `Identity__AllowPublicViewing=false` suspends all public reads. Disabling project sharing retires the address. Archiving also revokes service grants. Restoring a project leaves access off.
 
 ### Service grants
 

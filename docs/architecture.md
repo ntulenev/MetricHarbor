@@ -21,7 +21,7 @@ Membership changes construct a new roster before touching storage. Blocking an a
 Interactive dashboard and metric queries read the caller's block status, project
 archive flag and current membership in the same repeatable-read transaction as the
 publication and data. A read scope carries only the authorized project, role, channel,
-sharing address and optional grant restrictions. No permissions are cached. Missing
+sharing address, visitor approvals and optional grant restrictions. No permissions are cached. Missing
 registrations and projects without an administrator use the full aggregate checks.
 Management, writes, service grants and anonymous reads retain their existing paths.
 
@@ -54,7 +54,7 @@ Turning off the in-process series cache leaves the database aggregates in place.
 
 Project IDs participate in composite keys throughout the schema. Observation time is a relational UTC instant. A dimension tuple uses type and length framing in schema order. Additional fields are stored as typed JSONB values. The SQL aggregation adapter selects from a closed list of functions. It binds field names as values and computes calendar boundaries in the dataset zone. Number formatting takes place only in the browser.
 
-Anonymous viewing is a project setting guarded by the same revision and row lock as membership. Each public read enters the current project as a visitor with the viewer role. The public route group exposes a project name, published dashboards and published metric results and dimensions. It has no project directory, account registration or write actions. A cookie never elevates a visitor. The separate demo host uses its fixed sample reader and does not map these routes.
+A project administrator approves specific published dashboard revisions under the same row lock as membership. Each public read enters as a visitor with the viewer role. The address must have an approval matching a current publication. Projected layouts remove member content, record tables and links to unapproved dashboards. Visitor choices and results use the projected widgets and their restrictions. A cookie never elevates a visitor. The separate demo host uses its fixed sample reader and does not map these routes.
 
 The authoring MCP endpoint checks a separate token audience and an explicit
 dataset grant. Its catalog projects published versions without readings. Bounded
