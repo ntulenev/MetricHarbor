@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import SwaggerParser from "@apidevtools/swagger-parser";
+import {responseReader} from "./response-reader.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 
 function compare(name, snapshot) {
@@ -17,9 +19,11 @@ export async function contracts(origin, token, admin, client, author) {
   const api = await (await fetch(origin + "/openapi/v1.json")).json();
   delete api.servers;
   assert.ok(api.paths["/api/v1/projects"]);
+  // Resolution mutates the parser input. Keep the serialized contract unmodified.
+  await SwaggerParser.validate(structuredClone(api),{resolve:{external:false}});
   await exerciseContract(api,origin,token);
   verifySnapshots(api,admin,client,author);
-  await verifyResources(origin,token);
+  await verifyResources(origin,token,api);
 }
 
 export function verifySnapshots(api,admin,client,author){
@@ -29,10 +33,11 @@ export function verifySnapshots(api,admin,client,author){
   compare("mcp", { admin: schema(admin), client: schema(client), author: schema(author) });
 }
 
-async function verifyResources(origin,token){
+async function verifyResources(origin,token,api){
   for (const name of ["api", "mcp/admin", "mcp/client", "mcp/author"]) {
     const path = origin + "/.well-known/oauth-protected-resource/" + name;
-    const metadata = await (await fetch(path)).json();
+    const metadata = responseReader(api,"/.well-known/oauth-protected-resource/"+name)(
+      await (await fetch(path)).text());
     assert.equal(metadata.resource, origin + "/" + name);
     assert.equal(metadata.authorization_servers.length, 1);
     const refused = await fetch(
@@ -69,6 +74,12 @@ async function exerciseContract(api,origin,token) {
   }
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
+  const headers=(suffix,method="get")=>api.paths[root+suffix][method].responses[200].headers??{};
+  assert.ok(headers("/views/{id}").ETag);
+  assert.ok(headers("/public-approvals/preview","post").ETag);
+  assert.ok(headers("/editions/{id}","post").ETag);
+  assert.ok(!headers("/sharing-inventory").ETag);
+  assert.ok(!headers("/public-approvals/{id}/widgets/{widget}/choices/{field}").ETag);
   const publicRoot=root.replace("/api/v1/","/public/v2/");
   assert.ok(!api.paths[publicRoot+"/metrics/{key}/values"]);
   assert.ok(api.paths[root+"/public-approvals"].put);

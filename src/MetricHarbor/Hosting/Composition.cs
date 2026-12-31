@@ -306,12 +306,8 @@ internal static class Composition
         {
             if (resource != "api")
                 app.MapMcp("/" + resource);
-            app.MapGet("/.well-known/oauth-protected-resource/" + resource, () => new
-            {
-                resource =
-                config.Origin + "/" + resource,
-                authorization_servers = new[] { config.Issuer }
-            });
+            app.MapGet("/.well-known/oauth-protected-resource/" + resource,
+                () => new ProtectedResource(config.Origin + "/" + resource, [config.Issuer]));
         }
         await app.RunAsync();
     }

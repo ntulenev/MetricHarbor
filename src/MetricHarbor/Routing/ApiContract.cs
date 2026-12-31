@@ -143,12 +143,14 @@ internal static class ApiContract
                 "withdraw" => "Withdraw the report from all readers.",
                 "editions" => "Retained reports on this page. Drafts are visible to editors only.",
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
-                _ => "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives."
+                _ => "Capture with a caller-provided UUID. Initial success and identical retries " +
+                    "return 200 with the edition and ETag. Repeat filter.<field UUID> for alternatives."
             };
         if (resource == "reviews")
             op.Description = leaf switch
             {
                 "notifications" => "Private opt-in report updates for the signed-in member.",
+                "capacity" => "Retention capacity and projected usage for the current project.",
                 "{view}" => "An administrator can schedule a team view. Use revision 1 to begin.",
                 _ => "Draft queue and schedules for editors and administrators."
             };
@@ -208,7 +210,9 @@ internal static class ApiContract
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
                 !calculation && leaf is not ("{batchId}" or "editions")
-                || get && leaf == "members"))
+                && resource != "sharing-inventory" || get && leaf == "members" ||
+                resource == "views" && leaf == "{id}" ||
+                resource == "editions" && leaf == "{id}"))
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))
                     Header(response, "ETag", "Quoted resource revision.");

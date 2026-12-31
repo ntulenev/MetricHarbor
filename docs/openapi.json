@@ -80,7 +80,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                  "$ref": "#/components/schemas/ProtectedResource"
                 }
               }
             }
@@ -99,7 +99,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                  "$ref": "#/components/schemas/ProtectedResource"
                 }
               }
             }
@@ -118,7 +118,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                  "$ref": "#/components/schemas/ProtectedResource"
                 }
               }
             }
@@ -137,7 +137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                  "$ref": "#/components/schemas/ProtectedResource"
                 }
               }
             }
@@ -544,14 +544,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "Quoted resource revision.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2117,7 +2109,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                  "$ref": "#/components/schemas/VisitorFilterPreview"
                 }
               }
             }
@@ -3542,6 +3534,14 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -11756,7 +11756,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives.",
+        "description": "Capture with a caller-provided UUID. Initial success and identical retries return 200 with the edition and ETag. Repeat filter.<field UUID> for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -11839,6 +11839,14 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -15255,30 +15263,6 @@
           }
         }
       },
-      "AnonymousTypeOfstringAndString[]": {
-        "required": [
-          "resource",
-          "authorization_servers"
-        ],
-        "type": "object",
-        "properties": {
-          "resource": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "authorization_servers": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "AnonymousTypeOfUserIdAndstring": {
         "required": [
           "id",
@@ -18072,6 +18056,27 @@
         },
         "description": "A request for one published metric pin and a supported visualization."
       },
+      "ProtectedResource": {
+        "required": [
+          "resource",
+          "authorization_servers"
+        ],
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string",
+            "description": "Absolute resource identifier expected in access tokens."
+          },
+          "authorization_servers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Issuers allowed to authorize access to this resource."
+          }
+        },
+        "description": "Describes the identity provider for one protected HTTP resource."
+      },
       "PublicationApproval": {
         "required": [
           "dashboard",
@@ -20238,6 +20243,27 @@
           }
         },
         "description": "A reusable page selection with inclusive start and exclusive end dates."
+      },
+      "VisitorFilterPreview": {
+        "required": [
+          "name",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name of the filter field."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Observed choices within the proposed publication scope."
+          }
+        },
+        "description": "Lists the visitor choices an administrator can review before granting access."
       },
       "Widget": {
         "required": [

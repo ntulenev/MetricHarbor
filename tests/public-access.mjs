@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {responseReader} from "./response-reader.mjs";
 import {randomUUID} from "node:crypto";
 
 export async function publicAccess({send,base,origin,reader,editor,viewer,writer,monitor}){
@@ -30,6 +31,10 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
     await send(review+sales.revision,"GET",undefined,403,null,who);
   await send(review+(sales.revision+1),"GET",undefined,412);
   const expected=await send(review+sales.revision);
+  const spec=await (await fetch(origin+"/openapi/v1.json")).json();
+  const read=responseReader(spec,"/api/v1/projects/{projectId}/public-approvals/{id}/widgets/{widget}/choices/{field}");
+  assert.deepEqual(read(JSON.stringify(expected)),expected);
+  assert.throws(()=>read(JSON.stringify({resource:origin,authorization_servers:[origin]})));
   assert.ok(expected.name && expected.values.includes("north"));
   assert.deepEqual((await send(path)).publications,[]);
   const shared=await put(request,200,revision);
