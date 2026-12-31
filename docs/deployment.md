@@ -73,7 +73,7 @@ The guarded quarantine script supports ledgers 005 through 030. It checks the le
 
 **Predecessor rollback.** Preserve an untouched copy of the pre-upgrade backup. Restore a separate copy, quarantine it and validate it with the matching earlier image. Keep the network isolated. Leave its ledger unchanged and reconcile writes after cutoff separately. The matching issuer and key versions must be available before reopening.
 
-**Forward recovery.** Quarantine a different restored copy before running the new migrator. Verify it reaches 020 with unchanged inventory and no active sharing or grants. In both paths retain the operator's authorization record and compare the audit entries for each retired grant and link.
+**Forward recovery.** Quarantine a different restored copy before running the new migrator. Verify it reaches ledger 030 with matching project and observation counts, no active sharing or grants and no automatic publication. In both paths retain the operator's authorization record and compare the audit entries for each retired grant and link.
 
 The database operator owns encrypted daily snapshots, a separate off-volume copy, a 30-day retention window and backup-age monitoring. Planning targets are RPO 24 hours and RTO 60 minutes. Confirm stricter local needs and use continuous WAL archiving where required. Restrict backup and key recovery to the recovery team. Test quarterly and after migration changes. Back up the deployment values, issuer registrations, key volume and secret-manager versions with the same change window.
 
@@ -81,7 +81,7 @@ The database operator owns encrypted daily snapshots, a separate off-volume copy
 2. Restore with pg_restore --exit-on-error into a new isolated database. Keep ingress and integrations disconnected. Restore roles, configuration, keys and a trusted issuer separately. Check the audit sequence, users, memberships, grants, datasets, versions, dashboard pointers, observations and reference sums against the cutoff.
 3. Disable public viewing at installation level. After checking the target name, run [quarantine.sql](../src/Persistence/Recovery/quarantine.sql) against the isolated restoration with `psql -d restored -v restored_database=restored -f src/Persistence/Recovery/quarantine.sql`. This retires shared URLs and all active service grants with audit entries. Review recovered users and roles as well. Never point an unreviewed restored database at a live issuer.
 4. Migrate if appropriate, check readiness and the protected-resource metadata, verify old credentials and public URLs fail and compare published sums. Get operator approval before reopening access, reissuing grants or creating new links. Record elapsed time and actual lost writes. Retain the original database until reconciliation is complete.
-5. Roll back configuration or a same-schema image with Helm rollback. A version expecting a predecessor ledger rejects 026. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
+5. Roll back configuration or a same-schema image with Helm rollback. A version expecting a predecessor ledger rejects 030. Never downgrade the ledger. For an incompatible binary return to the isolated pre-upgrade backup and matching image, or roll forward with a reviewed repair. Reconcile any writes accepted after the backup.
 
 ## Disposable checks
 

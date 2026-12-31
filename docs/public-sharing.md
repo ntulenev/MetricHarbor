@@ -8,6 +8,37 @@ A 2.x address could expose every current and future dashboard and support free-f
 2. Replace general anonymous metric queries with approved dashboard widgets and their date and filter controls. Consumers that need arbitrary queries must authenticate and have the appropriate project permissions. See the [API migration examples](api.md#public-links). Keep the 2.x deployment in service if a required client cannot migrate.
 3. Rehearse on an isolated copy. Capture a matching database backup, keys, settings and release image. Stop writers and scheduled work before the final backup. Block visitor traffic and set `Identity__AllowPublicViewing=false` before migrating. Avoid mixed-version replicas.
 
+## Migration worksheet
+
+Before upgrading, keep the 2.x inventory in a private operations workspace. Migration 030
+retires the old addresses. The 3.0 inventory reflects the current installation and cannot
+reconstruct historical sharing from the new switch. Include formerly shared projects,
+retired dashboards and installations where public viewing is already disabled.
+
+1. In 3.0, a project administrator opens **Project health → Report reviews → Public sharing
+   inventory** on the isolated rehearsal copy. Select candidate revisions and choose
+   **Download migration worksheet (CSV)**. The download checks current administrator access
+   and publication revisions again. Refresh and review the selection if they changed.
+   The preview and download leave approvals and links untouched.
+2. Keep the CSV outside source control. It contains project and dashboard identifiers,
+   names and current revisions. **Proposed inclusion** reflects the local checkboxes.
+   **Missing from proposal** lists linked targets absent from the selection or inventory.
+   Review both ends of each link. Record links require an authenticated alternative or retirement.
+3. Treat each old route type as a prompt. Reconcile browser bookmarks, embeds, reverse-proxy
+   routes, API calls and automation with operators and integration owners. Use authorized
+   access records and configuration inventories. Anonymous callers and offline clients
+   may be missing from the logs. Duplicate a row for each consumer and add missing cases.
+   Retain the unknown-client row until its risk has an explicit owner and decision.
+4. Fill in **Consumer**, **Owner**, **Decision** and **Replacement or retirement**. Choose
+   a scoped replacement, authenticated access, retirement or a documented finding of no use.
+   Use internal references in place of secret links, credentials and log contents.
+5. Exercise the **Verification step** from the consumer's session. Record pass, failure or
+   documented non-applicability under **Validation status** with the date, reviewer and
+   **Evidence reference**. A pending row, failed replacement or unowned dependency keeps
+   cutover open. Repeat for every affected project. The portal does not import the file.
+
+Keep site approval and recovery records with the [3.0 acceptance checklist](acceptance-3.0.md).
+
 ## Upgrade and verify
 
 1. Run the migration job before starting the new host. Migration 030 retires every legacy address, advances the affected project revisions and records `viewer.disable` under the migration actor. No approval is inferred. Confirm the application database role has its normal table privileges on `public_approvals`. Check readiness and the version.

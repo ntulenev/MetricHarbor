@@ -2,6 +2,8 @@ import {nextRuns,projectedRuns} from "./review-calendar.js";
 import {html,heading,all,date,table} from "./ui.js";
 import {captureProblems,reviewLabel} from "./edition-data.js";
 import {captureHelp,reportContext,usage} from "./edition-context.js";
+import {download} from "./csv.js";
+import {sharingWorksheet} from "./sharing-inventory.js";
 import {projectPath} from "./routes.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -148,13 +150,19 @@ export async function reviews(ctx){
             admin&&s.cadence.enabled?html`<button aria-label=${"Pause "+s.name}
               @click=${()=>ctx.run(()=>change(s.view,s.cadence.frequency,false))}>Pause</button>`:""
           ])):html`<p>No scheduled reports.</p>`}</section>
-      ${inventory?sharingPreview(inventory,selectedBoards,draw):""}`);
+      ${inventory?sharingPreview(ctx,inventory,selectedBoards,draw):""}`);
   }
   draw();
 }
 
-/** @param {Item} inventory @param {Set<string>} selected @param {()=>void} draw */
-function sharingPreview(inventory,selected,draw){
+/** @param {Context} ctx @param {Item} inventory @param {Set<string>} selected @param {()=>void} draw */
+function sharingPreview(ctx,inventory,selected,draw){
+  async function exportInventory(){
+    const proposal=new Set(selected);
+    const current=await ctx.api("/sharing-inventory","GET",undefined,undefined,ctx.signal);
+    if(ctx.signal.aborted)return;
+    download("sharing-inventory.csv",sharingWorksheet(ctx.project,inventory,proposal,current));
+  }
   /** @type {Item[]} */
   const publications=inventory.dashboards;
   const byId=new Map(publications.map(p=>[p.dashboard,p.name]));
@@ -174,8 +182,12 @@ function sharingPreview(inventory,selected,draw){
         }}>`,p.name+" · v"+p.revision,p.widgets,p.metrics,p.records,
         p.targets.map((/** @type {string} */id)=>(byId.get(id)||"Unavailable")+
           (selected.has(id)?"":" (excluded)")).join(", ")||"—"]))}
-    <p>Inventory visitor bookmarks, public v1 dashboard and widget requests, and direct metric queries
-      with their owners. Anonymous clients cannot be identified from membership records.</p>
+    <div>
+      <button @click=${()=>ctx.run(exportInventory)}>Download migration worksheet (CSV)</button>
+      <p>Includes all published dashboards, your proposed selection and client types to check.
+        Ask operators to identify anonymous consumers. Record owners, migration decisions and validation
+        in the downloaded file. Keep the completed worksheet private.</p>
+    </div>
     <label>Proposed approval list · ${approved.length} dashboards
       <textarea readonly rows="6" .value=${plan}></textarea></label>
   </details>`;
