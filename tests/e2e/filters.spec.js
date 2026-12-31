@@ -24,12 +24,13 @@ test("search, intersect and clear linked values without accepting a stale read",
     await store.press("Escape");
     await expect(picker).toBeHidden();
     await button("Apply filters").click();
-    await expect(page.locator(".effective-period")).toContainText("north or south");
+    const applied=page.locator('.explore-row button[title="Remove filter"]');
+    await expect(applied).toContainText("Store Â· north or south");
     await expect(kpi).toContainText("335");
     await button("Clear Store").click();
     await expect(store).toHaveValue("");
     await button("Apply filters").click();
-    await expect(page.locator(".effective-period")).toHaveCount(0);
+    await expect(applied).toHaveCount(0);
     let release,started;
     const wait=new Promise(resolve=>{release=resolve;});
     const pending=new Promise(resolve=>{started=resolve;});
@@ -46,7 +47,7 @@ test("search, intersect and clear linked values without accepting a stale read",
     await button("Apply filters").click();
     await expect(kpi).toContainText("107");
     release();
-    await expect(page.locator(".effective-period")).toContainText("south");
+    await expect(applied).toContainText("south");
     await expect(kpi).toContainText("107");
     await button("Reset filters").click();
     await expect(kpi).toContainText("335");

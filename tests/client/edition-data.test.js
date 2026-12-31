@@ -83,6 +83,9 @@ test("group state, capture lineage and effective restrictions survive reviewed a
   assert.deepEqual(data.points.map(p=>reportGroup(true,p)),
     ["(Missing)","(Empty)","orders",'"(Missing)"','"All"']);
   assert.equal(reportGroup(false,{group:null}),"All");
+  const legacy=hasGroups({data:{points:[{group:null}]}});
+  assert.equal(legacy,null);
+  assert.equal(reportGroup(legacy,{group:null}),"Grouping unavailable");
 });
 
 test("changes align by group and period, retaining gaps, decimals and measured zero",()=>{

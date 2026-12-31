@@ -72,6 +72,28 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void LegacyGroupingRequiresTheSamePublicationAndPage()
+    {
+        var day = new DateOnly(2028, 2, 29);
+        var filters = ImmutableDictionary<string, string>.Empty;
+        var query = new MetricQuery(day, day.AddDays(1), "total", null, filters);
+        var widget = new Widget(new(Guid.NewGuid()), "bar", "Sales", new(Guid.NewGuid()), 1,
+            new(0, 0, 4, 5), "total", new("region"));
+        var page = new DashboardPage(new(Guid.NewGuid()), "Sales",
+            [new Section(new(Guid.NewGuid()), "Daily", [widget])]);
+        var data = new Series(new("orders"), 1, "orders", 0, day, query.To, "UTC", "total",
+            filters, [new(null, null, 2)], null, false, null);
+        var now = new DateTime(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var captured = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), page.Id, 3,
+            "Sales", now, now.AddDays(1), false, 1, "draft", null, null, query,
+            [new(widget.Id, widget.Title, widget.MetricId, widget.Layout, data)]);
+        Assert.True(captured.ResolveGrouping(page, 3).Single().Grouped);
+        Assert.Null(captured.ResolveGrouping(page, 4).Single().Grouped);
+        Assert.Null(captured.ResolveGrouping(page with { Id = new(Guid.NewGuid()) }, 3).Single().Grouped);
+        Assert.Null(captured.Readings.Single().Grouped);
+    }
+
+    [Fact]
     public void MissingDaysRequireReviewWhileZeroAndCalendarExclusionsDoNot()
     {
         var from = new DateOnly(2028, 2, 28);

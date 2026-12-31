@@ -85,7 +85,8 @@ public sealed class Reports : IReports, IReportCapture
         edition = edition with
         {
             CurrentPublication = revision,
-            DashboardName = edition.DashboardName ?? name
+            DashboardName = edition.DashboardName ?? name,
+            Readings = edition.ResolveGrouping(source, revision)
         };
         if (!live)
             return edition;

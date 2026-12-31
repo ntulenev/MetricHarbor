@@ -105,9 +105,19 @@ test("manage a delivery, inspect health and recover a publication without publis
     await page.getByLabel("From",{exact:true}).fill("2028-02-29");
     await button("Apply filters").click();
     await expect(page.locator(".kpi").first()).toContainText("27");
+    const menu=page.locator("details.live-views");
+    const openViews=async()=>{
+      if(!await menu.evaluate(el=>el.open))await menu.locator("summary").click();
+    };
+    await openViews();
+    await menu.getByLabel("View name",{exact:true}).first().fill("Closing day");
     await button("Save view").click();
+    const saved=menu.getByRole("listitem").filter({hasText:"Closing day"});
+    await expect(saved).toBeVisible();
     await button("Reset filters").click();
-    await button("Load saved view").click();
+    await expect(page.locator(".kpi").first()).toContainText("337");
+    await openViews();
+    await saved.getByRole("link",{name:"Open"}).click();
     await expect(page.locator(".kpi").first()).toContainText("27");
     await button("About Orders delivered").click();
     const info=page.getByRole("dialog",{name:"Orders delivered"});

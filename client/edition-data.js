@@ -66,11 +66,13 @@ export function reviewLabel(item){
 /** Previously captured readings have no grouped flag. Infer only from observed categories.
  * @param {Item} reading */
 export function hasGroups(reading){
-  return !!reading.grouped||reading.data.points.some((/** @type {Item} */ p)=>p.group!=null);
+  if(reading.data.points.some((/** @type {Item} */ p)=>p.group!=null))return true;
+  return reading.grouped??null;
 }
 
-/** @param {boolean} grouped @param {Item} point */
+/** @param {boolean|null} grouped @param {Item} point */
 export function reportGroup(grouped,point){
+  if(grouped==null)return "Grouping unavailable";
   if(!grouped)return "All";
   if(point.group==="All")return JSON.stringify(point.group);
   return groupLabel(point.group);
@@ -121,7 +123,7 @@ export function reportRows(edition,live,captured=edition){
     const page=JSON.stringify({...data.pageFilters,...data.pageAnyOf});
     const local=JSON.stringify(data.localFilters||{});
     for(const point of data.points.length?data.points:[{}]){
-      const group=groupState(grouped?"category":null,point.group);
+      const group=grouped==null?"Unknown":groupState(grouped?"category":null,point.group);
       rows.push([live?"Live now":edition.status==="draft"?"Draft":"As reviewed",edition.capturedAt,
         edition.id,edition.title,edition.publication,title,data.metricKey,data.version,data.from,data.to,data.timeZone,
         data.interval,filters,point.group,point.date,point.exactValue,data.unit,data.lastImportedAt,data.stale,

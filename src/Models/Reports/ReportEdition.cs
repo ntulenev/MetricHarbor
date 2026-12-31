@@ -66,6 +66,29 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     string? DashboardName = null, string? ViewName = null, long? CurrentPublication = null)
 {
     /// <summary>
+    /// Fills an older reading's grouping only when the exact captured publication is still available.
+    /// </summary>
+    /// <param name="source">
+    /// Current authorized source page.
+    /// </param>
+    /// <param name="revision">
+    /// Revision of the source dashboard.
+    /// </param>
+    /// <returns>
+    /// Readings with known grouping or an explicit unknown when reconstruction would be ambiguous.
+    /// </returns>
+    public ImmutableArray<ReportReading> ResolveGrouping(DashboardPage source, long revision)
+    {
+        if (Publication != revision || Page != source.Id || Readings.All(row => row.Grouped.HasValue))
+            return Readings;
+        var widgets = source.Sections.SelectMany(section => section.Widgets)
+            .ToDictionary(widget => widget.Id);
+        return [.. Readings.Select(row =>
+            row.Grouped.HasValue || !widgets.TryGetValue(row.Widget, out var widget)
+                ? row : row with { Grouped = widget.GroupBy != null })];
+    }
+
+    /// <summary>
     /// Normalizes repeated field values and refuses query options outside the capture contract.
     /// </summary>
     /// <param name="selection">
