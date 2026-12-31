@@ -1,0 +1,23 @@
+.live-views {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.live-views[open] { flex-basis: 100%; }
+.live-views summary { cursor: pointer; font-weight: 600; }
+.live-views .live-body { padding: .8rem 0; display: grid; gap: .75rem; }
+.live-views ul { padding: 0; margin: 0; list-style: none; }
+.live-views li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: .65rem 0;
+  border-top: 1px solid var(--line);
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+.live-views small { display: block; }
+.live-views .row { flex-wrap: wrap; min-width: 0; }
+.live-views label, .live-views input, .live-views select { min-width: 0; max-width: 100%; }
+.live-views li details[open] { flex-basis: 100%; }

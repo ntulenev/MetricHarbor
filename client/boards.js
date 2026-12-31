@@ -36,6 +36,8 @@ import {audienceSummary} from "./story-text.js";
 import {addContent,content} from "./story-blocks.js";
 import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
+import "./live-views.css";
+import {viewMenu,effective} from "./live-views.js";
 import {monitored,relevant} from "./alert-markers.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -59,6 +61,8 @@ export async function boards(ctx) {
   const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
+    if(mine.enabled&&!project.archived)await mine.sync();
+    if(signal.aborted)return;
     const names=ctx.me.publicView?new Map():routeNames(published.map(b=>({id:b.id,name:b.design.name})),project.slug);
     let favorites=false;
     function drawList(){
@@ -87,7 +91,7 @@ export async function boards(ctx) {
             <button aria-pressed=${!favorites} @click=${()=>{favorites=false;drawList();}}>All dashboards <span>${list.length}</span></button>
             <button aria-pressed=${favorites} @click=${()=>{favorites=true;drawList();}}>Favorites <span>${saved.length}</span></button>
           </div>
-          <small>Favorites are private to your account in this browser.</small>
+          <small>Favorites are private to your account. Published dashboards sync across devices.</small>
         </div>`:""}
         ${visible.length
           ? html`<div class="panel board-list">
@@ -106,7 +110,7 @@ export async function boards(ctx) {
                       : ""}</small
                   >
                   </div>
-                  ${mine.star(b,drawList)}
+                  ${mine.star(live||b,drawList)}
                   ${edit&&live?html`<button @click=${()=>run(async()=>{
                     const {exportLayout}=await import("./templates.js");
                     if(!signal.aborted)await exportLayout(ctx,live);
@@ -134,6 +138,8 @@ export async function boards(ctx) {
       if(error.status!==404)throw error;
       return undefined;
     }) : undefined;
+  const useViews=mine.enabled&&!draft&&!project.archived;
+  const savedViews=useViews?api("/views?dashboard="+id,"GET",undefined,undefined,signal).catch(()=>null):null;
   const [board,metrics,designer,signals] = await Promise.all([
     api(path + (draft ? "/draft" : "")),
     all(api,draft?"/metrics":"/metrics?dashboard="+id),
@@ -182,6 +188,15 @@ export async function boards(ctx) {
     view = new AbortController();
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
+  /** @type {Item[]|null} */
+  const views=await savedViews;
+  if(signal.aborted)return;
+  /** @param {Item} p */
+  function pageDefault(p){
+    return views?.find(v=>v.default&&v.page===p?.id&&v.publication===revision);
+  }
+  const starting=pageDefault(tab);
+  if(!history.state?.reloadPeriod&&!sharedHash&&starting)period=effective(starting);
   let restorePin=history.state?.pin;
   /** @type {Map<string,string>} */
   const choices=new Map();
@@ -230,7 +245,8 @@ export async function boards(ctx) {
   function switchPage(p) {
     if (!draft) {
       if (tab === p) return;
-      period=linkedPeriod(p,period);
+      const start=pageDefault(p);
+      period=start?effective(start):linkedPeriod(p,period);
       filterHistory.length=0;
       linkNotice="";
       history.pushState({reloadPeriod:period}, "", url(p.id));
@@ -1107,6 +1123,8 @@ export async function boards(ctx) {
             period=filterHistory.pop()||defaults;linkNotice="";draw();
           }}>Undo filter</button>`:""}
           ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
+          ${views?viewMenu(ctx,board,views,tab,linkedPeriod(tab,period),applyFilters,draw,mine.get(id+"/"+tab.id)):
+            useViews?html`<small role="status">Saved views unavailable. Reload to try again.</small>`:""}
           <small id="share-result" role="status" aria-live="polite">${linkNotice}</small>
         </div>`:""}
         ${draft&&filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}

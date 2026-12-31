@@ -28,15 +28,28 @@ export function personal(ctx){
       else localStorage.removeItem(prefix+key);
     }catch{ctx.error(Error("Browser storage unavailable."));}
   }
+  /** @type {Set<string>|undefined} */
+  let favorites;
+  async function sync(){
+    try{
+      favorites=new Set(await ctx.api("/views/favorites","GET",undefined,undefined,ctx.signal));
+    }catch{if(!ctx.signal.aborted)ctx.error(Error("Account favorites unavailable. Showing browser favorites."));}
+  }
   /** @param {string} id */
-  const favorite=id=>!!get("favorite/"+id);
+  const favorite=id=>!!favorites?.has(id)||!!get("favorite/"+id);
   /** @param {Item} board @param {()=>void} redraw */
   function star(board,redraw){
     if(!enabled)return "";
     const key="favorite/"+board.id, saved=favorite(board.id);
     return html`<button class="favorite-toggle" title=${saved?"Remove from Favorites":"Add to Favorites"}
       aria-label=${"Favorite "+board.design.name} aria-pressed=${saved}
-      @click=${()=>{put(key,saved?null:{saved:true});redraw();}}>
+      @click=${()=>ctx.run(async()=>{
+          if(favorites&&board.publishedAt){
+            favorites=new Set(await ctx.api("/views/favorites?dashboard="+board.id+"&selected="+!saved,"POST"));
+            put(key,null);
+          }else put(key,saved?null:{saved:true});
+          redraw();
+        })}>
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill=${saved?"currentColor":"none"}
         stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
         <path d="m12 2 3.1 6.4 7 1-5.1 5 1.2 7.1L12 18l-6.2 3.5L7 14.4l-5.1-5 7-1Z"/>
@@ -55,7 +68,7 @@ export function personal(ctx){
         <button @click=${()=>{put(key,null);apply(period);}}>Forget view</button>`:""}
       <small>Private to this browser profile</small></div>`;
   }
-  return {enabled,star,favorite,view,get,put};
+  return {enabled,star,favorite,view,get,put,sync};
 }
 
 /** @param {Item} metric @param {Item} data */
