@@ -107,7 +107,12 @@ public sealed class Registry : IRegistry
     public async Task<Project> LoadSharedAsync(ProjectId address)
     {
         var id = (await _db.QueryAsync("""
-            select project_id from projects where public_address=$1 and anonymous_viewer and not archived
+            select p.project_id from projects p where public_address=$1 and anonymous_viewer
+            and not archived and exists (
+                select from public_approvals a join dashboards d on d.project_id=a.project_id
+                    and d.id=a.dashboard_id and d.published=a.revision
+                where a.project_id=p.project_id
+            )
             """, r => new ProjectId(r.GetGuid(0)), address.Value)).SingleOrDefault() ??
                 throw new Rejection("not_found");
         return await LoadAsync(id, false);

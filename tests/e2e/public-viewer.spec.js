@@ -13,18 +13,20 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       await fetch(origin + "/api/v1/projects", { headers: owner })
     ).json();
     const api = origin + "/api/v1/projects/" + store.id;
-    const directory = origin + "/public/v1/projects";
+    const directory = origin + "/public/v2/projects";
     let shared = directory + "/" + store.id;
     const dates = "?from=2028-02-29&to=2028-03-01";
-    const change = (headers, revision, enabled = true) =>
-      fetch(api + "/anonymous-viewer", {
+    const [sales]=await (await fetch(api+"/dashboards",{headers:owner})).json();
+    const approve=board=>({publications:[{dashboard:board.id,revision:board.revision}]});
+    const change = (headers, revision, enabled = true, board = sales) =>
+      fetch(api + "/public-approvals", {
         method: "PUT",
         headers: {
           ...headers,
           "Content-Type": "application/json",
           ...(revision ? { "If-Match": '"' + revision + '"' } : {}),
         },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify(enabled?approve(board):{publications:[]}),
       });
     const check = async (url, status, options) => {
       const result = await fetch(url, options);
@@ -67,8 +69,9 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     await link("Online Store").click();
     await link("Members").click();
     await expect(link("Open viewer")).toHaveCount(0);
-    page.once("dialog", (dialog) => dialog.accept());
-    await button("Enable anonymous viewing").click();
+    await page.getByRole("checkbox",{name:/Sales overview/}).check();
+    await button("Review visitor access").click();
+    await button("Approve visitor access").click();
     const address = await page.getByLabel("Public viewer link").inputValue();
     await expect(link("Open viewer")).toHaveAttribute("href", address);
     expect((await change(owner, store.revision, false)).status).toBe(412);
@@ -117,9 +120,12 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     );
     const published = await acknowledged.json();
     expect(published.revision).toBe(currentDraft.revision + 1);
+    await check(shared + dashboard,404);
+    const reapproved=await (await change(owner,store.revision+1,true,published)).json();
+    expect(reapproved.publicAddress).toBe(publicId);
     const widget = dashboards[0].design.pages[0].sections[0].widgets[0].id;
     const spec=await (await check(origin+"/openapi/v1.json",200)).json();
-    const template="/public/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series";
+    const template="/public/v2/projects/{projectId}/dashboards/{id}/pages/{page}/series";
     const args={projectId:publicId,id:dashboards[0].id,page:dashboards[0].design.pages[0].id,
       publication:published.revision,from:"2028-02-29",to:"2028-03-01"};
     let resource=template;
@@ -149,7 +155,8 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     ]) {
       await check(shared + path, 404);
     }
-    const metrics = await (await check(shared + "/metrics", 200)).json();
+    await check(shared + "/metrics", 404);
+    const metrics = await (await check(shared + "/metrics?dashboard="+sales.id, 200)).json();
     expect(metrics.length).toBeGreaterThan(0);
     for (const metric of metrics) {
       expect(metric).not.toHaveProperty("owner");
@@ -177,18 +184,8 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       await visitor.getByLabel("From", { exact: true }).fill("2028-02-29");
       await button("Apply filters", visitor).click();
       await expect(visitor.locator(".kpi").first()).toContainText("20");
-      await link("Metrics", visitor).click();
-      await visitor
-        .getByRole("row")
-        .filter({
-          has: visitor.getByRole("cell", { name: "volume", exact: true }),
-        })
-        .getByRole("button", { name: "Preview" })
-        .click();
-      await visitor.getByLabel("From", { exact: true }).fill("2028-02-29");
-      await visitor.getByLabel("Until (exclusive)").fill("2028-03-01");
-      await button("Calculate", visitor).click();
-      await expect(visitor.locator("output")).toHaveText("25 orders");
+      await expect(link("Metrics", visitor)).toHaveCount(0);
+      await check(shared + "/metrics/volume/values" + dates,404);
       expect(sql("select count(*) from users")).toBe(accounts);
 
       // Browser sessions are in memory. Sign back in after the host restart.
@@ -197,7 +194,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       await link("Online Store").click();
       await link("Members").click();
       await button("Disable anonymous viewing").click();
-      await expect(button("Enable anonymous viewing")).toBeVisible();
+      await expect(button("Review visitor access")).toBeVisible();
       for (const url of [
         shared,
         data,
@@ -211,15 +208,16 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       await expect(visitor.locator("output")).toHaveCount(0);
       // A project administrator with no portal privileges can also manage their project.
       const engineering = origin + "/api/v1/projects/" + privateProject.id;
+      const [engineeringBoard]=await (await check(engineering+"/dashboards",200,{headers:owner})).json();
       const enabled = await (
-        await check(engineering + "/anonymous-viewer", 200, {
+        await check(engineering + "/public-approvals", 200, {
           method: "PUT",
           headers: {
             Authorization: "Bearer " + (await token("editor")),
             "Content-Type": "application/json",
             "If-Match": '"' + privateProject.revision + '"',
           },
-          body: JSON.stringify({ enabled: true }),
+          body: JSON.stringify(approve(engineeringBoard)),
         })
       ).json();
       await check(directory + "/" + enabled.publicAddress, 200);
@@ -235,7 +233,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
         expect(updated.anonymousViewer).toBe(false);
         await check(directory + "/" + enabled.publicAddress, 404);
       }
-      const fresh = await (await change(owner, store.revision + 2)).json();
+      const fresh = await (await change(owner, reapproved.revision + 1, true, published)).json();
       expect(fresh.publicAddress).not.toBe(publicId);
       await check(shared, 404);
       await check(directory + "/" + fresh.publicAddress, 200);
@@ -243,7 +241,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
         await check(api + "/audit", 200, { headers: owner })
       ).json();
       expect(audit.map((e) => e.action)).toEqual(
-        expect.arrayContaining(["viewer.enable", "viewer.disable"]),
+        expect.arrayContaining(["viewer.approve", "viewer.disable"]),
       );
     } finally {
       await visitor.close();

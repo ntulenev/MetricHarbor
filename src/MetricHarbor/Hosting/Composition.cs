@@ -288,6 +288,7 @@ internal static class Composition
         GrantRoutes.Map(api);
         if (!config.Demo)
         {
+            PublicRoutes.Map(app.MapGroup("/public/v2/projects/{projectId:guid}"));
             app.MapGet("/public/v1/{**legacy}", (HttpContext context) =>
             {
                 context.Response.Headers.CacheControl = "no-store";

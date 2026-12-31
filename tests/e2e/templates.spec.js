@@ -68,10 +68,12 @@ test("reuse a publication with destination readings, cancellation, audience chec
     await button("Cancel").click();
     await expect(button("Use a template")).toBeVisible();
     expect((await before()).length).toBe(count);
-    const shared=await api(base+"/anonymous-viewer",{enabled:true},destination.revision,"PUT");
+    const [local]=await api(base+"/dashboards");
+    const shared=await api(base+"/public-approvals",{publications:[
+      {dashboard:local.id,revision:local.revision}]},destination.revision,"PUT");
     await api(apply,plan,sample.audienceRevision,"POST",412);
     await open();
-    await expect(page.locator(".template-review")).toContainText("anonymous visitors");
+    await expect(page.locator(".template-review")).toContainText("Visitor access requires separate approval");
     await button("Create draft").click();
     await expect(button("Publish")).toBeVisible();
     const after=await before();
@@ -87,7 +89,7 @@ test("reuse a publication with destination readings, cancellation, audience chec
     expect(replay.dashboard.id).toBe(draft.id);
     expect((await before()).length).toBe(count+1);
     page.once("dialog",async dialog=>{
-      expect(dialog.message()).toContain("anonymous visitors");
+      expect(dialog.message()).toContain("until an administrator approves");
       await dialog.accept();
     });
     await button("Publish").click();

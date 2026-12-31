@@ -1,3 +1,4 @@
+import {sharing} from "./public-sharing.js";
 import {rememberLink,consumeLink} from "./explore.js";
 import {parseRoute,projectPath,routeNames,resolveName} from "./routes.js";
 import { preload } from "./page-query.js";
@@ -51,7 +52,7 @@ export async function start(doc, request) {
     controller = new AbortController();
   /** @type {Api} */
   async function api(path, method = "GET", body, revision, requestSignal) {
-    const response = await request((publicView ? "/public/v1" : "/api/v1") + path, {
+    const response = await request((publicView ? "/public/v2" : "/api/v1") + path, {
       credentials: publicView ? "omit" : "same-origin",
       method,
       signal: requestSignal ? AbortSignal.any([controller.signal,requestSignal]) : controller.signal,
@@ -203,7 +204,7 @@ export async function start(doc, request) {
       );
     }
     try {
-      if(publicView&&(!route||!/^[0-9a-f-]{36}$/i.test(route.pid)))throw {status:404};
+      if(publicView&&(!route||route.page!=="overview"||!/^[0-9a-f-]{36}$/i.test(route.pid)))throw {status:404};
       const unavailable=()=>{
         render(html`<section class="panel"><h1>Link unavailable</h1>
           <p>Check the address or choose a project you can access.</p><a href="/">Projects</a></section>`,root);
@@ -244,7 +245,7 @@ export async function start(doc, request) {
         ...(role
           ? [
               ["overview", "layout-dashboard", "Dashboards"],
-              ["metrics", "chart-no-axes-combined", "Metrics"],
+              ...(publicView?[]:[["metrics", "chart-no-axes-combined", "Metrics"]]),
             ]
           : []),
         ...(edit ? [["datasets", "database", "Datasets"],["deliveries","folder-open","Imports and migration"],["health","history","Project health"]] : []),
@@ -577,7 +578,7 @@ export async function start(doc, request) {
               ]),
             )}
             ${project.archived || (!project.anonymousViewer && (role !== "admin" || !account.sharingAllowed))
-                ? "" : sharing(ctx)}
+                ? "" : await sharing(ctx)}
             ${account.portal && !project.archived ? html`<details class="panel">
               <summary>Transfer administration</summary>
               <p>Replace an administrator with another active account. The outgoing account loses membership.</p>
@@ -641,50 +642,4 @@ export async function start(doc, request) {
   });
   window.addEventListener("popstate",refresh);
   await refresh();
-}
-
-/** @param {Context} ctx */
-function sharing(ctx) {
-  const { project } = ctx;
-  const enabled = project.anonymousViewer;
-  const url = location.origin + "/?view=public#" + project.publicAddress + "/overview";
-  async function change() {
-    if (!enabled && !confirm(
-      "Allow anyone to view all published dashboards and query published metrics in " +
-      project.name + " without signing in?",
-    )) return;
-    await ctx.api("/anonymous-viewer", "PUT", { enabled: !enabled }, project.revision);
-    await ctx.refresh();
-  }
-  /** @param {MouseEvent} event */
-  async function copy(event) {
-    const button = /** @type {HTMLButtonElement} */ (event.currentTarget);
-    try {
-      await navigator.clipboard.writeText(url);
-      button.textContent = "Copied";
-    } catch {
-      const input = button.parentElement?.querySelector("input");
-      input?.select();
-      button.textContent = "Copy manually";
-    }
-  }
-  return html`<h2>Anonymous viewing</h2>
-    <div class="panel sharing">
-      <div class="row">
-        <div>
-          <strong>${enabled ? "Public · Viewer only" : "Private · Sign-in required"}</strong>
-          <p>Anyone with the link ${enabled ? "can" : "will be able to"} view all published
-            dashboards and query published metrics without an account.</p>
-        </div>
-        <button @click=${() => ctx.run(change)}>
-          ${enabled ? "Disable anonymous viewing" : "Enable anonymous viewing"}
-        </button>
-      </div>
-      ${enabled && project.publicAddress && ctx.me.sharingAllowed ? html`<div class="row">
-        <label>Public viewer link<input readonly .value=${url} @focus=${(/** @type {FocusEvent} */ e) =>
-          /** @type {HTMLInputElement} */ (e.target).select()} /></label>
-        <button @click=${copy}>Copy link</button>
-        <a class="button" href=${url} target="_blank" rel="noopener noreferrer">Open viewer</a>
-      </div>` : ""}
-    </div>`;
 }

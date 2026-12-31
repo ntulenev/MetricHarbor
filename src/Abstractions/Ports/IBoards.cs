@@ -214,4 +214,34 @@ public interface IBoards
     Task<ImmutableDictionary<WidgetId, Series>> PageAsync(Actor actor, ProjectId project,
         DashboardId dashboard, PageId page, MetricQuery query, CancellationToken token, long revision,
         int? start = null, int? count = null, Design? preview = null);
+
+    /// <summary>
+    /// Lists observed filter labels under a publicly approved widget binding.
+    /// </summary>
+    /// <param name="address">
+    /// Active external project address.
+    /// </param>
+    /// <param name="dashboard">
+    /// Approved dashboard.
+    /// </param>
+    /// <param name="widget">
+    /// Published widget identity.
+    /// </param>
+    /// <param name="field">
+    /// Exact linked dimension.
+    /// </param>
+    /// <param name="revision">
+    /// Publication seen by the visitor.
+    /// </param>
+    /// <param name="query">
+    /// Requested calendar period and optional selections.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Distinct labels without readings.
+    /// </returns>
+    Task<string[]> VisitorChoicesAsync(ProjectId address, DashboardId dashboard, WidgetId widget,
+        FieldId field, long revision, MetricQuery query, CancellationToken token);
 }

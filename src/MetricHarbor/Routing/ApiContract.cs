@@ -44,7 +44,7 @@ internal static class ApiContract
         foreach (var (path, item) in document.Paths)
         {
             const string PREFIX = "/api/v1/";
-            const string PUBLIC = "/public/v1/";
+            const string PUBLIC = "/public/v2/";
             var visitor = path.StartsWith(PUBLIC, StringComparison.Ordinal);
             if ((!visitor && !path.StartsWith(PREFIX, StringComparison.Ordinal)) || item.Operations == null)
                 continue;
@@ -75,7 +75,7 @@ internal static class ApiContract
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
         var calculation = resource != "public-approvals" &&
-            leaf is "values" or "data" or "preview" or "series";
+            leaf is "values" or "data" or "preview" or "series" or "{field}";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
@@ -115,6 +115,8 @@ internal static class ApiContract
         }
         if (leaf == "series" || leaf == "preview" && segments.Contains("pages"))
             op.Description += " Pass start (zero-based) and count (1–16) for a window in layout order.";
+        if (visitor && leaf == "metrics")
+            op.Description = "Only dimensions of visible widgets on the requested approved dashboard.";
         if (leaf == "anonymous-viewer")
             op.Description = "Emergency disable only. Enabling sharing requires public approvals.";
         if (resource == "public-approvals")
@@ -201,7 +203,7 @@ internal static class ApiContract
     private static IOpenApiSchema? ResultSchema(OpenApiDocument doc, string resource, string leaf,
         bool get, bool list, HttpMethod method)
     {
-        if (leaf is "values" or "data" or "preview" or "imports" or "validate" or "{batchId}")
+        if (leaf is "values" or "data" or "preview" or "imports" or "validate" or "{batchId}" or "{field}")
             return null;
         if (resource == "metrics" && get)
         {
