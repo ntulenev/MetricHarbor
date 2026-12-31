@@ -89,8 +89,9 @@ configuration in memory until leaving the designer. Insert it from Section tools
 on any page of the draft. Reconnect any record link and tab membership.
 
 Filter coverage shows linked counts and the names of widgets that ignore each
-filter. Viewer preview offers desktop, tablet and mobile canvas widths. These
-are layout previews inside the current browser.
+filter. Viewer preview offers desktop, tablet and mobile canvas widths. It
+keeps your current permissions and hides navigation and account actions.
+After publishing, check the project in a private window with a viewer account.
 
 ## Interpret a reading
 

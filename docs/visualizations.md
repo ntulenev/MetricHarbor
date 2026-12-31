@@ -69,9 +69,18 @@ daylight-saving skip is excluded and repeated local hours share a bucket.
 values, one page at a time. Quarterly bars combine the monthly source rows
 using decimal amounts. The values table and downloads retain those source rows.
 
-On 100% stacked bars a dash means there is no numeric reading. A zero marks
-a measured total of zero, where a percentage cannot be calculated. Focus or
-tap a column to inspect it. Missing and empty dimension values use **(Missing)**
+Build **100% stacked bars** from grouped sums, counts or **Percent of total**.
+For example, 3 of 5 and 40 of 100 describe independent rates. They happen to
+add to 100%, but the overall rate is 43 of 105. Existing ratio-of-sums
+publications display grouped bars. Switch those widgets to **Bar** before
+saving or republishing.
+
+Select a column to see every category in its key. Use arrow keys to change
+periods and Tab to reach the categories. Focus or tap a name to highlight
+its segments, even when a share is smaller than one pixel. Press Escape to
+clear a pinned selection. Patterns distinguish repeated colors. A dash means
+there is no numeric reading. A zero marks a measured total of zero, where a
+percentage cannot be calculated. Missing and empty dimension values use **(Missing)**
 and **(Empty)**. A real category with the same spelling appears in quotes.
 Metric and dashboard CSV downloads keep the original label and add **Group
 state** to distinguish ungrouped, missing, empty and populated values.
@@ -79,7 +88,13 @@ state** to distinguish ungrouped, missing, empty and populated values.
 For a **Ring**, hover a slice or focus its key to read the category, amount,
 unit and share together. The slice thickens and the corresponding key is
 outlined, even when two slices share a color. Click or tap to pin. Use the
-key again or press Escape to clear. The values table includes zero amounts.
+key again or press Escape to clear. Both the key and the values table
+include zero amounts. The key counts how many categories have visible slices.
+
+**Availability** shows a logarithmic scale. Each step reduces the remaining
+unavailability tenfold, from 10% to 1% to 0.1% and so on. Heights stop at six
+nines (99.9999%). A diamond marks exactly 100%. Hover, focus or tap a bar for
+the full measured percentage. Values outside 0–100% stay in **View values**.
 
 Whole counts use integer tick steps. When dual axes compare counts with rates,
 the fractional side keeps its independent scale. Advanced charts keep the year

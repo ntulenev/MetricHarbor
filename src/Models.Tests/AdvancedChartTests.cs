@@ -111,6 +111,35 @@ public sealed class AdvancedChartTests
     }
 
     [Fact]
+    public void ShareChartsRequireACommonPopulationAtPublication()
+    {
+        var metric = Definition("sum");
+        var schema = Dataset.Define(metric.Schema.ProjectId, new("outcomes"), "Outcomes", "UTC", "instant",
+            [.. metric.Schema.Fields,
+             new(new(Guid.NewGuid()), new("attempts"), "Attempts", "number", true, false, [])]);
+        MetricDefinition Percentage(string calculation, FieldKey? denominator)
+        {
+            return new(metric.Id, metric.Key, "Rate", "", "editor", schema, new("quantity"), calculation,
+                "%", 2, [new("team")], 1, null, denominatorField: denominator);
+        }
+
+        var share = Tile() with
+        {
+            Type = "shareBar"
+        };
+        var ratio = Percentage("ratioOfSums", new("attempts"));
+        Assert.Equal("incompatible_aggregation",
+            Assert.Throws<Rejection>(() => Build(ratio, share)).Code);
+        Build(ratio, share with { Type = "bar" });
+        var board = Build(Percentage("percentOfTotal", null), share);
+        Assert.Throws<Rejection>(() => board.RequireBindings([ratio], false));
+        // Historical readings remain available to the grouped fallback and raw values.
+        var query = new MetricQuery(new(2028, 1, 1), new(2028, 2, 1), "day", null,
+            System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+        Assert.Equal("day", board.Widgets.Single().Bind(ratio, query).Interval);
+    }
+
+    [Fact]
     public void CombinedTotalsRequireAdditiveMetricsAndMatchingDimensions()
     {
         static Dashboard Combine(string aggregation, ChartPanel panel, bool monthly = false)

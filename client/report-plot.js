@@ -3,21 +3,41 @@ import {svg} from "lit-html";
 import {readingNumber} from "./calculations.js";
 import {scale} from "./timeline-scale.js";
 import {groupLabel,format,timeTick} from "./series.js";
-import {plotRows,nines,percentLabel,joinRows,columnSum,shareOf} from "./report-data.js";
+import {stackPicker} from "./report-stack.js";
+import {plotRows,nines,ninesLimit,percentLabel,joinRows,columnSum,shareOf} from "./report-data.js";
 import "./report-plot.css";
 /** @import {Item} from "./ui.js" */
+
+let ringId=0;
+
+/** Repeated palette colors get a matching pattern on the mark and its key.
+ * @param {string[]} palette @param {number} count */
+function swatches(palette,count){
+  const uses=new Map();
+  return Array.from({length:count},(_,index)=>{
+    const color=palette[index%palette.length];
+    const cycle=uses.get(color)??0;
+    uses.set(color,cycle+1);
+    const angle=cycle%2?45:-45;
+    const style="background-color:"+color+(cycle?
+      ";background-image:repeating-linear-gradient("+angle+"deg,transparent 0 3px,var(--panel) 3px 4px)":"");
+    return {color,style,cycle,angle};
+  });
+}
 
 /** @param {HTMLElement} node @param {Item[]} points @param {Item} data
  * @param {string[]} palette @param {(p:Item)=>any} detail */
 function ring(node,points,data,palette,detail){
   const total=columnSum(points);
-  if(!total||total==="0"){node.textContent="No positive values";return;}
+  if(!total){node.textContent="No observations";return;}
+  const prefix="report-ring-"+(++ringId)+"-";
+  const samples=swatches(palette,points.length);
   let offset=0;
-  const slices=points.filter(p=>p.value>0).map((point,index)=>{
+  const slices=points.map((point,index)=>{
     const exact=shareOf(point,total);
     const share=Number(exact);
-    const item={point,share,offset,color:palette[index%palette.length],
-      label:groupLabel(point.group),percent:percentLabel(exact??"0"),
+    const item={point,share,offset,...samples[index],
+      label:groupLabel(point.group),percent:exact==null?"Zero total":percentLabel(exact),
       value:format(point.exactValue??point.value,data.precision)+" "+data.unit};
     offset+=share;
     return item;
@@ -52,7 +72,12 @@ function ring(node,points,data,palette,detail){
     }}>
     <div class="ring-figure">
       <svg viewBox="0 0 100 100" aria-hidden="true" @pointerleave=${()=>show(pinned)}>
-        ${slices.map((s,i)=>svg`<circle cx="50" cy="50" r="40" fill="none" stroke=${s.color}
+        <defs>${slices.map((s,i)=>s.cycle?svg`<pattern id=${prefix+i} width="4" height="4"
+          patternUnits="userSpaceOnUse" patternTransform=${"rotate("+s.angle+")"}>
+          <rect width="4" height="4" fill=${s.color}/><rect width="1" height="4" fill="var(--panel)"/>
+        </pattern>`:"")}</defs>
+        ${slices.map((s,i)=>svg`<circle cx="50" cy="50" r="40" fill="none"
+          stroke=${s.cycle?"url(#"+prefix+i+")":s.color} visibility=${s.share?"visible":"hidden"}
           transform="rotate(-90 50 50)" pathLength="100" stroke-width="14"
           stroke-dasharray=${s.share+" 100"} stroke-dashoffset=${-s.offset}
           @pointerenter=${()=>show(i)} @click=${()=>{
@@ -61,11 +86,13 @@ function ring(node,points,data,palette,detail){
           }}/>`)}
       </svg><strong aria-hidden="true">Total</strong>
     </div>
-    <div class="ring-legend">${slices.map((s,i)=>html`<div class="row">
+    <div class="ring-legend">
+      <small>${slices.filter(s=>s.share>0).length} of ${slices.length} categories drawn</small>
+      ${slices.map((s,i)=>html`<div class="row">
       <button type="button" aria-pressed="false" class="ring-choice"
         @focus=${()=>show(i)} @click=${()=>pin(i)} @pointerenter=${()=>show(i)}
         @blur=${()=>show(pinned)} @pointerleave=${()=>show(pinned)}>
-        <i style=${"background:"+s.color}></i>${s.label}
+        <i aria-hidden="true" style=${s.style}></i>${s.label}
         <strong>${s.value}</strong> ${s.percent}
       </button>${detail(s.point)}</div>`)}</div>
     <output aria-live="polite">Total · ${sum}</output>
@@ -82,12 +109,13 @@ export function reportPlot(node,w,metric,data,palette,detail,signal){
   node.className="report-plot";
   /** @type {Item[]} */
   const points=data.points.filter((/** @type {Item} */p)=>p.value!=null);
-  if(points.some(p=>p.value<0||w.type==="availability"&&p.value>100)){
+  if(points.some(p=>!Number.isFinite(p.value)||p.value<0||w.type==="availability"&&
+      (readingNumber(p).lt(0)||readingNumber(p).gt(100)))){
     node.textContent="This scale cannot represent the values. Open View values.";return;
   }
   if(w.type==="ring"){ring(node,points,data,palette,detail);return;}
-  const model=plotRows(data.points,w.type,["ratioOfSums","percentOfTotal"].includes(metric.aggregation),data.unit,data,w);
-  if(model.invalid){node.textContent="Groups do not share one population. Open View values.";return;}
+  const model=plotRows(data.points,w.type,metric.aggregation,data.unit,data,w);
+  if(model.invalid){node.textContent="Shares require one population. Choose grouped bars for independent rates or open View values.";return;}
   draw(node,w.type,model.rows,model.names,palette,data.precision,data.unit,detail,signal,w.type==="quarterBar"?"quarter":data.interval);
 }
 
@@ -145,6 +173,13 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
   /** @param {Item} p */
   const value=p=>sla?percentLabel(p.exactValue??p.value):shares?
     p.exactShare==null?"Zero total":percentLabel(p.exactShare):format(p.exactValue??p.value,precision);
+  /** @param {Item} p */
+  const exact=p=>sla?readingNumber(p).toFixed()+"%":value(p);
+  /** @param {Item} p */
+  const stackValue=p=>{
+    const amount=format(p.exactValue??p.value,precision)+" "+unit;
+    return !shares||p.exactShare==null?amount:unit==="%"?value(p):value(p)+" · "+amount;
+  };
   const max=rows.reduce((largest,r)=>{
     let amount=0;
     for(const p of r.cells)if(p)amount=stack?amount+magnitude(p):Math.max(amount,magnitude(p));
@@ -161,8 +196,7 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
     const label=compact.format(n);
     return (label.length>7?n.toExponential(1):label)+(shares?"%":"");
   };
-  /** @param {number} i */
-  const color=i=>colors[i%colors.length];
+  const samples=swatches(colors,names.length);
   const monthly=interval==="month";
   const axis=Math.max(42,...ticks.map(n=>tick(n).length*7+9));
   let width=node.clientWidth;
@@ -179,8 +213,7 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
     if(pinned&&!lock)return;
     pinned=lock;
     const out=/** @type {HTMLElement} */(node.querySelector("output"));
-    render(html`${label(key)} · ${names[i]} <strong>${value(p)}${!single&&!shares&&!sla?" "+unit:""}</strong>
-      ${shares?html` · ${p.rate?String(p.rate.numerator)+" / "+String(p.rate.denominator):format(p.exactValue??p.value,precision)+" "+unit}`:""}
+    render(html`${label(key)} · ${names[i]} <strong>${exact(p)}${!single&&!sla?" "+unit:""}</strong>
       ${lock?detail(p):""}`,out);
   }
   /** @param {typeof rows[number]} row */
@@ -195,16 +228,18 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
   }
   function clear(){
     pinned=false;
-    render(null,/** @type {HTMLElement} */(node.querySelector("output")));
+    if(!stack)render(null,/** @type {HTMLElement} */(node.querySelector("output")));
   }
   function paint(){
     const part=rows.slice(start,start+size);
     const longest=part.reduce((len,r)=>r.cells.reduce((n,p)=>p?Math.max(n,value(p).length):n,len),0);
     const showLabels=!stack&&width-axis-4>part.length*names.length*(longest*6.7+6);
+    const picker=stack?stackPicker(node,part,names,i=>samples[i].style,
+      p=>Math.min(100,magnitude(p)*100/top)+"%",stackValue,label,detail):null;
     render(html`<div class="report-graph" style=${"--axis:"+axis+"px"}
       @mouseleave=${()=>{if(!pinned)clear();}}
       @keydown=${(/** @type {KeyboardEvent} */e)=>{
-        if(e.key==="Escape"){clear();return;}
+        if(e.key==="Escape"){clear();picker?.reset();return;}
         const buttons=Array.from(node.querySelectorAll(".report-graph button"));
         const idx=buttons.indexOf(/** @type {Element} */(e.target));
         const dest=new Map([["ArrowLeft",idx-1],["ArrowRight",idx+1],["Home",0],["End",buttons.length-1]]).get(e.key);
@@ -212,27 +247,31 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
       }}>
       ${ticks.map(n=>html`<div class="report-rule" style=${"bottom:"+n*100/top+"%"}>
         <span>${tick(n)}</span></div>`)}
-      ${part.map(r=>html`<div class="report-column" data-bucket=${r.label}><div class=${stack?"report-bars stack":"report-bars"}>
-        ${r.zeroTotal||r.cells.every(p=>!p)?html`<button class="report-gap"
+      ${part.map((r,slot)=>html`<div class="report-column" data-bucket=${r.label}><div class=${stack?"report-bars stack":"report-bars"}>
+        ${picker?picker.column(slot):r.cells.every(p=>!p)?html`<button class="report-gap"
           aria-label=${gapText(r)}
           @focus=${()=>describeGap(r)}
           @pointerenter=${()=>{if(!pinned)describeGap(r);}}
-          @click=${()=>describeGap(r,true)}>${r.zeroTotal?"0":"—"}</button>`:""}
-        ${r.cells.map((p,i)=>!p||r.zeroTotal||shares&&p.share===0?"":html`<button
-          aria-label=${label(r.label)+" · "+names[i]+" "+value(p)}
-          ?data-zero=${!stack&&p.value===0}
-          style=${"height:"+Math.min(100,magnitude(p)*100/top)+"%;--fill:"+color(i)}
+          @click=${()=>describeGap(r,true)}>—</button>`:
+        r.cells.map((p,i)=>!p?"":html`<button
+          aria-label=${label(r.label)+" · "+names[i]+" "+exact(p)}
+          ?data-zero=${p.value===0}
+          ?data-perfect=${sla&&readingNumber(p).eq(100)}
+          style=${"height:"+Math.min(100,magnitude(p)*100/top)+"%;"+samples[i].style}
           @focus=${()=>{pinned=false;inspect(p,r.label,i,false);}}
           @pointerenter=${()=>inspect(p,r.label,i,false)}
           @click=${()=>inspect(p,r.label,i,true)}>${showLabels?html`<b>${value(p)}</b>`:""}</button>`)}
         </div><span title=${label(r.label)}>${shortMonths()?label(r.label).split(" ")[0]:label(r.label)}</span></div>`)}
     </div>
     ${part.some(r=>r.zeroTotal)?html`<small>0 marks a measured zero total. Shares are undefined.</small>`:""}
-    ${!single||shares?html`<div class="report-key">${names.map((n,i)=>html`<span><i style=${"background:"+color(i)}></i>${n}</span>`)}</div>`:""}
+    ${sla?html`<small>Log scale · Each step cuts unavailability tenfold. Capped at ${ninesLimit} nines
+      (99.9999%). ◆ marks exactly 100%.</small>`:""}
+    ${picker?picker.key:!single?html`<div class="report-key">${names.map((n,i)=>html`<span><i style=${samples[i].style}></i>${n}</span>`)}</div>`:""}
     ${rows.length>size?html`<div class="row"><button ?disabled=${!start} @click=${()=>{start-=size;clear();paint();}}>Previous</button>
       ${start+1}–${start+part.length} of ${rows.length}
       <button ?disabled=${start+size>=rows.length} @click=${()=>{start+=size;clear();paint();}}>Next</button></div>`:""}
-    <output aria-live="polite"></output>`,node);
+    ${picker?"":html`<output aria-live="polite"></output>`}`,node);
+    picker?.reset();
   }
   paint();
   const observer=new ResizeObserver(()=>{

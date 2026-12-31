@@ -231,6 +231,10 @@ public sealed class Dashboard
                 w.Layout.RequireReadable(w.Type);
             if (!versions.TryGetValue((w.MetricId, w.MetricVersion), out var metric))
                 throw new Rejection("unknown_metric");
+            // Keep historical publications queryable through Widget.Bind. New designs and
+            // publications must establish the common denominator before stacking percentages.
+            if (w.Type == "shareBar" && metric.Aggregation == MetricDefinition.RATIO)
+                throw new Rejection("incompatible_aggregation");
             w.RequireAxes(metric, versions);
             w.Bind(metric, new(DateOnly.MinValue, DateOnly.MaxValue, "total", null,
                 ImmutableDictionary<string, string>.Empty));

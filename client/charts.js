@@ -117,6 +117,9 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(right?.failure)throw right.failure;
     if(w.type==="dualAxis"&&(!right||!other))throw Error("Right axis unavailable. Reload the dashboard.");
     const pair=right?pairSeries(data,right,m,other):undefined;
+    // Keep old rate publications readable without implying a shared population.
+    const separateRates=w.type==="shareBar"&&m.aggregation==="ratioOfSums";
+    if(separateRates)w={...w,type:"bar"};
     const numeric=points.some(p=>p.value!=null)||right?.points.some((/** @type {Item} */ p)=>p.value!=null);
     receivedData();
     // Let every subscriber to this response record arrival before rendering any plot.
@@ -212,6 +215,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     render(
       html`${w.incidents?.map((/** @type {Item} */m)=>html`<span class="incident-count">
           ${m.severity} alert · since ${m.day} · all groups</span>`)}
+        ${separateRates?html`<small>Showing grouped bars. Independent rates have separate denominators.</small>`:""}
         ${!points.length&&!right?.points.length
           ? html`<p>
               ${emptyMessage(data,w)}

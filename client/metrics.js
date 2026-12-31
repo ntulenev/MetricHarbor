@@ -284,8 +284,10 @@ export async function metrics(ctx) {
         await move(0);
       })}>
         <label>Search metrics
-          <input type="search" list="catalog-terms" maxlength="160" placeholder=${hint} name="search" .value=${search}>
+          <input type="search" list="catalog-terms" maxlength="160" aria-describedby="search-fields"
+            name="search" .value=${search}>
         </label>
+        <small id="search-fields">${hint}</small>
         <datalist id="catalog-terms">${[...suggestions].map(value=>html`<option value=${value}></option>`)}</datalist>
         <button class="primary">Search</button>
         ${search?html`<button type="button" @click=${()=>run(async()=>{search="";await move(0);})}>Clear search</button>`:""}

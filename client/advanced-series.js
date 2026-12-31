@@ -14,7 +14,7 @@ export function chartHint(type){
   if(type==="ring")return "Choose a grouped total with additive, non-negative counts or sums.";
   if(type==="labelBar")return "Choose a time interval without grouping.";
   if(type==="availability")return "Choose an ungrouped percentage by period.";
-  if(type==="shareBar")return "Choose grouped counts, sums or shares of the same population by period.";
+  if(type==="shareBar")return "Choose grouped counts, sums or Percent of total. Use bars for independent rates.";
   if(type==="quarterBar")return "Choose monthly counts or sums. Each calendar quarter combines its visible months.";
   if(type==="dualAxis")return "Choose two metrics with different units, the same time zone and a time interval. No grouping.";
   if(type==="heatmap")return "Choose a time interval and a group for the rows. Hatched cells have no observation.";
@@ -28,7 +28,7 @@ export function checkChart(form,metric,right){
   if(form.type==="ring"&&(!additive||form.interval!=="total"||!form.group)||
     form.type==="labelBar"&&(form.interval==="total"||form.group)||
     form.type==="availability"&&(form.interval==="total"||form.group||metric.unit!=="%")||
-    form.type==="shareBar"&&(!form.group||form.interval==="total"||!additive&&!["ratioOfSums","percentOfTotal"].includes(metric.aggregation))||
+    form.type==="shareBar"&&(!form.group||form.interval==="total"||!additive&&metric.aggregation!=="percentOfTotal")||
     form.type==="quarterBar"&&(!additive||form.interval!=="month"))
     throw Error(chartHint(form.type));
   if(form.type==="dualAxis"){

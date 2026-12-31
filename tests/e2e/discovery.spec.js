@@ -44,6 +44,16 @@ test("metric discovery limits versions, owner search and publication links to th
     for(const name of ["Sign in","owner","Online Store","Metrics"])
       await page.getByRole("link",{name,exact:true}).click();
     const search=page.getByLabel("Search metrics");
+    await expect(search).toHaveAccessibleDescription("Name, code, category or owner");
+    for(const width of [375,320]){
+      await page.setViewportSize({width,height:844});
+      await expect(search).toBeVisible();
+      const bounds=await search.boundingBox();
+      const form=page.locator(".discovery");
+      expect(bounds.width).toBeGreaterThanOrEqual((await form.boundingBox()).width-1);
+      expect((await form.locator("[role=status]").boundingBox()).y).toBeGreaterThan(bounds.y+bounds.height);
+      expect(await form.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    }
     await search.fill("fulFILment");
     await search.press("Enter");
     await expect(page.locator(".discovery [role=status]")).toContainText("1 visible");
