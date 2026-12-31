@@ -22,7 +22,10 @@ public sealed class AlertDestination
     /// <summary>
     /// Project allowed to use this route.
     /// </summary>
-    public Guid Project { get; set; }
+    public Guid Project
+    {
+        get; set;
+    }
 
     /// <summary>
     /// Nonsecret identifier shown to project administrators.

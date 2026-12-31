@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -181,13 +182,23 @@ public sealed class Alerts : IAlerts
         var definitions = metrics.ToDictionary(m => (m.Id, m.Version));
         var archived = (await _data.ListAsync(project)).Where(d => d.Archived)
             .Select(d => d.Id).ToHashSet();
-        bool Archived(AlertWatch w) => archived.Contains(definitions[(w.Metric, w.Version)].Schema.Id);
+        bool Archived(AlertWatch w)
+        {
+            return archived.Contains(definitions[(w.Metric, w.Version)].Schema.Id);
+        }
+
         foreach (var watch in active.Where(Archived))
         {
             var disabled = watch with
             {
-                Rule = watch.Rule with { Enabled = false }, State = "disabled", Since = null,
-                Revision = watch.Revision + 1, Assignee = null
+                Rule = watch.Rule with
+                {
+                    Enabled = false
+                },
+                State = "disabled",
+                Since = null,
+                Revision = watch.Revision + 1,
+                Assignee = null
             };
             await _store.SaveAsync(project, disabled,
                 new(now, watch.Since == null ? "disabled" : "retired", null, null, disabled), null);

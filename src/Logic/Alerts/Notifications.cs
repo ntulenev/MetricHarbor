@@ -64,7 +64,11 @@ public sealed class Notifications : INotifications
         input.Validate();
         if (input != current.Subscription)
         {
-            await _store.SaveAsync(project, current with { Subscription = input, Revision = expected + 1 });
+            await _store.SaveAsync(project, current with
+            {
+                Subscription = input,
+                Revision = expected + 1
+            });
             await _registry.AuditAsync(project, scope.Actor, "alerts.subscribe", alias, "ok", scope.Channel);
         }
         return await _store.ReadAsync(project, route.Alias, route.Kind);

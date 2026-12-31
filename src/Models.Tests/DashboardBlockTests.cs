@@ -9,8 +9,17 @@ public sealed class DashboardBlockTests
     {
         var note = new DashboardBlock("info", "above", "**Releases** by team", true, null,
             "https://docs.example.invalid/releases");
-        var description = note with { Kind = "description", Public = false };
-        var warning = note with { Kind = "warning", Placement = "below", Dashboard = new(Guid.NewGuid()) };
+        var description = note with
+        {
+            Kind = "description",
+            Public = false
+        };
+        var warning = note with
+        {
+            Kind = "warning",
+            Placement = "below",
+            Dashboard = new(Guid.NewGuid())
+        };
         var board = Design(description, note, warning);
         var visible = board.ForExternalReaders().Design.Pages[0].Sections[0];
         Assert.Collection(visible.Blocks!.Value, first => Assert.Equal(note, first),
@@ -44,8 +53,15 @@ public sealed class DashboardBlockTests
         Assert.Null(page.Tables);
         Dashboard Rebuild(string tables, string visibility)
         {
-            var section = page.Sections.Single() with { Visibility = visibility };
-            var updated = page with { Tables = tables, Sections = [section] };
+            var section = page.Sections.Single() with
+            {
+                Visibility = visibility
+            };
+            var updated = page with
+            {
+                Tables = tables,
+                Sections = [section]
+            };
             return new(original.ProjectId, original.Id, 1, new("Example", [updated]), null);
         }
 
@@ -60,7 +76,11 @@ public sealed class DashboardBlockTests
         var panel = new ChartPanel("Distribution", "Group");
         var first = new Widget(new(Guid.NewGuid()), "bar", "Orders", new(Guid.NewGuid()), 1,
             new(0, 0, 6, 6), "month", Tab: "Group");
-        var second = first with { Id = new(Guid.NewGuid()), Tab = "Source" };
+        var second = first with
+        {
+            Id = new(Guid.NewGuid()),
+            Tab = "Source"
+        };
         panel.Validate([first, second]);
         Assert.Throws<Rejection>(() => panel.Validate([first]));
         Assert.Throws<Rejection>(() => panel.Validate([first, second with { Tab = "group" }]));

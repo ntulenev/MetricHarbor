@@ -40,7 +40,10 @@ public sealed class ProjectTests
         Assert.Throws<Rejection>(() => project.Approve(selection, [new(project.Id, board.Id, 3,
             board.Design, null)], 1));
         var shared = project.Approve(selection, [board], project.Revision);
-        var rotated = shared.Approve(selection with { Rotate = true }, [board], shared.Revision);
+        var rotated = shared.Approve(selection with
+        {
+            Rotate = true
+        }, [board], shared.Revision);
         Assert.NotEqual(shared.PublicAddress, rotated.PublicAddress);
         Assert.Null(rotated.Approve(new([]), [], rotated.Revision).PublicAddress);
         Assert.Throws<Rejection>(() => board.ForVisitor(shared.PublicAddress!, []));
@@ -64,11 +67,19 @@ public sealed class ProjectTests
     {
         var table = new Widget(new(Guid.NewGuid()), "table", "Records", new(Guid.NewGuid()), 1,
             new(0, 0, 6, 5), "day");
-        var chart = table with { Id = new(Guid.NewGuid()), Type = "bar", Record = table.Id };
+        var chart = table with
+        {
+            Id = new(Guid.NewGuid()),
+            Type = "bar",
+            Record = table.Id
+        };
         var detail = new DetailLink(new(Guid.NewGuid()), new(Guid.NewGuid()));
         var other = chart with
         {
-            Id = new(Guid.NewGuid()), Record = null, Detail = detail, Layout = new(0, 5, 6, 5)
+            Id = new(Guid.NewGuid()),
+            Record = null,
+            Detail = detail,
+            Layout = new(0, 5, 6, 5)
         };
         var section = new Section(new(Guid.NewGuid()), "Sales", [chart, other]);
         var records = new Section(new(Guid.NewGuid()), "Private", [table], Visibility: "records");

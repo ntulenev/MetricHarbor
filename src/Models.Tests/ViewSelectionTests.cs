@@ -30,7 +30,10 @@ public sealed class ViewSelectionTests
         var month = item.Resolve(day);
         Assert.Equal(new DateOnly(2028, 2, 1), month.From);
         Assert.Equal(new DateOnly(2028, 3, 1), month.To);
-        var quarter = (item with { Period = "previousQuarter" }).Resolve(day);
+        var quarter = (item with
+        {
+            Period = "previousQuarter"
+        }).Resolve(day);
         Assert.Equal(new DateOnly(2027, 10, 1), quarter.From);
         Assert.Equal(new DateOnly(2028, 1, 1), quarter.To);
         Assert.Throws<Rejection>(() => (item with { Period = "unknown" }).Resolve(day));

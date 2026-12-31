@@ -234,7 +234,11 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     {
         if (Status is not ("draft" or "published"))
             throw new Rejection("invalid_request");
-        return this with { Status = "withdrawn", Revision = Revision + 1 };
+        return this with
+        {
+            Status = "withdrawn",
+            Revision = Revision + 1
+        };
     }
 
     private const int REASON_LIMIT = 500;

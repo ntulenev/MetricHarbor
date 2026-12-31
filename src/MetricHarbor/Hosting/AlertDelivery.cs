@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Mail;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
+
 using Microsoft.Extensions.Options;
 
 namespace MetricHarbor;
@@ -60,7 +62,11 @@ public sealed class AlertDelivery : IAlertDelivery
                 Events = batch.Notices.Select(n => new
                 {
                     Id = n.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    Metric = n.Key.Value, n.Version, n.Severity, n.Kind, n.Day
+                    Metric = n.Key.Value,
+                    n.Version,
+                    n.Severity,
+                    n.Kind,
+                    n.Day
                 })
             })
         };

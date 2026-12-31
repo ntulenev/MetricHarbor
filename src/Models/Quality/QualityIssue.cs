@@ -101,13 +101,23 @@ public sealed record QualityIssue(QualityIssueId Id, DatasetId Dataset, long Rul
         Models.Revision.Check(expected, Revision);
         if (State is not ("open" or "acknowledged"))
             throw new Rejection("stale_revision");
-        var next = this with { Revision = Revision + 1, Updated = now };
+        var next = this with
+        {
+            Revision = Revision + 1,
+            Updated = now
+        };
         return input switch
         {
             { Action: "acknowledge", Assignee: null, Comment: null } when State == "open" =>
-                next with { State = "acknowledged" },
+                next with
+                {
+                    State = "acknowledged"
+                },
             { Action: "assign", Comment: null } when input.Assignee != Assignee =>
-                next with { Assignee = input.Assignee },
+                next with
+                {
+                    Assignee = input.Assignee
+                },
             { Action: "comment", Assignee: null, Comment: { } note }
                 when !string.IsNullOrWhiteSpace(note) && note.Length <= MAX_NOTE && !note.Contains('\0') =>
                 next,
@@ -125,7 +135,12 @@ public sealed record QualityIssue(QualityIssueId Id, DatasetId Dataset, long Rul
     /// A historical record distinct from a successful recovery.
     /// </returns>
     public QualityIssue Retire(DateTime now) =>
-        this with { State = "retired", Revision = Revision + 1, Updated = now };
+        this with
+        {
+            State = "retired",
+            Revision = Revision + 1,
+            Updated = now
+        };
 
     private const int MAX_NOTE = 1000;
 }

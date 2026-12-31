@@ -31,25 +31,37 @@ public static class Operations
     /// <summary>
     /// Connection acquisition time per workload, including unsuccessful attempts.
     /// </summary>
-    public static Histogram<double> Acquisition { get; } =
+    public static Histogram<double> Acquisition
+    {
+        get;
+    } =
         Instruments.CreateHistogram<double>("harbor.work.pool", "ms");
 
     /// <summary>
     /// Elapsed time from transaction start through commit or rollback.
     /// </summary>
-    public static Histogram<double> Transaction { get; } =
+    public static Histogram<double> Transaction
+    {
+        get;
+    } =
         Instruments.CreateHistogram<double>("harbor.work.transaction", "ms");
 
     /// <summary>
     /// Round trip for the project row lock, excluding membership reads.
     /// </summary>
-    public static Histogram<double> ProjectLock { get; } =
+    public static Histogram<double> ProjectLock
+    {
+        get;
+    } =
         Instruments.CreateHistogram<double>("harbor.work.project", "ms");
 
     /// <summary>
     /// Elapsed time between the oldest due instant and processing a queued item.
     /// </summary>
-    public static Histogram<double> QueueLag { get; } =
+    public static Histogram<double> QueueLag
+    {
+        get;
+    } =
         Instruments.CreateHistogram<double>("harbor.work.lag", "ms");
 
     /// <summary>

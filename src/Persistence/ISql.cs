@@ -12,7 +12,10 @@ public interface ISql
     /// <summary>
     /// Bounded source of the active transaction for project lock measurements.
     /// </summary>
-    Workload Category { get; }
+    Workload Category
+    {
+        get;
+    }
 
     /// <summary>
     /// Whether this transaction already guarantees a single consistent reporting snapshot.

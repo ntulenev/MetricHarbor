@@ -21,8 +21,15 @@ public sealed class FilterTests
             ImmutableDictionary<string, string>.Empty, AnyOf: ImmutableDictionary<string,
                 ImmutableArray<string>>.Empty.Add("service", ["Web", "Queue"]).Add("region", ["A", "B"]));
         Assert.Equal(2, widget.Bind(metric, query).AnyOf!["region"].Length);
-        var monthly = widget with { WholeMonths = true };
-        var partial = query with { From = new(2028, 2, 15), To = new(2028, 2, 29) };
+        var monthly = widget with
+        {
+            WholeMonths = true
+        };
+        var partial = query with
+        {
+            From = new(2028, 2, 15),
+            To = new(2028, 2, 29)
+        };
         Assert.Equal(query.From, monthly.Bind(metric, partial).From);
         Assert.Equal(query.To, monthly.Bind(metric, partial).To);
         Assert.Equal(query.To, monthly.Bind(metric, query).To);

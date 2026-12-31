@@ -83,7 +83,10 @@ public sealed class Session : ISql, IWork
     }
 
     /// <inheritdoc/>
-    public Workload Category { get; private set; }
+    public Workload Category
+    {
+        get; private set;
+    }
 
     /// <inheritdoc/>
     public async Task<int> ExecuteAsync(string sql, params object?[] values)

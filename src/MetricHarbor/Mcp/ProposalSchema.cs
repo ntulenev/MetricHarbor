@@ -13,9 +13,9 @@ internal static class ProposalSchema
     /// <returns>
     /// The proposal argument schema.
     /// </returns>
-    internal static JsonElement Definition() => Schema;
+    internal static JsonElement Definition() => _schema;
 
-    private static readonly JsonElement Schema = JsonSerializer.Deserialize<JsonElement>("""
+    private static readonly JsonElement _schema = JsonSerializer.Deserialize<JsonElement>("""
         {
           "type":"object","additionalProperties":false,"required":["format","name","pages"],
           "properties":{

@@ -67,7 +67,13 @@ public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metri
         if (missing.Count == 0)
             return this;
         var points = Data.Points.Concat(missing).OrderBy(point => point.Date, StringComparer.Ordinal);
-        return this with { Data = Data with { Points = [.. points] } };
+        return this with
+        {
+            Data = Data with
+            {
+                Points = [.. points]
+            }
+        };
     }
 
     /// <summary>

@@ -59,7 +59,10 @@ public sealed class Quality : IQuality
         rule.Validate(schema);
         var previous = (await _store.RulesAsync(project)).SingleOrDefault(x => x.Dataset == dataset);
         Revision.Check(expected, previous?.Revision ?? INITIAL_REVISION);
-        if (previous != null && previous.Rule with { Groups = rule.Groups } == rule &&
+        if (previous != null && previous.Rule with
+        {
+            Groups = rule.Groups
+        } == rule &&
             previous.Rule.Groups.ToHashSet(StringComparer.Ordinal).SetEquals(rule.Groups))
             return previous;
         var now = _clock.Now;
@@ -195,7 +198,10 @@ public sealed class Quality : IQuality
                     rule.Window(start, zone), now);
                 await ReconcileAsync(project, schedule, evidence, now);
                 if (start == current.Start)
-                    schedule = schedule with { Latest = evidence };
+                    schedule = schedule with
+                    {
+                        Latest = evidence
+                    };
             }
             schedules[index] = schedule;
             await _store.SaveAsync(project, schedule, next.Due);

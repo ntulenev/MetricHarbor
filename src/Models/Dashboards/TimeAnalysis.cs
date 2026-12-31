@@ -71,20 +71,28 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
     /// </returns>
     public MetricQuery Reference(MetricQuery query)
     {
-        DateOnly Shift(DateOnly date) => Mode switch
+        DateOnly Shift(DateOnly date)
         {
-            "previousWeek" => date.AddDays(-DAYS_PER_WEEK),
-            "previousMonth" => date.AddMonths(-1),
-            "previousYear" => date.AddYears(-1),
-            _ => throw new Rejection("invalid_period")
-        };
+            return Mode switch
+            {
+                "previousWeek" => date.AddDays(-DAYS_PER_WEEK),
+                "previousMonth" => date.AddMonths(-1),
+                "previousYear" => date.AddYears(-1),
+                _ => throw new Rejection("invalid_period")
+            };
+        }
+
         try
         {
             if (query.To <= query.From)
                 throw new Rejection("invalid_period");
             var wholeMonths = query.From.Day == 1 && query.To.Day == 1;
             var end = wholeMonths ? Shift(query.To) : Shift(query.To.AddDays(-1)).AddDays(1);
-            return query with { From = Shift(query.From), To = end };
+            return query with
+            {
+                From = Shift(query.From),
+                To = end
+            };
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -126,7 +134,10 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
                         while (history.Peek().Day <= day - Window)
                             sum -= history.Dequeue().Value;
                     }
-                    points[index] = point with { Value = Window == 0 ? sum : sum / history.Count };
+                    points[index] = point with
+                    {
+                        Value = Window == 0 ? sum : sum / history.Count
+                    };
                 }
             }
         }
@@ -134,7 +145,10 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
         {
             throw new Rejection("too_large");
         }
-        return series with { Points = points.ToImmutable() };
+        return series with
+        {
+            Points = points.ToImmutable()
+        };
     }
 
     private int Window => Mode switch

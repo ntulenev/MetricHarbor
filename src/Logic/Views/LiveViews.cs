@@ -175,7 +175,10 @@ public sealed class LiveViews : ILiveViews
     }
 
     private LiveView Resolve(LiveView view) =>
-        view with { Selection = view.Selection.Resolve(DateOnly.FromDateTime(_clock.Now)) };
+        view with
+        {
+            Selection = view.Selection.Resolve(DateOnly.FromDateTime(_clock.Now))
+        };
 
     private static UserId Owner(Scope scope) => new(Guid.Parse(scope.Actor));
 

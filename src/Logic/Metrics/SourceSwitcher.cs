@@ -101,7 +101,13 @@ public sealed class SourceSwitcher : ISourceSwitcher
         {
             if (right.Version != axis.MetricVersion)
                 throw new Rejection("dependency");
-            widget = widget with { RightAxis = axis with { MetricVersion = right.Version + 1 } };
+            widget = widget with
+            {
+                RightAxis = axis with
+                {
+                    MetricVersion = right.Version + 1
+                }
+            };
         }
         if (!changes.TryGetValue(widget.MetricId, out var metric))
             return widget;

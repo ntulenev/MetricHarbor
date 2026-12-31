@@ -11,13 +11,22 @@ public sealed class AlertRuleTests
         var reading = new AlertReading(day, 11, null, true, 1);
         var closed = new AlertWatch(new(Guid.NewGuid()), new("orders"), 1, "Orders", "count",
             new("above", 10, "warning", true), 5, reading, "resolved");
-        var corrected = closed.Observe(reading with { Value = 15 });
+        var corrected = closed.Observe(reading with
+        {
+            Value = 15
+        });
         Assert.Equal("resolved", corrected.State);
         Assert.Equal(6, corrected.Revision);
         Assert.Equal(15, corrected.Reading!.Value);
         Assert.Same(corrected, corrected.Observe(corrected.Reading));
-        Assert.Same(corrected, corrected.Observe(reading with { Day = day.AddDays(-1) }));
-        Assert.Equal("open", corrected.Observe(reading with { Day = day.AddDays(1) }).State);
+        Assert.Same(corrected, corrected.Observe(reading with
+        {
+            Day = day.AddDays(-1)
+        }));
+        Assert.Equal("open", corrected.Observe(reading with
+        {
+            Day = day.AddDays(1)
+        }).State);
     }
 
     [Fact]
@@ -27,7 +36,10 @@ public sealed class AlertRuleTests
         var day = new DateOnly(2028, 3, 1);
         var values = new Dictionary<DateOnly, decimal?>
         {
-            [day] = 24, [day.AddDays(-1)] = 16, [day.AddDays(-2)] = 8, [day.AddDays(-3)] = 12
+            [day] = 24,
+            [day.AddDays(-1)] = 16,
+            [day.AddDays(-2)] = 8,
+            [day.AddDays(-3)] = 12
         };
         var reading = AlertReading.Evaluate(rule, null, day, values);
         Assert.Equal(12, reading.Reference);
@@ -55,8 +67,14 @@ public sealed class AlertRuleTests
         Assert.False(policy.CanSend(day));
         Assert.False(policy.CanSend(day.AddHours(21)));
         Assert.True(policy.CanSend(day.AddHours(7)));
-        Assert.True((policy with { QuietFrom = 7 }).CanSend(day));
-        Assert.False((policy with { Enabled = false }).CanSend(day.AddHours(12)));
+        Assert.True((policy with
+        {
+            QuietFrom = 7
+        }).CanSend(day));
+        Assert.False((policy with
+        {
+            Enabled = false
+        }).CanSend(day.AddHours(12)));
         Assert.Throws<Rejection>(() => (policy with { QuietUntil = 24 }).Validate());
     }
 
@@ -68,10 +86,17 @@ public sealed class AlertRuleTests
         Assert.True(rule.Breach(3, null, null));
         Assert.False(rule.Breach(2, null, null));
         Assert.Null(rule.Breach(null, null, null));
-        var missing = rule with { Kind = "missing", Threshold = null };
+        var missing = rule with
+        {
+            Kind = "missing",
+            Threshold = null
+        };
         Assert.True(missing.Breach(null, null, null));
         Assert.False(missing.Breach(0, null, null));
-        Assert.True((rule with { Kind = "below" }).Breach(-5, null, null));
+        Assert.True((rule with
+        {
+            Kind = "below"
+        }).Breach(-5, null, null));
     }
 
     [Fact]
@@ -81,7 +106,11 @@ public sealed class AlertRuleTests
         Assert.True(movement.Breach(-90, -100, null));
         Assert.False(movement.Breach(9.1m, 10, null));
         Assert.Null(movement.Breach(9, 0, null));
-        var target = movement with { Kind = "target", Threshold = null };
+        var target = movement with
+        {
+            Kind = "target",
+            Threshold = null
+        };
         Assert.Throws<Rejection>(() => target.Validate(null));
         var goal = new MetricGoal("atLeast", "20");
         target.Validate(goal);

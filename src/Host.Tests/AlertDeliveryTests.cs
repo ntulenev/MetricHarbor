@@ -1,4 +1,5 @@
 using MetricHarbor.Models;
+
 using Microsoft.Extensions.Options;
 
 namespace MetricHarbor.Host.Tests;
@@ -23,7 +24,10 @@ public sealed class AlertDeliveryTests
             [notice, notice with { Sequence = 124, Kind = "recovered" }]);
         await sender.SendAsync(batch, default);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sender.SendAsync(batch with { Project = new ProjectId(Guid.NewGuid()) }, default));
+            sender.SendAsync(batch with
+            {
+                Project = new ProjectId(Guid.NewGuid())
+            }, default));
         route.Webhook = "";
         route.Email = "team@example.invalid";
         Assert.False(settings.Valid());

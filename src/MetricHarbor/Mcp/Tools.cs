@@ -258,8 +258,15 @@ internal static class Tools
                     items = (await proposals.MetricsAsync(actor, p, cursor, limit, token)).Select(m =>
                         new
                         {
-                            m.Key, m.Version, m.Name, m.Unit, m.Aggregation, m.Dimensions,
-                            m.Schema.Grain, m.Schema.TimeZone, hasGoal = m.Goal != null
+                            m.Key,
+                            m.Version,
+                            m.Name,
+                            m.Unit,
+                            m.Aggregation,
+                            m.Dimensions,
+                            m.Schema.Grain,
+                            m.Schema.TimeZone,
+                            hasGoal = m.Goal != null
                         })
                 },
                 "validate_dashboard_proposal" or "submit_dashboard_proposal" => await ProposeAsync(),

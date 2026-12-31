@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -181,7 +182,12 @@ public sealed class Reports : IReports, IReportCapture
         for (var index = 0; index < widgets.Length; index++)
         {
             var widget = widgets[index];
-            var safe = values[index] with { Link = null, SourceToken = null, Generation = null };
+            var safe = values[index] with
+            {
+                Link = null,
+                SourceToken = null,
+                Generation = null
+            };
             var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe,
                 inputs[index].query.GroupBy != null);
             reading = reading.WithGaps(inputs[index].query);
@@ -191,7 +197,12 @@ public sealed class Reports : IReports, IReportCapture
             incomplete |= reading.RequiresReview();
             readings.Add(reading);
         }
-        return edition with { Readings = readings.ToImmutable(), Incomplete = incomplete, CapturedAt = now };
+        return edition with
+        {
+            Readings = readings.ToImmutable(),
+            Incomplete = incomplete,
+            CapturedAt = now
+        };
     }
 
     private async Task<(DashboardPage Page, long Revision, string Name)> SourceAsync(ProjectId project,

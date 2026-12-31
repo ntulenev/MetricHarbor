@@ -12,9 +12,16 @@ public sealed class QualityIssueTests
         var acknowledged = issue.Change(new("acknowledge", null, null), issue.Revision, time);
         var schedule = new DeliverySchedule(issue.Dataset, issue.RuleRevision, issue.Rule, issue.Evidence);
         Assert.Same(acknowledged, QualityIssue.Reconcile(schedule, issue.Evidence, acknowledged, time));
-        var another = issue.Evidence with { Window = issue.Rule.Next(issue.Evidence.Window, TimeZoneInfo.Utc) };
+        var another = issue.Evidence with
+        {
+            Window = issue.Rule.Next(issue.Evidence.Window, TimeZoneInfo.Utc)
+        };
         Assert.Throws<Rejection>(() => QualityIssue.Reconcile(schedule, another, acknowledged, time));
-        var complete = issue.Evidence with { Status = "complete", Rows = 1 };
+        var complete = issue.Evidence with
+        {
+            Status = "complete",
+            Rows = 1
+        };
         var closed = QualityIssue.Reconcile(schedule, complete, acknowledged, time)!;
         Assert.Equal("resolved", closed.State);
         Assert.Null(QualityIssue.Reconcile(schedule, complete, null, time));

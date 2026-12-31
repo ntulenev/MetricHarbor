@@ -1,6 +1,8 @@
 using System.Text.Json;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Models;
+
 using Npgsql;
 
 namespace MetricHarbor.Persistence;

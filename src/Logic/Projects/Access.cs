@@ -48,7 +48,10 @@ public sealed class Access : IAccess
         var scope = await EnterAsync(actor, project, false, false);
         var reports = scope.ForReports();
         if (actor == Actor.Visitor)
-            reports = reports with { Approvals = [.. await _registry.ApprovalsAsync(scope.Project.Id)] };
+            reports = reports with
+            {
+                Approvals = [.. await _registry.ApprovalsAsync(scope.Project.Id)]
+            };
         return reports;
     }
 

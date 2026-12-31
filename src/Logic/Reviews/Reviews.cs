@@ -62,7 +62,10 @@ public sealed class Reviews : IReviews
             await AuthorizeAsync(actor, project, false);
             var expires = await _store.ExpirationsAsync(project, _clock.Now);
             var capacity = ReportCapacity.Measure(expires.Length, await _store.ListAsync(project));
-            return capacity with { FirstExpiry = expires.Length > 0 ? expires.Min() : null };
+            return capacity with
+            {
+                FirstExpiry = expires.Length > 0 ? expires.Min() : null
+            };
         }, false, token, snapshot: true);
 
     /// <inheritdoc/>
@@ -99,7 +102,8 @@ public sealed class Reviews : IReviews
                 if (await _store.PriorAsync(project, next, cutoff) is { } existing)
                     next = next.Complete(cutoff, existing) with
                     {
-                        Status = "already captured", Revision = expected + 1,
+                        Status = "already captured",
+                        Revision = expected + 1,
                         Draft = current?.ViewRevision == selected.Revision ? existing : null
                     };
                 var now = _clock.Now;

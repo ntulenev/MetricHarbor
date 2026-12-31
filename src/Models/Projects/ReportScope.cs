@@ -26,7 +26,10 @@ public readonly record struct ReportScope(ProjectId ProjectId, string Role, stri
     /// <summary>
     /// Exact live revisions approved for the current visitor address.
     /// </summary>
-    public ImmutableArray<PublicationApproval> Approvals { get; init; }
+    public ImmutableArray<PublicationApproval> Approvals
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Checks a live visitor publication and removes content outside the visitor scope.

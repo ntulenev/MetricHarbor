@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using MetricHarbor.Models;
 
 namespace MetricHarbor.Models.Tests;
@@ -60,9 +61,15 @@ public sealed class ReportTests
             AnyOf: choices.Add("region", ["West", "East"]));
         var draft = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
             3, "Summary", now, now.AddDays(1), true, 1, "draft", null, null, query, []);
-        void Replay(MetricQuery selection) =>
+        void Replay(MetricQuery selection)
+        {
             draft.RequireReplay(draft.Dashboard, draft.Page, draft.Publication, selection, null);
-        Replay(query with { AnyOf = choices.Add("region", ["East", "West", "East"]) });
+        }
+
+        Replay(query with
+        {
+            AnyOf = choices.Add("region", ["East", "West", "East"])
+        });
         Assert.Throws<Rejection>(() => Replay(query with { GroupBy = new("region") }));
         Assert.Throws<Rejection>(() => Replay(query with { Interval = "day" }));
         Assert.Throws<Rejection>(() => Replay(query with { Empty = true }));
@@ -89,7 +96,10 @@ public sealed class ReportTests
             [new(widget.Id, widget.Title, widget.MetricId, widget.Layout, data)]);
         Assert.True(captured.ResolveGrouping(page, 3).Single().Grouped);
         Assert.Null(captured.ResolveGrouping(page, 4).Single().Grouped);
-        Assert.Null(captured.ResolveGrouping(page with { Id = new(Guid.NewGuid()) }, 3).Single().Grouped);
+        Assert.Null(captured.ResolveGrouping(page with
+        {
+            Id = new(Guid.NewGuid())
+        }, 3).Single().Grouped);
         Assert.Null(captured.Readings.Single().Grouped);
     }
 
@@ -107,8 +117,20 @@ public sealed class ReportTests
         Assert.Equal(0m, filled.Data.Points[0].Value);
         Assert.Equal("2028-02-29", filled.Data.Points[1].Date);
         Assert.Null(filled.Data.Points[1].Value);
-        Assert.False(row.WithGaps(query with { Holidays = [from.AddDays(1)] }).RequiresReview());
-        Assert.True((row with { Data = data with { Stale = true } })
-            .WithGaps(query with { Holidays = [from.AddDays(1)] }).RequiresReview());
+        Assert.False(row.WithGaps(query with
+        {
+            Holidays = [from.AddDays(1)]
+        }).RequiresReview());
+        Assert.True((row with
+        {
+            Data = data with
+            {
+                Stale = true
+            }
+        })
+            .WithGaps(query with
+            {
+                Holidays = [from.AddDays(1)]
+            }).RequiresReview());
     }
 }

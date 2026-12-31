@@ -75,7 +75,11 @@ public sealed record DashboardProposal(ProposalId Id, IntegrationId Grant, strin
             pair.First.Metric != pair.Second.Metric || pair.First.Version != pair.Second.Version ||
             pair.First.Dataset != pair.Second.Dataset))
             throw new Rejection("unknown_metric");
-        return this with { Revision = Revision + 1, Review = new(editor, now, audience, sources) };
+        return this with
+        {
+            Revision = Revision + 1,
+            Review = new(editor, now, audience, sources)
+        };
     }
 
     /// <summary>
@@ -161,7 +165,13 @@ public sealed record DashboardProposal(ProposalId Id, IntegrationId Grant, strin
                 !(pair.First.Blocks ?? []).SequenceEqual(pair.Second.Blocks ?? []) ||
                 pair.First.Widgets.Length != pair.Second.Widgets.Length ||
                 pair.First.Widgets.Zip(pair.Second.Widgets).Any(w =>
-                    w.First with { Annotations = null } != w.Second with { Annotations = null } ||
+                    w.First with
+                    {
+                        Annotations = null
+                    } != w.Second with
+                    {
+                        Annotations = null
+                    } ||
                     !(w.First.Annotations ?? []).SequenceEqual(w.Second.Annotations ?? []))))
             throw new Rejection("duplicate_key");
     }

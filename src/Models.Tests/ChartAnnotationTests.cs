@@ -9,23 +9,42 @@ public sealed class ChartAnnotationTests
     {
         var item = Chart();
         var note = Event();
-        var shared = note with { Public = true, Title = "Release", Through = note.From.AddDays(2) };
-        var dashboard = Build(item with { Annotations = [note, shared] });
+        var shared = note with
+        {
+            Public = true,
+            Title = "Release",
+            Through = note.From.AddDays(2)
+        };
+        var dashboard = Build(item with
+        {
+            Annotations = [note, shared]
+        });
         var outside = dashboard.ForExternalReaders();
         Assert.Equal(2, dashboard.Widgets.Single().Annotations!.Value.Length);
         Assert.Equal(shared, Assert.Single(outside.Widgets.Single().Annotations!.Value));
         var widget = outside.Design.Pages[0].Sections[0].Widgets[0];
         Assert.Equal(shared, Assert.Single(widget.Annotations!.Value));
         Assert.Same(outside, outside.ForExternalReaders());
-        Build(item with { Interval = "hour", Annotations = [note with { Hour = 0 }] });
-        Build(item with { Type = "bar", Annotations = [note with { Group = "West" }] });
+        Build(item with
+        {
+            Interval = "hour",
+            Annotations = [note with { Hour = 0 }]
+        });
+        Build(item with
+        {
+            Type = "bar",
+            Annotations = [note with { Group = "West" }]
+        });
     }
 
     [Fact]
     public void InvalidAndExcessEventsCannotEnterADesign()
     {
         var note = Event();
-        var annotated = Chart() with { Annotations = [note] };
+        var annotated = Chart() with
+        {
+            Annotations = [note]
+        };
         Assert.Throws<Rejection>(() => Build(annotated with { Interval = "total" }));
         Assert.Throws<Rejection>(() => Build(annotated with { Type = "table" }));
         Assert.Throws<Rejection>(() => Build(annotated with

@@ -213,7 +213,11 @@ public sealed class Catalog : ICatalog
                 dimensions += JsonSerializer.Serialize(query.AnyOf.OrderBy(f => f.Key,
                     StringComparer.Ordinal));
             if (query.Weekdays != null || query.Holidays != null)
-                dimensions += JsonSerializer.Serialize(new { query.Weekdays, query.Holidays });
+                dimensions += JsonSerializer.Serialize(new
+                {
+                    query.Weekdays,
+                    query.Holidays
+                });
             var identity = $"{project}/{schema.Id}/{metric.Id}/{metric.Version}";
             var days = $"{query.From.DayNumber}/{query.To.DayNumber}";
             var key = $"{identity}/{days}/{query.Interval}/{info.Generation}/{info.At?.Ticks}" +

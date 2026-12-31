@@ -23,7 +23,10 @@ public sealed class AdvancedChartTests
     public void HeatmapsAcceptAveragesAndRequireAGroupAndATimeBucket()
     {
         var metric = Definition("avg");
-        var tile = Tile() with { Type = "heatmap" };
+        var tile = Tile() with
+        {
+            Type = "heatmap"
+        };
         Assert.Equal("heatmap", Build(metric, tile).Widgets.Single().Type);
         Assert.Throws<Rejection>(() => Build(metric, tile with { GroupBy = null }));
         Assert.Throws<Rejection>(() => Build(metric, tile with { Interval = "total" }));
@@ -37,13 +40,25 @@ public sealed class AdvancedChartTests
         var other = Definition("avg").Schema;
         var schema = Dataset.Define(metric.Schema.ProjectId, new("times"), "Times", "UTC", "instant",
             other.Fields);
-        MetricDefinition Second(string unit) => new(new(Guid.NewGuid()), new("elapsed"), "Elapsed", "",
+        MetricDefinition Second(string unit)
+        {
+            return new(new(Guid.NewGuid()), new("elapsed"), "Elapsed", "",
             "editor", schema, new("quantity"), "avg", unit, 0, [new("team")], 1, null);
+        }
+
         var right = Second("minutes");
-        var tile = Tile() with { Type = "dualAxis", GroupBy = null, RightAxis = new(right.Key, 1) };
-        Dashboard Pair(ProposalWidget widget, MetricDefinition second) =>
-            new ProposalDefinition(1, "Activity", [new("Summary", "Volume", [widget])], null, null)
+        var tile = Tile() with
+        {
+            Type = "dualAxis",
+            GroupBy = null,
+            RightAxis = new(right.Key, 1)
+        };
+        Dashboard Pair(ProposalWidget widget, MetricDefinition second)
+        {
+            return new ProposalDefinition(1, "Activity", [new("Summary", "Volume", [widget])], null, null)
                 .Build(metric.Schema.ProjectId, [metric, second]);
+        }
+
         var board = Pair(tile, right);
         Assert.Single(board.Widgets);
         var published = new Dashboard(board.ProjectId, board.Id, 1, board.Design, DateTime.UtcNow);
@@ -58,7 +73,10 @@ public sealed class AdvancedChartTests
         Assert.Equal([metric.Id, right.Id], board.Readings().Select(w => w.MetricId).ToArray());
         var scope = new ReportScope(metric.Schema.ProjectId, "viewer", "api", null, [metric.Schema.Id]);
         Assert.False(scope.CanView(board, [metric, right]));
-        var both = scope with { Allowed = [metric.Schema.Id, right.Schema.Id] };
+        var both = scope with
+        {
+            Allowed = [metric.Schema.Id, right.Schema.Id]
+        };
         Assert.True(both.CanView(board, [metric, right]));
         Assert.Throws<Rejection>(() => Build(metric, tile));
         Assert.Throws<Rejection>(() => Pair(tile with { RightAxis = null }, right));
@@ -73,9 +91,20 @@ public sealed class AdvancedChartTests
     {
         var metric = Definition("sum");
         var tile = Tile();
-        Build(metric, tile with { Type = "ring", Interval = "total" });
-        Build(metric, tile with { Type = "shareBar" });
-        Build(metric, tile with { Type = "quarterBar", Interval = "month" });
+        Build(metric, tile with
+        {
+            Type = "ring",
+            Interval = "total"
+        });
+        Build(metric, tile with
+        {
+            Type = "shareBar"
+        });
+        Build(metric, tile with
+        {
+            Type = "quarterBar",
+            Interval = "month"
+        });
         Assert.Throws<Rejection>(() => Build(metric, tile with { Type = "availability" }));
         Assert.Throws<Rejection>(() => Build(metric, tile with { Type = "ring" }));
         Assert.Throws<Rejection>(() => Build(Definition("avg"), tile with { Type = "shareBar" }));
@@ -87,8 +116,17 @@ public sealed class AdvancedChartTests
         static Dashboard Combine(string aggregation, ChartPanel panel, bool monthly = false)
         {
             var metric = Definition(aggregation);
-            var first = Tile() with { Type = "bar", Interval = "total", Tab = "One" };
-            var second = first with { Tab = "Two", WholeMonths = monthly };
+            var first = Tile() with
+            {
+                Type = "bar",
+                Interval = "total",
+                Tab = "One"
+            };
+            var second = first with
+            {
+                Tab = "Two",
+                WholeMonths = monthly
+            };
             var proposal = new ProposalDefinition(1, "Activity",
                 [new("Summary", "Volume", [first, second], Panel: panel)], null, null);
             return proposal.Build(metric.Schema.ProjectId, [metric]);
@@ -96,7 +134,10 @@ public sealed class AdvancedChartTests
 
         var matrix = new ChartPanel("Totals", "One", Mode: "matrix", Totals: true);
         Combine("sum", matrix);
-        Combine("avg", matrix with { Totals = false });
+        Combine("avg", matrix with
+        {
+            Totals = false
+        });
         Assert.Throws<Rejection>(() => Combine("avg", matrix));
         Assert.Throws<Rejection>(() => Combine("avg", matrix with { Mode = "stack", Totals = false }));
         Assert.Throws<Rejection>(() => Combine("sum", matrix, true));

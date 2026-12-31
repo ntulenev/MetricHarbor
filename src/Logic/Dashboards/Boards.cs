@@ -282,7 +282,11 @@ public sealed class Boards : IBoards, IDraftPreview
             ?? throw new Rejection("not_found");
         var metric = (await _catalog.PinnedAsync(scope.ProjectId, [source])).Single();
         var dimension = metric.Schema.Fields.Single(f => f.Id == field);
-        var bound = source.Bind(metric, query) with { GroupBy = dimension.Key, Interval = "total" };
+        var bound = source.Bind(metric, query) with
+        {
+            GroupBy = dimension.Key,
+            Interval = "total"
+        };
         metric.Check(bound);
         var result = await _catalog.QueryAsync(metric, bound, _clock.Now);
         var labels = result.Points.Select(p => p.Group).OfType<string>().Distinct().Order().ToArray();
@@ -353,7 +357,10 @@ public sealed class Boards : IBoards, IDraftPreview
                 requests.Add((metric, widget.Analysis?.IsShifted() == true
                     ? widget.Analysis.Reference(query) : query.Previous()));
             if (widget.Analysis?.Sparkline == true)
-                requests.Add((metric, query with { Interval = "day" }));
+                requests.Add((metric, query with
+                {
+                    Interval = "day"
+                }));
         }
         return [.. requests];
     }
