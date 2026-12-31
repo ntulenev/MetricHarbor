@@ -24,7 +24,7 @@ A portal administrator assigns backup permission to an active project administra
 
 A portal administrator may designate an active replacement other than themselves. Routine changes require local authority. Project creation explicitly assigns its first admin. Blocking keeps at least one active administrator even in archives. Dual roles keep their local rights. Service viewers see only entire dashboards covered by their grants. Writers read their own batch receipts only. Revocation takes effect on the next request.
 
-Public sharing covers all published metrics, filters and future publications. Disable it at installation level or per project. Rotate the public address on revocation. A publication in a shared project needs explicit acknowledgment of the current audience revision. Display the audience in the editor and confirmation. A snapshot pins definitions and layout while observations remain live.
+A project administrator approves specific current dashboard revisions. Publishing a replacement pauses visitor access to that dashboard until it is approved again. Restrict reads, choices, links and exports to the approved layout. Exclude record tables and general metric queries. Retire legacy addresses during upgrade. A shared project still requires the current audience revision to publish. Confirm the audience again after a conflict. A snapshot pins definitions and layout while observations remain live.
 
 ## Measurements and clients
 

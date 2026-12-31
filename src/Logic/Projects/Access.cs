@@ -46,7 +46,10 @@ public sealed class Access : IAccess
             return new(project, role, actor.Channel, null, null);
         }
         var scope = await EnterAsync(actor, project, false, false);
-        return scope.ForReports();
+        var reports = scope.ForReports();
+        if (actor == Actor.Visitor)
+            reports = reports with { Approvals = [.. await _registry.ApprovalsAsync(scope.Project.Id)] };
+        return reports;
     }
 
     /// <inheritdoc/>
@@ -57,7 +60,7 @@ public sealed class Access : IAccess
             if (write || management || !_bootstrap.SharingAllowed)
                 throw new Rejection("not_found");
             var shared = await _registry.LoadSharedAsync(project);
-            if (!shared.AnonymousViewer || shared.Archived)
+            if (!shared.AnonymousViewer || shared.Archived || shared.PublicAddress != project)
                 throw new Rejection("not_found");
             return new(shared, "viewer", actor.Name, actor.Channel);
         }

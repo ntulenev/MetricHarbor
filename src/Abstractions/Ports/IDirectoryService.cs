@@ -288,4 +288,31 @@ public interface IDirectoryService
     /// </returns>
     Task<ProjectSettings> SettingsAsync(Actor actor, ProjectId project, ProjectPreferences? value,
         long expected, CancellationToken token);
+
+    /// <summary>
+    /// Lists, previews or replaces the public dashboard selection.
+    /// </summary>
+    /// <param name="actor">
+    /// Signed-in project administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project identity.
+    /// </param>
+    /// <param name="selection">
+    /// Requested selection or null to list current approvals.
+    /// </param>
+    /// <param name="expected">
+    /// Version of the reviewed project when requesting changes.
+    /// </param>
+    /// <param name="save">
+    /// Persist the reviewed selection and record the actor.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Current approvals or visitor-safe preview.
+    /// </returns>
+    Task<PublicReview> SharingAsync(Actor actor, ProjectId project, PublicSelection? selection,
+        long expected, bool save, CancellationToken token);
 }

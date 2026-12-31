@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+
+export async function publicAccess({send,base,origin,reader,editor,viewer,writer,monitor}){
+  const revision=(await send(base)).revision;
+  const path=base+"/public-approvals";
+  const boards=await send(base+"/dashboards");
+  const sales=boards.find(b=>b.design.name==="Sales overview");
+  const other=boards.find(b=>b.id!==sales.id);
+  assert.ok(other);
+  const pin={dashboard:sales.id,revision:sales.revision};
+  const request={publications:[pin]};
+  const put=(input,status,expected,who)=>send(path,"PUT",input,status,expected,who);
+  await send(base+"/anonymous-viewer","PUT",{enabled:true},410,revision);
+  for(const who of [reader,editor,monitor,viewer,writer]){
+    await send(path,"GET",undefined,403,null,who);
+    await put(request,403,revision,who);
+  }
+  await put(request,428);
+  await put({publications:[pin,pin]},400,revision);
+  await put({publications:[{...pin,dashboard:randomUUID()}]},404,revision);
+  await put({publications:[{...pin,revision:pin.revision+1}]},412,revision);
+  const preview=await send(path+"/preview","POST",request,200,revision);
+  assert.equal(preview.preview.length,1);
+  assert.deepEqual((await send(path)).publications,[]);
+  const shared=await put(request,200,revision);
+  await put(request,412,revision);
+  assert.deepEqual((await send(path)).publications,[pin]);
+  const visitor=origin+"/public/v2/projects/"+shared.publicAddress;
+  assert.equal((await fetch(visitor.replace("/v2/","/v1/"))).status,410);
+  const pages=await fetch(visitor+"/dashboards");
+  assert.equal(pages.headers.get("cache-control"),"no-store");
+  const visible=await pages.json();
+  assert.deepEqual(visible.map(b=>b.id),[sales.id]);
+  assert.equal(visible[0].projectId,shared.publicAddress);
+  assert.deepEqual(visible[0].design,preview.preview[0].design);
+  const dates="?from=2028-02-29&to=2028-03-01";
+  const root="/dashboards/"+other.id;
+  const page=other.design.pages[0],widget=page.sections[0].widgets[0];
+  const hidden=root+"/widgets/"+widget.id;
+  for(const resource of ["/quality/rules","/quality/issues","/quality/events","/alerts","/metrics",
+    "/metric-discovery","/metrics/volume/values"+dates,"/metrics?dashboard="+other.id,root,
+    hidden+"/data"+dates,hidden+"/choices/"+randomUUID()+dates+"&publication=1",
+    root+"/pages/"+page.id+"/series"+dates+"&publication=1"]){
+    assert.equal((await fetch(visitor+resource)).status,404,resource);
+  }
+  const metrics=await (await fetch(visitor+"/metrics?dashboard="+sales.id)).json();
+  assert.ok(metrics.every(m=>!m.owner&&m.key!=="signals"));
+  const approved=sales.design.pages[0].sections[0].widgets.find(w=>w.filterField);
+  const source=visitor+"/dashboards/"+sales.id+"/widgets/"+approved.id;
+  const choices=field=>source+"/choices/"+field+dates+"&publication="+sales.revision;
+  const values=await (await fetch(choices(approved.filterField))).json();
+  assert.ok(values.includes("north"));
+  assert.equal((await fetch(choices(randomUUID()))).status,404);
+  const rotated=await put({...request,rotate:true},200,shared.revision);
+  assert.notEqual(rotated.publicAddress,shared.publicAddress);
+  assert.equal((await fetch(source+"/data"+dates)).status,404);
+  const next=visitor.replace(shared.publicAddress,rotated.publicAddress);
+  assert.equal((await fetch(next)).status,200);
+  const disabled=await put({publications:[]},200,rotated.revision);
+  assert.equal(disabled.publicAddress,null);
+  assert.equal((await fetch(next)).status,404);
+  assert.equal((await send(base+root,"GET",undefined,200,null,reader)).id,other.id);
+  console.log("Public approvals, isolated widget reads, choices, rotation and withdrawal passed");
+}

@@ -61,6 +61,10 @@ export function filterGroups(fields,period,sync){
  * @param {Api} api @param {Item} binding @param {string} from @param {string} to
  * @param {AbortSignal} signal @returns {Promise<string[]>} */
 export async function observedValues(api,binding,from,to,signal){
+  if(binding.publicChoices){
+    const path=binding.publicChoices+"&"+new URLSearchParams({from,to});
+    return api(path,"GET",undefined,undefined,signal);
+  }
   const query=new URLSearchParams({from,to,interval:"total",groupBy:binding.key,version:String(binding.version)});
   const data=await api("/metrics/"+encodeURIComponent(binding.metric)+"/values?"+query,"GET",undefined,undefined,signal);
   return data.points.map((/** @type {Item} */ p)=>p.group).filter(Boolean);

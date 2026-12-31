@@ -52,9 +52,11 @@ internal static class PublicRoutes
                 CancellationToken token) =>
                 boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
                     MetricRoutes.Query(c.Request.Query), token, publication));
-        group.MapGet("/metric-discovery",
-            (Guid projectId, string? search, HttpContext c, IMetrics metrics, CancellationToken t) =>
-                MetricRoutes.DiscoverAsync(Actor.Visitor, projectId, search, c, metrics, t));
+        group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/choices/{field:guid}",
+            (Guid projectId, Guid id, Guid widgetId, Guid field, long publication, HttpContext c,
+                IBoards boards, CancellationToken token) =>
+                boards.VisitorChoicesAsync(new(projectId), new(id), new(widgetId), new(field), publication,
+                    MetricRoutes.Query(c.Request.Query), token));
         group.MapGet("/metrics", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics metrics,
             CancellationToken token) =>
         {
@@ -63,10 +65,5 @@ internal static class PublicRoutes
                 dashboard is { } id ? new(id) : null, offset, limit);
             return published.Items.Select(metric => MetricRoutes.Published(metric, true));
         });
-        group.MapGet("/metrics/{key}/values",
-            (Guid projectId, string key, int? version, HttpContext c, IMetrics metrics,
-                CancellationToken token) =>
-                metrics.QueryAsync(Actor.Visitor, new(projectId), new(key), version,
-                    MetricRoutes.Query(c.Request.Query), token));
     }
 }

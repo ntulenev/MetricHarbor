@@ -34,10 +34,11 @@ test("a goal follows the opted-in publication on both renderers and in public va
     const saved=await api(path+"/draft",draft.design,draft.revision,"PUT");
     const live=await api(path);
     expect(live.design.pages[0].sections.flatMap(s=>s.widgets).some(w=>w.showGoal)).toBe(false);
-    await api(path+"/publish",{},saved.revision,"POST");
-    const shared=await api(base+"/anonymous-viewer",{enabled:true},project.revision,"PUT");
-    const publicRoot=origin+"/public/v1/projects/"+shared.publicAddress;
-    const catalog=await (await fetch(publicRoot+"/metrics")).json();
+    const current=await api(path+"/publish",{},saved.revision,"POST");
+    const shared=await api(base+"/public-approvals",{publications:[{dashboard:board.id,
+      revision:current.revision}]},project.revision,"PUT");
+    const publicRoot=origin+"/public/v2/projects/"+shared.publicAddress;
+    const catalog=await (await fetch(publicRoot+"/metrics?dashboard="+board.id)).json();
     expect(catalog.some(m=>m.goal||m.owner||m.description)).toBe(false);
     await page.goto(origin+"/?view=public#"+shared.publicAddress+"/overview/"+board.id);
     await expect(page.locator(".goal-sample")).toHaveCount(2);

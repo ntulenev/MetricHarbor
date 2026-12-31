@@ -133,4 +133,18 @@ public interface IBoardStore
     /// True when every target has a publication.
     /// </returns>
     Task<bool> PublishedAsync(ProjectId project, IReadOnlyCollection<DashboardId> dashboards);
+
+    /// <summary>
+    /// Returns only live dashboards in the selected set.
+    /// </summary>
+    /// <param name="project">
+    /// Project owner.
+    /// </param>
+    /// <param name="selection">
+    /// Requested dashboard identities.
+    /// </param>
+    /// <returns>
+    /// Active publications ordered by dashboard identity.
+    /// </returns>
+    Task<Dashboard[]> SelectedAsync(ProjectId project, IEnumerable<DashboardId> selection);
 }

@@ -28,15 +28,18 @@ test("metric discovery limits versions, owner search and publication links to th
     expect(results[0].publications).toEqual([]);
     expect((await read(discovery+"reviewer"))[0].category).toBe("Fulfilment");
     expect((await read(discovery+"volume&cursor=2&limit=1"))[0].version).toBe(1);
-    const shared=await read(path+"/anonymous-viewer",{method:"PUT",
-      headers:{...auth,"if-match":String(project.revision)},body:JSON.stringify({enabled:true})});
-    const publicRoot=origin+"/public/v1/projects/"+shared.publicAddress+"/metric-discovery?search=";
-    for(const search of ["Fulfilment","Unreleased",metric.owner])
-      expect(await read(publicRoot+encodeURIComponent(search),{headers:{}})).toEqual([]);
-    const published=(await read(publicRoot+"volume",{headers:{}})).find(m=>m.key==="volume");
-    expect(published.current).toBe(1);
+    const [board]=await read(path+"/dashboards");
+    const shared=await read(path+"/public-approvals",{method:"PUT",
+      headers:{...auth,"if-match":String(project.revision)},
+      body:JSON.stringify({publications:[{dashboard:board.id,revision:board.revision}]})});
+    const publicRoot=origin+"/public/v2/projects/"+shared.publicAddress;
+    expect((await fetch(publicRoot+"/metric-discovery?search=volume")).status).toBe(404);
+    const catalog=await read(publicRoot+"/metrics?dashboard="+board.id,{headers:{}});
+    const published=catalog.find(m=>m.key==="volume");
+    expect(published.version).toBe(1);
     expect(published).not.toHaveProperty("owner");
-    expect(published).not.toHaveProperty("schema");
+    expect(published.schema).not.toHaveProperty("id");
+    expect(catalog.some(m=>m.version===2)).toBe(false);
     await page.goto(origin);
     for(const name of ["Sign in","owner","Online Store","Metrics"])
       await page.getByRole("link",{name,exact:true}).click();

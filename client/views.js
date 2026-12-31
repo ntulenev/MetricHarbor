@@ -189,7 +189,7 @@ export function explain(ctx,w,m,data,revision,metrics){
       ${m.aggregation!=="ratioOfSums"&&calculationHelp(m.aggregation)?html`<p>${calculationHelp(m.aggregation)}</p>`:""}
       ${qualityDetails(data,w)}
       ${comparisonDetails(data)}
-      ${m.key&&!data.emptyIntersection?html`<button type="button"
+      ${!ctx.me.publicView&&m.key&&!data.emptyIntersection?html`<button type="button"
         @click=${()=>previewMetric(ctx,m,data,w)}>${w.analysis?"Preview base metric without time analysis":"Preview with these filters"}</button>`:""}`,body);
   }
   return html`<span class="metric-tools">

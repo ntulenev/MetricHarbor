@@ -114,8 +114,15 @@ public sealed class Boards : IBoards, IDraftPreview
     {
         var s = await _access.ReportAsync(actor, project);
         s.Demand(draft ? "admin editor" : "admin editor viewer");
+        if (actor == Actor.Visitor)
+        {
+            var selected = s.Approvals.Where(a => dashboard == null || a.Dashboard == dashboard)
+                .Skip(offset).Take(limit ?? int.MaxValue).Select(a => a.Dashboard);
+            var approved = await _store.SelectedAsync(s.ProjectId, selected);
+            return approved.Select(s.ForVisitor).ToArray();
+        }
         var boards = await _store.ListAsync(s.ProjectId, !draft, dashboard, offset, limit, s.Allowed);
-        if (actor == Actor.Visitor || actor.Service || actor.Channel == "demo")
+        if (actor.Service || actor.Channel == "demo")
             boards = boards.Select(b => b.ForExternalReaders(actor.Service)).ToArray();
         if (s.Allowed == null)
             return boards;
@@ -182,10 +189,12 @@ public sealed class Boards : IBoards, IDraftPreview
         if (preview != null)
             board = board.Advance(revision ?? throw new Rejection("missing_revision"), preview, metrics,
                 _clock.Now);
-        else if (revision.HasValue)
-            Revision.Check(revision.Value, board.Revision);
         if (!s.CanView(board, metrics))
             throw new Rejection("not_found");
+        if (actor == Actor.Visitor)
+            board = s.ForVisitor(board);
+        if (preview == null && revision.HasValue)
+            Revision.Check(revision.Value, board.Revision);
         var w = board.Readings().SingleOrDefault(x => x.Id == widget)
             ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
@@ -212,13 +221,16 @@ public sealed class Boards : IBoards, IDraftPreview
         scope.Demand(preview == null ? "admin editor viewer" : "admin editor");
         var board = (await _store.ListAsync(scope.ProjectId, preview == null, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
-        Revision.Check(revision, board.Revision);
         var metrics = await DefinitionsAsync(board, preview);
         var now = _clock.Now;
         if (preview != null)
             board = board.Advance(revision, preview, metrics, now);
         if (!scope.CanView(board, metrics))
             throw new Rejection("not_found");
+        if (actor == Actor.Visitor)
+            board = scope.ForVisitor(board);
+        if (preview == null)
+            Revision.Check(revision, board.Revision);
         var selected = board.Design.Pages.SingleOrDefault(p => p.Id == page)
             ?? throw new Rejection("not_found");
         var widgets = selected.Sections.SelectMany(s => s.Widgets)
@@ -249,6 +261,26 @@ public sealed class Boards : IBoards, IDraftPreview
             });
         return result.ToImmutable();
     }, false, token, snapshot: !actor.Service);
+
+    /// <inheritdoc/>
+    public Task<string[]> VisitorChoicesAsync(ProjectId address, DashboardId dashboard,
+        WidgetId widget, FieldId field, long revision, MetricQuery query, CancellationToken token)
+        => _work.RunAsync(async () =>
+    {
+        var scope = await _access.ReportAsync(Actor.Visitor, address);
+        var live = (await _store.ListAsync(scope.ProjectId, true, dashboard)).SingleOrDefault()
+            ?? throw new Rejection("not_found");
+        var board = scope.ForVisitor(live);
+        Revision.Check(revision, board.Revision);
+        var source = board.Widgets.SingleOrDefault(w => w.Id == widget && w.LinkedFields().Contains(field))
+            ?? throw new Rejection("not_found");
+        var metric = (await _catalog.PinnedAsync(scope.ProjectId, [source])).Single();
+        var key = metric.Schema.Fields.Single(f => f.Id == field).Key;
+        var bound = source.Bind(metric, query) with { GroupBy = key, Interval = "total" };
+        metric.Check(bound);
+        var result = await _catalog.QueryAsync(metric, bound, _clock.Now);
+        return result.Points.Select(p => p.Group).OfType<string>().Distinct().Order().ToArray();
+    }, false, token, snapshot: true);
 
     /// <summary>
     /// Calculates display readings for a published page, preview or captured report.

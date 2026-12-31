@@ -40,13 +40,14 @@ await isolated(async ({ origin, sql, token, restart, container, env, issuer }) =
     expires: new Date(Date.now() + 3600000).toISOString(),
   });
   assert.equal(grant.status, 201);
+  const [board] = (await request(path+"/dashboards",owner)).data;
   const shared = await request(
-    path + "/anonymous-viewer",
+    path + "/public-approvals",
     owner,
-    { enabled: true },
+    { publications: [{ dashboard: board.id, revision: board.revision }] },
     store.revision,
   );
-  const publicUrl = origin + "/public/v1/projects/" + shared.data.publicAddress;
+  const publicUrl = origin + "/public/v2/projects/" + shared.data.publicAddress;
   assert.equal((await fetch(publicUrl)).status, 200);
   const query = path + "/metrics/volume/values?from=2028-02-29&to=2028-03-01";
   assert.equal((await request(query, service)).data.points[0].value, 25);
@@ -163,6 +164,7 @@ await isolated(async ({ origin, sql, token, restart, container, env, issuer }) =
       await restart();
       assert.equal((await fetch(publicUrl)).status, 404);
       assert.equal((await request(query, service)).status, 404);
+      assert.equal(restore("select count(*) from public_approvals"),"0");
       assert.equal(restore("select count(*) from backup_schedules"),"0");
       assert.equal(restore("select count(*) from backup_operators"),"0");
       assert.equal(restore("select stage from project_jobs where id='"+job+"'"),"cancelled");

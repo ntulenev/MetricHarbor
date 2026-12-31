@@ -1,5 +1,6 @@
 import {savedViews} from "./live-views.mjs";
 import {reviews} from "./reviews.mjs";
+import {publicAccess} from "./public-access.mjs";
 import {alerts} from "./alerts.mjs";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
@@ -178,12 +179,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.deepEqual(await feed(monitor,"?cursor="+page.nextCursor),
     {events:[],hasMore:false,nextCursor:page.nextCursor});
   assert.equal(collected.filter(e=>e.issue===issue.id&&e.kind==="resolved").length,1);
-  const shared=await send(base+"/anonymous-viewer","PUT",{enabled:true},200,project.revision);
-  const visitor=origin+"/public/v1/projects/"+shared.publicAddress;
-  for(const resource of ["rules","issues","events"]){
-    const denied=await fetch(visitor+"/quality/"+resource);
-    assert.equal(denied.status,404);
-  }
+  await publicAccess({send,base,origin,reader,editor,viewer,writer,monitor});
   await send(base+"/integrations/"+access.id+"/revoke","POST",{},200,access.revision);
   await feed(monitor,"",404);
   console.log("Scoped monitoring, replay, cursor boundaries, public isolation and revocation passed");

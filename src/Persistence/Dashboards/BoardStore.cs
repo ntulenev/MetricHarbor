@@ -46,11 +46,20 @@ public sealed class BoardStore : IBoardStore
     /// <inheritdoc/>
     public Task<Dashboard[]> ListAsync(ProjectId project, bool published, DashboardId? dashboard = null,
         int offset = 0, int? limit = null, IReadOnlyCollection<DatasetId>? allowed = null)
+    => ReadAsync(project, published, dashboard, offset, limit, allowed, null);
+
+    /// <inheritdoc/>
+    public Task<Dashboard[]> SelectedAsync(ProjectId project, IEnumerable<DashboardId> selection) =>
+        ReadAsync(project, true, null, 0, null, null, selection);
+
+    private Task<Dashboard[]> ReadAsync(ProjectId project, bool published, DashboardId? dashboard,
+        int offset, int? limit, IReadOnlyCollection<DatasetId>? allowed, IEnumerable<DashboardId>? selection)
     => _db.QueryAsync("""
         select r.definition,r.dashboard_id,r.revision
         from dashboards d join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
         and r.revision=case when $2 then d.published else d.draft end
         where d.project_id=$1 and ($3::uuid is null or d.id=$3)
+        and ($7::uuid[] is null or d.id=any($7))
         and ($6::uuid[] is null or not exists(
           select from widget_metrics w left join metric_versions v
           on v.project_id=w.project_id and v.metric_id=w.metric_id and v.version=w.version
@@ -65,7 +74,7 @@ public sealed class BoardStore : IBoardStore
                 throw new InvalidDataException("Dashboard snapshot does not match its stored revision.");
             return board;
         }, project.Value, published, dashboard?.Value, offset, limit,
-            allowed?.Select(id => id.Value).ToArray());
+            allowed?.Select(id => id.Value).ToArray(), selection?.Select(id => id.Value).ToArray());
 
     /// <inheritdoc/>
     public async Task<DashboardId?> FindPublicationAsync(MetricDefinition metric,

@@ -53,6 +53,8 @@ public sealed class Metrics : IMetrics
         const int PAGE_SIZE = 50;
         var scope = await _access.ReportAsync(actor, project);
         scope.Demand("admin editor viewer");
+        if (actor == Actor.Visitor)
+            throw new Rejection("not_found");
         var text = string.IsNullOrWhiteSpace(search) ? string.Empty : Label.Require(search);
         return await _catalog.DiscoverAsync(scope, text, offset, limit ?? PAGE_SIZE);
     }, false, token, snapshot: !actor.Service);
@@ -137,6 +139,17 @@ public sealed class Metrics : IMetrics
     {
         var scope = await _access.ReportAsync(actor, project);
         scope.Demand("admin editor viewer");
+        if (actor == Actor.Visitor)
+        {
+            if (dashboard == null || key != null || dataset != null || version != null)
+                throw new Rejection("not_found");
+            var live = (await _boards.ListAsync(scope.ProjectId, true, dashboard)).SingleOrDefault()
+                ?? throw new Rejection("not_found");
+            var visible = scope.ForVisitor(live);
+            var pinned = await _catalog.PinnedAsync(scope.ProjectId, visible.Readings());
+            return (scope, pinned.OrderBy(m => m.Key.Value, StringComparer.Ordinal)
+                .ThenByDescending(m => m.Version).Skip(offset).Take(limit ?? int.MaxValue).ToArray());
+        }
         var published = scope.Role == "viewer" || actor.Channel == "client";
         IReadOnlyCollection<DatasetId>? allowed = scope.Allowed;
         if (dataset != null)

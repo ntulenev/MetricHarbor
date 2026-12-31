@@ -282,6 +282,45 @@ public sealed class Dashboard
         return new(ProjectId, Id, Revision, Design with { Pages = [.. pages] }, PublishedAt, Template);
     }
 
+    /// <summary>
+    /// Projects visitor-visible content without record access or links outside the approved set.
+    /// </summary>
+    /// <param name="address">
+    /// Visitor address that replaces the internal project identifier.
+    /// </param>
+    /// <param name="pins">
+    /// Live revisions confirmed for the same visitor address.
+    /// </param>
+    /// <returns>
+    /// Public layout shared by preview, navigation and data reads.
+    /// </returns>
+    public Dashboard ForVisitor(ProjectId address, ImmutableArray<PublicationApproval> pins)
+    {
+        if (PublishedAt == null || !pins.Any(p => p.Dashboard == Id && p.Revision == Revision))
+            throw new Rejection("not_found");
+        var visible = pins.Select(p => p.Dashboard).ToHashSet();
+        var records = Widgets.Select(w => w.Record).OfType<WidgetId>().ToHashSet();
+        var pages = ForExternalReaders().Design.Pages.Select(page => page with
+        {
+            Tables = null,
+            Sections = [.. page.Sections.Where(s => s.Visibility != "records").Select(section =>
+                section with
+                {
+                    Blocks = section.Blocks is { } blocks ? [.. blocks.Select(b =>
+                        b.Dashboard != null && !visible.Contains(b.Dashboard)
+                            ? b with { Dashboard = null } : b)] : null,
+                    Widgets = [.. section.Widgets.Where(w => !records.Contains(w.Id) && w.Columns == null)
+                        .Select(w => w with
+                        {
+                            Record = null,
+                            Detail = w.Detail != null && visible.Contains(w.Detail.Dashboard)
+                                ? w.Detail : null
+                        })]
+                })]
+        });
+        return new(address, Id, Revision, Design with { Pages = [.. pages] }, PublishedAt);
+    }
+
     private const int EVENTS_PER_WIDGET = 32;
     private const int MIN_COLUMNS = 2;
     private const int MAX_COLUMNS = 8;

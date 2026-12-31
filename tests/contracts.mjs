@@ -69,8 +69,10 @@ async function exerciseContract(api,origin,token) {
   }
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
-  const publicRoot=root.replace("/api/","/public/");
-  for(const path of ["/metrics/{key}/values","/dashboards/{id}/pages/{page}/series",
+  const publicRoot=root.replace("/api/v1/","/public/v2/");
+  assert.ok(!api.paths[publicRoot+"/metrics/{key}/values"]);
+  assert.ok(api.paths[root+"/public-approvals"].put);
+  for(const path of ["/dashboards/{id}/widgets/{widgetId}/choices/{field}","/dashboards/{id}/pages/{page}/series",
     "/dashboards/{id}/widgets/{widgetId}/data"]){
     const op=api.paths[publicRoot+path].get;
     assert.deepEqual(op.security??[],[]);
