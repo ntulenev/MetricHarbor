@@ -17,6 +17,8 @@ import {comparison} from "./period-comparison.js";
 import {targetLabel,verdict,pointGoal} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
 const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
+/** @type {Intl.Collator|undefined} */
+let readingOrder;
 /** @param {Item[]} notes */
 const eventList=notes=>html`<details class="chart-events"><summary>Chart events (${notes.length})</summary>
   ${notes.map(note=>html`<p><b>${eventCaption(note)}</b><br>${note.text}</p>`)}
@@ -143,7 +145,6 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     let calendarPage;
     let includeGaps=reportTypes.includes(w.type)||isAdvanced(w.type);
     let order="",descending=false;
-    const collator=new Intl.Collator(undefined,{numeric:true});
     /** @param {Item} point @param {string} key */
     function sortKey(point,key){
       if(key==="value")return point.value;
@@ -160,7 +161,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       const rows=ranking?ranking.visible():!order?points:[...points].sort((a,b)=>{
         const x=sortKey(a,order),y=sortKey(b,order);
         if(x==null||y==null)return Number(x==null)-Number(y==null);
-        return (order==="value"?x-y:collator.compare(x,y))*(descending?-1:1);
+        const result=order==="value"?x-y:(readingOrder??=new Intl.Collator(undefined,{numeric:true})).compare(x,y);
+        return result*(descending?-1:1);
       });
       /** @param {string} name @param {string} key @returns {any} */
       function heading(name,key){

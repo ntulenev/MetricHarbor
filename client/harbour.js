@@ -43,8 +43,13 @@ const reflections = Array.from({ length: 28 }, (_, i) => svg`
 
 /** @param {boolean} [compact] */
 export function harbour(compact = false) {
+  // The navigation crops the western quay. Avoid cloning offscreen SVG groups
+  // (especially the many reflected paths) on every direct dashboard open.
+  const left=compact?796:0;
+  /** @param {number} count @param {number} width @param {(i:number)=>number} at */
+  const visible=(count,width,at)=>Array.from({length:count},(_,i)=>i).filter(i=>at(i)+width>=left);
   return svg`<svg class="harbour" aria-hidden="true" focusable="false"
-    viewBox=${compact ? "796 -24 644 644" : "0 -20 1440 640"}
+    viewBox=${compact ? left+" -24 644 644" : "0 -20 1440 640"}
     preserveAspectRatio=${compact ? "xMaxYMin slice" : "xMaxYMax slice"} xmlns="http://www.w3.org/2000/svg">
     <defs>
       ${boathouse}${trawler}
@@ -59,7 +64,7 @@ export function harbour(compact = false) {
       <g id="reflection" stroke="var(--lamplight)">${reflections}</g>
     </defs>
     <g fill="var(--snow)" class="stars">
-      ${Array.from({ length: 52 }, (_, i) => svg`
+      ${visible(52,2,i=>(137*i)%1440).map(i => svg`
         <circle cx=${(137 * i) % 1440} cy=${(i * i * 7) % 293} r=${1 + (i % 5) / 4}/>`)}
     </g>
     <circle cx="972" cy="139" r="135" fill="url(#halo)"/>
@@ -81,12 +86,12 @@ export function harbour(compact = false) {
     <path fill="var(--forest)" d="M0 313l52 7 110 33 70-6 74 21 66-6 140 41 156-12 126 9 59-21 123-27 90-14 98-30 50 6 78-36 148 24v130H0Z"/>
     <path fill="url(#water)" d="M0 406h1440v214H0z"/>
     <!-- Fishing village on the far shore -->
-    ${Array.from({ length: 60 }, (_, i) => svg`
+    ${visible(60,24,i=>i*24).map(i => svg`
       <use href="#boathouse" transform="translate(${i * 24} ${404 - (i % 6)}) scale(${0.17 + (i % 5) * 0.023})"
         color=${["var(--red)", "var(--trim)", "var(--roof)", "var(--ochre)"][i % 4]} />`)}
     <path d="M0 413h362l80 8-209 34H0zm1155 17 285-2v106l-210-30-240-37z" fill="var(--rock)" opacity=".68"/>
     <path d="M0 439l390-12-72 33-318 47zm1440 10-328-3-60 21 388 71z" fill="var(--hull)" opacity=".42"/>
-    ${Array.from({ length: 25 }, (_, i) => svg`
+    ${visible(25,24,i=>i*59).map(i => svg`
       <use href="#reflection" opacity=".55"
         transform="translate(${i * 59} 406) scale(.5 ${0.14 + (i % 5) * 0.08})"/>`)}
     <path d="M546 411l31-8h57l34 10z" fill="var(--hull)"/>
@@ -99,14 +104,14 @@ export function harbour(compact = false) {
     </g>
     <!-- Old wharves -->
     <path fill="var(--hull)" d="M0 411h369v11H0zm1108 21h332v16h-332z"/>
-    ${Array.from({ length: 6 }, (_, i) => svg`
+    ${Array.from({ length: compact ? 0 : 6 }, (_, i) => svg`
       <use href="#boathouse" transform="translate(${i * 62 - 9} 413) scale(${i % 2 ? 0.72 : 0.86})"
         color=${["var(--ochre)", "var(--red)", "var(--trim)"][i % 3]} />`)}
     <use href="#boathouse" x="1124" y="433" color="var(--red)"/>
     <use href="#boathouse" transform="translate(1206 433) scale(1.28)" color="var(--ochre)"/>
     <use href="#boathouse" transform="translate(1310 433) scale(1.18)" color="var(--red)"/>
     <use href="#boathouse" transform="translate(1400 433) scale(1.42)" color="var(--trim)"/>
-    ${[2, 88, 122, 161, 225, 304, 355, 1128, 1184, 1253, 1341, 1426].map((x) => svg`
+    ${[2, 88, 122, 161, 225, 304, 355, 1128, 1184, 1253, 1341, 1426].filter(x=>x+40>=left).map((x) => svg`
       <g transform="translate(${x} ${x > 500 ? 432 : 410})">
         <path d="M-5-12h10v45H-5z" fill="var(--rigging)"/>
         <path d="M-5-12h10" stroke="var(--snow)" stroke-width="4"/>
@@ -122,7 +127,7 @@ export function harbour(compact = false) {
     <use href="#reflection" x="954" y="491" opacity=".65"/>
     <use href="#reflection" x="1386" y="447"/>
     <g stroke="var(--snow)" opacity=".42" stroke-linecap="round">
-      ${Array.from({ length: 110 }, (_, i) => svg`
+      ${visible(110,80,i=>(i*173)%1440).map(i => svg`
         <path d="M${(i * 173) % 1440} ${457 + (i * 73) % 161}h${9 + (i * 31) % 68}" stroke-width=${1 + (i % 3) * .6}/>`)}
     </g>
   </svg>`;

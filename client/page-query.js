@@ -123,13 +123,16 @@ export async function readPage(widgets,request,dataset,signal){
 }
 
 /**
- * Each navigation owns its requests. As soon as the server confirms the publication,
- * start its first series request while the account and metric metadata are in flight.
+ * Each navigation owns its requests. A plain member link may start the first
+ * series as soon as both the publication and the account defaults are known.
+ * All personalized selections still go through the full dashboard checks.
  * @param {Api} api @param {string} route @param {AbortSignal} signal @param {Item|undefined} period
  * @param {boolean} [namedPage]
  * @param {boolean} [member] Wait for the account selection before requesting readings.
+ * @param {Item|null} [state] @param {string} [hash]
  */
-export function preload(api,route,signal,period,namedPage=false,member=false){
+export function preload(api,route,signal,period,namedPage=false,member=false,
+    state=globalThis.history?.state,hash=globalThis.location?.hash||""){
   const [pid,page,id,sub]=route.slice(1).split("/");
   /** @type {Map<string,Promise<any> & {cancel:()=>void}>} */
   const early=new Map();
@@ -144,7 +147,9 @@ export function preload(api,route,signal,period,namedPage=false,member=false){
     return value;
   }
   const path="/dashboards/"+id;
-  start(path).then(board=>{
+  const publication=start(path);
+  const views=member?start(selectionPath(id,state)):null;
+  publication.then(async board=>{
     if(signal.aborted)return;
     const pages=board.design.pages;
     const pageId=namedPage&&sub?resolveName(routeNames(pages),sub):sub;
@@ -154,15 +159,21 @@ export function preload(api,route,signal,period,namedPage=false,member=false){
     const count=selected.sections.reduce((/** @type {number} */ n,/** @type {Item} */ s)=>
       s.widgets.reduce((/** @type {number} */ total,/** @type {Item} */ w)=>total+(w.rightAxis?1:0),
         n+s.widgets.length),0);
-    if(count&&!member&&!globalThis.history?.state?.detail)start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
     // Load only when this page needs the group renderer. An interrupted download is
     // handled by the widget after data arrival, so its values remain available.
     if(selected.sections.some((/** @type {Item} */ section)=>section.widgets.some(
       (/** @type {Item} */ widget)=>["bar","line"].includes(widget.type)&&
         ["hour","total"].includes(widget.interval))))
       import("./chart-engine.js").catch(()=>{});
+    if(!count||state?.detail||hash.startsWith("#view="))return;
+    if(views){
+      if(period||state?.reloadPeriod||state?.selectionScope||state?.usePublished)return;
+      const defaults=await views;
+      if(signal.aborted||!Array.isArray(defaults)||
+        defaults.some(v=>v.default&&v.page===selected.id))return;
+    }
+    start(seriesPath(path,selected.id,period||defaultPeriod(board.design),board.revision,count,0));
   }).catch(()=>{}); // The normal navigation displays errors from the same promise.
-  if(member)start(selectionPath(id,globalThis.history?.state));
   start("/metrics?dashboard="+id+"&limit=200&cursor=0");
   return early;
 }
