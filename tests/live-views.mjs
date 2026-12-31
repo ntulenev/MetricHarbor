@@ -46,14 +46,40 @@ export async function savedViews({send,base,reader,editor,foreign}){
   assert.deepEqual(await get(link),team);
   assert.deepEqual((await get(list,editor)).map(v=>v.id),[team.id]);
   const copy=await create({...body,default:false});
+  const personal=root+"/"+copy.id;
   await send(link,"PUT",shared,403,team.revision,reader);
   await send(link,"DELETE",undefined,403,team.revision,reader);
   const updated=await send(link,"PUT",{...shared,name:"Updated"},200,team.revision,editor);
-  assert.equal((await get(copyPath(copy))).name,body.name);
+  assert.equal((await get(personal)).name,body.name);
   await send(link,"DELETE",undefined,200,updated.revision,editor);
   await get(link,reader,404);
-  assert.deepEqual(await get(copyPath(copy)),copy);
-  function copyPath(view){return root+"/"+view.id;}
+  assert.deepEqual(await get(personal),copy);
+  const fresh=await send(base+"/dashboards","POST",{name:"Live view review"},201);
+  const dashboard=base+"/dashboards/"+fresh.id;
+  const widget={...page.sections[0].widgets.find(w=>w.filterField),id:randomUUID(),
+    layout:{x:0,y:0,width:8,height:6}};
+  const targetPage={id:randomUUID(),name:"Status",sections:[{id:randomUUID(),name:"Summary",widgets:[widget]}]};
+  const design={name:fresh.design.name,pages:[targetPage]};
+  await send(dashboard+"/draft","PUT",design,200,1);
+  const project=(await send("")).find(p=>"/"+p.id===base);
+  const publish=revision=>send(dashboard+"/publish?audienceRevision="+project.revision,"POST",{},200,revision);
+  const published=await publish(2);
+  const source={...shared,dashboard:fresh.id,page:targetPage.id,publication:published.revision};
+  const guarded=await create(source,editor);
+  const guardedPath=root+"/"+guarded.id;
+  delete widget.filterField;
+  const previous=await send(dashboard+"/draft");
+  await send(dashboard+"/draft","PUT",design,200,previous.revision);
+  assert.deepEqual(await get(guardedPath),guarded);
+  const changed=await publish(previous.revision+1);
+  await get(guardedPath,reader,412);
+  const edit={...source,publication:changed.revision};
+  await send(guardedPath,"PUT",edit,422,guarded.revision,editor);
+  await get(guardedPath,reader,412);
+  const repaired=await send(guardedPath,"PUT",{...edit,selection:{...edit.selection,filters:[]}},
+    200,guarded.revision,editor);
+  assert.deepEqual(await get(guardedPath),repaired);
+  console.log("Publication changes, rejection of lost filters and explicit repair passed");
   console.log("Team views, editing, copy isolation and revocation passed");
   console.log("Account views, defaults, favorites and revision conflicts passed");
 }

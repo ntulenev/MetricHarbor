@@ -29,6 +29,20 @@ For the API use `team: true` with `default: false`. Team views have a separate l
 of 50 per dashboard. A view cannot change its audience in place. Create a separate
 copy instead. Team creation, edits and revocation are audited without field values.
 
+## Reviewing a changed dashboard
+
+Publishing a new revision pauses saved selections until someone checks them. The
+publishing confirmation summarizes team views and any missing pages, broken
+links or retired choices it detects. Editors cannot inspect other accounts’
+personal selections. A stale default stops the initial open. Choose to inspect
+the published defaults, then expand **My views** and **Manage**.
+
+If the original selection remains compatible, review it and choose **Confirm
+on new publication**. Otherwise choose valid replacements on the page, then
+**Replace with current filters**. For a removed page, choose a new page and
+use **Removed pages** to attach the selection there. Any replacement requires
+confirmation. An invalid edit leaves the previous view unchanged.
+
 ## Member API
 
 Use the authenticated project prefix `/api/v1/projects/{projectId}`. Service credentials,
