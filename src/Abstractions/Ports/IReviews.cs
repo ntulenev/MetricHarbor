@@ -8,6 +8,23 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IReviews
 {
     /// <summary>
+    /// Summarizes current publications without changing a public link.
+    /// </summary>
+    /// <param name="actor">
+    /// Project administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project being reviewed.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Current project sharing inventory.
+    /// </returns>
+    Task<SharingInventory> InventoryAsync(Actor actor, ProjectId project, CancellationToken token);
+
+    /// <summary>
     /// Lists schedules for the review inbox.
     /// </summary>
     /// <param name="actor">

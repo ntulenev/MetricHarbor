@@ -10,7 +10,8 @@ function rows(ctx,entries,drafts){
       ${item.hasAlerts?html` <a href=${path+"alerts"}>Active alerts</a>`:""}`,
     html`<button @click=${()=>ctx.run(async()=>{
       const {openReports}=await import("./reports.js");
-      if(!ctx.signal.aborted)await openReports(ctx,item.dashboard,item.page,item.id);
+      if(!ctx.signal.aborted)await openReports(ctx,item.dashboard,item.page,item.id,undefined,
+        ()=>{if(!ctx.signal.aborted)ctx.refresh();});
     })}>${drafts?"Review":"Open"}</button>`
   ])):html`<p>${drafts?"No drafts awaiting review.":"No new report editions."}</p>`;
 }
@@ -34,8 +35,10 @@ export async function notices(ctx){
 /** @param {Context} ctx */
 export async function reviews(ctx){
   const admin=ctx.project.role==="admin";
-  const [schedules,queue,boards]=await Promise.all([ctx.api("/reviews"),ctx.api("/reviews/inbox"),
-    admin?all(ctx.api,"/dashboards/names"):[]]);
+  const [schedules,queue,boards,inventory]=await Promise.all([ctx.api("/reviews"),ctx.api("/reviews/inbox"),
+    admin?all(ctx.api,"/dashboards/names"):[],admin?ctx.api("/sharing-inventory"):null]);
+  /** @type {Set<string>} */
+  const selectedBoards=new Set();
   /** @type {Item[]} */
   let views=[];
   let dashboard="",selected="",frequency="monthly",loading=false;
@@ -96,7 +99,8 @@ export async function reviews(ctx){
               ${s.attempts?` · ${s.attempts} attempts`:""}`,
             s.cadence.enabled?`${s.next} / ${s.following} · ${s.zone}`:"Paused",
             admin&&s.cadence.enabled?html`<button @click=${()=>ctx.run(()=>change(s.view,s.cadence.frequency,false))}>Pause</button>`:""
-          ])):html`<p>No scheduled reports.</p>`}</section>`);
+          ])):html`<p>No scheduled reports.</p>`}</section>
+      ${inventory?sharingPreview(inventory,selectedBoards,draw):""}`);
   }
   draw();
 }
@@ -113,4 +117,32 @@ export function nextRuns(time,zone,cadence){
     else local.setUTCMonth(local.getUTCMonth()+1);
     return local.toISOString().slice(0,10);
   });
+}
+
+/** @param {Item} inventory @param {Set<string>} selected @param {()=>void} draw */
+function sharingPreview(inventory,selected,draw){
+  /** @type {Item[]} */
+  const publications=inventory.dashboards;
+  const byId=new Map(publications.map(p=>[p.dashboard,p.name]));
+  const approved=publications.filter(p=>selected.has(p.dashboard));
+  const plan=JSON.stringify({revision:inventory.revision,publications:approved.map(p=>({
+    dashboard:p.dashboard,revision:p.revision
+  }))},null,2);
+  return html`<details class="panel work-form">
+    <summary>Public sharing inventory · ${inventory.enabled?"Sharing enabled":"Private project"}</summary>
+    <p>Preview a proposed list of public dashboards. Selecting rows changes no permissions.
+      Cross-dashboard links require both publications. Review record links and client usage before cutover.</p>
+    ${table(["Include","Publication","Widgets","Metric versions","Record links","Other dashboards"],
+      publications.map(p=>[html`<input type="checkbox" aria-label=${"Include "+p.name}
+        .checked=${selected.has(p.dashboard)} @change=${()=>{
+          if(selected.has(p.dashboard))selected.delete(p.dashboard);else selected.add(p.dashboard);
+          draw();
+        }}>`,p.name+" · v"+p.revision,p.widgets,p.metrics,p.records,
+        p.targets.map((/** @type {string} */id)=>(byId.get(id)||"Unavailable")+
+          (selected.has(id)?"":" (excluded)")).join(", ")||"—"]))}
+    <p>Inventory visitor bookmarks, public v1 dashboard and widget requests, and direct metric queries
+      with their owners. Anonymous clients cannot be identified from membership records.</p>
+    <label>Proposed approval list · ${approved.length} dashboards
+      <textarea readonly rows="6" .value=${plan}></textarea></label>
+  </details>`;
 }

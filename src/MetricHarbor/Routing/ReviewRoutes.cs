@@ -16,6 +16,8 @@ internal static class ReviewRoutes
     /// </param>
     internal static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/projects/{projectId:guid}/sharing-inventory", (Guid projectId, HttpContext c,
+            IReviews reviews, CancellationToken t) => reviews.InventoryAsync(c.Caller(), new(projectId), t));
         var group = api.MapGroup("/projects/{projectId:guid}/reviews");
         group.MapGet("", (Guid projectId, HttpContext c, IReviews reviews,
             CancellationToken t) => reviews.ListAsync(c.Caller(), new(projectId), t));

@@ -4,10 +4,17 @@ export async function reviews({send,base,reader,editor,foreign,restart}){
   const listed=await send(base+"/dashboards");
   const board=listed.find(b=>b.design.name==="Monitoring");
   const page=board.design.pages[0];
+  const field=page.sections[0].widgets[0].filterField;
+  const values=["Central","East"];
   const selection={name:"Monthly review",dashboard:board.id,page:page.id,publication:board.revision,
-    team:true,default:false,selection:{from:"2028-01-01",to:"2028-02-01",period:"fixed",filters:[]}};
+    team:true,default:false,selection:{from:"2028-01-01",to:"2028-02-01",period:"fixed",filters:[{field,values}]}};
   const team=await send(base+"/views","POST",selection,201,null,editor);
   const root=base+"/reviews",url=root+"/"+team.id;
+  const inventory=base+"/sharing-inventory";
+  await send(inventory,"GET",undefined,403,null,editor);
+  const scope=await send(inventory);
+  assert.equal(scope.dashboards.find(d=>d.dashboard===board.id).revision,board.revision);
+  assert.deepEqual(await send(inventory),scope);
   const enable={frequency:"monthly",enabled:true};
   const get=path=>send(path,"GET",undefined,200,null,editor);
   const news=()=>send(root+"/notifications","GET",undefined,200,null,reader);
@@ -33,6 +40,8 @@ export async function reviews({send,base,reader,editor,foreign,restart}){
   const draft=await get(edition);
   assert.equal(draft.status,"draft");
   assert.equal(draft.selection.to,current.lastPeriod);
+  assert.deepEqual(draft.selection.anyOf[field],values);
+  assert.deepEqual(draft.readings[0].data.pageAnyOf.zone,values);
   await send(edition,"GET",undefined,404,null,reader);
   assert.deepEqual(await news(),{subscribed:false,items:[]});
   await send(root+"/notifications?enabled=true","POST",{},200,null,reader);

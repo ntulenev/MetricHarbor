@@ -85,7 +85,8 @@ public sealed class Reviews : IReviews
             }
             else
             {
-                if (current == null && all.Length >= MAX_SCHEDULES)
+                if (current?.Cadence.Enabled != true &&
+                    all.Count(s => s.Cadence.Enabled) >= MAX_SCHEDULES)
                     throw new Rejection("too_large");
                 var selected = await ValidateViewAsync(project, view);
                 var zone = (await _registry.SettingsAsync(scope.Project)).Preferences.Zone;
@@ -93,7 +94,11 @@ public sealed class Reviews : IReviews
                 next = new(view, selected.Name, selected.Revision, cadence, zone, cutoff,
                     expected + 1, "scheduled", 0);
                 if (await _store.PriorAsync(project, next, cutoff) is { } existing)
-                    next = next.Complete(cutoff, existing) with { Revision = expected + 1 };
+                    next = next.Complete(cutoff, existing) with
+                    {
+                        Status = "already captured", Revision = expected + 1,
+                        Draft = current?.ViewRevision == selected.Revision ? existing : null
+                    };
             }
             var owner = (await _access.AccountAsync(actor)).Id;
             await _store.SaveAsync(project, owner, next, null);
@@ -111,7 +116,7 @@ public sealed class Reviews : IReviews
             token.ThrowIfCancellationRequested();
             try
             {
-                await _work.RunAsync(() => PrepareAsync(task), false, token);
+                await _work.RunAsync(() => PrepareAsync(task), false, token, snapshot: true);
             }
             catch (Exception error) when (!token.IsCancellationRequested)
             {
@@ -121,7 +126,9 @@ public sealed class Reviews : IReviews
                     await _registry.LoadAsync(task.Project, true);
                     if (await CurrentAsync(task) is { } current)
                     {
-                        var failed = current.Fail(error is Rejection);
+                        var transient = error is Rejection { Code: "stale_revision" } &&
+                            await IsCurrentAsync(task.Project, current);
+                        var failed = current.Fail(!transient && error is Rejection);
                         await _store.SaveAsync(task.Project, task.Owner, failed,
                             _clock.Now.AddMinutes(RETRY_MINUTES));
                         await _registry.AuditAsync(task.Project, task.Owner.ToString(), "reviews.capture",
@@ -148,6 +155,24 @@ public sealed class Reviews : IReviews
             var scope = await AuthorizeAsync(actor, project, true, true);
             await _store.SubscribeAsync(project, new(Guid.Parse(scope.Actor)), enabled);
             return enabled;
+        }, false, token);
+
+    /// <inheritdoc/>
+    public Task<SharingInventory> InventoryAsync(Actor actor, ProjectId project, CancellationToken token)
+        => _work.RunAsync(async () =>
+        {
+            var scope = await AuthorizeAsync(actor, project, false);
+            scope.Demand("admin");
+            var boards = await _boards.ListAsync(project, true);
+            return new SharingInventory(scope.Project.AnonymousViewer, scope.Project.Revision,
+                [.. boards.Select(b => new SharingEntry(b.Id, b.Design.Name, b.Revision,
+                    b.Widgets.Count(), b.Readings().Select(w => (w.MetricId, w.MetricVersion))
+                        .Distinct().Count(), b.Widgets.Count(w => w.Record != null),
+                    [.. b.Widgets.Where(w => w.Detail != null && w.Detail.Dashboard != b.Id)
+                        .Select(w => w.Detail!.Dashboard)
+                        .Concat(b.Design.Pages.SelectMany(p => p.Sections)
+                            .SelectMany(s => s.Blocks ?? [])
+                            .Select(block => block.Dashboard).OfType<DashboardId>()).Distinct()]))]);
         }, false, token);
 
     private async Task<bool> PrepareAsync(ReviewDue task)
@@ -180,6 +205,14 @@ public sealed class Reviews : IReviews
         }
         await _store.SaveAsync(project.Id, task.Owner, completed, null);
         return true;
+    }
+
+    private async Task<bool> IsCurrentAsync(ProjectId project, ReviewSchedule state)
+    {
+        var selected = await _views.TeamAsync(project, state.View);
+        return selected?.Revision == state.ViewRevision &&
+            (await _boards.ListAsync(project, true, selected.Dashboard))
+                .Any(board => board.Revision == selected.Publication);
     }
 
     private async Task<ReviewSchedule?> CurrentAsync(ReviewDue due) =>
