@@ -146,9 +146,11 @@ public sealed class Metrics : IMetrics
             var live = (await _boards.ListAsync(scope.ProjectId, true, dashboard)).SingleOrDefault()
                 ?? throw new Rejection("not_found");
             var visible = scope.ForVisitor(live);
-            var pinned = await _catalog.PinnedAsync(scope.ProjectId, visible.Readings());
+            var readings = visible.Readings().ToArray();
+            var pinned = await _catalog.PinnedAsync(scope.ProjectId, readings);
             return (scope, pinned.OrderBy(m => m.Key.Value, StringComparer.Ordinal)
-                .ThenByDescending(m => m.Version).Skip(offset).Take(limit ?? int.MaxValue).ToArray());
+                .ThenByDescending(m => m.Version).Skip(offset).Take(limit ?? int.MaxValue)
+                .Select(m => m.ForVisitor(readings)).ToArray());
         }
         var published = scope.Role == "viewer" || actor.Channel == "client";
         IReadOnlyCollection<DatasetId>? allowed = scope.Allowed;

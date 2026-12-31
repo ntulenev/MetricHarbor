@@ -61,3 +61,26 @@ test("lookup uses the active reader's grouped total for the pinned version and c
   await assert.rejects(observedValues(async()=>{throw Error("unavailable");},field,
     "2026-01-01","2026-02-01",controller.signal),/unavailable/);
 });
+
+test("visitor choices combine approved widgets with fixed and live dates without a metric fallback",async()=>{
+  const controller=new AbortController();
+  const field={publicChoices:new Map([
+    ["fixed",{path:"/widgets/one/choices/store?publication=2",from:"2026-01-01",to:"2026-02-01"}],
+    ["live",{path:"/widgets/two/choices/store?publication=2"}]
+  ])};
+  const calls=[];
+  const request=async(path,method,body,revision,signal)=>{
+    assert.equal(signal,controller.signal);
+    calls.push(path);
+    return path.includes("/one/")?["A","B"]:["B","C"];
+  };
+  const lookup=()=>observedValues(request,field,"2026-03-01","2026-04-01",controller.signal);
+  assert.deepEqual(await lookup(),["A","B","C"]);
+  assert.deepEqual(calls,[
+    "/widgets/one/choices/store?publication=2&from=2026-01-01&to=2026-02-01",
+    "/widgets/two/choices/store?publication=2&from=2026-03-01&to=2026-04-01"
+  ]);
+  controller.abort();
+  await assert.rejects(lookup(),{name:"AbortError"});
+  assert.equal(calls.length,2);
+});

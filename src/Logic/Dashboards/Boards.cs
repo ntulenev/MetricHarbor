@@ -263,23 +263,30 @@ public sealed class Boards : IBoards, IDraftPreview
     }, false, token, snapshot: !actor.Service);
 
     /// <inheritdoc/>
-    public Task<string[]> VisitorChoicesAsync(ProjectId address, DashboardId dashboard,
-        WidgetId widget, FieldId field, long revision, MetricQuery query, CancellationToken token)
-        => _work.RunAsync(async () =>
+    public Task<(string Name, string[] Values)> VisitorChoicesAsync(Actor actor, ProjectId address,
+        DashboardId dashboard, WidgetId widget, FieldId field, long revision, MetricQuery query,
+        CancellationToken token) => _work.RunAsync(async () =>
     {
-        var scope = await _access.ReportAsync(Actor.Visitor, address);
+        var visitor = actor == Actor.Visitor;
+        if (!visitor && (actor.Service || actor.Channel == "demo"))
+            throw new Rejection("forbidden");
+        var scope = await _access.ReportAsync(actor, address);
+        if (!visitor)
+            scope.Demand("admin");
         var live = (await _store.ListAsync(scope.ProjectId, true, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
-        var board = scope.ForVisitor(live);
+        var board = visitor ? scope.ForVisitor(live) :
+            live.ForVisitor(scope.ProjectId, [new PublicationApproval(dashboard, live.Revision)]);
         Revision.Check(revision, board.Revision);
         var source = board.Widgets.SingleOrDefault(w => w.Id == widget && w.LinkedFields().Contains(field))
             ?? throw new Rejection("not_found");
         var metric = (await _catalog.PinnedAsync(scope.ProjectId, [source])).Single();
-        var key = metric.Schema.Fields.Single(f => f.Id == field).Key;
-        var bound = source.Bind(metric, query) with { GroupBy = key, Interval = "total" };
+        var dimension = metric.Schema.Fields.Single(f => f.Id == field);
+        var bound = source.Bind(metric, query) with { GroupBy = dimension.Key, Interval = "total" };
         metric.Check(bound);
         var result = await _catalog.QueryAsync(metric, bound, _clock.Now);
-        return result.Points.Select(p => p.Group).OfType<string>().Distinct().Order().ToArray();
+        var labels = result.Points.Select(p => p.Group).OfType<string>().Distinct().Order().ToArray();
+        return (dimension.Name, labels);
     }, false, token, snapshot: true);
 
     /// <summary>

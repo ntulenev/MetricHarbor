@@ -122,6 +122,29 @@ public sealed class MetricDefinition
     }
 
     /// <summary>
+    /// Limits visitor metadata to dimensions used by the approved readings of this revision.
+    /// </summary>
+    /// <param name="readings">
+    /// Visible readings on both axes of the selected publication.
+    /// </param>
+    /// <returns>
+    /// The metric with only linked, local and grouping dimensions exposed.
+    /// </returns>
+    public MetricDefinition ForVisitor(IEnumerable<Widget> readings)
+    {
+        var used = readings.Where(w => w.MetricId == Id && w.MetricVersion == Version).ToArray();
+        if (used.Length == 0)
+            throw new Rejection("not_found");
+        var links = used.SelectMany(w => w.LinkedFields()).ToHashSet();
+        links.UnionWith(used.Select(w => w.LocalField).OfType<FieldId>());
+        var keys = Schema.Fields.Where(f => links.Contains(f.Id)).Select(f => f.Key).ToHashSet();
+        keys.UnionWith(used.Select(w => w.GroupBy).OfType<FieldKey>());
+        return new MetricDefinition(Id, Key, Name, Description, Owner, Schema, ValueField,
+            Aggregation, Unit, Precision, [.. Dimensions.Where(keys.Contains)], Version,
+            FreshnessHours, Goal, DenominatorField, Category, WeightField, Condition);
+    }
+
+    /// <summary>
     /// Numeric weight paired with each value before aggregation.
     /// </summary>
     public FieldKey? WeightField { get; }

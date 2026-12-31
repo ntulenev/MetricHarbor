@@ -953,11 +953,19 @@ export async function boards(ctx) {
         const f = definition.schema.fields.find(
           (/** @type {Item} */ f) => f.id === key,
         );
-        if (f && (!fields.has(f.id)||!w.from)) {
+        if (!f) continue;
+        if (!fields.has(f.id)||(!ctx.me.publicView&&!w.from)) {
           fields.set(f.id, {type:f.type,name:f.name, source:definition.schema.name||definition.name,
-            key:f.key,metric:definition.key,version:w.metricVersion,from:w.from,to:w.to,
-            publicChoices:ctx.me.publicView?path+"/widgets/"+w.id+"/choices/"+f.id+"?publication="+revision:null,
+            key:f.key,metric:definition.key,version:w.metricVersion,
+            from:ctx.me.publicView?undefined:w.from,to:ctx.me.publicView?undefined:w.to,
+            publicChoices:ctx.me.publicView?new Map():null,
             enumerated:!!f.allowed?.length,choices:new Set(f.allowed||[])});
+        }
+        const sources=fields.get(f.id)?.publicChoices;
+        if(sources){
+          const scope=JSON.stringify([w.metricId,w.metricVersion,w.localField,w.localValue,w.from,w.to,w.wholeMonths]);
+          sources.set(scope,{path:path+"/widgets/"+w.id+"/choices/"+f.id+"?publication="+revision,
+            from:w.from,to:w.to});
         }
       }
     if(sharedHash){

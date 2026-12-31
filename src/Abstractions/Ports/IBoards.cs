@@ -216,10 +216,13 @@ public interface IBoards
         int? start = null, int? count = null, Design? preview = null);
 
     /// <summary>
-    /// Lists observed filter labels under a publicly approved widget binding.
+    /// Lists filter labels for a visitor or an administrator reviewing a proposed publication.
     /// </summary>
+    /// <param name="actor">
+    /// Visitor or signed-in project administrator.
+    /// </param>
     /// <param name="address">
-    /// Active external project address.
+    /// Active external address or project identity for an administrator preview.
     /// </param>
     /// <param name="dashboard">
     /// Approved dashboard.
@@ -242,6 +245,7 @@ public interface IBoards
     /// <returns>
     /// Distinct labels without readings.
     /// </returns>
-    Task<string[]> VisitorChoicesAsync(ProjectId address, DashboardId dashboard, WidgetId widget,
-        FieldId field, long revision, MetricQuery query, CancellationToken token);
+    Task<(string Name, string[] Values)> VisitorChoicesAsync(Actor actor, ProjectId address,
+        DashboardId dashboard, WidgetId widget, FieldId field, long revision, MetricQuery query,
+        CancellationToken token);
 }

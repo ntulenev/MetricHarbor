@@ -10,6 +10,8 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
+**[3.0.0-rc.1](docs/release-3.0.md)** introduces [explicit public dashboard approvals](docs/public-sharing.md). Review the migration before upgrading.
+
 **[2.16.0-rc.1](docs/release-2.16.md)** adds the recurring review inbox, report subscriptions and a public sharing inventory.
 
 **[2.15.0-rc.1](docs/release-2.15.md)** adds [dated report editions](docs/report-editions.md), approvals, live comparisons, revisions and CSV downloads.
@@ -221,7 +223,7 @@ For the demo, open **Online Store → Members** as **owner**. Select **operator*
 Every project starts private. In a regular installation that permits public viewing, a project administrator can share selected dashboard revisions with anyone who has the link.
 
 1. Open **Members → Anonymous viewing**. Select the published dashboards you want visitors to see and choose **Review visitor access**.
-2. Check each page, chart, filter, annotation, link and downloadable result. Visitors can change dates and linked filters. The data updates as observations change. Record tables, private context, drafts and links to unapproved dashboards stay private.
+2. Check each page, chart, filter, annotation, link and downloadable result. Use **Preview filter choices** to inspect observed labels for a date range. Visitors can change dates and linked filters. The data updates as observations change. Record tables, private context, drafts and links to unapproved dashboards stay private.
 3. Choose **Approve visitor access**, then **Open viewer** to check the visitor experience before using **Copy link**. Review replaces the entire approved list. Publishing a new revision pauses visitor access to that dashboard until it is approved again.
 4. To change the address, select **Replace the current link** before approval. **Disable anonymous viewing** immediately stops subsequent public reads. Archiving also switches access off. A restored project starts private. Already downloaded data cannot be recalled.
 

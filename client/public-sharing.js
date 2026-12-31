@@ -1,4 +1,5 @@
-import {html,render,all} from "./ui.js";
+import {html,render,all,submit} from "./ui.js";
+import {defaultPeriod} from "./page-query.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -45,6 +46,46 @@ export async function sharing(ctx) {
     try{await navigator.clipboard.writeText(url);button.textContent="Copied";}
     catch{root.querySelector("input[readonly]")?.scrollIntoView();button.textContent="Copy manually";}
   }
+  /** @param {Item} board @param {Item} widget */
+  function filterPreview(board,widget){
+    const fields=[widget.filterField,...(widget.filters||[])].filter(Boolean);
+    if(!fields.length)return "";
+    const range=widget.from?widget:defaultPeriod(board.design);
+    return html`<details class="choice-review">
+      <summary>Preview filter choices</summary>
+      <form @input=${(/** @type {Event} */ event)=>{
+        const form=/** @type {HTMLFormElement} */(event.currentTarget);
+        const output=form.querySelector("output");
+        if(output)output.textContent="";
+      }} @submit=${submit(ctx,async(data,form)=>{
+        const output=form.querySelector("output");
+        const controls=form.querySelector("fieldset");
+        if(!output||!controls||controls.disabled)return;
+        if(data.from>=data.to){output.textContent="Choose an end date after the start date.";return;}
+        controls.disabled=true;
+        output.textContent="Loading choices…";
+        try{
+          const path=endpoint+"/"+board.id+"/widgets/"+widget.id+"/choices/";
+          const dates=new URLSearchParams({from:data.from,to:data.to,publication:String(board.revision)});
+          const choices=await Promise.all(fields.map(field=>api(path+field+"?"+dates,"GET",
+            undefined,undefined,ctx.signal)));
+          if(!ctx.signal.aborted)output.textContent=choices.map(c=>
+            c.name+" · "+(c.values.length?c.values.join(", "):"No observed values")).join("\n");
+        }catch(error){
+          output.textContent="Could not preview choices. Refresh before approving.";
+          throw error;
+        }finally{controls.disabled=false;}
+      })}>
+        <fieldset class="row">
+          <legend>Observed values for this widget</legend>
+          <label>From<input type="date" name="from" required .value=${range.from} ?readonly=${!!widget.from}></label>
+          <label>Until (exclusive)<input type="date" name="to" required .value=${range.to} ?readonly=${!!widget.from}></label>
+          <button>Show choices</button>
+        </fieldset>
+        <output aria-live="polite"></output>
+      </form>
+    </details>`;
+  }
   function draw(){
     const names=new Map(boards.map(b=>[b.id,b.design.name]));
     render(html`<div class="row"><div>
@@ -62,7 +103,8 @@ export async function sharing(ctx) {
       <h3 tabindex="-1">${preview?"Review visitor access":"Choose published dashboards"}</h3>
       ${preview?html`<div class="approval-preview">
         <p>Anyone with ${rotate?"the replacement link":"the link"} can see these live results, change dates
-          and linked filters, and download chart values. Other dashboards and record tables stay private.</p>
+          and linked filters, and download chart values. Choices can change with dates and new data.
+          Other dashboards and record tables stay private.</p>
         ${preview.map(board=>html`<strong>${board.design.name} · r${board.revision}</strong>
           ${board.design.pages.map((/** @type {Item} */ page)=>html`<details open>
             <summary>${page.name}</summary>
@@ -70,8 +112,8 @@ export async function sharing(ctx) {
               ${section.widgets.map((/** @type {Item} */ w)=>html`<li>${w.title} · ${w.type}
                 ${w.from?" · "+w.from+" until "+w.to:" · visitor dates"}
                 ${w.localField?" · restricted to "+w.localValue:""}
-                ${w.filterField||w.filters?.length?" · linked filter":""}
                 ${w.detail?" · opens "+names.get(w.detail.dashboard):""}
+                ${filterPreview(board,w)}
                 ${w.annotations?.map((/** @type {Item} */ note)=>html`<p>${note.title} · ${note.text}</p>`)}
               </li>`)}
               ${section.blocks?.map((/** @type {Item} */ b)=>html`<li>${b.text} ${b.documentation||""}

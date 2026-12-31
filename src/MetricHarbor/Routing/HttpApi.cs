@@ -315,6 +315,14 @@ internal static class HttpApi
             var current = await d.SharingAsync(c.Caller(), new(projectId), null, 0, false, t);
             return c.Reply(current, current.Revision);
         }).Produces<PublicReview>();
+        approvals.MapGet("/{id:guid}/widgets/{widget:guid}/choices/{field:guid}",
+            async (Guid projectId, Guid id, Guid widget, Guid field, long publication, HttpContext c,
+                IBoards boards, CancellationToken t) =>
+            {
+                var choices = await boards.VisitorChoicesAsync(c.Caller(), new(projectId), new(id),
+                    new(widget), new(field), publication, MetricRoutes.Query(c.Request.Query), t);
+                return new { choices.Name, choices.Values };
+            });
         approvals.MapPost("/preview", (Guid projectId, HttpContext c, PublicSelection input,
             IDirectoryService d, CancellationToken t) =>
             d.SharingAsync(c.Caller(), new(projectId), input, c.Expected(), false, t));

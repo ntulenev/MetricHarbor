@@ -74,8 +74,8 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
-        var calculation = resource != "public-approvals" &&
-            leaf is "values" or "data" or "preview" or "series" or "{field}" ||
+        var calculation = leaf is "values" or "data" or "series" or "{field}" ||
+            resource != "public-approvals" && leaf == "preview" ||
             method == HttpMethod.Post && resource == "editions" && leaf == "{id}";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
@@ -124,6 +124,9 @@ internal static class ApiContract
         if (resource == "public-approvals")
             op.Description = "Project administrator only. Review exact published revisions. " +
                 "PUT replaces the entire set. An empty set retires the address.";
+        if (resource == "public-approvals" && leaf == "{field}")
+            op.Description = "Project administrator preview of observed visitor choices. " +
+                "This request does not grant access.";
         if (resource == "proposals")
             op.Description = leaf switch
             {

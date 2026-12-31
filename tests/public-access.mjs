@@ -23,6 +23,15 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
   const preview=await send(path+"/preview","POST",request,200,revision);
   assert.equal(preview.preview.length,1);
   assert.deepEqual((await send(path)).publications,[]);
+  const dates="?from=2028-02-29&to=2028-03-01";
+  const approved=sales.design.pages[0].sections[0].widgets.find(w=>w.filterField);
+  const review=path+"/"+sales.id+"/widgets/"+approved.id+"/choices/"+approved.filterField+dates+"&publication=";
+  for(const who of [reader,editor,monitor,viewer,writer])
+    await send(review+sales.revision,"GET",undefined,403,null,who);
+  await send(review+(sales.revision+1),"GET",undefined,412);
+  const expected=await send(review+sales.revision);
+  assert.ok(expected.name && expected.values.includes("north"));
+  assert.deepEqual((await send(path)).publications,[]);
   const shared=await put(request,200,revision);
   await put(request,412,revision);
   assert.deepEqual((await send(path)).publications,[pin]);
@@ -34,11 +43,11 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
   assert.deepEqual(visible.map(b=>b.id),[sales.id]);
   assert.equal(visible[0].projectId,shared.publicAddress);
   assert.deepEqual(visible[0].design,preview.preview[0].design);
-  const dates="?from=2028-02-29&to=2028-03-01";
   const root="/dashboards/"+other.id;
   const page=other.design.pages[0],widget=page.sections[0].widgets[0];
   const hidden=root+"/widgets/"+widget.id;
   for(const resource of ["/quality/rules","/quality/issues","/quality/events","/alerts","/metrics",
+    "/views","/reviews/inbox","/editions","/sharing-inventory","/reviews/notifications",
     "/metric-discovery","/metrics/volume/values"+dates,"/metrics?dashboard="+other.id,root,
     hidden+"/data"+dates,hidden+"/choices/"+randomUUID()+dates+"&publication=1",
     root+"/pages/"+page.id+"/series"+dates+"&publication=1"]){
@@ -46,11 +55,15 @@ export async function publicAccess({send,base,origin,reader,editor,viewer,writer
   }
   const metrics=await (await fetch(visitor+"/metrics?dashboard="+sales.id)).json();
   assert.ok(metrics.every(m=>!m.owner&&m.key!=="signals"));
-  const approved=sales.design.pages[0].sections[0].widgets.find(w=>w.filterField);
+  const average=sales.design.pages[0].sections[0].widgets.find(w=>w.title==="Average per observation");
+  const metadata=metrics.find(m=>m.id===average.metricId);
+  assert.deepEqual(metadata.dimensions,["store"]);
+  assert.deepEqual(metadata.schema.fields.map(f=>f.id),[average.filterField]);
+  assert.deepEqual(metadata.schema.fields[0].allowed,[]);
   const source=visitor+"/dashboards/"+sales.id+"/widgets/"+approved.id;
   const choices=field=>source+"/choices/"+field+dates+"&publication="+sales.revision;
   const values=await (await fetch(choices(approved.filterField))).json();
-  assert.ok(values.includes("north"));
+  assert.deepEqual(values,expected.values);
   assert.equal((await fetch(choices(randomUUID()))).status,404);
   const rotated=await put({...request,rotate:true},200,shared.revision);
   assert.notEqual(rotated.publicAddress,shared.publicAddress);

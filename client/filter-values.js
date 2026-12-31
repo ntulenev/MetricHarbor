@@ -1,6 +1,7 @@
 /** @import {Api,Item} from "./ui.js" */
 export const selectionLimit=50;
 export const resultLimit=200;
+const choiceBatchSize=4;
 
 /** @param {string|string[]|undefined} value */
 export function asList(value){
@@ -62,8 +63,18 @@ export function filterGroups(fields,period,sync){
  * @param {AbortSignal} signal @returns {Promise<string[]>} */
 export async function observedValues(api,binding,from,to,signal){
   if(binding.publicChoices){
-    const path=binding.publicChoices+"&"+new URLSearchParams({from,to});
-    return api(path,"GET",undefined,undefined,signal);
+    const sources=[...binding.publicChoices.values()];
+    const names=new Set();
+    for(let i=0;i<sources.length;i+=choiceBatchSize){
+      signal.throwIfAborted();
+      const batch=sources.slice(i,i+choiceBatchSize);
+      const results=await Promise.all(batch.map(source=>{
+        const dates=new URLSearchParams({from:source.from||from,to:source.to||to});
+        return api(source.path+"&"+dates,"GET",undefined,undefined,signal);
+      }));
+      for(const row of results)for(const name of row)names.add(name);
+    }
+    return [...names];
   }
   const query=new URLSearchParams({from,to,interval:"total",groupBy:binding.key,version:String(binding.version)});
   const data=await api("/metrics/"+encodeURIComponent(binding.metric)+"/values?"+query,"GET",undefined,undefined,signal);

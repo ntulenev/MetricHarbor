@@ -53,10 +53,10 @@ internal static class PublicRoutes
                 boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
                     MetricRoutes.Query(c.Request.Query), token, publication));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/choices/{field:guid}",
-            (Guid projectId, Guid id, Guid widgetId, Guid field, long publication, HttpContext c,
+            async (Guid projectId, Guid id, Guid widgetId, Guid field, long publication, HttpContext c,
                 IBoards boards, CancellationToken token) =>
-                boards.VisitorChoicesAsync(new(projectId), new(id), new(widgetId), new(field), publication,
-                    MetricRoutes.Query(c.Request.Query), token));
+                (await boards.VisitorChoicesAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
+                    new(field), publication, MetricRoutes.Query(c.Request.Query), token)).Values);
         group.MapGet("/metrics", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics metrics,
             CancellationToken token) =>
         {

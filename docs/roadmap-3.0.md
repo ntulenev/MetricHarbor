@@ -1,10 +1,12 @@
 # MetricHarbor roadmap to 3.0.0
 
-**Proposal for review** · Latest stable release [2.12.1](release-2.12.md) · Current candidate [2.13.0-rc.2](release-2.13.md)
+**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.1](release-3.0.md)
+
+The five candidate milestones below are implemented for review. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. Performance, browser acceptance, populated upgrades, recovery and site approval remain open before stable promotion.
 
 **Goal** — A team can run a monthly review, explain what changed after a correction and publish only the dashboards it has approved for visitors.
 
-Today a [saved view](daily.md) lives in one browser. A [filtered link](analytics.md#explore-a-published-page) carries its selections in the address and reads live values. [Public access](api.md#public-links) includes every publication in a project, including future ones. These behaviors make three everyday questions difficult to answer.
+At the start of this work a [saved view](daily.md) lived in one browser. A [filtered link](analytics.md#explore-a-published-page) carries its selections in the address and reads live values. The 2.x public link included every publication in a project, including future ones. These behaviors make three everyday questions difficult to answer.
 
 | Reader question | Proposed answer | What changes over time |
 | --- | --- | --- |
@@ -12,7 +14,7 @@ Today a [saved view](daily.md) lives in one browser. A [filtered link](analytics
 | Why does today's number differ from the one we reviewed? | A dated **report edition** preserves the approved results. | The original stays fixed. A correction can produce a linked revision. |
 | Can we show one dashboard to visitors and keep the rest private? | A **public link** opens only explicitly approved publications. | Observations stay live. New layouts and dashboards require approval. |
 
-The proposed **3.0 breaking change** is retirement of automatic project-wide anonymous access. The earlier features can ship independently in 2.x. Approve the change only after reviewing affected links and rehearsing migration. If existing deployments need the current contract, keep the compatible releases and defer 3.0.
+The **3.0 breaking change** retires automatic project-wide anonymous access. The earlier features can ship independently in 2.x. Approve the change only after reviewing affected links and rehearsing migration. If existing deployments need the current contract, keep the compatible releases and defer 3.0.
 
 ## Release sequence
 
