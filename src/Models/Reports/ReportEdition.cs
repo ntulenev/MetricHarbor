@@ -119,5 +119,35 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
             throw new Rejection("batch_conflict");
     }
 
+    /// <summary>
+    /// Approves a complete draft or records the required reader-visible exception.
+    /// </summary>
+    /// <param name="reason">
+    /// Explanation for missing or stale results.
+    /// </param>
+    /// <param name="now">
+    /// Current UTC approval time.
+    /// </param>
+    /// <returns>
+    /// The next approved version with unchanged captured results.
+    /// </returns>
+    public ReportEdition Approve(string? reason, DateTime now)
+    {
+        if (Status != "draft" || now >= ExpiresAt)
+            throw new Rejection("invalid_request");
+        var explanation = reason?.Trim();
+        if (Incomplete && string.IsNullOrEmpty(explanation) ||
+            explanation?.Length > REASON_LIMIT || explanation?.Contains('\0') == true)
+            throw new Rejection("invalid_request");
+        return this with
+        {
+            Status = "published",
+            PublishedAt = now,
+            Revision = Revision + 1,
+            Reason = string.IsNullOrEmpty(explanation) ? null : explanation
+        };
+    }
+
+    private const int REASON_LIMIT = 500;
     private const int WIDGET_LIMIT = 16;
 }

@@ -957,6 +957,11 @@ export async function boards(ctx) {
                     : "Draft · r" + revision
                 : "Published · " + date(board.publishedAt) + (project.anonymousViewer||ctx.me.publicView?" · Public":" · Members")}</small
             >
+            ${!draft&&tab&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived
+              ?html`<button @click=${()=>run(async()=>{
+                const {openReports}=await import("./reports.js");
+                await openReports(ctx,id,tab.id,undefined,{revision,period:linkedPeriod(tab,period)});
+              })}>Report editions</button>`:""}
             ${editing
               ? html`<div class="row board-actions">
                 <button id="undo-edit" ?disabled=${!edits?.canUndo()} @click=${()=>restoreEdit(-1)}>Undo</button>

@@ -22,6 +22,13 @@ internal static class ReportRoutes
             reports.DraftAsync(c.Caller(), new(projectId), new(id), new(dashboard), new(page),
                 publication, MetricRoutes.Query(c.Request.Query),
                 previous is Guid original ? new(original) : null, token));
+        g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, ReportApproval input,
+            HttpContext c, IReports reports, CancellationToken token) =>
+        {
+            var edition = await reports.ApproveAsync(c.Caller(), new(projectId), new(id), c.Expected(),
+                input.Reason, token);
+            return c.Reply(edition, edition.Revision);
+        }).Produces<ReportEdition>();
         g.MapGet("", (Guid projectId, Guid dashboard, Guid page, HttpContext c,
             IReports reports, CancellationToken token) =>
             reports.ListAsync(c.Caller(), new(projectId), new(dashboard), new(page), token));

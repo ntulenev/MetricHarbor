@@ -86,6 +86,23 @@ public sealed class Reports : IReports, IReportCapture
         return await RenderAsync(project, edition, source, now);
     }, false, token, snapshot: true);
 
+    /// <inheritdoc/>
+    public Task<ReportEdition> ApproveAsync(Actor actor, ProjectId project, EditionId id, long expected,
+        string? reason, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await AuthorizeAsync(actor, project, true);
+        var now = _clock.Now;
+        var edition = await _store.FindAsync(project, id, now) ?? throw new Rejection("not_found");
+        Revision.Check(expected, edition.Revision);
+        var (_, publication) = await SourceAsync(project, edition.Dashboard, edition.Page);
+        Revision.Check(edition.Publication, publication);
+        var next = edition.Approve(reason, now);
+        await _store.UpdateAsync(project, next);
+        await _registry.AuditAsync(project, scope.Actor, "report.publish", id.ToString(),
+            "ok", scope.Channel);
+        return next;
+    }, false, token);
+
     private async Task<ReportEdition> PrepareAsync(ProjectId project, EditionId id, DashboardId dashboard,
         PageId page, long publication, MetricQuery query, string actor, string channel, EditionId? previous)
     {

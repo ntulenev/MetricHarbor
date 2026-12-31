@@ -64,6 +64,18 @@ public sealed class ReportStore : IReportStore
             r.IsDBNull(9) ? null : new(r.GetGuid(9))), project.Value, dashboard.Value, page.Value, now,
             editor);
 
+    /// <inheritdoc/>
+    public async Task UpdateAsync(ProjectId project, ReportEdition edition)
+    {
+        var changed = await _db.ExecuteAsync("""
+            update report_editions set status=$3,published_at=$4,revision=$5,definition=$6::jsonb
+            where project_id=$1 and id=$2 and revision=$5-1
+            """, project.Value, edition.Id.Value, edition.Status, edition.PublishedAt,
+            edition.Revision, JsonSerializer.Serialize(edition));
+        if (changed != 1)
+            throw new Rejection("stale_revision");
+    }
+
     private const int BYTE_LIMIT = 2 * 1024 * 1024;
     private const int PROJECT_LIMIT = 200;
     private readonly ISql _db;

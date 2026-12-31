@@ -61,4 +61,18 @@ public interface IReportStore
     /// </returns>
     Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
         bool editor, DateTime now);
+
+    /// <summary>
+    /// Writes the next editorial state for the same report.
+    /// </summary>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="edition">
+    /// Approved or withdrawn result.
+    /// </param>
+    /// <returns>
+    /// Completion of the revision-checked transition.
+    /// </returns>
+    Task UpdateAsync(ProjectId project, ReportEdition edition);
 }

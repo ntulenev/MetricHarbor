@@ -91,4 +91,31 @@ public interface IReports
     /// </returns>
     Task<ReportEdition> ReadAsync(Actor actor, ProjectId project, EditionId id, bool live,
         CancellationToken token);
+
+    /// <summary>
+    /// Publishes a retained draft after explicit review.
+    /// </summary>
+    /// <param name="actor">
+    /// Authorized editor.
+    /// </param>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="id">
+    /// Stable capture and replay identity.
+    /// </param>
+    /// <param name="expected">
+    /// Revision reviewed by the editor.
+    /// </param>
+    /// <param name="reason">
+    /// Required explanation for missing or stale data.
+    /// </param>
+    /// <param name="token">
+    /// Request lifetime.
+    /// </param>
+    /// <returns>
+    /// The published report.
+    /// </returns>
+    Task<ReportEdition> ApproveAsync(Actor actor, ProjectId project, EditionId id, long expected,
+        string? reason, CancellationToken token);
 }
