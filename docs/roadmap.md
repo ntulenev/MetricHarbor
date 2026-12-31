@@ -1,14 +1,20 @@
 # MetricHarbor feature roadmap
 
-**2.11 is in release candidate testing.** See [report layouts](report-layouts.md) and the [2.11 verification record](release-2.11.md).
+**[Roadmap to 3.0.0](roadmap-3.0.md)** — Stabilize alerts, save and share live views, preserve dated reports, schedule reviews and let administrators approve individual dashboards for public access.
+
+The latest stable release is [2.12.1](release-2.12.md), covering [analytics and reader interactions](analytics.md). The current candidate is [2.13.0-rc.1](release-2.13.md), covering metric alerts, incident history and notifications. The proposed public access change requires a migration decision before 3.0.
+
+## Earlier milestones
+
+For 2.11 see [report layouts](report-layouts.md) and the [2.11 verification record](release-2.11.md).
 
 For 2.10 see the [chart guide](visualizations.md) and [2.10 verification record](release-2.10.md).
 
 For 2.9 see the [dashboard context guide](dashboard-context.md) and [2.9 verification record](release-2.9.md). See the [authoring guide](proposals.md) and [2.8 verification record](release-2.8.md). Earlier milestones include the [quality inbox guide](quality.md) and [2.7 verification record](release-2.7.md). The [dashboard reuse guide](templates.md) covers the [2.6 candidate](release-2.6.md). The [exploration guide](exploration.md) covers the [2.5 candidate](release-2.5.md). The [goals guide](goals.md) covers the earlier [2.4 candidate](release-2.4.md). The roadmap starts with a question a dashboard reader asks every week. *Did we hit our target, what changed, and where should I look next?* The first release answers the first two parts on one KPI. The second takes the reader from that KPI to the relevant breakdown.
 
-Release numbers below describe a proposed order. They are not delivery dates or a decision to promote a release candidate to stable. The [2.3 release notes](release-2.3.md) track installation acceptance and the known latency misses separately.
+The table records the original delivery order. See each release record for verification scope. The [2.3 release notes](release-2.3.md) track installation acceptance and the known latency misses separately.
 
-| Priority | Proposed release | What a team can do | First useful result |
+| Order | Milestone | What a team can do | First useful result |
 | --- | --- | --- | --- |
 | 1 | [2.4](#24-goals-and-comparisons) | Compare a KPI with its goal and previous period | Publish a target on an existing metric |
 | 2 | [2.5](#25-follow-a-number-to-its-source) | Open the breakdown behind a change | Select a point and arrive on a filtered detail page |
@@ -119,7 +125,7 @@ For example, one fictional project can have **Stability**, **Code Quality** and 
 
 | Idea | Evidence to collect before scheduling |
 | --- | --- |
-| Shared saved views and subscriptions | Which teams need a stable shared link across devices. Define revocation, retention and handling of sensitive filter values first. |
+| Shared saved views and scheduled reviews | The [3.0 roadmap](roadmap-3.0.md) proposes access checks, retention rules and acceptance scenarios for 2.14 through 2.16. |
 | Cross-project portfolio views | A clear cross-project role model and evidence that units, definitions and calendars can be reconciled without disclosing inaccessible projects. |
 
 ## Delivery and release checks
@@ -127,4 +133,4 @@ For example, one fictional project can have **Stability**, **Code Quality** and 
 - Use separate feature branches, synthetic fixtures and a reviewable vertical slice per branch. Document the UI, API and MCP effects, permissions, upgrade path and rollback. Preserve existing links and default behavior for older projects.
 - Test success and refusal paths in the owning aggregate, request contracts and browser. Include viewer, editor, administrator, anonymous and scoped-service cases where relevant. Check narrow screens, both themes, keyboard, touch and forced colors.
 - Keep GitHub Actions disabled while the repository is private. Use [unit and regression integration checks](implementation.md#current-default) by default. Run [the usage matrix](capacity-diagnostics.md#local-usage-matrix) and other performance tests only on explicit request. For those runs track the 25-viewer maximum and separate the usual three-month case from one occasional two-year reader. Report misses and coverage without changing the budgets.
-- Review results before promoting a release. Clean generated outputs after each merge. Independent installation acceptance and stable 2.3.0 remain separate decisions.
+- Review results before promoting a release. Clean generated outputs after each merge. Record independent installation acceptance separately from the local candidate results.
