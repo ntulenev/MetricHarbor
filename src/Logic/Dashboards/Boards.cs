@@ -190,7 +190,8 @@ public sealed class Boards : IBoards, IDraftPreview
             ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
-        var series = (await ReadWidgetsAsync([w], [(m, w.Bind(m, query))], _clock.Now)).Single();
+        var series = (await ReadWidgetsAsync(_catalog, [w], [(m, w.Bind(m, query))],
+            _clock.Now)).Single();
         return series with
         {
             Link = preview == null
@@ -237,7 +238,7 @@ public sealed class Boards : IBoards, IDraftPreview
             scope.Demand("admin editor viewer", metric.Schema.Id);
             return (metric, widget.Bind(metric, query));
         }).ToArray();
-        var values = await ReadWidgetsAsync(widgets, readings, now);
+        var values = await ReadWidgetsAsync(_catalog, widgets, readings, now);
         if (values.Sum(ReadingCount) > Series.PAGE_LIMIT)
             throw new Rejection("too_many_points");
         var link = preview == null ? scope.LinkTo(dashboard) + "/" + page : null;
@@ -249,13 +250,31 @@ public sealed class Boards : IBoards, IDraftPreview
         return result.ToImmutable();
     }, false, token, snapshot: !actor.Service);
 
-    private async Task<Series[]> ReadWidgetsAsync(Widget[] widgets,
+    /// <summary>
+    /// Calculates display readings for a published page, preview or captured report.
+    /// </summary>
+    /// <param name="catalog">
+    /// Catalog participating in the current transaction.
+    /// </param>
+    /// <param name="widgets">
+    /// Page readings in layout order.
+    /// </param>
+    /// <param name="bindings">
+    /// Pinned metrics and resolved filters in the same order.
+    /// </param>
+    /// <param name="now">
+    /// Common time used to determine freshness.
+    /// </param>
+    /// <returns>
+    /// Series including configured comparisons, trends and targets.
+    /// </returns>
+    internal static async Task<Series[]> ReadWidgetsAsync(ICatalog catalog, Widget[] widgets,
         (MetricDefinition Metric, MetricQuery Query)[] bindings, DateTime now)
     {
         if (!widgets.Any(widget => NeedsPrior(widget) || widget.ShowGoal || widget.Analysis != null))
-            return await _catalog.ReadPageAsync(bindings, now);
+            return await catalog.ReadPageAsync(bindings, now);
         // Resolve both periods in one snapshot, through the same dataset generation and series cache.
-        var readings = await _catalog.ReadPageAsync(WithPrevious(widgets, bindings), now);
+        var readings = await catalog.ReadPageAsync(WithPrevious(widgets, bindings), now);
         var previousIndex = widgets.Length;
         var result = new Series[widgets.Length];
         for (var index = 0; index < widgets.Length; index++)
@@ -353,7 +372,7 @@ public sealed class Boards : IBoards, IDraftPreview
                 var metric = versions[(widget.MetricId, widget.MetricVersion)];
                 return (metric, widget.Bind(metric, period));
             }).ToArray();
-            var readings = await ReadWidgetsAsync(batch, bindings, now);
+            var readings = await ReadWidgetsAsync(_catalog, batch, bindings, now);
             count += readings.Sum(ReadingCount);
             if (count > Series.PAGE_LIMIT)
                 throw new Rejection("too_many_points");

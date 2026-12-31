@@ -1,0 +1,35 @@
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Models;
+
+namespace MetricHarbor;
+
+/// <summary>
+/// Exposes authenticated project review operations without accepting caller-supplied readings.
+/// </summary>
+internal static class ReportRoutes
+{
+    /// <summary>
+    /// Maps page reports under the private project API.
+    /// </summary>
+    /// <param name="api">
+    /// Authenticated API route group.
+    /// </param>
+    internal static void Map(RouteGroupBuilder api)
+    {
+        var g = api.MapGroup("/projects/{projectId:guid}/editions");
+        g.MapPost("/{id:guid}", (Guid projectId, Guid id, Guid dashboard, Guid page, long publication,
+            Guid? previous, HttpContext c, IReports reports, CancellationToken token) =>
+            reports.DraftAsync(c.Caller(), new(projectId), new(id), new(dashboard), new(page),
+                publication, MetricRoutes.Query(c.Request.Query),
+                previous is Guid original ? new(original) : null, token));
+        g.MapGet("", (Guid projectId, Guid dashboard, Guid page, HttpContext c,
+            IReports reports, CancellationToken token) =>
+            reports.ListAsync(c.Caller(), new(projectId), new(dashboard), new(page), token));
+        g.MapGet("/{id:guid}", async (Guid projectId, Guid id, bool? live, HttpContext c,
+            IReports reports, CancellationToken token) =>
+        {
+            var edition = await reports.ReadAsync(c.Caller(), new(projectId), new(id), live == true, token);
+            return c.Reply(edition, edition.Revision);
+        }).Produces<ReportEdition>();
+    }
+}

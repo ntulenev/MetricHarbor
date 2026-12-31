@@ -74,7 +74,8 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
-        var calculation = leaf is "values" or "data" or "preview" or "series";
+        var calculation = leaf is "values" or "data" or "preview" or "series" ||
+            method == HttpMethod.Post && resource == "editions" && leaf == "{id}";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or

@@ -1,0 +1,64 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions;
+
+/// <summary>
+/// Stores isolated report editions and their lifecycle within the caller's transaction.
+/// </summary>
+public interface IReportStore
+{
+    /// <summary>
+    /// Fetches a retained edition.
+    /// </summary>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="id">
+    /// Stable capture and replay identity.
+    /// </param>
+    /// <param name="now">
+    /// UTC retention cutoff.
+    /// </param>
+    /// <returns>
+    /// The retained snapshot, or null.
+    /// </returns>
+    Task<ReportEdition?> FindAsync(ProjectId project, EditionId id, DateTime now);
+
+    /// <summary>
+    /// Persists a bounded draft and removes expired captures.
+    /// </summary>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="edition">
+    /// Complete immutable result.
+    /// </param>
+    /// <returns>
+    /// Completion of the write.
+    /// </returns>
+    Task InsertAsync(ProjectId project, ReportEdition edition);
+
+    /// <summary>
+    /// Reads retained summaries for a single page.
+    /// </summary>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="dashboard">
+    /// Source dashboard.
+    /// </param>
+    /// <param name="page">
+    /// Source page.
+    /// </param>
+    /// <param name="editor">
+    /// Include drafts and withdrawals for editors.
+    /// </param>
+    /// <param name="now">
+    /// UTC retention cutoff.
+    /// </param>
+    /// <returns>
+    /// Newest editions first.
+    /// </returns>
+    Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
+        bool editor, DateTime now);
+}
