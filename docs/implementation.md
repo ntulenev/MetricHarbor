@@ -40,7 +40,7 @@ Restoring full functional coverage does not automatically request load tests.
 
 ## Full release verification
 
-The release uses schema version 026. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+The 3.0 candidate uses schema version 030. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
@@ -79,6 +79,8 @@ node tests/predecessor.mjs v2.7.0-rc.1
 node tests/predecessor.mjs v2.8.0-rc.1
 node tests/predecessor.mjs v2.9.0-rc.1
 node tests/predecessor.mjs v2.10.0-rc.1
+# Six populated 3.0 upgrade scenarios. Requires the tags listed in docs/predecessor.md.
+node tests/predecessor.mjs --matrix
 npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
@@ -91,6 +93,12 @@ Remove-Item Env:HARBOR_DLL
 ```
 
 Test-Standards clones the committed HEAD, checks clean CLI and available Visual Studio builds and injects temporary violations there. Test-Clean creates a disposable repository. Browser traces and screenshots are retained only on failure in src/Host.Tests/bin/TestRuns/e2e. The release configuration also supports dotnet test with -c Release.
+
+## Candidate acceptance
+
+Keep the [3.0 evidence checklist](acceptance-3.0.md) with the operator review.
+The default suite checks the upgrade helper logic with synthetic inputs. Starting
+a previous binary, migrating and restoring an installation are separate rehearsals.
 
 ## Portal checks
 
@@ -170,8 +178,8 @@ checks published values, anonymous scope, legends, keyboard, mouse and forced co
 | Workspace | [Browser workflows](../tests/e2e/workspace.spec.js) exercise settings conflicts, delivery review, health and draft restoration. [Workspace tests](../tests/workspace.mjs) cover backup policy, interrupted operations and [source reconciliation](../tests/migrate-source.mjs). |
 | Discovery | [Search and impact](../tests/e2e/discovery.spec.js) covers visible versions, owner privacy, publication links, paging and narrow layouts. |
 | Dashboard reuse | [Domain rules](../src/Models.Tests/TemplateTests.cs), [client validation](../tests/client/template-map.test.js) and [browser and REST checks](../tests/e2e/templates.spec.js) cover redaction, grant scope, mismatches, local data, publication, rollback and simultaneous retries. |
-| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1 and restores the original database and executable. |
-| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 022, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
+| Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1 and restores the original database and executable. The [populated matrix](predecessor.md) covers 2.12.1 through 2.16.0-rc.1. |
+| Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 029, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
 ## After each merge
 

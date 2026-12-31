@@ -24,7 +24,7 @@ with the tag's own demo script. All application writes use that version's routes
 | v2.12.1 | 024 | Delivery, viewer grant, working anonymous link and staged file |
 | v2.13.0-rc.1 and v2.13.0-rc.2 | 026 | Metric watch |
 | v2.14.0-rc.1 | 027 | Reader default and shared team view |
-| v2.15.0-rc.1 | 028 | Approved edition with a filtered total of 20 |
+| v2.15.0-rc.1 | 028 | Approved edition and linked correction with a filtered total of 20 |
 | v2.16.0-rc.1 | 029 | Enabled review schedule and reader subscription |
 
 Single-tag checks through 2.12.0 retain the earlier, smaller fixture. Use the
