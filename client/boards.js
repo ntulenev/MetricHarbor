@@ -48,6 +48,9 @@ export async function boards(ctx) {
   const mine=personal(ctx);
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
+  if(!draft&&mine.enabled&&!project.archived&&id==="report-updates"){
+    return (await import("./reviews.js")).notices(ctx);
+  }
   if(edit&&id==="proposals"){
     const {proposals}=await import("./proposals.js");
     if(!signal.aborted)await proposals(ctx);
@@ -87,6 +90,7 @@ export async function boards(ctx) {
             </form>`
           : ""}
         ${mine.enabled&&list.length?html`<div class="board-switch">
+          ${!project.archived?html`<button @click=${()=>go("overview/report-updates")}>Report updates</button>`:""}
           <div role="group" aria-label="Show dashboards">
             <button aria-pressed=${!favorites} @click=${()=>{favorites=false;drawList();}}>All dashboards <span>${list.length}</span></button>
             <button aria-pressed=${favorites} @click=${()=>{favorites=true;drawList();}}>Favorites <span>${saved.length}</span></button>
