@@ -41,10 +41,41 @@ public sealed class ReviewStore : IReviewStore
     }
 
     /// <inheritdoc/>
-    public Task<ReviewSchedule[]> ListAsync(ProjectId project) =>
+    public async Task<ReviewSchedule?> FindAsync(ProjectId project, ViewId view, long? revision = null)
+        => (await _db.QueryAsync("""
+            select definition from review_schedules
+            where project_id=$1 and view_id=$2 and ($3::bigint is null or revision=$3)
+            """, r => JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))!,
+            project.Value, view.Value, revision)).SingleOrDefault();
+
+    /// <inheritdoc/>
+    public Task<(ReviewSchedule Schedule, bool Eligible)[]> EnabledAsync(ProjectId project) =>
         _db.QueryAsync("""
-            select definition from review_schedules where project_id=$1 order by view_id
-            """, r => JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))!, project.Value);
+            select s.definition,exists(
+                select from live_views v
+                join dashboards d on d.project_id=v.project_id and d.id=v.dashboard_id
+                    and d.published=v.publication
+                join projects p on p.project_id=v.project_id and not p.archived
+                join memberships m on m.project_id=v.project_id and m.user_id=s.owner_id and m.role='admin'
+                join users u on u.id=m.user_id and not u.blocked
+                where v.project_id=s.project_id and v.id=s.view_id and v.team
+                    and v.revision=(s.definition->>'ViewRevision')::bigint
+                    and coalesce(p.preferences->>'zone','UTC')=s.definition->>'Zone')
+            from review_schedules s where s.project_id=$1 and s.due_at is not null order by s.view_id
+            """, r => (JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))!, r.GetBoolean(1)),
+            project.Value);
+
+    /// <inheritdoc/>
+    public Task<ReviewSchedule[]> PausedAsync(ProjectId project) =>
+        _db.QueryAsync("""
+            (select definition from review_schedules where project_id=$1 and due_at is null
+                and definition->>'Status'<>'view deleted' order by view_id)
+            union all
+            (select definition from review_schedules where project_id=$1
+                and definition->>'Status'='view deleted'
+                order by (definition->>'RetiredAt')::timestamptz desc nulls last,view_id limit $2)
+            """, r => JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))!, project.Value,
+            RETIRED_LIMIT);
 
     /// <inheritdoc/>
     public Task<ReviewDue[]> DueAsync(DateTime now) =>
@@ -62,16 +93,15 @@ public sealed class ReviewStore : IReviewStore
             """, r => r.GetBoolean(0), project.Value, owner.Value)).Single();
 
     /// <inheritdoc/>
-    public async Task SaveAsync(ProjectId project, UserId owner, ReviewSchedule state, DateTime? retry)
+    public async Task SaveAsync(ProjectId project, UserId owner, ReviewSchedule state, DateTime? dueAt)
     {
         await _db.ExecuteAsync("""
             insert into review_schedules(project_id,view_id,owner_id,revision,definition,due_at)
-            values ($1,$2,$3,$4,$5::jsonb,case when $6 then
-                coalesce($7::timestamptz, $8::date::timestamp at time zone $9) end)
+            values ($1,$2,$3,$4,$5::jsonb,$6::timestamptz)
             on conflict(project_id,view_id) do update set owner_id=excluded.owner_id,
               revision=excluded.revision,definition=excluded.definition,due_at=excluded.due_at
             """, project.Value, state.View.Value, owner.Value, state.Revision,
-            JsonSerializer.Serialize(state), state.Cadence.Enabled, retry, state.Next, state.Zone);
+            JsonSerializer.Serialize(state), dueAt);
     }
 
     /// <inheritdoc/>
@@ -93,23 +123,32 @@ public sealed class ReviewStore : IReviewStore
     }
 
     /// <inheritdoc/>
-    public async Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now)
+    public async Task<ReviewFeed> FeedAsync(ProjectId project, UserId user, bool drafts, DateTime now,
+        (int Cursor, int Limit) window)
     {
         var enrolled = (await _db.QueryAsync("""
             select exists(select from review_preferences where project_id=$1 and user_id=$2)
             """, r => r.GetBoolean(0), project.Value, user.Value)).Single();
         if (!drafts && !enrolled)
-            return new(false, []);
-        var rows = await _db.QueryAsync("""
-            with visible as (
-                select e.*,coalesce(e.published_at,e.captured_at) as stamp
+            return new(false, [], 0, window.Cursor, null);
+        // Only identifiers are materialized for the count, capped by the project's retention limit.
+        var ids = await _db.QueryAsync("""
+                select e.id
                 from report_editions e join dashboards d on d.project_id=e.project_id
                     and d.id=e.dashboard_id and d.published=e.publication
                 where e.project_id=$1 and e.expires_at>$2 and
                   (($3 and e.status='draft') or (not $3 and e.status='published' and
                     e.published_at >= (select since_at from review_preferences
                       where project_id=$1 and user_id=$4)))
-                order by stamp desc,e.id limit $5
+                order by coalesce(e.published_at,e.captured_at) desc,e.id
+            """, r => r.GetGuid(0), project.Value, now, drafts, user.Value);
+        var page = ids.Skip(window.Cursor).Take(window.Limit).ToArray();
+        if (page.Length == 0)
+            return new(enrolled, [], ids.Length, window.Cursor, null);
+        var rows = await _db.QueryAsync("""
+            with visible as (
+                select e.*,coalesce(e.published_at,e.captured_at) as stamp
+                from report_editions e where e.project_id=$1 and e.id=any($2)
             )
             select v.id,v.dashboard_id,v.page_id,v.title,v.stamp,v.incomplete,
               v.definition->>'DashboardName', v.definition->>'ViewName',
@@ -159,8 +198,9 @@ public sealed class ReviewStore : IReviewStore
             JsonSerializer.Deserialize<MetricQuery>(r.GetString(14))!,
             r.IsDBNull(15) ? null : JsonSerializer.Deserialize<ImmutableDictionary<string, string>>(
                 r.GetString(15))),
-            project.Value, now, drafts, user.Value, FEED_LIMIT);
-        return new(enrolled, [.. rows]);
+            project.Value, page, drafts);
+        var next = window.Cursor + rows.Length;
+        return new(enrolled, [.. rows], ids.Length, window.Cursor, next < ids.Length ? next : null);
     }
 
     /// <inheritdoc/>
@@ -172,7 +212,7 @@ public sealed class ReviewStore : IReviewStore
             project.Value, user.Value);
     }
 
-    private const int FEED_LIMIT = 100;
+    private const int RETIRED_LIMIT = 25;
     private const int BATCH = 25;
 
     private readonly ISql _db;

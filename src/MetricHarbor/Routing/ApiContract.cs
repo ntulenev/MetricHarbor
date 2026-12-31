@@ -88,6 +88,7 @@ internal static class ApiContract
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
         if (list || resource == "alerts" && leaf == "history" ||
+            get && resource == "reviews" && leaf is "inbox" or "notifications" ||
             resource == "quality" && leaf is "issues" or "history")
         {
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
@@ -151,7 +152,8 @@ internal static class ApiContract
             {
                 "notifications" => "Private opt-in report updates for the signed-in member.",
                 "capacity" => "Retention capacity and projected usage for the current project.",
-                "{view}" => "An administrator can schedule a team view. Use revision 1 to begin.",
+                "{view}" => "Administrator only. Use If-Match 1 to begin. Enabling also requires " +
+                    "viewRevision and publication from the reviewed team view.",
                 _ => "Draft queue and schedules for editors and administrators."
             };
         if (resource == "alerts")

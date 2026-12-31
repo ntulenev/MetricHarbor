@@ -65,6 +65,15 @@ public static class Operations
         Instruments.CreateHistogram<double>("harbor.work.lag", "ms");
 
     /// <summary>
+    /// Time spent rendering one new report draft, including reading and projecting widgets.
+    /// </summary>
+    public static Histogram<double> Rendering
+    {
+        get;
+    } =
+        Instruments.CreateHistogram<double>("harbor.work.render", "ms");
+
+    /// <summary>
     /// Observation age in seconds.
     /// </summary>
     public static Histogram<double> Freshness

@@ -50,5 +50,27 @@ public sealed record ReviewCadence(string Frequency, bool Enabled)
         };
     }
 
+    /// <summary>
+    /// Resolves the earliest valid local instant of a reporting day, including midnight transitions.
+    /// </summary>
+    /// <param name="day">
+    /// Local day beginning the next reporting period.
+    /// </param>
+    /// <param name="zone">
+    /// Approved project time zone.
+    /// </param>
+    /// <returns>
+    /// UTC dispatch boundary used by both planning and capture.
+    /// </returns>
+    internal static DateTime Midnight(DateOnly day, TimeZoneInfo zone)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        while (zone.IsInvalidTime(midnight))
+            midnight = midnight.AddMinutes(1);
+        return zone.IsAmbiguousTime(midnight)
+            ? new DateTimeOffset(midnight, zone.GetAmbiguousTimeOffsets(midnight).Max()).UtcDateTime
+            : TimeZoneInfo.ConvertTimeToUtc(midnight, zone);
+    }
+
     private const int DAYS_PER_WEEK = 7;
 }

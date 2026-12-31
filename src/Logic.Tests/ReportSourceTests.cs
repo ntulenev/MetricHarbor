@@ -1,4 +1,5 @@
 using MetricHarbor.Abstractions;
+using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
 
 using Moq;
@@ -48,7 +49,8 @@ public sealed class ReportSourceTests
             .ReturnsAsync([board]);
         var saved = new List<Dashboard>();
         boards.Setup(x => x.SaveAsync(It.IsAny<Dashboard>())).Callback<Dashboard>(saved.Add);
-        var switcher = new SourceSwitcher(data.Object, catalog.Object, boards.Object, clock);
+        var switcher = new SourceSwitcher(data.Object, catalog.Object, boards.Object, clock,
+            Mock.Of<IReviewGuard>());
         await switcher.SwitchAsync(project, new(old.Id, target.Id), new(Guid.NewGuid()));
         Assert.Equal(2, saved.Count);
         foreach (var copy in saved)

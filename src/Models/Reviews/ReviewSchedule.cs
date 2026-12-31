@@ -39,14 +39,60 @@ namespace MetricHarbor.Models;
 /// <param name="Skipped">
 /// Number of missed periods before this draft.
 /// </param>
+/// <param name="RetiredAt">
+/// UTC removal time of a deleted team view for the bounded history list.
+/// </param>
 public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision, ReviewCadence Cadence,
     string Zone, DateOnly Next, long Revision, string Status, int Attempts, DateOnly? LastPeriod = null,
-    EditionId? Draft = null, int Skipped = 0)
+    EditionId? Draft = null, int Skipped = 0, DateTime? RetiredAt = null)
 {
     /// <summary>
     /// Calculates the boundary after the next run.
     /// </summary>
     public DateOnly Following => Cadence.Shift(Next, true);
+
+    /// <summary>
+    /// Pins an administrator's approval to exactly the team selection and publication they reviewed.
+    /// </summary>
+    /// <param name="selected">
+    /// Current selection read under the project lock.
+    /// </param>
+    /// <param name="viewRevision">
+    /// Reviewed team selection revision.
+    /// </param>
+    /// <param name="publication">
+    /// Reviewed dashboard publication.
+    /// </param>
+    public static void RequireApproval(LiveView selected, long? viewRevision, long? publication)
+    {
+        if (!selected.Team)
+            throw new Rejection("forbidden");
+        if (viewRevision == null || publication == null)
+            throw new Rejection("missing_revision");
+        Models.Revision.Check(viewRevision.Value, selected.Revision);
+        Models.Revision.Check(publication.Value, selected.Publication);
+    }
+
+    /// <summary>
+    /// Separates an immediate enqueue or deferred retry from the calendar cutoff being reported.
+    /// </summary>
+    /// <param name="now">
+    /// UTC instant of the scheduling decision.
+    /// </param>
+    /// <returns>
+    /// UTC eligibility for the next dispatch, or no dispatch for a suspended schedule.
+    /// </returns>
+    public DateTime? DueAt(DateTime now)
+    {
+        if (!Cadence.Enabled)
+            return null;
+        return Status switch
+        {
+            "scheduled" => now,
+            "retrying" => now.AddMinutes(RETRY_MINUTES),
+            _ => ReviewCadence.Midnight(Next, TimeZoneInfo.FindSystemTimeZoneById(Zone))
+        };
+    }
 
     /// <summary>
     /// Marks a successfully captured draft and skips older missed periods.
@@ -85,12 +131,16 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
     /// <param name="reason">
     /// Operator-visible cause for this pause.
     /// </param>
+    /// <param name="retiredAt">
+    /// UTC time of deletion for a retired team view.
+    /// </param>
     /// <returns>
     /// A disabled schedule retaining its history.
     /// </returns>
-    public ReviewSchedule Pause(string reason = "paused")
+    public ReviewSchedule Pause(string reason = "paused", DateTime? retiredAt = null)
     {
-        if (reason is not ("paused" or "view changed" or "view deleted" or "capacity reached"))
+        if (reason is not ("paused" or "view changed" or "view deleted" or "capacity reached" or "review") ||
+            (reason == "view deleted") != retiredAt.HasValue || RetiredAt != null)
             throw new Rejection("invalid_request");
         return this with
         {
@@ -99,7 +149,8 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
                 Enabled = false
             },
             Revision = Revision + 1,
-            Status = reason
+            Status = reason,
+            RetiredAt = retiredAt
         };
     }
 
@@ -128,5 +179,6 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
         };
     }
 
+    private const int RETRY_MINUTES = 5;
     private const int MAX_ATTEMPTS = 3;
 }

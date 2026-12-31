@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
@@ -168,7 +169,17 @@ public sealed class Reports : IReports, IReportCapture
         var available = draft.CanCompareOriginal(original, now);
         if (available == false)
             throw new Rejection("batch_conflict");
-        var result = await RenderAsync(project, draft, source, now);
+        var started = Stopwatch.GetTimestamp();
+        ReportEdition result;
+        try
+        {
+            result = await RenderAsync(project, draft, source, now);
+        }
+        finally
+        {
+            var workload = channel == "scheduler" ? Workload.Review : Workload.Report;
+            Operations.RecordWork(Operations.Rendering, workload, Stopwatch.GetElapsedTime(started));
+        }
         await _store.InsertAsync(project, result);
         await _registry.AuditAsync(project, actor, "report.capture", id.ToString(), "ok", channel);
         return (result with { OriginalAvailable = available }, true);

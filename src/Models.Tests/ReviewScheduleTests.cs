@@ -66,6 +66,64 @@ public sealed class ReviewScheduleTests
         Assert.Throws<Rejection>(() => ReportCapacity.RequireSlot(200));
     }
 
+    [Fact]
+    public void ApprovalRequiresReviewedTeamSelectionAndPublication()
+    {
+        var view = new LiveView(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            "Orders", true, false, 2, 5, new(new(2028, 1, 1), new(2028, 2, 1), "fixed", []));
+        ReviewSchedule.RequireApproval(view, 2, 5);
+        Assert.Equal("forbidden", Assert.Throws<Rejection>(() =>
+            ReviewSchedule.RequireApproval(view with
+            {
+                Team = false
+            }, 2, 5)).Code);
+        Assert.Equal("missing_revision", Assert.Throws<Rejection>(() =>
+            ReviewSchedule.RequireApproval(view, null, 5)).Code);
+        Assert.Equal("missing_revision", Assert.Throws<Rejection>(() =>
+            ReviewSchedule.RequireApproval(view, 2, null)).Code);
+        Assert.Equal("stale_revision", Assert.Throws<Rejection>(() =>
+            ReviewSchedule.RequireApproval(view, 1, 5)).Code);
+        Assert.Equal("stale_revision", Assert.Throws<Rejection>(() =>
+            ReviewSchedule.RequireApproval(view, 2, 3)).Code);
+    }
+
+    [Fact]
+    public void FirstDispatchStartsAtApprovalAndRetriesUseTheirOwnEligibility()
+    {
+        var state = Schedule(new("monthly", true));
+        var now = new DateTime(2028, 1, 31, 18, 9, 0, DateTimeKind.Utc);
+        var due = state.DueAt(now);
+        Assert.Equal(now, due);
+        var delayed = now.AddMinutes(11);
+        Assert.Equal(TimeSpan.FromMinutes(11), delayed - due);
+        Assert.Equal(delayed.AddMinutes(5), state.Fail(false).DueAt(delayed));
+        Assert.Null(state.Fail(true).DueAt(delayed));
+        var prepared = state.Complete(state.Next, new(Guid.NewGuid()));
+        Assert.Equal(new DateTime(2028, 2, 1, 0, 0, 0, DateTimeKind.Utc), prepared.DueAt(delayed));
+        var obsolete = prepared.Pause("review");
+        Assert.Null(obsolete.DueAt(now));
+        Assert.Equal(prepared.Draft, obsolete.Draft);
+        var retired = obsolete.Pause("view deleted", now);
+        Assert.Equal(now, retired.RetiredAt);
+        Assert.Throws<Rejection>(() => retired.Pause());
+    }
+
+    [Theory]
+    [InlineData(3, 6, 4)]
+    [InlineData(10, 30, 5)]
+    public void WeeklyDispatchTracksLocalMondayThroughDstTransitions(int month, int day, int hour)
+    {
+        var monday = new DateOnly(2028, month, day);
+        var state = Schedule(new("weekly", true)) with
+        {
+            Zone = "America/New_York",
+            Next = monday
+        };
+        var prepared = state.Complete(monday, new(Guid.NewGuid()));
+        var expected = monday.AddDays(7).ToDateTime(new(hour, 0), DateTimeKind.Utc);
+        Assert.Equal(expected, prepared.DueAt(expected.AddDays(-7)));
+    }
+
     private static ReviewSchedule Schedule(ReviewCadence cadence) =>
         new(new(Guid.NewGuid()), "Orders", 1, cadence, "UTC", new(2028, 1, 1), 2, "scheduled", 0);
 }

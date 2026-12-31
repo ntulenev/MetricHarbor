@@ -24,17 +24,17 @@ internal static class ReviewRoutes
         group.MapGet("/capacity", (Guid projectId, HttpContext c, IReviews reviews,
             CancellationToken t) => reviews.CapacityAsync(c.Caller(), new(projectId), t));
         group.MapGet("/inbox", (Guid projectId, HttpContext c, IReviews reviews,
-            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), true, t));
+            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), true, c.Window(), t));
         group.MapGet("/notifications", (Guid projectId, HttpContext c, IReviews reviews,
-            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), false, t));
+            CancellationToken t) => reviews.FeedAsync(c.Caller(), new(projectId), false, c.Window(), t));
         group.MapPost("/notifications", (Guid projectId, bool enabled, HttpContext c,
             IReviews reviews, CancellationToken t) =>
             reviews.SubscribeAsync(c.Caller(), new(projectId), enabled, t));
         group.MapPut("/{view:guid}", async (Guid projectId, Guid view, HttpContext c,
-            ReviewCadence cadence, IReviews reviews, CancellationToken t) =>
+            ReviewScheduleInput input, IReviews reviews, CancellationToken t) =>
         {
             var result = await reviews.ConfigureAsync(c.Caller(), new(projectId), new(view),
-                cadence, c.Expected(), t);
+                new(input.Frequency, input.Enabled), input.ViewRevision, input.Publication, c.Expected(), t);
             return c.Reply(result, result.Revision);
         }).Produces<ReviewSchedule>();
     }

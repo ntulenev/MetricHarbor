@@ -20,12 +20,22 @@ user, filter or connection string appears in these labels.
 | `harbor.work.pool` | Connection acquisition, including failed and cancelled attempts |
 | `harbor.work.transaction` | Transaction start through commit or rollback, including coordination and project locks |
 | `harbor.work.project` | Round trip to acquire a project row lock, including the header query. Snapshot reads without a lock do not emit this sample |
-| `harbor.work.lag` | Due time to processing after the project lock. One sample per attempted review or oldest due watch per project scan, including retry deferrals in the due time |
+| `harbor.work.lag` | Elapsed time from dispatch eligibility to processing after the project lock. Reviews use actual enqueue time for the first draft, the local calendar boundary for later drafts and the end of backoff for retries |
+| `harbor.work.render` | Widget calculation and projection for a new manual or scheduled draft, including failed renders. Replaying a retained capture skips rendering |
 
 Compare distributions across the same time window. Durations overlap, so adding them
 would double count waits. Lag measures dispatched work only. A stalled worker can
 produce no samples at all. Check worker liveness separately and keep the application
 and database clocks synchronized. Negative lag from clock skew is clamped to zero.
+
+Manual and scheduled capture hold the project write lock through rendering,
+capacity validation, insertion and audit. Scheduled progress commits in that
+transaction. During an authorized capacity run, compare overlapping imports,
+backups and scheduled reviews with a baseline on the same host. Record pool,
+project-lock, transaction and render distributions separately by workload.
+Keep the single transaction until measurements justify investigating reservation
+and revalidation. Any alternative must preserve the last-slot race at 199 of
+200 editions, rollback, replay and consistent source snapshots.
 
 The host returns X-Trace-Id and logs the route template, response status and duration. Correlate with ASP.NET Core and Npgsql activity events using the same trace. Count 409 and 412 separately from server errors. Do not collect authorization headers, form contents, request paths with identifiers, SQL parameter values or raw MCP arguments. Keep failed job logs restricted to operators. Browser diagnostics in CI are synthetic screenshots only with three-day retention.
 
