@@ -12,6 +12,47 @@ namespace MetricHarbor.Persistence.Tests;
 
 public sealed class MigrationTests
 {
+    private static async Task VerifySnapshotBatchAsync(Session session)
+    {
+        using var activity = new System.Diagnostics.Activity("snapshot").Start();
+        await session.RunAsync(async () =>
+        {
+            var rows = await session.QueryAsync("""
+                select $1::int + n, $2::text is null, current_setting('transaction_isolation'),
+                    exists(select from pg_locks where pid=pg_backend_pid() and locktype='advisory'
+                        and objid=790433 and mode='ShareLock' and granted)
+                from generate_series(1,2) n order by n
+                """, row => (row.GetInt32(0), row.GetBoolean(1), row.GetString(2), row.GetBoolean(3)),
+                40, null);
+            Assert.Equal([(41, true, "repeatable read", true), (42, true, "repeatable read", true)], rows);
+            Assert.Equal(2, Operations.CommandCount());
+            Assert.True(Operations.Duration(Operations.Locks) > 0);
+            Assert.Empty(await session.QueryAsync("select 1 where false", row => row.GetInt32(0)));
+            Assert.Equal(3, Operations.CommandCount());
+            return true;
+        }, false, default, snapshot: true);
+
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => session.RunAsync(
+            () => session.QueryAsync("select 1 / $1", row => row.GetInt32(0), 0),
+            false, default, snapshot: true));
+        Assert.False(session.Snapshot);
+        await session.RunAsync(async () =>
+        {
+            await session.ExecuteAsync("select 1");
+            var locks = await session.QueryAsync("""
+                select mode from pg_locks where pid=pg_backend_pid() and locktype='advisory'
+                    and objid=790433 and granted
+                """, row => row.GetString(0));
+            Assert.Equal("ShareLock", Assert.Single(locks));
+            return true;
+        }, false, default, snapshot: true);
+        var exclusive = await session.RunAsync(() => session.QueryAsync("""
+            select mode from pg_locks where pid=pg_backend_pid() and locktype='advisory'
+                and objid=790433 and granted
+            """, row => row.GetString(0)), true, default, snapshot: true);
+        Assert.Equal("ExclusiveLock", Assert.Single(exclusive));
+    }
+
     private static async Task VerifyDeliveryLeaseAsync(Session session)
     {
         var deliveries = new AlertSubscriptions(session);
@@ -142,5 +183,6 @@ public sealed class MigrationTests
         Assert.True(await database.ReadyAsync(default));
         await VerifyDeliveryLeaseAsync(new Session(database));
         await VerifyWorkloadAsync(new Session(database));
+        await VerifySnapshotBatchAsync(new Session(database));
     }
 }

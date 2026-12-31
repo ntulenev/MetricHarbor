@@ -23,7 +23,15 @@ archive flag and current membership in the same repeatable-read transaction as t
 publication and data. A read scope carries only the authorized project, role, channel,
 sharing address, visitor approvals and optional grant restrictions. No permissions are cached. Missing
 registrations and projects without an administrator use the full aggregate checks.
-Management, writes, service grants and anonymous reads retain their existing paths.
+For active member reads, the same lookup returns the account ID for private views and
+favorites. Alert markers also use this snapshot. These reads can complete while a
+writer holds the project row. The next request observes committed changes to access.
+Management, writes, service grants and anonymous access keep their existing permission checks.
+
+Non-global repeatable-read transactions send the shared advisory lock statement and
+their first query in one ordered PostgreSQL batch. The lock remains in force through
+commit or rollback. If the first operation is a command it takes the lock separately.
+Global administration and ordinary writes still coordinate before starting the use case.
 
 ## Delivery quality
 
