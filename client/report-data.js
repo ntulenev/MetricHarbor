@@ -2,8 +2,9 @@ import {isAdditive,readingNumber} from "./calculations.js";
 import {readingCalendar,groupLabel} from "./series.js";
 /** @import {Item} from "./ui.js" */
 
+export const ninesLimit=6;
 /** @param {number} value */
-export const nines=value=>Math.min(6,-Math.log10(Math.max(0,1-value/100)));
+export const nines=value=>Math.min(ninesLimit,-Math.log10(Math.max(0,1-value/100)));
 /** @param {number|string} value */
 export function percentLabel(value){
   const percent=readingNumber({value});
@@ -60,15 +61,20 @@ export function joinRows(series){
   return [...rows].map(([label,cells])=>({label,cells})).sort((a,b)=>a.label.localeCompare(b.label));
 }
 
-/** @param {Item[]} points @param {string} type @param {boolean} rate @param {string} unit
+/** @param {Item[]} points @param {string} type @param {string} aggregation @param {string} unit
  * @param {Item} [range] @param {Item} [widget] */
-export function plotRows(points,type,rate,unit,range,widget){
+export function plotRows(points,type,aggregation,unit,range,widget){
+  const shares=type==="shareBar";
+  const commonTotal=aggregation==="percentOfTotal";
+  // A set of independent rates can sum to 100 by coincidence.
+  if(shares&&!isAdditive(aggregation)&&!commonTotal)return {names:[],rows:[],invalid:true};
+  let invalid=false;
   /** @type {Map<string,Map<string,Item>>} */
   const buckets=new Map();
   /** @type {Set<string>} */
   const keys=new Set();
   const measuredPeriods=new Set();
-  const grouped=type==="shareBar"||widget?.groupBy||points.some(p=>p.group!=null);
+  const grouped=shares||widget?.groupBy||points.some(p=>p.group!=null);
   /** @param {string} date */
   const period=date=>type==="quarterBar"?date.slice(0,4)+" Q"+Math.ceil(Number(date.slice(5,7))/3):date;
   const dates=range?new Set(readingCalendar(range,widget?.analysis)):null;
@@ -91,11 +97,10 @@ export function plotRows(points,type,rate,unit,range,widget){
   }
   const names=[...keys].sort();
   if(names.length*buckets.size>200000)throw Error("Filter to fewer groups before displaying this chart.");
-  let invalid=false;
   const rows=[...buckets].sort(([a],[b])=>a.localeCompare(b)).map(([label,entries])=>{
-    const total=type==="shareBar"?columnSum([...entries.values()]):null;
+    const total=shares?columnSum([...entries.values()]):null;
     const zeroTotal=total==="0";
-    if(rate&&total&&!zeroTotal&&readingNumber({value:total}).minus(100).abs().gt("0.001"))invalid=true;
+    if(commonTotal&&total&&!zeroTotal&&readingNumber({value:total}).minus(100).abs().gt("0.001"))invalid=true;
     const cells=names.map(name=>{
       const p=entries.get(name);
       if(!p||total==null)return p??null;
@@ -104,5 +109,6 @@ export function plotRows(points,type,rate,unit,range,widget){
     });
     return {label,cells,zeroTotal,emptyMeasure:measuredPeriods.has(label)&&entries.size===0};
   });
+  if(invalid)return {names:[],rows:[],invalid};
   return {names,rows,invalid};
 }

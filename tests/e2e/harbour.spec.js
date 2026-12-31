@@ -165,6 +165,16 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     await expect(page.locator(".widget-title").first()).toContainText("Orders received");
     await checkLayout(1024);
     await checkLayout(1280);
+    const tree=page.locator(".tree");
+    const canvas=page.locator(".designer .canvas");
+    const area=await canvas.boundingBox();
+    expect((await tree.boundingBox()).x).toBeLessThan(area.x);
+    expect((await page.locator(".widget-body").first().boundingBox()).y).toBeLessThan(700);
+    await tree.locator("summary").press("Enter");
+    await expect(button("Rename page")).toBeHidden();
+    await expect.poll(async()=>(await canvas.boundingBox()).width).toBeGreaterThan(area.width);
+    await tree.locator("summary").press("Enter");
+    await expect(button("Rename page")).toBeVisible();
     await checkLayout(1680);
     await page.locator(".widget-title").filter({hasText:"Daily orders"}).getByRole("button",{name:"Edit"}).click();
     await page.getByLabel("Widget type", {exact:true}).selectOption("bar");
@@ -172,6 +182,11 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
     const previews=[];
     page.on("request",r=>{if(r.url().includes("/preview?"))previews.push(r.url())});
     await button("Preview as viewer").click();
+    await expect(page.locator("#navigation")).toBeHidden();
+    await expect(page.locator("article > header > strong")).toBeHidden();
+    await expect(page.locator("article > header > .lucide")).toBeHidden();
+    await expect(link("project dashboards")).toHaveAttribute("href","/online-store");
+    await expect(page.locator(".preview-scope")).toContainText("sign in as a viewer");
     await expect(line.locator(".bar-key")).toHaveCount(2);
     await expect(line.locator("pattern")).toHaveCount(1);
     await expect(line.locator('[data-trace="1"] > path')).toHaveAttribute("fill",/^url\(#harbor-bars-/);

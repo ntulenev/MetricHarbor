@@ -107,6 +107,8 @@ test("conditional sums and counts are additive and shares stay separate from ord
   for(const aggregation of ["countDistinct","p95","percentOfTotal"])
     assert.throws(()=>checkChart(form,{...metric,aggregation}));
   assert.doesNotThrow(()=>checkChart({...form,type:"shareBar"},{...metric,aggregation:"percentOfTotal"}));
+  assert.throws(()=>checkChart({...form,type:"shareBar"},{...metric,aggregation:"ratioOfSums"}),/independent rates/);
+  assert.doesNotThrow(()=>checkChart({...form,type:"bar"},{...metric,aggregation:"ratioOfSums"}));
 });
 
 test("combined panels refuse time analysis but allow totals of conditional counts",()=>{

@@ -1087,7 +1087,7 @@ export async function boards(ctx) {
     show(
       html`${heading(
           compact?tab.name:design.name,
-          html`${draft && project.anonymousViewer ? html`<strong class="public-badge">Visitor approval required after publication</strong>` : ""}
+          html`${editing && project.anonymousViewer ? html`<strong class="public-badge">Visitor approval required after publication</strong>` : ""}
             <small class="status"
               >${draft
                 ? preview
@@ -1162,13 +1162,17 @@ export async function boards(ctx) {
             <button @click=${()=>run(()=>report(false))}>Visible readings CSV</button>
             <button @click=${()=>run(()=>report(true))}>Include hidden records and tabs</button>
           </div></details>`:""}
-        ${preview?html`<div class="row preview-width" role="group" aria-label="Preview width">
+        ${preview?html`<p class="preview-scope">Draft layout only. Navigation and account actions are hidden.
+          After publishing, open <a href=${projectPath(project.slug)} target="_blank" rel="noopener">project dashboards</a>
+          in a private window and sign in as a viewer to check permissions and report actions.</p>
+          <div class="row preview-width" role="group" aria-label="Preview width">
           ${["Desktop","Tablet","Mobile"].map(size=>html`<button aria-pressed=${device===size}
             @click=${()=>{device=size;draw();}}>${size}</button>`)}
-          <small>Canvas · ${device==="Desktop"?"available width":device==="Tablet"?"820 px":"390 px"}</small>
+          <small>Canvas · ${device==="Desktop"?"reader width":device==="Tablet"?"up to 820 px":"up to 390 px"}</small>
         </div>`:""}
         ${tab?.subtitle&&!editing?html`<p class="subtitle">${tab.subtitle}</p>`:""}
-        ${editing&&tab?html`<div class="row">
+        ${editing&&tab?html`<details class="page-options">
+          <summary>Page settings · ${tab.name}</summary><div class="row">
           <label><input type="checkbox" .checked=${!!tab.compact}
             @change=${()=>{tab.compact=!tab.compact;changed();}}> Compact report</label>
           <label><input type="checkbox" .checked=${!!tab.syncFilters}
@@ -1179,7 +1183,7 @@ export async function boards(ctx) {
           <select .value=${tab.tables||""} @change=${(/** @type {Event} */e)=>{
             tab.tables=/** @type {HTMLSelectElement} */(e.target).value||null;changed();
           }}><option value="">Always visible</option><option value="hidden">Hidden by default</option>
-            <option value="shown">Shown by default</option></select></label></div>`:""}
+            <option value="shown">Shown by default</option></select></label></div></details>`:""}
         ${!editing&&years.length?html`<label class="year-select">Planning year<select @change=${(/** @type {Event} */e)=>
           choose("/year",/** @type {HTMLSelectElement} */(e.target).value)}>
           ${years.map(y=>html`<option .selected=${year===y}>${y}</option>`)}
@@ -1284,8 +1288,9 @@ export async function boards(ctx) {
             </div>`}
         <div class=${editing ? "designer" : ""}>
           ${editing
-            ? html`<div class="tree">
-                <b>Pages</b>${pages.map(
+            ? html`<details class="tree" ?open=${!compactDesigner.matches||!tab}>
+                <summary>Pages · ${pages.length}</summary>
+                <div class="page-commands">${pages.map(
                   (p) =>
                     html`<button
                       aria-pressed=${p === tab}
@@ -1360,7 +1365,7 @@ export async function boards(ctx) {
                         + Add section
                       </button>`
                   : ""}
-              </div>`
+              </div></details>`
             : ""}
           <div class="canvas" data-device=${preview?device:""}>
             ${!tab ? html`<p class="empty">Add a page to begin.</p>` : ""}
@@ -1403,15 +1408,7 @@ export async function boards(ctx) {
                   ${content(ctx,s,"below",published,editing?changed:undefined)}`}`,
             )}
           </div>
-          ${editing
-            ? html`<div class="inspector">
-                ${selected
-                  ? inspector(selected)
-                  : html`<p>
-                      Select a widget to edit its data, display and filters.
-                    </p>`}
-              </div>`
-            : ""}
+          ${editing&&selected?html`<div class="inspector">${inspector(selected)}</div>`:""}
         </div>`,
     );
     const allSlots=readingSlots(allSections.flatMap(s=>s.widgets));

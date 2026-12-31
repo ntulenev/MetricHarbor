@@ -1,6 +1,6 @@
 # Report layouts
 
-Editors can opt each dashboard page into **Compact report**. Set a short description, choose a start page and save a default period. The viewer can select the current month to date, the previous complete month, three or six complete months, or a custom range. Month shortcuts use the first reading's reporting time zone. The range shown beside Filters includes the last displayed day. The date form and API use an exclusive end.
+Open **Pages** in the designer to switch or reorder pages. Collapse it for a wider canvas. In **Page settings**, editors can turn on **Compact report** for each page. Set a short description, choose a start page and save a default period. The viewer can select the current month to date, the previous complete month, three or six complete months, or a custom range. Month shortcuts use the first reading's reporting time zone. The range shown beside Filters includes the last displayed day. The date form and API use an exclusive end.
 
 ## Show detail on demand
 
@@ -29,9 +29,9 @@ Use aggregated, approved fields only. These views confer no raw dataset access.
 | --- | --- |
 | Featured KPI and caption | Set in Display. Treat captions, panel help and subtitles as visible to the dashboard audience. |
 | Labeled bars | A nonnegative ungrouped reading per period. Sparse labels appear where space permits. |
-| 100% stacked bars | Grouped sums, row counts or rates over a shared denominator. A set of rates must total 100% per populated period. Raw values remain available. |
-| Availability | Ungrouped percentages on a logarithmic scale capped at six nines. The label retains the observed percentage. |
-| Ring | Grouped totals from nonnegative sums or counts. Zero groups stay in View values. |
+| 100% stacked bars | Grouped sums, row counts or Percent of total. The latter uses one filtered denominator per period. Use grouped bars for independent rates. |
+| Availability | Ungrouped percentages on a logarithmic scale capped at six nines. Inspect the bar for the original percentage. |
+| Ring | Grouped totals from nonnegative sums or counts. Zero groups remain in the key and View values. |
 | Calendar quarters | Monthly sums or counts combined by calendar year and quarter. Partial quarters cover only the requested dates. |
 
 ## Storage and automation
@@ -40,7 +40,7 @@ Page fields are `compact`, `subtitle`, `syncFilters` and `tables` (hidden or sho
 
 Widget options include `featured`, `caption`, `tab`, `filters`, `columns` and `record`. Dashboard JSON uses stable field and widget IDs. Templates use portable dimension keys and a zero-based record index in template order. The scoped proposal format uses dimension keys and a zero-based record index on the proposed page. The proposal's existing single section, authorization, review and size limits apply. Display types include `ring`, `shareBar`, `availability`, `quarterBar` and `labelBar`. Old designs without these settings retain their original presentation.
 
-Use viewer preview before publishing. Measure changes with synthetic examples including sparse data, differing groups, mixed units, empty records, duplicate tab labels and a hidden secondary axis.
+Use **Preview as viewer** to check the draft layout before publishing. The preview uses the editor’s session and hides navigation and account actions. After publication, open the project dashboards link in a private window, sign in as a viewer and check access and report actions. Measure changes with synthetic examples including sparse data, differing groups, mixed units, empty records, duplicate tab labels and a hidden secondary axis.
 
 ## Calendar and filter coverage
 

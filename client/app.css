@@ -367,9 +367,16 @@ h1, h2, header b, a {
   border-left: 4px solid var(--chart-coral);
   padding: 5px 10px;
 }
-.discovery { margin-block:12px 20px; }
-.discovery label { flex:0 1 24rem; max-width:100%; }
+.row.discovery { margin-block:12px 20px; row-gap:6px; }
+.row.discovery label { flex:0 1 24rem; max-width:100%; overflow-wrap:anywhere; }
 .discovery input { width:100%; }
+.discovery small { min-width:0; overflow-wrap:anywhere; }
+.discovery #search-fields { order:1; flex-basis:100%; }
+@media (max-width:600px) {
+  .row.discovery label,.discovery [role=status] { flex-basis:100%; }
+  .discovery #search-fields { order:0; margin-bottom:5px; }
+  .discovery button { white-space:normal; overflow-wrap:anywhere; }
+}
 .catalog-version { min-width:7ch; overflow-wrap:normal; }
 .catalog-guide { max-width:76ch; color:var(--muted); margin:0 0 16px; }
 .metric-summary { min-width:0; overflow-wrap:anywhere; }

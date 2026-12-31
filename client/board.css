@@ -50,8 +50,22 @@
   display: grid;
   grid-template-columns: 154px minmax(0, 1fr) 226px;
   gap: 16px;
-  margin-top: 22px;
+  margin-top: 14px;
 }
+.designer > .canvas:last-child { grid-column:span 2; }
+.designer:has(.tree:not([open])) { grid-template-columns:minmax(0,1fr) 226px; }
+.tree:not([open]) { grid-column:1/-1; padding-block:0; }
+.tree summary, .page-options summary {
+  font-size:14px;
+  font-weight:650;
+  color:var(--accent);
+  overflow-wrap:anywhere;
+  cursor:pointer;
+  padding-block:8px;
+}
+.page-options { margin-block:0 10px; }
+.page-options label:has(input[type="checkbox"]) { display:flex; flex-direction:row; align-items:center; gap:7px; }
+.page-options input[type="checkbox"] { width:auto; }
 .tree,
 .inspector {
   font-size: 13px;
@@ -301,12 +315,16 @@
   height: 38px;
   width: 100%;
 }
-@media (max-width: 1439px) {
+@media (min-width:1201px) and (max-width:1439px) {
+  .designer { grid-template-columns:140px minmax(0,1fr) 215px; gap:12px; }
+  .tree { padding:8px; }
+}
+@media (max-width: 1200px) {
   .designer {
     grid-template-columns: minmax(0, 1fr) 215px;
   }
-  .tree {
-    grid-column: 1/-1;
+  .tree { grid-column:1/-1; }
+  .page-commands {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -315,6 +333,7 @@
   .tree button {
     width: auto;
   }
+  .tree b { flex:1 0 100%; }
 }
 @media (max-width: 760px) {
   .designer {
@@ -369,9 +388,6 @@
   }
 }
 @media (max-width: 1439px) {
-  .tree b {
-    flex: 1 0 100%;
-  }
   .designer .grid-stack-item-content {
     padding: 12px;
   }
@@ -591,7 +607,14 @@
 .widget-body tbody tr:hover { background:color-mix(in srgb,var(--accent) 8%,var(--panel)); }
 .widget-body thead {position:sticky; top:0; background:var(--panel); z-index:1;}
 
-.viewer-preview #navigation nav, .viewer-preview article > header > :is(.menu,a,small) { display:none; }
+.viewer-preview #navigation, .viewer-preview article > header > :not(b) { display:none; }
+.viewer-preview article { margin-inline:0; }
+.preview-scope { font-size:14px; }
+@media (min-width:851px) {
+  /* Preserve the reader canvas width while centering the preview without navigation. */
+  .viewer-preview #content { max-width:min(1680px,calc(100% - 230px)); }
+  .viewer-preview article > header > b { margin:auto; width:min(1680px - 5vw,100% - 230px); }
+}
 
 .widget-title { flex:none; }
 .designer .widget-title { max-height:5em; overflow-y:auto; }
