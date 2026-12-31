@@ -67,7 +67,9 @@ Use this offline procedure only with independent authorization and a verified ba
 
 ## Recovery and rollback
 
-Version 2.13 requires ledger 026. See the [alert upgrade and rollback steps](release-2.13.md#upgrade-and-rollback). Stop writers during migration, including any schema 020 daily totals backfill. Supported predecessor ledgers 005 through 025 use the same guarded quarantine script. It detects the ledger before referencing sharing columns. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have a separate public address.
+Version 3.0 requires ledger 030. Before upgrading, follow the [visitor migration guide](public-sharing.md). The migration retires all existing visitor addresses. Stop writers and scheduled work, including any schema 020 daily totals backfill. Restore a matching image and database together if you roll back.
+
+The guarded quarantine script supports ledgers 005 through 030. It checks the ledger before referencing newer tables. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have separate visitor addresses. The script also removes alert subscriptions from 026, holds published editions as drafts from 028, pauses review schedules and clears subscriptions from 029, and removes visitor approvals from 030. Review these settings before reopening access.
 
 **Predecessor rollback.** Preserve an untouched copy of the pre-upgrade backup. Restore a separate copy, quarantine it and validate it with the matching earlier image. Keep the network isolated. Leave its ledger unchanged and reconcile writes after cutoff separately. The matching issuer and key versions must be available before reopening.
 

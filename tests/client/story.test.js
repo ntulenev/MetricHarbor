@@ -6,7 +6,7 @@ test("Publication counts shared and member-only explanations across all pages",(
   const section={blocks:[{public:true}],widgets:[{annotations:[{public:false},{public:true}]}]};
   assert.equal(audienceSummary({pages:[]}),"");
   assert.match(audienceSummary({pages:[{sections:[section]},{sections:[section]}]}),
-    /2 members only, 4 visible/);
+    /2 members only, 4 eligible for scoped services and, after dashboard approval, visitors/);
 });
 
 test("Formatting handles mixed emphasis while markup and links remain literal text",()=>{

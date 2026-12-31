@@ -20,9 +20,8 @@ dashboard to inspect the publication using that exact version.
 - Viewers see published versions. A service sees only versions within its
   grant and links to publications it can read in full. The current version
   indicator is relative to that audience.
-- Anonymous readers can search visible names, codes and categories when
-  public viewing is enabled. Owner names are excluded from both matching
-  and results. Suggestions come from visible results.
+- Visitors can read the metric labels for approved dashboard widgets.
+  Metric discovery and general metric previews require sign-in.
 
 ## Save a published layout
 
@@ -76,8 +75,8 @@ still shows both squads because the restriction applies to the KPI alone.
 widget IDs. Other dashboards stay intact. The saved draft uses local
 metric versions and continues to read local data as it changes. Check
 the designer and select **Publish** separately. Read the audience prompt
-before confirming. A project with anonymous viewing enabled exposes the
-published metrics and their permitted dimensions to visitors.
+before confirming. A project administrator must approve the resulting
+publication separately before visitors can access it.
 
 If the project's audience changed, refresh and check it again. A failure
 during creation rolls back the dashboard, revision and metric references.
@@ -92,7 +91,7 @@ Paths below are relative to `/api/v1/projects/{projectId}`.
 
 | Request | What to send or check |
 | --- | --- |
-| `GET /metric-discovery?search=delivery` | Page through visible versions with `cursor` and `limit`. Anonymous discovery uses the public project address under `/public/v1/projects/`. |
+| `GET /metric-discovery?search=delivery` | Page through visible versions with `cursor` and `limit`. Visitors can only read pinned definitions for an approved dashboard through [public links](api.md#public-links). |
 | `GET /dashboards/{id}/template?publication=N` | Use the current published revision in the source project. Keep the returned template ID. |
 | `POST /dashboards/templates/preview` | In the destination, send a `TemplatePlan` containing the template, new name, ordered metric bindings and one choice per widget in page and section order. Use an empty object for a widget with no local choice. |
 | `POST /dashboards/templates/apply` | Send the reviewed plan with the returned `audienceRevision` in `If-Match`. Check `existing` before proceeding. A new draft is unpublished. |

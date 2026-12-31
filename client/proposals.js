@@ -95,7 +95,7 @@ export async function proposals(ctx){
     const inputs=proposal.input.pages.flatMap((/** @type {Item} */ page)=>page.widgets);
     /** @type {Item[]} */
     const metrics=result.metrics;
-    const audience=result.anonymousViewer?"Everyone, including anonymous visitors":"Project members";
+    const audience=result.anonymousViewer?"Project members. Visitor access requires separate approval":"Project members";
     show(html`${heading("Review proposal",html`<button @click=${reload}>Reload inbox</button>`)}
       <section class="panel template-review">
         <h2>${design.name}</h2>

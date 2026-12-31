@@ -10,6 +10,8 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
+**[3.0.0-rc.1](docs/release-3.0.md)** introduces [explicit public dashboard approvals](docs/public-sharing.md). Review the migration before upgrading.
+
 **[2.16.0-rc.1](docs/release-2.16.md)** adds the recurring review inbox, report subscriptions and a public sharing inventory.
 
 **[2.15.0-rc.1](docs/release-2.15.md)** adds [dated report editions](docs/report-editions.md), approvals, live comparisons, revisions and CSV downloads.
@@ -145,7 +147,7 @@ docker compose cp src/Persistence/Demo/setup.sql db:/tmp/setup.sql
 docker compose exec -T db psql -X -U postgres -d harbor -v ON_ERROR_STOP=1 -f /tmp/setup.sql
 ```
 
-[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 026. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
+[setup.sql](src/Persistence/Demo/setup.sql) is a standalone PostgreSQL transaction for schema 030. **Use a disposable local workspace only.** It creates the local portal administrator and two other sample accounts for the issuer at `http://localhost:5090`. It accepts an empty workspace even if you have already signed in locally. It refuses unrelated accounts or existing projects. Rerunning it after installation leaves the demo and your edits intact.
 
 Refresh [Projects](http://localhost:5080) as **owner**. Engineering and Online Store each have a dataset with 42 observations, three metrics and a published two-page dashboard. [Try the filters](#try-it) to check the totals.
 
@@ -218,17 +220,23 @@ For the demo, open **Online Store → Members** as **owner**. Select **operator*
 
 ## Anonymous viewing
 
-Every project starts private. The installation must permit sharing. To share the UI of **one active project** without requiring accounts, open **Members → Anonymous viewing** as a project administrator.
+Every project starts private. In a regular installation that permits public viewing, a project administrator can share selected dashboard revisions with anyone who has the link.
 
-1. Review the published content. Select **Enable anonymous viewing** and confirm.
-2. Choose **Open viewer** to check the visitor experience, then **Copy link** to share it. The link opens that project's dashboard list. You can also copy the address of a dashboard opened in the public view.
-3. Select **Disable anonymous viewing** to stop subsequent public reads. Archiving also switches it off. A restored project stays private. Membership and integration grants are separate.
+1. Open **Members → Anonymous viewing**. Select the published dashboards you want visitors to see and choose **Review visitor access**.
+2. Check each page, chart, filter, annotation, link and downloadable result. Use **Preview filter choices** to inspect observed labels for a date range. Visitors can change dates and linked filters. The data updates as observations change. Record tables, private context, drafts and links to unapproved dashboards stay private.
+3. Choose **Approve visitor access**, then **Open viewer** to check the visitor experience before using **Copy link**. Review replaces the entire approved list. Publishing a new revision pauses visitor access to that dashboard until it is approved again.
+4. To change the address, select **Replace the current link** before approval. **Disable anonymous viewing** immediately stops subsequent public reads. Archiving also switches access off. A restored project starts private. Already downloaded data cannot be recalled.
 
-![Enabled anonymous viewing with the public link, copy, preview and disable controls](docs/screenshots/sharing.png)
+**Upgrading from 2.x** retires all previous addresses. Follow the [public sharing upgrade guide](docs/public-sharing.md) to review scope and move consumers to the [public v2 API](docs/api.md#public-links).
 
-**Treat all published content in the project as public.** Anyone who can reach the portal and knows or discovers the link can see current and future published dashboards and query published metrics, including filters and groupings. Visitors cannot list other projects, read raw observations or drafts, view the roster, change data or use MCP through this link. Enabling access again generates a new URL. Disabling access invalidates previous links. Disabling access cannot recall data already loaded or saved.
+<details>
+<summary>Previous 2.x screens for migration reference</summary>
 
-![Anonymous visitor viewing Sales overview with only Dashboards and Metrics in navigation](docs/screenshots/public-viewer.png)
+![Legacy project sharing controls](docs/screenshots/sharing.png)
+
+![Legacy visitor navigation including the retired Metrics tab](docs/screenshots/public-viewer.png)
+
+</details>
 
 The [visitor-only demo](#visitor-only-demo) is a separate installation. Use the regular workspace to configure individual public projects. A link to localhost only works on that machine.
 
@@ -302,7 +310,7 @@ Return to **Integrations** and refresh to check **Last used**. Select **Revoke**
 
 ![Reader and writer grants with expiry, last use and individual Revoke buttons](docs/screenshots/grants.png)
 
-Open **Audit log** to review membership, public access and grant changes. Search for `role.editor`, `viewer.enable`, `viewer.disable` or `grant.issue` to find the steps above.
+Open **Audit log** to review membership, public access and grant changes. Search for `role.editor`, `viewer.approve`, `viewer.disable` or `grant.issue` to find the steps above.
 
 ![Project audit log showing changes to a role, public access and integration grants](docs/screenshots/audit.png)
 

@@ -429,7 +429,7 @@ export async function boards(ctx) {
     if (
       confirm(
         (project.anonymousViewer
-          ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
+          ? "Publish to members? Visitors lose access to the previous revision until an administrator approves this one."
            : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+impact+
            (live&&defaults(live.design)!==defaults(design)?"\nPreviously\n"+defaults(live.design):"")+"\nAdded — " +
           names(added) +
@@ -953,10 +953,19 @@ export async function boards(ctx) {
         const f = definition.schema.fields.find(
           (/** @type {Item} */ f) => f.id === key,
         );
-        if (f && (!fields.has(f.id)||!w.from)) {
+        if (!f) continue;
+        if (!fields.has(f.id)||(!ctx.me.publicView&&!w.from)) {
           fields.set(f.id, {type:f.type,name:f.name, source:definition.schema.name||definition.name,
-            key:f.key,metric:definition.key,version:w.metricVersion,from:w.from,to:w.to,
+            key:f.key,metric:definition.key,version:w.metricVersion,
+            from:ctx.me.publicView?undefined:w.from,to:ctx.me.publicView?undefined:w.to,
+            publicChoices:ctx.me.publicView?new Map():null,
             enumerated:!!f.allowed?.length,choices:new Set(f.allowed||[])});
+        }
+        const sources=fields.get(f.id)?.publicChoices;
+        if(sources){
+          const scope=JSON.stringify([w.metricId,w.metricVersion,w.localField,w.localValue,w.from,w.to,w.wholeMonths]);
+          sources.set(scope,{path:path+"/widgets/"+w.id+"/choices/"+f.id+"?publication="+revision,
+            from:w.from,to:w.to});
         }
       }
     if(sharedHash){
@@ -1035,7 +1044,7 @@ export async function boards(ctx) {
     show(
       html`${heading(
           compact?tab.name:design.name,
-          html`${draft && project.anonymousViewer ? html`<strong class="public-badge">Public on publication</strong>` : ""}
+          html`${draft && project.anonymousViewer ? html`<strong class="public-badge">Visitor approval required after publication</strong>` : ""}
             <small class="status"
               >${draft
                 ? preview
@@ -1043,7 +1052,7 @@ export async function boards(ctx) {
                   : dirty
                     ? "Unsaved changes"
                     : "Draft · r" + revision
-                : "Published · " + date(board.publishedAt) + (project.anonymousViewer||ctx.me.publicView?" · Public":" · Members")}</small
+                : "Published · " + date(board.publishedAt) + (ctx.me.publicView?" · Public":"")}</small
             >
             ${!draft&&tab&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived
               ?html`<button @click=${()=>run(async()=>{

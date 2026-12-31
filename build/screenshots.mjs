@@ -230,8 +230,9 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await capture("members");
     await button("Assign role").click();
     await byRole("cell", "operator").waitFor();
-    page.once("dialog", dialog => dialog.accept());
-    await button("Enable anonymous viewing").click();
+    await page.getByRole("checkbox",{name:/Sales overview/}).check();
+    await button("Review visitor access").click();
+    await button("Approve visitor access").click();
     const publicUrl = await field("Public viewer link").inputValue();
     await capture("sharing", 1360, 900);
     await page.goto(publicUrl);
@@ -241,7 +242,7 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await capture("public-viewer", 1440, 980);
     await page.goto(membersUrl);
     await button("Disable anonymous viewing").click();
-    await button("Enable anonymous viewing").waitFor();
+    await button("Review visitor access").waitFor();
     await link("Integrations").click();
     await field("Subject").fill("sample-reader");
     await field("Expires (local time)").fill(

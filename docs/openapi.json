@@ -1573,6 +1573,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Emergency disable only. Enabling sharing requires public approvals.",
         "parameters": [
           {
             "name": "projectId",
@@ -1651,6 +1652,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "description": "Project-wide sharing retired."
           },
           "412": {
             "$ref": "#/components/responses/Error412"
@@ -1823,6 +1827,390 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/public-approvals": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator only. Review exact published revisions. PUT replaces the entire set. An empty set retires the address.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator only. Review exact published revisions. PUT replaces the entire set. An empty set retires the address.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/public-approvals/{id}/widgets/{widget}/choices/{field}": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator preview of observed visitor choices. This request does not grant access.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "widget",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndString[]"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/public-approvals/preview": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator only. Review exact published revisions. PUT replaces the entire set. An empty set retires the address.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReview"
                 }
               }
             }
@@ -13765,7 +14153,7 @@
         ]
       }
     },
-    "/public/v1/projects/{projectId}": {
+    "/public/v2/projects/{projectId}": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -13828,7 +14216,7 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/dashboards": {
+    "/public/v2/projects/{projectId}/dashboards": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -13893,7 +14281,7 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/dashboards/{id}": {
+    "/public/v2/projects/{projectId}/dashboards/{id}": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -13948,7 +14336,7 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/dashboards/{id}/pages/{page}/series": {
+    "/public/v2/projects/{projectId}/dashboards/{id}/pages/{page}/series": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -14073,7 +14461,7 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/data": {
+    "/public/v2/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/data": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -14170,11 +14558,12 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/metric-discovery": {
+    "/public/v2/projects/{projectId}/dashboards/{id}/widgets/{widgetId}/choices/{field}": {
       "get": {
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
         "parameters": [
           {
             "name": "projectId",
@@ -14186,10 +14575,63 @@
             }
           },
           {
-            "name": "search",
-            "in": "query",
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -14199,7 +14641,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -14223,11 +14668,12 @@
         "security": []
       }
     },
-    "/public/v1/projects/{projectId}/metrics": {
+    "/public/v2/projects/{projectId}/metrics": {
       "get": {
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Only dimensions of visible widgets on the requested approved dashboard.",
         "parameters": [
           {
             "name": "projectId",
@@ -14273,109 +14719,6 @@
                   "items": {
                     "$ref": "#/components/schemas/PublishedMetric"
                   }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "412": {
-            "$ref": "#/components/responses/Error412"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          }
-        },
-        "security": []
-      }
-    },
-    "/public/v1/projects/{projectId}/metrics/{key}/values": {
-      "get": {
-        "tags": [
-          "MetricHarbor"
-        ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "description": "First included day.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "First excluded day.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "groupBy",
-            "in": "query",
-            "description": "Dimension key.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "interval",
-            "in": "query",
-            "description": "total, hour, day, week or month.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Series"
                 }
               }
             }
@@ -17728,6 +18071,96 @@
           }
         },
         "description": "A request for one published metric pin and a supported visualization."
+      },
+      "PublicationApproval": {
+        "required": [
+          "dashboard",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "dashboard": {
+            "description": "Project dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Exact published revision.",
+            "format": "int64"
+          }
+        },
+        "description": "Identifies one publication reviewed for anonymous access."
+      },
+      "PublicReview": {
+        "required": [
+          "revision",
+          "publicAddress",
+          "publications",
+          "preview"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Project revision used for concurrency checks.",
+            "format": "int64"
+          },
+          "publicAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Visitor address of the saved selection.",
+                "$ref": "#/components/schemas/ProjectId"
+              }
+            ]
+          },
+          "publications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationApproval"
+            },
+            "description": "Current approved publications or proposed replacements."
+          },
+          "preview": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dashboard"
+            },
+            "description": "Projected publications returned for preview only."
+          }
+        },
+        "description": "Records a sharing decision or the projected dashboards before approval."
+      },
+      "PublicSelection": {
+        "required": [
+          "publications"
+        ],
+        "type": "object",
+        "properties": {
+          "publications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationApproval"
+            },
+            "description": "Exact revisions to approve. An empty set withdraws every publication."
+          },
+          "rotate": {
+            "type": "boolean",
+            "description": "Retire the current visitor address when saving.",
+            "default": false
+          }
+        },
+        "description": "Replaces the reviewed set of visitor publications."
       },
       "PublishedMetric": {
         "type": "object",

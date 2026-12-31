@@ -24,12 +24,17 @@ public sealed class DirectoryService : IDirectoryService
     /// <param name="bootstrap">
     /// Installation sharing policy.
     /// </param>
-    public DirectoryService(IRegistry registry, IWork work, IAccess access, IBootstrap bootstrap)
+    /// <param name="boards">
+    /// Current dashboard publications.
+    /// </param>
+    public DirectoryService(IRegistry registry, IWork work, IAccess access, IBootstrap bootstrap,
+        IBoardStore boards)
     {
         _registry = registry;
         _work = work;
         _access = access;
         _bootstrap = bootstrap;
+        _boards = boards;
     }
 
     /// <inheritdoc/>
@@ -150,13 +155,13 @@ public sealed class DirectoryService : IDirectoryService
         CancellationToken token)
     => _work.RunAsync(async () =>
     {
-        if (enabled && !_bootstrap.SharingAllowed)
-            throw new Rejection("forbidden");
         var scope = await _access.EnterAsync(actor, project, true, !enabled);
         scope.Demand(enabled ? "admin" : "admin portal");
-        var updated = scope.Project.SetAnonymousViewer(enabled, expected);
+        if (enabled)
+            throw new Rejection("public_approval_required");
+        var updated = scope.Project.Withdraw(expected);
         await _registry.SaveAsync(updated);
-        await _registry.AuditAsync(project, scope.Actor, enabled ? "viewer.enable" : "viewer.disable",
+        await _registry.AuditAsync(project, scope.Actor, "viewer.disable",
             project.ToString(), "ok", actor.Channel);
         return updated;
     }, false, token);
@@ -229,6 +234,43 @@ public sealed class DirectoryService : IDirectoryService
         return Visible(await _registry.SettingsAsync(updated));
     }, false, token);
 
+    /// <inheritdoc/>
+    public Task<PublicReview> SharingAsync(Actor actor, ProjectId project, PublicSelection? selection,
+        long expected, bool save, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        var scope = await _access.EnterAsync(actor, project, save, false);
+        scope.Demand("admin");
+        var state = scope.Project;
+        if (selection == null)
+        {
+            if (save)
+                throw new Rejection("invalid_request");
+            return new PublicReview(state.Revision, state.PublicAddress,
+                [.. await _registry.ApprovalsAsync(project)], []);
+        }
+        var pins = selection.Publications;
+        if (pins.IsDefault || pins.Any(p => p?.Dashboard == null))
+            throw new Rejection("invalid_request");
+        if (!_bootstrap.SharingAllowed && !pins.IsEmpty)
+            throw new Rejection("forbidden");
+        var live = await _boards.SelectedAsync(project, pins.Select(p => p.Dashboard));
+        var updated = state.Approve(selection, live, expected);
+        var visible = live.Select(board => board.ForVisitor(updated.PublicAddress!, pins)).ToArray();
+        if (!save)
+            return new PublicReview(state.Revision, state.PublicAddress, pins, [.. visible]);
+        await _registry.SaveAsync(updated);
+        await _registry.ReplaceApprovalsAsync(project, selection, new(Guid.Parse(scope.Actor)));
+        foreach (var pin in pins)
+            await _registry.AuditAsync(project, scope.Actor, "viewer.approve",
+                $"{pin.Dashboard}/revisions/{pin.Revision}", "ok", actor.Channel);
+        var action = pins.IsEmpty ? "viewer.disable" : selection.Rotate ? "viewer.rotate" :
+            "viewer.replace";
+        await _registry.AuditAsync(project, scope.Actor, action, project.ToString(), "ok", actor.Channel);
+        return new PublicReview(updated.Revision, updated.PublicAddress, pins, []);
+    }, false, token);
+
     private async Task ActiveAsync(UserId user)
     {
         if (!(await _registry.UsersAsync()).Any(a => a.Id == user && !a.Blocked))
@@ -241,6 +283,7 @@ public sealed class DirectoryService : IDirectoryService
     }
     private readonly IRegistry _registry;
     private readonly IWork _work;
+    private readonly IBoardStore _boards;
     private readonly IBootstrap _bootstrap;
     private readonly IAccess _access;
 }

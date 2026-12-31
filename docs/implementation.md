@@ -18,6 +18,10 @@ the first failing suite and runs only unit and regression integration tests.
   regression with `UPDATE_CONTRACTS=1` once, inspect the diffs, then run normally.
 - The [quality integration check](../tests/quality.mjs) covers reporting windows,
   private triage, correction isolation, restart, scoped events and revocation.
+  It also checks alerts, live views, recurring review drafts and public approvals.
+- The [report integration check](../tests/reports.mjs) verifies exact captured
+  values, stale publications, access, draft approval, linked corrections,
+  withdrawal and expiry against a disposable database.
 - The [proposal integration check](../tests/proposals.mjs) covers MCP scope,
   layout validation, replay, review, changed sources, audience changes,
   adoption, publication attribution, revocation and restart. It also checks

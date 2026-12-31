@@ -64,8 +64,10 @@ test("keyboard access to schema, receipt, dependencies, publication, filters and
     await activate(button("Publish"));
     await expect(button("Edit dashboard")).toBeVisible();
     await activate(link("Members"));
-    page.once("dialog", (dialog) => dialog.accept());
-    await activate(button("Enable anonymous viewing"));
+    await reach(page.getByRole("checkbox",{name:/Sales overview/}));
+    await page.keyboard.press("Space");
+    await activate(button("Review visitor access"));
+    await activate(button("Approve visitor access"));
     const address = await field("Public viewer link").inputValue();
     await page.goto(address);
     await activate(link("Sales overview"));
@@ -77,7 +79,7 @@ test("keyboard access to schema, receipt, dependencies, publication, filters and
     await activate(link("Online Store"));
     await activate(link("Members"));
     await activate(button("Disable anonymous viewing"));
-    await expect(button("Enable anonymous viewing")).toBeVisible();
+    await expect(button("Review visitor access")).toBeVisible();
     await page.goto(address);
     await expect(page.getByRole("heading", { name: "Project unavailable" })).toBeVisible();
   });

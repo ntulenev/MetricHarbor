@@ -24,6 +24,28 @@ public readonly record struct ReportScope(ProjectId ProjectId, string Role, stri
     ProjectId? PublicAddress, ImmutableArray<DatasetId>? Allowed)
 {
     /// <summary>
+    /// Exact live revisions approved for the current visitor address.
+    /// </summary>
+    public ImmutableArray<PublicationApproval> Approvals { get; init; }
+
+    /// <summary>
+    /// Checks a live visitor publication and removes content outside the visitor scope.
+    /// </summary>
+    /// <param name="board">
+    /// Stored publication from this project.
+    /// </param>
+    /// <returns>
+    /// Approved layout with visitor-safe links and widgets.
+    /// </returns>
+    public Dashboard ForVisitor(Dashboard board)
+    {
+        if (Channel != "public" || PublicAddress == null || Approvals.IsDefaultOrEmpty ||
+            board.ProjectId != ProjectId)
+            throw new Rejection("not_found");
+        return board.ForVisitor(PublicAddress, Approvals);
+    }
+
+    /// <summary>
     /// Checks operation and resource permissions.
     /// </summary>
     /// <param name="roles">

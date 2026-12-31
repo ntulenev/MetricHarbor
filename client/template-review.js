@@ -24,7 +24,7 @@ export function review(ctx,plan,result,local,edit){
   const pages=design.pages;
   /** @type {Item[]} */
   const widgets=pages.flatMap(p=>p.sections.flatMap((/** @type {Item} */ s)=>s.widgets));
-  const destination=result.anonymousViewer?"Everyone, including anonymous visitors":"Project members";
+  const destination=result.anonymousViewer?"Project members. Visitor access requires separate approval":"Project members";
   /** @param {Item} metric */
   const goal=metric=>metric.goal?targetLabel(metric.goal,metric.unit):"No target";
   let saving=false;

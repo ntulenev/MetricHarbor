@@ -51,7 +51,7 @@ public sealed class Project
         Revision = revision;
         Members = members;
         AnonymousViewer = !archived && anonymousViewer;
-        PublicAddress = AnonymousViewer ? publicAddress ?? id : null;
+        PublicAddress = AnonymousViewer ? publicAddress ?? throw new Rejection("invalid_request") : null;
     }
 
     /// <summary>
@@ -168,24 +168,58 @@ public sealed class Project
     }
 
     /// <summary>
-    /// Changes public visibility without creating a membership.
+    /// Checks the exact active publications before sharing or rotating the visitor address.
     /// </summary>
-    /// <param name="enabled">
-    /// Whether published content should be public.
+    /// <param name="selection">
+    /// Requested selection and address rotation.
+    /// </param>
+    /// <param name="current">
+    /// Live publications loaded under the same project lock.
     /// </param>
     /// <param name="expected">
-    /// Revision seen by the administrator.
+    /// Version reviewed by the administrator.
     /// </param>
     /// <returns>
-    /// Updated project with a new revision.
+    /// Updated sharing state.
     /// </returns>
-    public Project SetAnonymousViewer(bool enabled, long expected)
+    public Project Approve(PublicSelection selection, IReadOnlyList<Dashboard> current, long expected)
     {
         Models.Revision.Check(expected, Revision);
         if (Archived)
             throw new Rejection("archived");
-        return new(Id, Slug, Name, false, Revision + 1, Members, enabled,
-            enabled ? PublicAddress ?? new ProjectId(Guid.NewGuid()) : null);
+        var pins = selection.Publications;
+        if (pins.IsDefault || pins.Length > MAX_APPROVALS ||
+            pins.Any(p => p?.Dashboard == null || p.Revision < 1) ||
+            pins.Select(p => p.Dashboard).Distinct().Count() != pins.Length)
+            throw new Rejection("invalid_request");
+        if (pins.IsEmpty)
+            return Withdraw(expected);
+        foreach (var pin in pins)
+        {
+            var board = current.SingleOrDefault(b => b.Id == pin.Dashboard && b.ProjectId == Id &&
+                b.PublishedAt != null) ?? throw new Rejection("not_found");
+            Models.Revision.Check(pin.Revision, board.Revision);
+        }
+        var address = selection.Rotate || PublicAddress == null ? new ProjectId(Guid.NewGuid()) :
+            PublicAddress;
+        return new(Id, Slug, Name, false, Revision + 1, Members, true, address);
+    }
+
+    /// <summary>
+    /// Immediately retires the current visitor address.
+    /// </summary>
+    /// <param name="expected">
+    /// Current project revision.
+    /// </param>
+    /// <returns>
+    /// A private project.
+    /// </returns>
+    public Project Withdraw(long expected)
+    {
+        Models.Revision.Check(expected, Revision);
+        if (Archived)
+            throw new Rejection("archived");
+        return new(Id, Slug, Name, false, Revision + 1, Members);
     }
 
     /// <summary>
@@ -254,4 +288,6 @@ public sealed class Project
             throw new Rejection("archived");
         return new(Id, Slug, name, archived, Revision + 1, Members, AnonymousViewer, PublicAddress);
     }
+
+    private const int MAX_APPROVALS = 200;
 }

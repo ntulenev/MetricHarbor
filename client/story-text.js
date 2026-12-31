@@ -11,7 +11,7 @@ export function audienceSummary(design){
     }
   }
   return count?"\nContent and events — "+(count-shared)+" members only, "+shared+
-    " visible to scoped services and to visitors if sharing is enabled.":"";
+    " eligible for scoped services and, after dashboard approval, visitors.":"";
 }
 
 /** Return tokens only. Pasted HTML, links and image syntax stay literal.

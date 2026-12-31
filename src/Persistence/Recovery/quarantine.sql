@@ -4,7 +4,8 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 29 as supported,
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 30 as supported,
+       max(version)>=30 as has_approvals,
        max(version)>=29 as has_reviews,
        max(version)>=28 as has_editions,
        max(version)>=26 as has_subscriptions,
@@ -26,6 +27,9 @@ delete from review_preferences;
 update review_schedules set due_at=null, revision=revision+1,
     definition=jsonb_set(jsonb_set(jsonb_set(definition,'{Cadence,Enabled}','false'),
         '{Status}','"paused"'),'{Revision}',to_jsonb(revision+1));
+\endif
+\if :has_approvals
+delete from public_approvals;
 \endif
 \if :has_subscriptions
 delete from alert_subscriptions;

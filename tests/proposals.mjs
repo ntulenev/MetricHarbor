@@ -177,8 +177,12 @@ await isolated(async ({origin,token,sql,restart})=>{
     const proposalAfter=rechecked.proposal;
     assert.notDeepEqual(proposalAfter.original,proposalAfter.review.sources);
     assert.deepEqual(await send(boards+"?draft=true"),before);
-    const shared=await send(base+"/anonymous-viewer","PUT",{enabled:true},200,project.revision);
-    const visitor=origin+"/public/v1/projects/"+shared.publicAddress;
+    const approve=(dashboard,revision,expected)=>send(base+"/public-approvals","PUT",{
+      publications:[{dashboard,revision}]
+    },200,expected);
+    const [existing]=await send(boards);
+    const shared=await approve(existing.id,existing.revision,project.revision);
+    const visitor=origin+"/public/v2/projects/"+shared.publicAddress;
     assert.equal((await fetch(visitor+"/proposals")).status,404);
     await decide(3,adopt,412);
     const confirmed=await review(3);
@@ -215,6 +219,8 @@ await isolated(async ({origin,token,sql,restart})=>{
     assert.equal(series[axis.rightAxis.id].points.length,7);
     const right=await send(draftPath+seriesPath+"&start=3&count=1");
     assert.deepEqual(Object.keys(right),[axis.rightAxis.id]);
+    assert.equal((await fetch(visitor+"/dashboards/"+accepted.dashboard+seriesPath)).status,404);
+    const approved=await approve(accepted.dashboard,live.revision,audience);
     const publicPage=await fetch(visitor+"/dashboards/"+accepted.dashboard+seriesPath);
     assert.equal(publicPage.status,200);
     assert.equal((await publicPage.json())[axis.rightAxis.id].unit,"rows");
@@ -269,13 +275,16 @@ await isolated(async ({origin,token,sql,restart})=>{
     await save(412);
     assert.deepEqual((await call(tool,publication,null,external)).sections,[]);
     assert.equal((await outside()).revision,2);
-    await send(publishConfirmed,"POST",{},200,3);
+    await send(publish+"?audienceRevision="+approved.revision,"POST",{},200,3);
+    assert.equal((await fetch(visitor+"/dashboards/"+accepted.dashboard)).status,404);
+    const renewed=await approve(accepted.dashboard,4,approved.revision);
     await call(tool,publication,"stale_revision",external);
     await send(context+"2","GET",undefined,412);
     const visible=await outside();
     hidden(visible);
     const visitorSection=visible.design.pages[0].sections[0];
     assert.equal(visitorSection.blocks.length,1);
+    assert.equal(visitorSection.blocks[0].dashboard,null);
     assert.equal(visitorSection.blocks[0].text,sharedText.text);
     assert.equal(visitorSection.widgets[1].annotations.length,1);
     assert.equal(visitorSection.widgets[1].annotations[0].text,sharedNote.text);
@@ -293,7 +302,7 @@ await isolated(async ({origin,token,sql,restart})=>{
     console.log("Dashboard text, event history, draft isolation, external visibility and scoped MCP passed");
     assert.equal(sql("select count(*) from proposal_publications"),"2");
     console.log("Review, source and audience changes, private adoption and publication attribution passed");
-    await send(base+"/anonymous-viewer","PUT",{enabled:false},200,audience);
+    await send(base+"/anonymous-viewer","PUT",{enabled:false},200,renewed.revision);
     const privateId=randomUUID(),privatePath=inbox+"/"+privateId;
     await call(submit,{requestId:privateId,proposal:propose(tile)});
     const checked=await review(1,200,editor,privatePath);

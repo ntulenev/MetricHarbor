@@ -207,4 +207,32 @@ public interface IRegistry
     /// Completion of the settings update.
     /// </returns>
     Task SaveSettingsAsync(ProjectId project, ProjectPreferences preferences, string? request);
+
+    /// <summary>
+    /// Returns only approvals that still match the active publication.
+    /// </summary>
+    /// <param name="project">
+    /// Project identity.
+    /// </param>
+    /// <returns>
+    /// Accessible publication revisions in dashboard order.
+    /// </returns>
+    Task<PublicationApproval[]> ApprovalsAsync(ProjectId project);
+
+    /// <summary>
+    /// Replaces the set of approvals under the project lock.
+    /// </summary>
+    /// <param name="project">
+    /// Project identity.
+    /// </param>
+    /// <param name="selection">
+    /// Validated publication pins.
+    /// </param>
+    /// <param name="approver">
+    /// Administrator confirming the set.
+    /// </param>
+    /// <returns>
+    /// Completion of the update.
+    /// </returns>
+    Task ReplaceApprovalsAsync(ProjectId project, PublicSelection selection, UserId approver);
 }

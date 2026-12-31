@@ -61,7 +61,7 @@ export async function deliveries(ctx) {
       <details><summary>Group counts · up to 200 per source</summary>
       ${[source,target].map(s=>table(["Field","Group","Rows"],s.groups.map((/** @type {Item} */ g)=>
         [g.field,g.value===null?"Missing":g.value===""?"Empty text":g.value,g.n])))}</details>
-      <p>${ctx.project.anonymousViewer?"Includes public dashboards.":"Private project."}
+      <p>${ctx.project.anonymousViewer?"Review visitor approvals after switching published dashboards.":"Private project."}
         Pause writers before backup and keep them paused through reversal tests. Scoped integrations need new grants after the switch. New grants end automatic rollback. All matching published dashboards and latest metrics will move together.
         New data, permission changes and open drafts can block the switch.</p>
       ${admin&&!job.takeover&&active&&(reverse||!blocked)?html`<form class="work-form" @submit=${submit(ctx,async values=>{

@@ -391,6 +391,25 @@ h1, h2, header b, a {
   flex: 1 1 340px;
   min-width: 0;
 }
+.sharing .approval-option {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:42px;
+  font-size:inherit;
+  overflow-wrap:anywhere;
+}
+.approval-option input[type="checkbox"] { width:18px; height:18px; flex:none; }
+.sharing .approval-preview { border-inline-start:3px solid var(--line); padding-inline-start:14px; }
+.sharing .approval-preview ul { padding-inline-start:22px; overflow-wrap:anywhere; }
+.choice-review fieldset { min-width:0; border:1px solid var(--line); padding:12px; }
+.choice-review output {
+  display:block;
+  white-space:pre-wrap;
+  max-height:12rem;
+  overflow:auto;
+  margin-block:6px;
+}
 .sharing p {
   margin-top: 4px;
   color: var(--muted);
