@@ -4,11 +4,18 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 26 as supported,
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 29 as supported,
+       max(version)>=29 as has_reviews,
        max(version)>=26 as has_subscriptions,
        max(version)>=11 as has_jobs, max(version)>=7 as has_address, max(version)=6 as has_sharing
 from schema_history \gset
 \if :supported
+\if :has_reviews
+delete from review_preferences;
+update review_schedules set due_at=null, revision=revision+1,
+    definition=jsonb_set(jsonb_set(jsonb_set(definition,'{Cadence,Enabled}','false'),
+        '{Status}','"paused"'),'{Revision}',to_jsonb(revision+1));
+\endif
 \if :has_subscriptions
 delete from alert_subscriptions;
 \endif

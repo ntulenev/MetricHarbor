@@ -1,0 +1,30 @@
+using MetricHarbor.Abstractions.Ports;
+using MetricHarbor.Models;
+
+namespace MetricHarbor;
+
+/// <summary>
+/// Routes authenticated project reviews and schedule changes.
+/// </summary>
+internal static class ReviewRoutes
+{
+    /// <summary>
+    /// Maps review resources under each project.
+    /// </summary>
+    /// <param name="api">
+    /// Authenticated API group.
+    /// </param>
+    internal static void Map(RouteGroupBuilder api)
+    {
+        var group = api.MapGroup("/projects/{projectId:guid}/reviews");
+        group.MapGet("", (Guid projectId, HttpContext c, IReviews reviews,
+            CancellationToken t) => reviews.ListAsync(c.Caller(), new(projectId), t));
+        group.MapPut("/{view:guid}", async (Guid projectId, Guid view, HttpContext c,
+            ReviewCadence cadence, IReviews reviews, CancellationToken t) =>
+        {
+            var result = await reviews.ConfigureAsync(c.Caller(), new(projectId), new(view),
+                cadence, c.Expected(), t);
+            return c.Reply(result, result.Revision);
+        }).Produces<ReviewSchedule>();
+    }
+}

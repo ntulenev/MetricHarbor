@@ -61,6 +61,8 @@ internal static class Composition
         services.AddScoped<IAlertSubscriptions, AlertSubscriptions>();
         services.AddScoped<INotifications, Notifications>();
         services.AddScoped<IMarkerStore, MarkerStore>();
+        services.AddScoped<IReviews, Reviews>();
+        services.AddScoped<IReviewStore, ReviewStore>();
         services.AddScoped<IAlerts, Alerts>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IQualityStore, QualityStore>();
@@ -112,6 +114,8 @@ internal static class Composition
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
         const int MAX_BODY_BYTES = 2_097_152;
         builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MAX_BODY_BYTES);
+        if (!config.Demo)
+            Monitor<IReviews>(services, (reviews, token) => reviews.ScanAsync(token));
         if (!config.Demo)
             ConfigureAuthentication(services, config, dev);
         if (!config.Demo)
@@ -278,6 +282,7 @@ internal static class Composition
                     uri.Scheme == Uri.UriSchemeHttp);
         }
 
+        ReviewRoutes.Map(api);
         AlertRoutes.Map(api);
         QualityRoutes.Map(api);
         ProposalRoutes.Map(api);
