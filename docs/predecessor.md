@@ -1,0 +1,56 @@
+# Populated predecessor rehearsal
+
+Use this opt-in check for release qualification. The routine unit and regression
+run tests the matrix and assertion helpers with synthetic responses. It never
+starts a predecessor, migrates a database or performs a restore.
+
+Run from the candidate checkout with the .NET SDK, Node, Git, tar, Docker and
+the project dependencies installed. Build the candidate before starting. The
+default candidate is the Debug host. To test a published host, set `HARBOR_DLL`
+to its absolute DLL path. Use a disposable machine with only test configuration,
+no outbound delivery destinations and the trusted local tags below.
+
+```powershell
+node tests/predecessor.mjs --matrix
+```
+
+The matrix tests each direct transition independently. To repeat one, pass its
+exact tag in place of `--matrix`. The harness resolves each tag to a commit,
+publishes the matching application and seeds a temporary PostgreSQL 17 database
+with the tag's own demo script. All application writes use that version's routes.
+
+| Source | Ledger | Additional state carried forward |
+| --- | --- | --- |
+| v2.12.1 | 024 | Delivery, viewer grant, working anonymous link and staged file |
+| v2.13.0-rc.1 and v2.13.0-rc.2 | 026 | Metric watch |
+| v2.14.0-rc.1 | 027 | Reader default and shared team view |
+| v2.15.0-rc.1 | 028 | Approved edition with a filtered total of 20 |
+| v2.16.0-rc.1 | 029 | Enabled review schedule and reader subscription |
+
+Single-tag checks through 2.12.0 retain the earlier, smaller fixture. Use the
+actual last deployed 2.x binary and matching installation in the separate site
+rehearsal if it differs from the tagged source or includes custom settings.
+
+## Evidence to retain
+
+- Confirm the complete migration chain through 030, the signed-in total of 32,
+  the filtered edition, memberships, grant and saved selections where supported.
+- Check retirement of public v1 links and refusal of the old address on v2.
+  Preview a pinned publication, approve it at a fresh address, verify a widget
+  reading, reject direct metric access and withdraw the approval.
+- A file staged under the retired audience revision must fail with HTTP 412.
+  Verify it has written nothing, cancel it, review and stage a replacement, then
+  replay the new apply request and confirm a single inserted observation.
+- Restore the original dump to a separate database after stopping the candidate.
+  Quarantine it before starting the matching predecessor. Verify the old link and
+  grant are unusable, the file is cancelled, the later write is absent, reports
+  need approval again and review schedules and subscriptions are inactive.
+- Retain the successful JSON line per source including commit, predecessor and
+  candidate DLL digests, PostgreSQL image ID, applied migration numbers and
+  restored schema. The isolated database container, dump and scratch publish
+  directory are removed after the scenario. A failed assertion stops the matrix.
+
+This check runs published application binaries with a disposable identity issuer.
+Record the deployment image digest, keys and configuration inventory separately
+during [site recovery](deployment.md#recovery-and-rollback). The staging and
+rollback checks provide no production recovery time or capacity measurements.
