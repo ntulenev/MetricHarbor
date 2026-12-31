@@ -133,6 +133,33 @@ public sealed class Metrics : IMetrics
             Link = board == null ? null : scope.LinkTo(board)
         };
     }, false, token, snapshot: !actor.Service);
+
+    /// <inheritdoc/>
+    public Task<MetricDefinition[]> VisitorPreviewAsync(Actor actor, ProjectId project,
+        DashboardId dashboard, long publication, int offset, int? limit, CancellationToken token) =>
+        _work.RunAsync(async () =>
+        {
+            if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+                throw new Rejection("forbidden");
+            var scope = await _access.ReportAsync(actor, project);
+            scope.Demand("admin");
+            var live = (await _boards.ListAsync(project, true, dashboard)).SingleOrDefault()
+                ?? throw new Rejection("not_found");
+            Revision.Check(publication, live.Revision);
+            var visible = live.ForVisitor(project, [new PublicationApproval(dashboard, publication)]);
+            return await VisitorCatalogAsync(project, visible, offset, limit);
+        }, false, token, snapshot: true);
+
+    private async Task<MetricDefinition[]> VisitorCatalogAsync(ProjectId project, Dashboard visible,
+        int offset, int? limit)
+    {
+        var readings = visible.Readings().ToArray();
+        var pinned = await _catalog.PinnedAsync(project, readings);
+        return pinned.OrderBy(m => m.Key.Value, StringComparer.Ordinal)
+            .ThenByDescending(m => m.Version).Skip(offset).Take(limit ?? int.MaxValue)
+            .Select(m => m.ForVisitor(readings)).ToArray();
+    }
+
     private async Task<(ReportScope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
         ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null,
         DatasetId? dataset = null, MetricKey? key = null, int? version = null)
@@ -146,11 +173,7 @@ public sealed class Metrics : IMetrics
             var live = (await _boards.ListAsync(scope.ProjectId, true, dashboard)).SingleOrDefault()
                 ?? throw new Rejection("not_found");
             var visible = scope.ForVisitor(live);
-            var readings = visible.Readings().ToArray();
-            var pinned = await _catalog.PinnedAsync(scope.ProjectId, readings);
-            return (scope, pinned.OrderBy(m => m.Key.Value, StringComparer.Ordinal)
-                .ThenByDescending(m => m.Version).Skip(offset).Take(limit ?? int.MaxValue)
-                .Select(m => m.ForVisitor(readings)).ToArray());
+            return (scope, await VisitorCatalogAsync(scope.ProjectId, visible, offset, limit));
         }
         var published = scope.Role == "viewer" || actor.Channel == "client";
         IReadOnlyCollection<DatasetId>? allowed = scope.Allowed;

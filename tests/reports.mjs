@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {responseReader} from "./response-reader.mjs";
 import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {isolated} from "../build/isolated.mjs";
@@ -47,6 +48,10 @@ await isolated(async ({origin,token,sql,restart})=>{
   const scope="?dashboard="+board.id+"&page="+page.id;
   const range=scope+"&publication=3&from=2028-02-29&to=2028-03-01";
   const selected=range+"&filter."+widget.filterField+"=Central";
+  const spec=await (await fetch(origin+"/openapi/v1.json")).json();
+  const readEdition=status=>responseReader(spec,"/api/v1/projects/{projectId}/editions/{id}","post",status);
+  await send(path+selected.replace("filter.","Filter."),"POST",{},422);
+  await send(path+selected+"&FILTER."+widget.filterField+"=East","POST",{},422);
   await send(path+selected,"POST",{},403,reader);
   await send(path+range+"&filter."+randomUUID()+"=East","POST",{},422);
   await send(path+range.replace("publication=3","publication=2"),"POST",{},412);
@@ -55,7 +60,7 @@ await isolated(async ({origin,token,sql,restart})=>{
       method:"POST",headers:{authorization:"Bearer "+who,"content-type":"application/json"},body:"{}"})));
     assert.deepEqual(replies.map(r=>r.status).sort(),[200,201]);
     const pair=await Promise.all(replies.map(async reply=>{
-      const edition=await reply.json();
+      const edition=readEdition(reply.status)(await reply.text());
       assert.equal(reply.headers.get("etag"),'"'+edition.revision+'"');
       const expected=reply.status===201?"/api/v1/projects"+target.split("?")[0]:null;
       assert.equal(reply.headers.get("location"),expected);
@@ -65,6 +70,7 @@ await isolated(async ({origin,token,sql,restart})=>{
     return pair[0];
   }
   const draft=await simultaneous(path+selected);
+  await send(path+selected.replace("filter.","fIlter."),"POST",{},422);
   assert.equal(draft.dashboardName,design.name);
   assert.equal(draft.readings[0].grouped,false);
   await send(path+selected+"&interval=day","POST",{},422);

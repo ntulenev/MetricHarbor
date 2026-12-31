@@ -71,6 +71,16 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     await expect(link("Open viewer")).toHaveCount(0);
     await page.getByRole("checkbox",{name:/Sales overview/}).check();
     await button("Review visitor access").click();
+    const reading=page.locator(".visitor-reading").first();
+    await expect(reading).toContainText("volume v1");
+    await expect(reading).toContainText("Store (store");
+    await expect(reading).toContainText("UTC");
+    const sample=reading.locator(".export-review");
+    await sample.locator("summary").click();
+    await button("Show sample",sample).click();
+    await expect(sample.locator("output")).toContainText('"Exact value"');
+    const before=(await sample.locator("output").textContent()).split(/\r?\n/);
+    expect(before[1]).toContain('"335"');
     const choices=page.locator(".choice-review").first();
     await choices.locator("summary").click();
     await choices.getByRole("button",{name:"Show choices"}).click();
@@ -84,6 +94,16 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     await check(shared, 404);
     const publicId = new URL(address).hash.slice(1).split("/")[0];
     shared = directory + "/" + publicId;
+    const signedOut=await browser.newPage();
+    try{
+      await signedOut.goto(address);
+      await link("Sales overview",signedOut).click();
+      const exported=signedOut.waitForEvent("download");
+      await signedOut.getByRole("button",{name:/^Actions for /}).first().click();
+      await button("Download CSV",signedOut).click();
+      const csv=readFileSync(await (await exported).path(),"utf8").replace(/^\uFEFF/,"");
+      expect(csv.split(/\r?\n/).slice(0,2)).toEqual(before);
+    }finally{await signedOut.close();}
     const accounts = sql("select count(*) from users");
     await restart();
     const info = await check(shared, 200);

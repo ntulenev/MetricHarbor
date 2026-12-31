@@ -29,6 +29,16 @@ internal static class ApiContract
             }
         };
         parts.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+        // Nullable references already have a separate null branch. A shared scalar must
+        // reject null even when its first occurrence was an optional property.
+        foreach (var (name, definition) in parts.Schemas)
+        {
+            if (definition is OpenApiSchema scalar &&
+                scalar.Type == (JsonSchemaType.String | JsonSchemaType.Null) &&
+                (name.EndsWith("Id", StringComparison.Ordinal) ||
+                    name.EndsWith("Key", StringComparison.Ordinal) || name == nameof(ProjectSlug)))
+                scalar.Type = JsonSchemaType.String;
+        }
         parts.Schemas["ApiProblem"] = Problem();
         parts.Schemas["PublishedMetric"] = PublishedMetric();
         parts.Responses ??= new Dictionary<string, IOpenApiResponse>();
@@ -109,7 +119,7 @@ internal static class ApiContract
         }
         if (calculation)
         {
-            op.Description = "Supply exact dimensions as filter.<key>=<value>, one parameter per key.";
+            op.Description = "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.";
             if (resource == "metrics")
             {
                 Parameter(op, "groupBy", "Dimension key.");
@@ -125,6 +135,8 @@ internal static class ApiContract
         if (resource == "public-approvals")
             op.Description = "Project administrator only. Review exact published revisions. " +
                 "PUT replaces the entire set. An empty set retires the address.";
+        if (resource == "public-approvals" && leaf == "metrics")
+            op.Description = "Project administrator preview of the visitor catalog for one revision.";
         if (resource == "public-approvals" && leaf == "{field}")
             op.Description = "Project administrator preview of observed visitor choices. " +
                 "This request does not grant access.";
@@ -145,7 +157,7 @@ internal static class ApiContract
                 "editions" => "Retained reports on this page. Drafts are visible to editors only.",
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
                 _ => "Capture with a caller-provided UUID. Creation returns 201 and Location. " +
-                    "An identical retry returns 200. Repeat filter.<field UUID> for alternatives."
+                    "An identical retry returns 200. Repeat lowercase filter.<field UUID> for alternatives."
             };
         if (resource == "reviews")
             op.Description = leaf switch
@@ -205,9 +217,10 @@ internal static class ApiContract
             if (visitor && resource == "projects")
                 schema = RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
                     ("role", Text(), true));
-            if (visitor && leaf == "metrics")
+            var catalog = (visitor || resource == "public-approvals") && leaf == "metrics";
+            if (catalog)
                 schema = ArrayOf(new OpenApiSchemaReference("PublishedMetric", doc));
-            if (schema != null && (!list || resource is "metrics" or "members"))
+            if (schema != null && (!list || catalog || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&

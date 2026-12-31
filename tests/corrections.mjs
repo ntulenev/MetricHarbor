@@ -38,6 +38,9 @@ export async function correctionChecks({api, origin, project, token, sql}) {
   assert.equal(groups.find(x=>x.group===null).value,7);
   assert.equal(groups.find(x=>x.group==="").value,3);
   assert.equal((await read("&filter.region=")).points[0].value,3);
+  for(const suffix of ["&Filter.store=one","&filter.store=one&FILTER.store=two",
+    "&filter.store=one&filter.Store=two","&%46ilter.store=one","&filter.=one"])
+    await api(p+"/metrics/checks/values?"+dates+suffix,undefined,422);
   const multiple=await read("&filter.store=one&filter.store=two");
   assert.equal(multiple.points[0].value,5);
   assert.deepEqual(multiple.anyOf.store,["one","two"]);

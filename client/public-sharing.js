@@ -1,4 +1,6 @@
 import {html,render,all,submit} from "./ui.js";
+import {csvText} from "./csv.js";
+import {metricRows} from "./metric-export.js";
 import {defaultPeriod} from "./page-query.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -33,7 +35,13 @@ export async function sharing(ctx) {
         ctx.refresh();
         return;
       }
-      preview=(await api(endpoint+"/preview","POST",payload,project.revision)).preview;
+      const approved=await api(endpoint+"/preview","POST",payload,project.revision);
+      // Load one revision at a time and fail closed if a selected publication changes.
+      for(const board of approved.preview){
+        if(ctx.signal.aborted)return;
+        board.metrics=await all(api,endpoint+"/"+board.id+"/metrics?publication="+board.revision);
+      }
+      preview=approved.preview;
     }finally{
       busy=false;
       draw();
@@ -86,6 +94,48 @@ export async function sharing(ctx) {
       </form>
     </details>`;
   }
+  /** @param {Item} board @param {Item} widget @param {boolean} [right] */
+  function visitorReading(board,widget,right=false){
+    const w=right?{...widget,...widget.rightAxis,title:widget.title+" · Right axis"}:widget;
+    const metric=board.metrics.find((/** @type {Item} */ m)=>m.id===w.metricId&&m.version===w.metricVersion);
+    if(!metric)throw Error("The displayed metric changed. Refresh and review the publication again.");
+    const fields=/** @type {Item[]} */(metric.schema.fields);
+    const local=fields.find(field=>field.id===w.localField);
+    const group=fields.find(field=>field.key===w.groupBy);
+    const range=w.from?w:defaultPeriod(board.design);
+    return html`<section class="visitor-reading">
+      <strong>${widget.rightAxis?(right?"Right axis · ":"Left axis · "):""}${metric.name} · ${metric.key} v${metric.version}</strong>
+      <p>${metric.category||""} · ${metric.aggregation} · ${metric.unit} · ${metric.precision} decimal places
+        · ${metric.schema.timeZone} · ${w.interval}${group?" · Grouped by "+group.name:""}
+        ${metric.freshnessHours?" · Freshness "+metric.freshnessHours+" h":""}</p>
+      <p>Public dimensions · ${fields.map(f=>f.name+" ("+f.key+", "+f.type+")").join(", ")||"None"}</p>
+      <p>${w.from?"Fixed dates":"Default dates · Visitors can change these"} · ${range.from} to ${range.to} (exclusive)
+        · ${local?"Restricted to "+local.name+" = "+w.localValue:"No local restriction"}</p>
+      ${filterPreview(board,w)}
+      <details class="export-review">
+        <summary>Preview CSV and reading</summary>
+        <p>First available row for the dates above. New observations can change these values.</p>
+        <button type="button" @click=${(/** @type {MouseEvent} */ event)=>ctx.run(async()=>{
+          const button=/** @type {HTMLButtonElement} */(event.currentTarget);
+          const output=button.parentElement?.querySelector("output");
+          if(!output||button.disabled)return;
+          button.disabled=true;
+          output.textContent="Loading sample…";
+          try{
+            const query=new URLSearchParams({from:range.from,to:range.to,publication:String(board.revision)});
+            const data=await api("/dashboards/"+board.id+"/widgets/"+w.id+"/data?"+query,"GET",
+              undefined,undefined,ctx.signal);
+            const rows=metricRows(project.name,board.id,board.revision,w,metric,data,1);
+            output.textContent=(rows.length>1?"":"No observations for the displayed dates. Headers only.\n")+csvText(rows);
+          }catch(error){
+            output.textContent="Sample unavailable. Refresh before approving.";
+            throw error;
+          }finally{button.disabled=false;}
+        })}>Show sample</button>
+        <output aria-live="polite"></output>
+      </details>
+    </section>`;
+  }
   function draw(){
     const names=new Map(boards.map(b=>[b.id,b.design.name]));
     render(html`<div class="row"><div>
@@ -110,10 +160,9 @@ export async function sharing(ctx) {
             <summary>${page.name}</summary>
             ${page.sections.map((/** @type {Item} */ section)=>html`<ul>
               ${section.widgets.map((/** @type {Item} */ w)=>html`<li>${w.title} · ${w.type}
-                ${w.from?" · "+w.from+" until "+w.to:" · visitor dates"}
-                ${w.localField?" · restricted to "+w.localValue:""}
                 ${w.detail?" · opens "+names.get(w.detail.dashboard):""}
-                ${filterPreview(board,w)}
+                ${visitorReading(board,w)}
+                ${w.rightAxis?visitorReading(board,w,true):""}
                 ${w.annotations?.map((/** @type {Item} */ note)=>html`<p>${note.title} · ${note.text}</p>`)}
               </li>`)}
               ${section.blocks?.map((/** @type {Item} */ b)=>html`<li>${b.text} ${b.documentation||""}

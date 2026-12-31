@@ -1,10 +1,12 @@
 import {readingQuality,freshness} from "./reading-quality.js";
 import {analysisLabels} from "./time-analysis.js";
-import {groupLabel,groupState} from "./series.js";
+import {metricRows} from "./metric-export.js";
+export {constraints} from "./metric-export.js";
+import {groupLabel} from "./series.js";
 import {calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {comparisonDetails} from "./period-comparison.js";
-import {goalSummary,pointGoal} from "./goals.js";
+import {goalSummary} from "./goals.js";
 import {html,render,date} from "./ui.js";
 import {metricDialog,calculationLabel,dateRange,dimensions} from "./metric-dialog.js";
 import {compareMetric} from "./metric-comparison.js";
@@ -111,43 +113,16 @@ function dismiss(event){
   button.parentElement?.hidePopover();
 }
 
-/** @param {Item} data */
-export function constraints(data){
-  /** @param {Item} values */
-  const label=values=>Object.entries(values||{}).map(([k,v])=>k+" = "+JSON.stringify(v)).join(", ")||"All";
-  return "Page · "+label({...data.pageFilters,...data.pageAnyOf})+" | Widget · "+label(data.localFilters)+
-    " | Result · "+(data.emptyIntersection?"No intersection":label({...data.filters,...data.anyOf}));
-}
-
 /** @param {Context} ctx @param {Item} w @param {Item} m @param {Item} data @param {number} revision @param {Item[]} metrics */
 export function explain(ctx,w,m,data,revision,metrics){
-  const filters=constraints(data);
   const store=personal(ctx);
   const canCompare=m.aggregation==="sum"&&store.enabled&&!w.analysis;
   const points=/** @type {Item[]} */ (data.points);
   const measure=m.name||w.title;
   const zone=m.schema?.timeZone||"UTC";
   const source=m.schema?.name;
-  /** @param {Item} previous */
-  function previousColumns(previous){
-    return previous?[previous.from,previous.to,previous.exactValue,previous.change,
-      previous.percentagePoints?"pp":data.unit,previous.relativePercent]:[];
-  }
   function csv(){
-    download("metric-values.csv",[
-      ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
-        ...(w.analysis?["Time analysis"]:[]),"Period","Group","Missing group","Group state","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
-        ...(data.previous||points[0]?.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
-        ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
-      ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
-        JSON.stringify({...data.pageFilters,...data.pageAnyOf}),JSON.stringify(data.localFilters||{}),
-        JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
-        ...(w.analysis?[JSON.stringify(w.analysis)]:[]),p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",
-        groupState(w.groupBy,p.group),data.unit,p.exactValue??p.value,
-        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
-        ...previousColumns(p.previous??data.previous),
-        ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
-    ]);
+    download("metric-values.csv",metricRows(ctx.project.name,ctx.id,revision,w,m,data));
   }
   function information(){
     const {body}=metricDialog(ctx,w.title,"Metric information","explain");

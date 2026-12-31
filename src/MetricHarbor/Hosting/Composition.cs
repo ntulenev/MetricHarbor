@@ -97,14 +97,18 @@ internal static class Composition
             var type = context.JsonTypeInfo.Type;
             if (type.Namespace == typeof(ProjectId).Namespace)
             {
+                var scalar = Microsoft.OpenApi.JsonSchemaType.String;
+                if (context.JsonPropertyInfo?.IsGetNullable == true ||
+                    schema.Type?.HasFlag(Microsoft.OpenApi.JsonSchemaType.Null) == true)
+                    scalar |= Microsoft.OpenApi.JsonSchemaType.Null;
                 if (type.Name.EndsWith("Id", StringComparison.Ordinal))
                 {
-                    schema.Type = Microsoft.OpenApi.JsonSchemaType.String;
+                    schema.Type = scalar;
                     schema.Format = "uuid";
                 }
                 else if (type == typeof(MetricKey) || type == typeof(FieldKey) ||
                     type == typeof(DatasetKey) || type == typeof(ProjectSlug))
-                    schema.Type = Microsoft.OpenApi.JsonSchemaType.String;
+                    schema.Type = scalar;
             }
             return Task.CompletedTask;
         }));

@@ -2026,6 +2026,113 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/public-approvals/{id}/metrics": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Project administrator preview of the visitor catalog for one revision.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishedMetric"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/public-approvals/{id}/widgets/{widget}/choices/{field}": {
       "get": {
         "tags": [
@@ -11627,7 +11734,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -11739,7 +11846,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -11861,7 +11968,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Capture with a caller-provided UUID. Creation returns 201 and Location. An identical retry returns 200. Repeat filter.<field UUID> for alternatives.",
+        "description": "Capture with a caller-provided UUID. Creation returns 201 and Location. An identical retry returns 200. Repeat lowercase filter.<field UUID> for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -12480,7 +12587,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -13402,7 +13509,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key. Pass start (zero-based) and count (1–16) for a window in layout order.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives. Pass start (zero-based) and count (1–16) for a window in layout order.",
         "parameters": [
           {
             "name": "projectId",
@@ -13546,7 +13653,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key. Pass start (zero-based) and count (1–16) for a window in layout order.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives. Pass start (zero-based) and count (1–16) for a window in layout order.",
         "parameters": [
           {
             "name": "projectId",
@@ -13704,7 +13811,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -13820,7 +13927,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -14478,7 +14585,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key. Pass start (zero-based) and count (1–16) for a window in layout order.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives. Pass start (zero-based) and count (1–16) for a window in layout order.",
         "parameters": [
           {
             "name": "projectId",
@@ -14603,7 +14710,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -14700,7 +14807,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Supply exact dimensions as filter.<key>=<value>, one parameter per key.",
+        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -15319,7 +15426,10 @@
             "format": "date"
           },
           "assignee": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Assigned project member.",
             "format": "uuid"
           }
@@ -15642,7 +15752,10 @@
             ]
           },
           "denominatorField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Optional same-dataset denominator for a percentage."
           },
           "category": {
@@ -15653,7 +15766,10 @@
             "description": "Optional category for the metric catalog."
           },
           "weightField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Ordinary numeric column providing observation weights."
           },
           "condition": {
@@ -15854,7 +15970,10 @@
             "$ref": "#/components/schemas/DashboardId"
           },
           "template": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Template application identity retained when the draft is edited or published.",
             "format": "uuid"
           },
@@ -16090,7 +16209,10 @@
             ]
           },
           "decidedBy": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Editor responsible for the decision.",
             "format": "uuid"
           },
@@ -16407,7 +16529,10 @@
             "description": "Ordered tabs."
           },
           "start": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Landing tab.",
             "format": "uuid"
           },
@@ -16621,7 +16746,10 @@
             "format": "date-time"
           },
           "author": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Account that issued this grant.",
             "format": "uuid"
           }
@@ -16861,7 +16989,10 @@
         "type": "object",
         "properties": {
           "weightField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Numeric weight paired with each value before aggregation."
           },
           "condition": {
@@ -16876,7 +17007,10 @@
             "description": "Optional category shared with readers of the definition."
           },
           "denominatorField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Denominator field of an optional percentage calculation."
           },
           "goal": {
@@ -17280,7 +17414,10 @@
         "type": "object",
         "properties": {
           "publicAddress": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Visitor address for this sharing period.",
             "format": "uuid"
           },
@@ -19541,7 +19678,10 @@
             "format": "date"
           },
           "draft": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Most recent prepared edition.",
             "format": "uuid"
           },
@@ -20888,16 +21028,25 @@
             "description": "Time bucket."
           },
           "groupBy": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Grouping field."
           },
           "filterField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Linked dashboard filter.",
             "format": "uuid"
           },
           "localField": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Local constraint field.",
             "format": "uuid"
           },
@@ -21011,7 +21160,10 @@
             "description": "Optional public explanation for the reading."
           },
           "record": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "description": "Same-page table to inspect in a dialog from a reading.",
             "format": "uuid"
           },

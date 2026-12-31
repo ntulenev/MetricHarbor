@@ -23,7 +23,7 @@ internal static class ReportRoutes
             if (c.Request.Query["interval"].Count > 1 || c.Request.Query["groupBy"].Count > 1)
                 throw new Rejection("invalid_period");
             var (edition, created) = await reports.DraftAsync(c.Caller(), new(projectId), new(id),
-                new(dashboard), new(page), publication, MetricRoutes.Query(c.Request.Query),
+                new(dashboard), new(page), publication, MetricRoutes.Query(c.Request),
                 previous is Guid original ? new(original) : null, token);
             return c.Reply(edition, edition.Revision, created ? c.Request.Path.Value : null);
         }).Produces<ReportEdition>().Produces<ReportEdition>(StatusCodes.Status201Created);

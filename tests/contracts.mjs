@@ -99,6 +99,8 @@ async function exerciseContract(api,origin,token) {
   assert.ok(request.properties.changes.items.required.includes("value"));
   assert.ok(correct.responses[200].content["application/json"].schema.required.includes("count"));
   assert.match(correct.description,/editor/);
+  for(const name of ["FieldKey","BatchId","QualityIssueId"])
+    assert.equal(api.components.schemas[name].type,"string","Optional references handle null at the property");
   const draft = api.paths[root+"/dashboards/{id}/draft"].put;
   assert.ok(draft.parameters.some(p=>p.in==="header" && p.name==="If-Match" && p.required));
   assert.ok(draft.responses[200].headers.ETag);
