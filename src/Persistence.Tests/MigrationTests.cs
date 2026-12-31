@@ -47,6 +47,16 @@ public sealed class MigrationTests
             Assert.True((await deliveries.ReadAsync(project, "response", "email")).Retrying);
             await deliveries.CompleteAsync(retry, now);
             Assert.Null(await deliveries.LeaseAsync(project, channel, now.AddHours(1)));
+            await events.SaveAsync(project, watch, new(now, "raised", null, null, watch), now);
+            var pending = await deliveries.LeaseAsync(project, channel, now);
+            Assert.NotNull(pending);
+            var disabled = channel with { Revision = 3, Subscription = policy with { Enabled = false } };
+            await deliveries.SaveAsync(project, disabled);
+            await deliveries.CompleteAsync(pending, now.AddHours(1));
+            Assert.Null(await deliveries.LeaseAsync(project, channel, now.AddHours(2)));
+            var resumed = channel with { Revision = 4 };
+            await deliveries.SaveAsync(project, resumed);
+            Assert.Null(await deliveries.LeaseAsync(project, resumed, now.AddHours(2)));
             return true;
         }, false, default);
     }

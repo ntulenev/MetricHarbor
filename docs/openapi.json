@@ -13040,7 +13040,8 @@
           "version",
           "severity",
           "kind",
-          "day"
+          "day",
+          "evaluatedDay"
         ],
         "type": "object",
         "properties": {
@@ -13068,6 +13069,11 @@
           "day": {
             "type": "string",
             "description": "Dataset day.",
+            "format": "date"
+          },
+          "evaluatedDay": {
+            "type": "string",
+            "description": "Most recent evaluated day for an active rule or the day of a past transition.",
             "format": "date"
           }
         },

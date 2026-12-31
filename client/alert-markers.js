@@ -17,3 +17,16 @@ export function monitored(widget,markers){
   return {...widget,incidents:entries.filter(m=>m.kind==="active"),
     annotations:[...(widget.annotations||[]),...events]};
 }
+
+/** Start optional context independently of protected board and series requests.
+ * @param {()=>Promise<Item[]>} request @param {AbortSignal} signal
+ * @param {(value:Item[]|null)=>void} update @param {(error:unknown)=>void} deny */
+export function watchMarkers(request,signal,update,deny){
+  return request().then(items=>{
+    if(!signal.aborted)update(items);
+  },error=>{
+    if(signal.aborted)return;
+    if([401,403].includes(error?.status))deny(error);
+    else update(null);
+  });
+}

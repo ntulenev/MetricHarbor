@@ -1,8 +1,21 @@
-# MetricHarbor 2.13.0-rc.1
+# MetricHarbor 2.13.0-rc.2
 
 This candidate introduces daily metric monitoring. **Project health → Alert center**
 is the private workspace for administrators and editors. The published dashboard
 shows a smaller, read-only view for project members.
+
+## RC.2 changes
+
+Metric checks, delivery quality and outgoing notifications have independent timers.
+An unavailable destination can no longer delay the next evaluation. A same-day
+correction after manual resolution updates the evidence without reopening the incident.
+The dashboard loads alerts independently from chart data. If alerts arrive after
+the charts, expand **Metric alerts** and choose **Show on charts** to apply them
+without losing the current filters. Active incidents show the opening day and the
+last evaluated day. The summary identifies the all-group scope.
+
+The combined startup experiment remains outside this candidate. No performance,
+full browser, recovery or production delivery claim is made for this update.
 
 ## Configure a rule
 

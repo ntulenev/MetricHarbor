@@ -115,16 +115,11 @@ internal static class Composition
         if (!config.Demo)
             ConfigureAuthentication(services, config, dev);
         if (!config.Demo)
-            services.AddHostedService(provider => new QualityMonitor(async token =>
-            {
-                await using var scope = provider.CreateAsyncScope();
-                await using var alerts = provider.CreateAsyncScope();
-                await using var deliveries = provider.CreateAsyncScope();
-                await Task.WhenAll(deliveries.ServiceProvider.GetRequiredService<INotifications>()
-                    .DispatchAsync(token),
-                    scope.ServiceProvider.GetRequiredService<IQuality>().ScanAsync(token),
-                    alerts.ServiceProvider.GetRequiredService<IAlerts>().ScanAsync(token));
-            }, provider.GetRequiredService<ILogger<QualityMonitor>>()));
+        {
+            Monitor<IQuality>(services, (quality, token) => quality.ScanAsync(token));
+            Monitor<IAlerts>(services, (alerts, token) => alerts.ScanAsync(token));
+            Monitor<INotifications>(services, (delivery, token) => delivery.DispatchAsync(token));
+        }
         services.AddSingleton<IClock, Clock>();
         services.AddScoped<IDataStore, DataStore>();
         services.AddScoped<IDataService, DataService>();
@@ -300,6 +295,17 @@ internal static class Composition
             });
         }
         await app.RunAsync();
+    }
+
+    private static void Monitor<T>(IServiceCollection services, Func<T, CancellationToken, Task> scan)
+        where T : class
+    {
+        // Each loop owns its timer. A blocked receiver must never stall metric checks.
+        services.AddSingleton<IHostedService>(provider => new QualityMonitor(async token =>
+        {
+            await using var scope = provider.CreateAsyncScope();
+            await scan(scope.ServiceProvider.GetRequiredService<T>(), token);
+        }, provider.GetRequiredService<ILogger<QualityMonitor>>()));
     }
 
     private static void ConfigureAuthentication(IServiceCollection services, IdentityOptions config, bool dev)

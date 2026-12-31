@@ -1,6 +1,6 @@
 # MetricHarbor roadmap to 3.0.0
 
-**Proposal for review** · Latest stable release [2.12.1](release-2.12.md) · Current candidate [2.13.0-rc.1](release-2.13.md)
+**Proposal for review** · Latest stable release [2.12.1](release-2.12.md) · Current candidate [2.13.0-rc.2](release-2.13.md)
 
 **Goal** — A team can run a monthly review, explain what changed after a correction and publish only the dashboards it has approved for visitors.
 

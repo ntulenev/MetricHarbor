@@ -2,7 +2,7 @@
 
 **[Roadmap to 3.0.0](roadmap-3.0.md)** — Stabilize alerts, save and share live views, preserve dated reports, schedule reviews and let administrators approve individual dashboards for public access.
 
-The latest stable release is [2.12.1](release-2.12.md), covering [analytics and reader interactions](analytics.md). The current candidate is [2.13.0-rc.1](release-2.13.md), covering metric alerts, incident history and notifications. The proposed public access change requires a migration decision before 3.0.
+The latest stable release is [2.12.1](release-2.12.md), covering [analytics and reader interactions](analytics.md). The current candidate is [2.13.0-rc.2](release-2.13.md), covering metric alerts, incident history and notifications. The proposed public access change requires a migration decision before 3.0.
 
 ## Earlier milestones
 

@@ -12,7 +12,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 [2.3 candidate and migration guide](docs/release-2.3.md) · [2.2 changes and verification](docs/release-2.2.md) · [2.2 performance measurements](docs/release-2.2.md#capacity-and-recovery) · [2.1 release and upgrade guide](docs/release-2.1.md) · [2.1 performance measurements](docs/release-2.1.md#reference-workload) · [2.0 release and upgrade guide](docs/release-2.0.md) · [2.0 capacity and recovery limits](docs/release-2.0.md#capacity-and-recovery) · [Project backups](docs/backups.md) · [Imports and migration](docs/migrations.md) · [Daily operations](docs/daily.md) · [Roadmap to 2.0](docs/roadmap-2.0.md) · [1.1 release notes](docs/corrections.md) · [1.1 capacity results](docs/corrections.md#capacity-and-limits) · [1.0 archive](docs/release.md) · [Verification](docs/implementation.md) · [Helm deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 
-**[2.13.0-rc.1](docs/release-2.13.md)** adds daily metric alerts. Open **Project health → Alert center**
+**[2.13.0-rc.2](docs/release-2.13.md)** adds daily metric alerts. Open **Project health → Alert center**
 to configure rules, respond to incidents and subscribe to grouped email or webhook notifications.
 Members can inspect active issues and recent changes on published dashboards.
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 
-export async function alerts({send,base,reader,editor,user,foreign}){
+export async function alerts({send,base,reader,editor,user,foreign,restart}){
   const source=await send(base+"/datasets","POST",{key:"counters",name:"Daily counters",grain:"instant",
     timeZone:"UTC",fields:[{key:"zone",name:"Area",type:"text",required:true,keyPart:true},
     {key:"amount",name:"Amount",type:"number",required:true,keyPart:false}]},201);
@@ -46,9 +46,13 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   const assigned=await change({action:"assign",assignee:user("editor")},ack);
   assert.equal(assigned.assignee,user("editor"));
   await change({action:"comment",comment:"   "},assigned,400);
-  await change({action:"comment",comment:"Under review"},assigned);
+  const commented=await change({action:"comment",comment:"Under review"},assigned);
+  await restart(false);
+  assert.deepEqual(await scan(),commented);
+  assert.equal((await send(path+"/history"))[0].comment,"Under review");
+  assert.equal((await visible()).find(m=>m.kind==="active").evaluatedDay,yesterday.toISOString().slice(0,10));
   for(const entry of await visible()){
-    assert.deepEqual(Object.keys(entry).sort(),["day","kind","metric","severity","version"]);
+    assert.deepEqual(Object.keys(entry).sort(),["day","evaluatedDay","kind","metric","severity","version"]);
     assert.equal(entry.metric,metric.id);
   }
   await record(1);
@@ -62,7 +66,14 @@ export async function alerts({send,base,reader,editor,user,foreign}){
   const again=await scan();
   const closed=await change({action:"resolve",comment:"Reviewed"},again);
   assert.deepEqual(await scan(),closed);
-  const disabled=await send(path+"/rule","PUT",{...rule,enabled:false},200,closed.revision);
+  await record(17);
+  const corrected=await scan();
+  assert.equal(corrected.state,"resolved");
+  assert.equal(corrected.reading.value,17);
+  assert.equal(corrected.revision,closed.revision+1);
+  assert.deepEqual(await scan(),corrected);
+  assert.equal((await send(path+"/history"))[0].kind,"resolve");
+  const disabled=await send(path+"/rule","PUT",{...rule,enabled:false},200,corrected.revision);
   assert.equal((await scan()).state,"disabled");
   assert.equal(disabled.since,null);
   console.log("Alert evaluation, correction, lifecycle, replay and privacy passed");

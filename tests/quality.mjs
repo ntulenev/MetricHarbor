@@ -71,7 +71,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   const changeRole=role=>sql("update memberships set role='"+role+"' where project_id='"+project.id+
     "' and user_id='"+user("editor")+"'");
   changeRole("editor");
-  await alerts({send,base,reader,editor,user,foreign});
+  await alerts({send,base,reader,editor,user,foreign,restart});
   await configure(rule,403,2,editor);
   const ack={action:"acknowledge"};
   await change(ack,issue.revision,403,reader);
