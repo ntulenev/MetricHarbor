@@ -79,9 +79,10 @@ async function open(page, origin, project, target, wave, canonical) {
 async function validate(page, sample) {
   const {project, range} = sample;
   const view = await page.evaluate(() => {
-    const details = [...document.querySelectorAll(".widget-body details")];
+    // Alert and annotation disclosures are independent of each chart's values table.
+    const details = [...document.querySelectorAll(".widget-body > details:has(> .values)")];
     details.forEach(d => d.open = true);
-    const labels = [...document.querySelectorAll(".widget-body > :is(details,.kpi) + small")];
+    const labels = [...document.querySelectorAll(".widget-body > small.delivery")];
     return {plots:document.querySelectorAll(".plot svg").length, tables:details.length,
       versions:labels.map(s => s.innerText.match(/\bv(\d+)\b/)?.[1]),
       total:document.querySelector(".kpi")?.innerText};
@@ -191,6 +192,7 @@ export async function runUsageMatrix(context) {
   const outcomes = [];
   try {
     const interference=process.argv.includes("--job-interference");
+    const repeatPeak=process.argv.includes("--repeat-peak");
     const jobs=interference ? await (await import("./usage-jobs.mjs")).prepareJobs(context) : null;
     const workload=process.argv.includes("--workload-review");
     const compare = process.argv.indexOf("--compare-viewer");
@@ -200,14 +202,15 @@ export async function runUsageMatrix(context) {
       compare < 0 ? [{name:"cached", cached:true}, {name:"bypass", cached:false}] :
       (await import("./viewer-trials.mjs")).trials(process.env.HARBOR_DLL, process.argv.slice(compare + 1), sameUi);
     const sameProject=scenarios.find(s=>s.name==="burst-sameProjectBoth");
-    const cases = jobs ? [
+    const cases = repeatPeak ? scenarios.filter(s=>["normal","single","burst-idle"].includes(s.name)) :
+      jobs ? [
       {...sameProject,name:"burst-control",canonical:true},
       {...sameProject,name:"burst-scheduled",canonical:true},
       ...scenarios.filter(s=>["normal","single","burst-idle"].includes(s.name)).map(s=>({...s,canonical:true}))
     ] : workload ? scenarios.filter(s=>s.name.startsWith("burst-")) :
       compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"), sameUi);
     record("usagePlan", {timeOrigin:performance.timeOrigin,browser:browser.version(), readers:peakReaders, ranges,
-      scenarios:cases,workloadReview:workload,jobInterference:interference});
+      scenarios:cases,workloadReview:workload,jobInterference:interference,repeatPeak});
     if (compare >= 0) record("viewerTrials", {sameUi, cases, runs:runs.map(({name, hash}) => ({name, hash}))});
     for (const run of runs) {
       env.Database__CacheSeries = String(run.cached);
