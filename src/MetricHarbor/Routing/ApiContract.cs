@@ -109,7 +109,7 @@ internal static class ApiContract
         }
         if (calculation)
         {
-            op.Description = "Supply exact dimensions as filter.<key>=<value>, one parameter per key.";
+            op.Description = "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.";
             if (resource == "metrics")
             {
                 Parameter(op, "groupBy", "Dimension key.");
@@ -145,7 +145,7 @@ internal static class ApiContract
                 "editions" => "Retained reports on this page. Drafts are visible to editors only.",
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
                 _ => "Capture with a caller-provided UUID. Creation returns 201 and Location. " +
-                    "An identical retry returns 200. Repeat filter.<field UUID> for alternatives."
+                    "An identical retry returns 200. Repeat lowercase filter.<field UUID> for alternatives."
             };
         if (resource == "reviews")
             op.Description = leaf switch

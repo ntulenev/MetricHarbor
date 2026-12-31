@@ -320,7 +320,7 @@ internal static class HttpApi
                 IBoards boards, CancellationToken t) =>
             {
                 var choices = await boards.VisitorChoicesAsync(c.Caller(), new(projectId), new(id),
-                    new(widget), new(field), publication, MetricRoutes.Query(c.Request.Query), t);
+                    new(widget), new(field), publication, MetricRoutes.Query(c.Request), t);
                 return new VisitorFilterPreview(choices.Name, choices.Values);
             });
         approvals.MapPost("/preview", async (Guid projectId, HttpContext c, PublicSelection input,

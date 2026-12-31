@@ -3,6 +3,8 @@ using System.Collections.Immutable;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
 
+using Microsoft.AspNetCore.WebUtilities;
+
 namespace MetricHarbor;
 
 /// <summary>
@@ -13,24 +15,41 @@ internal static class MetricRoutes
     /// <summary>
     /// Parses calendar filters and grouping fields.
     /// </summary>
-    /// <param name="q">
-    /// HTTP query parameters.
+    /// <param name="request">
+    /// Original query string and decoded HTTP parameters.
     /// </param>
     /// <returns>
     /// Metric query.
     /// </returns>
-    internal static MetricQuery Query(IQueryCollection q) => new(DateOnly.ParseExact(q["from"].ToString(),
-        "yyyy-MM-dd"), DateOnly.ParseExact(q["to"].ToString(), "yyyy-MM-dd"),
-        q["interval"].FirstOrDefault() ?? "total", q["groupBy"].FirstOrDefault() is string key ? new(key) :
-            null,
-        q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal) && x.Value.Count == 1)
-            .ToImmutableDictionary(x => x.Key["filter.".Length..], x => x.Value.ToString()),
-        AnyOf: Alternatives(q));
+    internal static MetricQuery Query(HttpRequest request)
+    {
+        // QueryCollection combines differently cased keys. Check every occurrence before binding.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var exact = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var parameter in new QueryStringEnumerable(request.QueryString.Value))
+        {
+            var name = parameter.DecodeName().ToString();
+            if (!name.StartsWith(FILTER_PREFIX, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!name.StartsWith(FILTER_PREFIX, StringComparison.Ordinal) ||
+                name.Length == FILTER_PREFIX.Length || !seen.Add(name) && !exact.Contains(name))
+                throw new Rejection("invalid_dimension");
+            exact.Add(name);
+        }
+        var q = request.Query;
+        return new(DateOnly.ParseExact(q["from"].ToString(), "yyyy-MM-dd"),
+            DateOnly.ParseExact(q["to"].ToString(), "yyyy-MM-dd"),
+            q["interval"].FirstOrDefault() ?? "total",
+            q["groupBy"].FirstOrDefault() is string key ? new(key) : null,
+            q.Where(x => exact.Contains(x.Key) && x.Value.Count == 1)
+                .ToImmutableDictionary(x => x.Key[FILTER_PREFIX.Length..], x => x.Value.ToString()),
+            AnyOf: Alternatives(q));
+    }
 
     private static ImmutableDictionary<string, ImmutableArray<string>>? Alternatives(IQueryCollection q)
     {
-        var repeated = q.Where(x => x.Key.StartsWith("filter.", StringComparison.Ordinal) &&
-            x.Value.Count > 1).ToImmutableDictionary(x => x.Key["filter.".Length..],
+        var repeated = q.Where(x => x.Key.StartsWith(FILTER_PREFIX, StringComparison.Ordinal) &&
+            x.Value.Count > 1).ToImmutableDictionary(x => x.Key[FILTER_PREFIX.Length..],
             x => x.Value.Select(value => value ?? string.Empty).Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal).ToImmutableArray());
         return repeated.Count == 0 ? null : repeated;
@@ -68,7 +87,7 @@ internal static class MetricRoutes
         });
         g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request.Query), t));
+            m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request), t));
         g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" +
@@ -81,7 +100,7 @@ internal static class MetricRoutes
             }, c.Expected(), t), c.Expected() + 1));
         g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request.Query), t));
+            m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request), t));
     }
     /// <summary>
     /// Builds a compact, audience-specific catalog without returning dataset schemas.
@@ -190,4 +209,6 @@ internal static class MetricRoutes
         }
         return view;
     }
+
+    private const string FILTER_PREFIX = "filter.";
 }
