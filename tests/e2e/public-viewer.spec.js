@@ -71,6 +71,12 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     await expect(link("Open viewer")).toHaveCount(0);
     await page.getByRole("checkbox",{name:/Sales overview/}).check();
     await button("Review visitor access").click();
+    const choices=page.locator(".choice-review").first();
+    await choices.locator("summary").click();
+    await choices.getByRole("button",{name:"Show choices"}).click();
+    await expect(choices.locator("output")).toContainText("north");
+    await expect(choices.locator("output")).toContainText("south");
+    await expect(link("Open viewer")).toHaveCount(0);
     await button("Approve visitor access").click();
     const address = await page.getByLabel("Public viewer link").inputValue();
     await expect(link("Open viewer")).toHaveAttribute("href", address);
@@ -87,6 +93,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       name: "Online Store",
       role: "viewer",
     });
+    await check(shared.replace("/public/v2/","/public/v1/")+"/dashboards",410);
     await check(directory, 404);
     await check(directory + "/" + privateProject.id, 404);
     await check(directory + "/" + privateProject.id + "/dashboards", 404);
@@ -194,6 +201,8 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
       await link("Online Store").click();
       await link("Members").click();
       await button("Disable anonymous viewing").click();
+      await expect(page.locator(".sharing strong").first()).toHaveText("Private · Sign-in required");
+      await expect(button("Disable anonymous viewing")).toHaveCount(0);
       await expect(button("Review visitor access")).toBeVisible();
       for (const url of [
         shared,

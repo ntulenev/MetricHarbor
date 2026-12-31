@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+
+const supported=new Map([
+  ["v2.0.0",14],["v2.1.0",17],["v2.2.0",19],["v2.3.0-rc.6",20],
+  ["v2.4.0-rc.1",20],["v2.5.0-rc.1",20],["v2.6.0-rc.1",20],["v2.7.0-rc.1",23],
+  ["v2.8.0-rc.1",24],["v2.9.0-rc.1",24],["v2.10.0-rc.1",24],
+  ["v2.11.0-rc.1",24],["v2.11.0-rc.2",24],["v2.12.0-rc.1",24],["v2.12.0",24],
+  ["v2.12.1",24],["v2.13.0-rc.1",26],["v2.13.0-rc.2",26],
+  ["v2.14.0-rc.1",27],["v2.15.0-rc.1",28],["v2.16.0-rc.1",29],
+]);
+const tags=[...supported.keys()];
+export const releaseMatrix=Object.freeze(tags.slice(tags.indexOf("v2.12.1")));
+export const targetSchema=30;
+export const project="570e0000-0000-4000-8000-000000000002";
+const dates={from:"2028-02-29",to:"2028-03-01"};
+const volume="/metrics/volume/values?"+new URLSearchParams(dates);
+const service="review-reader";
+const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
+
+export function profileFor(tag){
+  const schema=supported.get(tag);
+  assert.ok(schema,"Choose a supported predecessor tag");
+  return {tag,schema,modern:releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
+    editions:schema>=28,schedules:schema>=29};
+}
+
+export function verifyLedger(sql,expected){
+  const ledger=sql("select version from schema_history order by version");
+  const actual=ledger.split(/\r?\n/).map(Number);
+  assert.deepEqual(actual,Array.from({length:expected},(_,i)=>i+1),"Incomplete migration chain");
+  return actual;
+}
+
+async function visitor(env,version,address,suffix,status){
+  const url=env.ASPNETCORE_URLS+"/public/"+version+"/projects/"+address+suffix;
+  const response=await fetch(url,{headers:{connection:"close"},redirect:"error"});
+  assert.equal(response.status,status,version+" public "+suffix);
+  if(response.ok)return response.json();
+  await response.body?.cancel();
+}
+
+export async function verifyReading(api,subject="owner"){
+  const reading=await api(volume,{subject});
+  assert.equal(Number(reading.points[0].exactValue),32);
+}
+
+async function stage(api,source){
+  const target={target:source.id,schema:source.version};
+  const packet={...target,rows:[{observedAt:"2029-01-03T08:00:00Z",store:"north",
+    region:"Coast",count:7,revenue:1}]};
+  const preview=await api(workspace("inspect"),{body:packet});
+  const manifest={...target,stamp:preview.stamp,count:1,file:randomUUID(),chunks:[preview.chunk]};
+  const {id:job}=await api(workspace("begin-file"),{body:manifest});
+  assert.equal((await api(workspace("stage"),{body:{...packet,job}})).loaded,1);
+  return job;
+}
+
+// Use operations supported by the actual predecessor. IDs come from that installation.
+export async function seedModern(env,api,profile,source,board){
+  const page=board.design.pages[0];
+  const widget=page.sections[0].widgets[0];
+  const field=widget.filterField;
+  assert.ok(field);
+  const scope={dashboard:board.id,page:page.id,publication:board.revision};
+  const fixture={...scope,widget:widget.id,source,scheduled:profile.schedules};
+  const grant=await api("/integrations",{status:201,body:{subject:service,profile:"viewer",
+    datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()}});
+  fixture.grant=grant.id;
+  await verifyReading(api,service);
+  if(profile.alerts){
+    const rule={kind:"above",threshold:100,enabled:true,severity:"warning",
+      windowDays:1,consecutive:1,recovery:1};
+    fixture.watch=await api("/alerts/volume/1/rule",{method:"PUT",revision:1,body:rule});
+  }
+  if(profile.views){
+    const selection={...dates,period:"fixed",filters:[{field,values:["north"]}]};
+    fixture.personal=await api("/views",{status:201,subject:"reader",
+      body:{...scope,team:false,default:true,name:"North only",selection}});
+    fixture.team=await api("/views",{status:201,
+      body:{...scope,team:true,default:false,name:"Team selection",selection}});
+  }
+  if(profile.editions){
+    const id=randomUUID();
+    const range=new URLSearchParams({...scope,...dates,["filter."+field]:"north"});
+    const draft=await api("/editions/"+id+"?"+range,{body:{}});
+    assert.equal(draft.status,"draft");
+    const approved=await api("/editions/"+id+"/publish",{body:{reason:"Verified delivery"},
+      revision:draft.revision});
+    assert.equal(approved.status,"published");
+    fixture.edition=id;
+    // Keep a linked replacement without altering the independent live-data control.
+    const correction=randomUUID();
+    const next=await api("/editions/"+correction+"?"+range+"&previous="+id,{body:{}});
+    assert.equal(next.previous,id);
+    await api("/editions/"+correction+"/publish",{body:{reason:"Confirmed scope"},revision:next.revision});
+    fixture.correction=correction;
+  }
+  if(profile.schedules){
+    await api("/reviews/notifications?enabled=true",{subject:"reader",body:{}});
+    const result=await api("/reviews/"+fixture.team.id,{method:"PUT",revision:1,
+      body:{frequency:"monthly",enabled:true}});
+    assert.equal(result.cadence.enabled,true);
+  }
+  const current=await api("");
+  const shared=await api("/anonymous-viewer",{method:"PUT",revision:current.revision,
+    body:{enabled:true}});
+  assert.ok(shared.publicAddress);
+  fixture.address=shared.publicAddress;
+  fixture.revision=shared.revision;
+  const legacy=await visitor(env,"v1",fixture.address,"/dashboards",200);
+  assert.deepEqual(legacy.map(item=>item.id),[board.id]);
+  // The pending job records the audience revision that migration 030 must retire.
+  fixture.job=await stage(api,source);
+  return fixture;
+}
+
+export async function verifyModern(api,fixture,restored=false){
+  const grant=(await api("/integrations")).find(item=>item.id===fixture.grant);
+  assert.equal(grant.revoked,restored);
+  assert.deepEqual(grant.datasets,[fixture.source.id]);
+  if(restored)await api(volume,{subject:service,status:404});
+  else await verifyReading(api,service);
+  if(fixture.watch){
+    const watch=(await api("/alerts")).find(w=>w.key==="volume"&&w.version===1);
+    assert.deepEqual(watch.rule,fixture.watch.rule);
+  }
+  if(fixture.team){
+    for(const view of [fixture.personal,fixture.team]){
+      const actual=await api("/views/"+view.id,{subject:"reader"});
+      assert.deepEqual(actual.selection,view.selection);
+      assert.equal(actual.default,view.default);
+      assert.equal(actual.team,view.team);
+      assert.equal(actual.revision,view.revision);
+      assert.equal(actual.publication,fixture.publication);
+    }
+    await api("/views/"+fixture.personal.id,{status:404});
+  }
+  if(fixture.edition){
+    const path="/editions/"+fixture.edition;
+    const edition=await api(path);
+    assert.equal(edition.status,restored?"draft":"published");
+    assert.equal(edition.publication,fixture.publication);
+    assert.equal(edition.readings[0].data.points[0].exactValue,"20");
+    await api(path,{subject:"reader",status:restored?404:200});
+    const correction="/editions/"+fixture.correction;
+    const replacement=await api(correction);
+    assert.equal(replacement.status,edition.status);
+    assert.equal(replacement.previous,fixture.edition);
+    assert.equal(replacement.publication,fixture.publication);
+    assert.equal(replacement.readings[0].data.points[0].exactValue,"20");
+    await api(correction,{subject:"reader",status:restored?404:200});
+  }
+  if(fixture.scheduled){
+    const schedule=(await api("/reviews")).find(item=>item.view===fixture.team.id);
+    assert.equal(schedule.cadence.enabled,!restored);
+    assert.equal(schedule.viewRevision,fixture.team.revision);
+    assert.equal((await api("/reviews/notifications",{subject:"reader"})).subscribed,!restored);
+  }
+}
+
+export async function verifyRetirement(env,api,fixture){
+  const current=await api("");
+  assert.equal(current.revision,fixture.revision+1);
+  assert.equal(current.anonymousViewer,false);
+  assert.deepEqual((await api("/public-approvals")).publications,[]);
+  for(const path of ["","/dashboards",volume]){
+    await visitor(env,"v1",fixture.address,path,410);
+    await visitor(env,"v2",fixture.address,path,404);
+  }
+  const pin={dashboard:fixture.dashboard,revision:fixture.publication};
+  const path="/public-approvals";
+  const request={revision:current.revision,body:{publications:[pin]}};
+  await api(path+"/preview",request);
+  assert.deepEqual((await api(path)).publications,[]);
+  const approved=await api(path,{...request,method:"PUT"});
+  assert.ok(approved.publicAddress&&approved.publicAddress!==fixture.address);
+  const read=suffix=>visitor(env,"v2",approved.publicAddress,suffix,200);
+  assert.deepEqual((await read("/dashboards")).map(b=>b.id),[fixture.dashboard]);
+  const data=await read("/dashboards/"+fixture.dashboard+"/widgets/"+fixture.widget+
+    "/data?"+new URLSearchParams({...dates,publication:fixture.publication}));
+  assert.equal(Number(data.points[0].exactValue),32);
+  await visitor(env,"v2",approved.publicAddress,volume,404);
+  await visitor(env,"v2",fixture.address,"",404);
+  await api(path,{method:"PUT",revision:approved.revision,body:{publications:[]}});
+  await visitor(env,"v2",approved.publicAddress,"",404);
+}
+
+export async function verifyPending(api,fixture,sql,restored=false){
+  const state=()=>sql("select stage from project_jobs where id='"+fixture.job+"'");
+  assert.equal(state(),restored?"cancelled":"ready");
+  await api(workspace("apply-file"),{body:{job:fixture.job},status:412});
+  const staged="select count(*) from staged_observations where job_id='"+fixture.job+"'";
+  assert.equal(sql(staged),"1");
+  const additions="select count(*) from observations where dataset_id='"+fixture.source.id+
+    "' and observed_at='2029-01-03T08:00:00Z'";
+  assert.equal(sql(additions),"0");
+  if(restored)return;
+  await api(workspace("cancel-upload"),{body:{job:fixture.job}});
+  assert.equal(state(),"cancelled");
+  assert.equal(sql(staged),"0");
+  const job=await stage(api,fixture.source);
+  const path=workspace("apply-file");
+  const receipt=await api(path,{body:{job}});
+  assert.equal(receipt.inserted,1);
+  assert.deepEqual(await api(path,{body:{job}}),receipt);
+  assert.equal(sql(additions),"1");
+}

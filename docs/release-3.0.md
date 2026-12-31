@@ -1,6 +1,21 @@
-# MetricHarbor 3.0.0-rc.1
+# MetricHarbor 3.0.0-rc.2
 
 This candidate introduces a breaking change to anonymous access. The latest stable release remains 2.12.1. Review the [public sharing upgrade guide](public-sharing.md) before running migration 030.
+
+## Changes since RC.1
+
+| Workflow | What to check |
+| --- | --- |
+| [Saved views](live-views.md) | Back and Forward revalidate account, view and publication. An unavailable default pauses readings until the reader retries or explicitly opens published defaults. Management details load on demand. |
+| Designer | A successful publish navigates to the new revision without asking to discard saved work. Unsaved edits still trigger a warning. |
+| [Report editions](report-editions.md) | Creation returns 201 and a `Location` header. An identical retry returns 200. Both carry an ETag. Competing captures share the same 200-edition limit. A full project returns 409 with `report_capacity`. |
+| Scheduled reviews | Check the projected capacity and supported widgets before scheduling. Editing a team view pauses its schedule. Deleting the view retires its schedule. The inbox separates captured coverage from current issues and alerts. |
+| Reading and exporting | Compare captured and live readings by date and group. Corrections link back to the original. Downloads preserve exact values, selection, lineage and coverage notes. Legacy reports with unknown grouping use the captured publication where available. |
+| [Charts](visualizations.md) | Empty categories, missing groups, zero totals and missing periods have distinct representations. Inspect rings with the keyboard, mouse or touch. Count axes use whole steps and longer date ranges include years. |
+| [API contracts](api.md) | Visitor filter preview and protected resource discovery use independent response types. The integration suite validates the generated OpenAPI document and decodes live responses against the advertised schemas. |
+| Operations | Administrators can export a migration worksheet. Workload measurements separate alert, review and report transactions. See [telemetry](operations.md) and the [upgrade matrix](predecessor.md). |
+
+No schema change is required when moving from RC.1 to RC.2. The public access change below applies when upgrading from 2.x.
 
 ## What changes
 
@@ -26,13 +41,17 @@ CSV downloads use returned chart values. Data already downloaded cannot be revok
 
 ## Upgrade and rollback
 
-1. Inventory clients before the upgrade. Keep incompatible clients on 2.x until they can migrate. Stop writers and scheduled work, block public traffic and back up the matching PostgreSQL database, keys, settings and image.
+1. Inventory clients before the upgrade. Use the private worksheet described in the [sharing guide](public-sharing.md). Keep incompatible clients on 2.x until they can migrate. Stop writers and scheduled work, block public traffic and back up the matching PostgreSQL database, keys, settings and image.
 2. Run migrations in order through 030 with no older replicas serving requests. Check runtime privileges, readiness and `/version`. Keep visitor access disabled until the administrator reviews each project.
 3. Approve only the required dashboards. Verify both allowed and denied reads before distributing replacement links. Follow the [cutover checklist](public-sharing.md#upgrade-and-verify).
 4. To roll back, isolate and restore the complete matching installation. Use [quarantine](deployment.md#recovery-and-rollback), reconcile later writes and revocations, and review memberships, held reports and paused schedules. A 2.x application cannot enforce the 3.0 approval model. Keep public access off.
 
 ## Verification scope
 
-Local type checking passed. The final `npm test` run passed 149 .NET tests, 144 client tests and the demo, quality, report and proposal integration workflows with synthetic projects and disposable PostgreSQL databases. The [sharing regression](../tests/public-access.mjs) checks restricted preview, observed choice parity, unpublished resources, revision conflicts, old routes, address rotation and withdrawal. [Publication regression](../tests/proposals.mjs) exercises replacement, reapproval, service scoping and member-only content.
+Solution formatting and client type checking passed. The local `npm test` run passed 156 .NET tests, 166 client tests and the demo, quality, report and proposal integration workflows. The additional [access](../tests/access.mjs) and [data](../tests/data.mjs) regressions passed. These checks used synthetic projects and disposable PostgreSQL databases.
 
-Stable promotion remains open. Run desktop and mobile acceptance in both themes, the capacity matrix, a populated upgrade from the supported releases, an isolated restore and site acceptance. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).
+The [sharing regression](../tests/public-access.mjs) covers restricted preview, choice parity, unpublished resources, revision conflicts, old routes, address rotation and withdrawal. The [publication regression](../tests/proposals.mjs) covers replacement, reapproval, service scoping and member-only content.
+
+All 27 Chromium regression tests passed on a complete rerun. The first run exposed a race in the keyboard test. Both revocation tests now wait for the private status before checking the old visitor link. The suite also exercises saved-view recovery, report approval on narrow screens, migration worksheet export, chart inspection and keyboard navigation.
+
+**Stable promotion remains open.** Follow the [acceptance checklist](acceptance-3.0.md) for three clean release cycles, the [populated upgrade matrix](predecessor.md), isolated recovery, capacity measurements and independent site review on desktop and mobile. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).
