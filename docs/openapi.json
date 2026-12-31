@@ -10915,6 +10915,509 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/editions/{id}": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dashboard",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "publication",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "previous",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEdition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Read the edition. With live=true, use its exact dates and version.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "live",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEdition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/editions/{id}/publish": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Approve an editor draft. Missing or stale data requires a reason.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEdition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/editions/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Withdraw the report from all readers.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEdition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/editions": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Retained reports on this page. Drafts are visible to editors only.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dashboard",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards/names": {
       "get": {
         "tags": [
@@ -15041,6 +15544,11 @@
         },
         "description": "Identifies a published page without embedding any observation or filter values."
       },
+      "EditionId": {
+        "type": "string",
+        "description": "Stable report edition identity independent of its display label.",
+        "format": "uuid"
+      },
       "Field": {
         "required": [
           "id",
@@ -15568,6 +16076,128 @@
       "MetricKey": {
         "type": "string",
         "description": "Stable metric code independent of its display label."
+      },
+      "MetricQuery": {
+        "required": [
+          "from",
+          "to",
+          "interval",
+          "groupBy",
+          "filters"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First local day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive end.",
+            "format": "date"
+          },
+          "interval": {
+            "type": "string",
+            "description": "Time bucket."
+          },
+          "groupBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Dimension.",
+                "$ref": "#/components/schemas/FieldKey"
+              }
+            ]
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Exact matches."
+          },
+          "empty": {
+            "type": "boolean",
+            "description": "Whether two constraints conflict.",
+            "default": false
+          },
+          "pageFilters": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Linked selection before intersection with widget constraints."
+          },
+          "localFilters": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Fixed restrictions on the widget."
+          },
+          "anyOf": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Alternative exact matches for a field. Each field must match at least one selection."
+          },
+          "pageAnyOf": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Original page alternatives before intersecting local restrictions."
+          },
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Included ISO weekdays."
+          },
+          "holidays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Dates excluded in the reporting time zone."
+          }
+        },
+        "description": "Calendar bounds and approved grouping choices."
       },
       "Observation": {
         "required": [
@@ -17119,6 +17749,133 @@
         },
         "description": "Persisted outcome of one submission."
       },
+      "ReportApproval": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Reader-facing explanation, required when measurements are missing or stale."
+          }
+        },
+        "description": "Carries the explanation that becomes visible with an incomplete report."
+      },
+      "ReportEdition": {
+        "required": [
+          "id",
+          "dashboard",
+          "page",
+          "publication",
+          "title",
+          "capturedAt",
+          "expiresAt",
+          "incomplete",
+          "revision",
+          "status",
+          "publishedAt",
+          "previous",
+          "selection",
+          "readings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable edition and replay identity.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "dashboard": {
+            "description": "Source dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Published page included in the edition.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "publication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Source publication revision.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the captured page."
+          },
+          "capturedAt": {
+            "type": "string",
+            "description": "UTC time of the capture.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "End of the retention period.",
+            "format": "date-time"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "At least one result is missing, stale or has a gap."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Concurrency token for approval and withdrawal.",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "Current editorial state."
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First approval time, if approved.",
+            "format": "date-time"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Original edition for a corrected result.",
+                "$ref": "#/components/schemas/EditionId"
+              }
+            ]
+          },
+          "selection": {
+            "description": "Requested period and page filter selections.",
+            "$ref": "#/components/schemas/MetricQuery"
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReading"
+            },
+            "description": "Approved display fields from supported widgets."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Explanation published with an incomplete edition."
+          }
+        },
+        "description": "Captures one consistent page of immutable display readings for later approval."
+      },
       "ReportingWindow": {
         "required": [
           "start",
@@ -17150,6 +17907,130 @@
           }
         },
         "description": "One local calendar period with exclusive UTC end and an elapsed grace interval."
+      },
+      "ReportReading": {
+        "required": [
+          "widget",
+          "title",
+          "metric",
+          "layout",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "widget": {
+            "description": "Identity of the widget or secondary axis.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "title": {
+            "type": "string",
+            "description": "Display label at capture time."
+          },
+          "metric": {
+            "description": "Pinned metric identity.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "layout": {
+            "description": "Published grid position.",
+            "$ref": "#/components/schemas/Layout"
+          },
+          "data": {
+            "description": "Resolved results with exact decimals and effective restrictions.",
+            "$ref": "#/components/schemas/Series"
+          }
+        },
+        "description": "Keeps one published aggregate and its position without storing the source dashboard."
+      },
+      "ReportSummary": {
+        "required": [
+          "id",
+          "dashboard",
+          "page",
+          "publication",
+          "title",
+          "capturedAt",
+          "expiresAt",
+          "incomplete",
+          "revision",
+          "status",
+          "publishedAt",
+          "previous"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable edition and replay identity.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "dashboard": {
+            "description": "Source dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Published page included in the edition.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "publication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Source publication revision.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the captured page."
+          },
+          "capturedAt": {
+            "type": "string",
+            "description": "UTC time of the capture.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "End of the retention period.",
+            "format": "date-time"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "At least one result is missing, stale or has a gap."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Concurrency token for approval and withdrawal.",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "Current editorial state."
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First approval time, if approved.",
+            "format": "date-time"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Original edition for a corrected result.",
+                "$ref": "#/components/schemas/EditionId"
+              }
+            ]
+          }
+        },
+        "description": "Describes an edition without loading captured series."
       },
       "RowId": {
         "type": "string",

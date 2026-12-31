@@ -75,3 +75,25 @@
 .combined-tools summary { padding: 6px 0; cursor: pointer; }
 .combined-tools .row { flex-wrap: wrap; gap: 8px; padding-block: 4px; }
 .combined-tools .metric-tools { margin-inline-start: auto; }
+
+.edition-dialog { width:min(94vw,54rem); padding:clamp(14px,3vw,26px); }
+.edition-dialog h2 { margin:0 auto 0 0; }
+.edition-dialog .row { flex-wrap:wrap; }
+.edition-dialog [role=alert]:empty { display:none; }
+.edition-dialog [aria-pressed=true] { border-color:var(--accent); color:var(--accent); font-weight:700; }
+.edition-dialog[aria-busy=true] { cursor:progress; }
+.edition-dialog .panel { margin-block:1rem; }
+.edition-dialog table { width:100%; table-layout:fixed; }
+.edition-dialog td, .edition-dialog th { white-space:normal; overflow-wrap:anywhere; }
+.edition-reading { border-top:1px solid var(--line); padding-block:1rem; }
+.edition-reading h3 { margin:0; }
+.edition-reading p { margin:.4rem 0; }
+.edition-reading .overflow { margin-top:.75rem; }
+.edition-reading td:nth-child(3) { font-variant-numeric:tabular-nums; }
+@media(max-width:620px){
+  .edition-dialog :is(table,tbody) { display:block; }
+  .edition-dialog thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .edition-dialog tr { display:grid; border-bottom:1px solid var(--line); padding:8px; }
+  .edition-dialog td { display:grid; grid-template-columns:6rem minmax(0,1fr); gap:8px; padding:4px; }
+  .edition-dialog td::before { content:attr(data-label); font-weight:600; }
+}

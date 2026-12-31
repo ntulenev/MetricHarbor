@@ -128,6 +128,9 @@ internal static class Composition
         services.AddScoped<IMetrics, Metrics>();
         services.AddScoped<IViewStore, ViewStore>();
         services.AddScoped<ILiveViews, LiveViews>();
+        services.AddScoped<IReportStore, ReportStore>();
+        services.AddScoped<IReportCapture, Reports>();
+        services.AddScoped<IReports, Reports>();
         services.AddScoped<IBoardStore, BoardStore>();
         services.AddScoped<IBoards, Boards>();
         services.AddScoped<IGrantStore, GrantStore>();
@@ -282,6 +285,7 @@ internal static class Composition
         WorkspaceRoutes.Map(api);
         DataRoutes.Map(api);
         MetricRoutes.Map(api);
+        ReportRoutes.Map(api);
         BoardRoutes.Map(api);
         GrantRoutes.Map(api);
         if (!config.Demo)

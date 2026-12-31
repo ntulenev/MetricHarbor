@@ -74,12 +74,14 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
-        var calculation = leaf is "values" or "data" or "preview" or "series";
+        var calculation = leaf is "values" or "data" or "preview" or "series" ||
+            method == HttpMethod.Post && resource == "editions" && leaf == "{id}";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
                 "schema-versions"
-            or "{replacement}" || resource == "dashboards" && leaf == "preview" ||
+            or "{replacement}" || resource == "editions" && leaf == "withdraw" ||
+                resource == "dashboards" && leaf == "preview" ||
                 resource == "proposals" && leaf == "review");
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
@@ -123,6 +125,15 @@ internal static class ApiContract
             };
         if (resource == "views")
             op.Description = "Project members only. Personal selections remain private to their owner.";
+        if (resource == "editions")
+            op.Description = leaf switch
+            {
+                "publish" => "Approve an editor draft. Missing or stale data requires a reason.",
+                "withdraw" => "Withdraw the report from all readers.",
+                "editions" => "Retained reports on this page. Drafts are visible to editors only.",
+                _ when get => "Read the edition. With live=true, use its exact dates and version.",
+                _ => "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives."
+            };
         if (resource == "alerts")
             op.Description = leaf switch
             {
@@ -178,7 +189,7 @@ internal static class ApiContract
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views") &&
-                !calculation && leaf != "{batchId}"
+                !calculation && leaf is not ("{batchId}" or "editions")
                 || get && leaf == "members"))
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))
