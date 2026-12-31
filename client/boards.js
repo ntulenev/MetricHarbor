@@ -38,7 +38,7 @@ import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.j
 import "./advanced.css";
 import {monitored,relevant,watchMarkers} from "./alert-markers.js";
 import "./live-views.css";
-import {viewMenu,effective,savedId} from "./live-views.js";
+import {viewMenu,effective,savedId,publicationImpact} from "./live-views.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -207,10 +207,21 @@ export async function boards(ctx) {
   if(signal.aborted)return;
   /** @param {Item} p */
   function pageDefault(p){
-    return views?.find(v=>v.default&&v.page===p?.id&&v.publication===revision);
+    return views?.find(v=>v.default&&v.page===p?.id);
   }
   const starting=pageDefault(tab);
-  if(!history.state?.reloadPeriod&&!sharedHash&&starting)period=effective(starting);
+  if(!sharedHash&&!history.state?.reloadPeriod&&starting){
+    if(starting.publication!==revision){
+      show(html`${heading("Default view needs review")}
+        <p role="alert">${starting.name} was saved for an earlier publication. Its filters have not been applied.</p>
+        <button @click=${()=>{
+          history.replaceState({reloadPeriod:defaultPeriod()},"",url(tab.id));
+          ctx.refresh();
+        }}>Open published defaults to review My views</button>`);
+      return;
+    }
+    period=effective(starting);
+  }
   if(fromView){
     const key=savedId(sharedHash);
     const opened=key&&useViews?await api("/views/"+key,"GET",undefined,undefined,signal).catch(()=>null):null;
@@ -273,7 +284,9 @@ export async function boards(ctx) {
     if (!draft) {
       if (tab === p) return;
       const start=pageDefault(p);
-      period=start?effective(start):linkedPeriod(p,period);
+      if(start&&start.publication!==revision&&
+        !confirm("The default view needs review. Open published defaults and inspect My views?"))return;
+      period=start?(start.publication===revision?effective(start):defaultPeriod()):linkedPeriod(p,period);
       filterHistory.length=0;
       linkNotice="";
       history.pushState({reloadPeriod:period}, "", url(p.id));
@@ -386,6 +399,8 @@ export async function boards(ctx) {
   }
   async function publish() {
     if (dirty) await save();
+    const impact=live?publicationImpact(await api("/views?dashboard="+id),pages,metrics):"";
+    if(signal.aborted)return;
     /** @type {Item[]} */
     const before = live?.design.pages || [];
     const exposed = new Set();
@@ -411,7 +426,7 @@ export async function boards(ctx) {
       confirm(
         (project.anonymousViewer
           ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
-           : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+
+           : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+impact+
            (live&&defaults(live.design)!==defaults(design)?"\nPreviously\n"+defaults(live.design):"")+"\nAdded — " +
           names(added) +
           "\nChanged — " +
@@ -1168,7 +1183,7 @@ export async function boards(ctx) {
             period=filterHistory.pop()||defaults;linkNotice="";draw();
           }}>Undo filter</button>`:""}
           ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
-          ${views?viewMenu(ctx,board,views,tab,linkedPeriod(tab,period),applyFilters,draw,mine.get(id+"/"+tab.id)):
+          ${views?viewMenu(ctx,board,views,tab,linkedPeriod(tab,period),metrics,draw,mine.get(id+"/"+tab.id)):
             useViews?html`<small role="status">Saved views unavailable. Reload to try again.</small>`:""}
           <small id="share-result" role="status" aria-live="polite">${linkNotice}</small>
         </div>`:""}

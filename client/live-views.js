@@ -28,14 +28,49 @@ export function savedId(hash){
   return found?.[1];
 }
 
+/** Compare the stable bindings before a publication or explicit repair.
+ * @param {Item} view @param {Item[]} pages @param {Item[]} metrics */
+export function impact(view,pages,metrics){
+  const page=pages.find(p=>p.id===view.page);
+  if(!page)return ["The saved page was removed."];
+  const widgets=page.sections.flatMap((/** @type {Item} */ s)=>s.widgets);
+  const warnings=new Set();
+  for(const filter of view.selection.filters){
+    const linked=widgets.filter((/** @type {Item} */ w)=>w.filterField===filter.field||
+      w.filters?.includes(filter.field));
+    if(!linked.length)warnings.add("Filter removed · "+filter.values.join(", "));
+    for(const w of linked){
+      const metric=metrics.find(m=>m.id===w.metricId&&m.version===w.metricVersion);
+      const field=metric?.schema.fields.find((/** @type {Item} */ f)=>f.id===filter.field);
+      if(!field)warnings.add("Review the linked dimension on "+w.title+".");
+      else if(field.allowed?.length){
+        const removed=filter.values.filter((/** @type {string} */ v)=>!field.allowed.includes(v));
+        if(removed.length)warnings.add("Retired choices for "+field.name+" · "+removed.join(", "));
+      }
+    }
+  }
+  return [...warnings];
+}
+
+/** @param {Item[]} items @param {Item[]} pages @param {Item[]} metrics */
+export function publicationImpact(items,pages,metrics){
+  const team=items.filter(v=>v.team);
+  const errors=team.map(v=>({view:v,notes:impact(v,pages,metrics)})).filter(e=>e.notes.length);
+  const affected=errors.slice(0,5).map(e=>e.view.name+" — "+e.notes[0]);
+  return "\nSaved views require review after publication. Team views · "+team.length+
+    (errors.length?" · Broken selections · "+errors.length+"\n"+affected.join("\n"):"");
+}
+
 /** @param {Context} ctx @param {Item} board @param {Item[]} items
- * @param {Item} page @param {Item} period @param {(next:Item)=>void} apply
+ * @param {Item} page @param {Item} period @param {Item[]} metrics
  * @param {()=>void} redraw @param {Item|undefined} local */
-export function viewMenu(ctx,board,items,page,period,apply,redraw,local){
+export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
   const path="/views?dashboard="+board.id;
   const editor=["admin","editor"].includes(ctx.project.role);
   const list=items.filter(v=>v.page===page.id&&!v.team);
   const shared=items.filter(v=>v.page===page.id&&v.team);
+  const orphans=items.filter(v=>!board.design.pages.some((/** @type {Item} */ p)=>p.id===v.page));
+  const pending=[...list,...shared,...orphans].filter(v=>v.publication!==board.revision).length;
   /** @param {Item} v @param {Event} event */
   async function copy(v,event){
     const button=/** @type {HTMLButtonElement} */(event.currentTarget);
@@ -61,29 +96,36 @@ export function viewMenu(ctx,board,items,page,period,apply,redraw,local){
   /** @param {Item} v */
   function row(v){
     const stale=v.publication!==board.revision;
+    const warnings=stale?impact(v,board.design.pages,metrics):[];
     return html`<li><div><strong>${v.name}</strong> ${v.default?"· Default":""}
       <small>${v.selection.from} – ${v.selection.to} (exclusive) · ${v.selection.filters.length} filters</small>
-      ${stale?html`<small>Publication changed. Review your filters and replace this view.</small>`:""}</div>
+      ${stale?html`<strong>Review required</strong>
+        <small>${v.team&&!editor?"Ask an editor to review this view.":"Review the new publication in Manage."}</small>
+        ${warnings.map(note=>html`<small>${note}</small>`)}`:""}</div>
       <div class="row">
-        <button ?disabled=${stale} @click=${()=>ctx.run(async()=>{
-          const opened=await ctx.api("/views/"+v.id,"GET",undefined,undefined,ctx.signal);
-          if(opened.publication!==board.revision||opened.page!==page.id)throw Error("Reload this dashboard.");
-          if(!ctx.signal.aborted)apply(effective(opened));
-        })}>Open</button>
+        ${stale?html`<button disabled>Open</button>`:
+          html`<a class="button" href=${viewPath(ctx.project.slug,v)}>Open</a>`}
         ${v.team?html`<button ?disabled=${stale} @click=${(/** @type {Event} */e)=>copy(v,e)}>Copy team link</button>
           <button ?disabled=${stale} @click=${()=>ctx.run(()=>save({name:v.name,selection:v.selection}))}>
             Save personal copy</button>`:""}
         ${!v.team||editor?html`<details><summary>Manage</summary>
+          ${stale?html`<p>Saved selection · ${v.selection.filters.length?
+            v.selection.filters.map((/** @type {Item} */ f)=>f.values.join(" or ")).join(" · "):"All values"}</p>`:""}
           <form class="row" @submit=${submit(ctx,async d=>{
-            if(d.action==="replace"&&!confirm("Replace saved dates and filters with the current selection?"))return;
+            if(stale&&d.action!=="replace"&&(warnings.length||
+              !confirm("Confirm these dates and filters on the new publication?")))return;
+            if(d.action==="replace"&&!confirm("Use this page and its current dates and filters? "+
+              "Saved filters missing from this page will be removed."))return;
             await save({name:d.name,selection:d.action==="replace"?selection(period,"fixed"):v.selection,
               default:d.action!=="copy"&&d.default==="on"},d.action==="copy"?undefined:v);
           })}>
             <label>View name<input required maxlength="160" name="name" .value=${v.name}></label>
             ${v.team?"":html`<label><input name="default" type="checkbox" .checked=${v.default}> Default for this page</label>`}
-            <button ?disabled=${stale} name="action" value="save">Save changes</button>
+            <button ?disabled=${warnings.length>0} name="action" value="save">
+              ${stale?"Confirm on new publication":"Save changes"}</button>
             ${v.team?"":html`<button ?disabled=${stale} name="action" value="copy">Duplicate</button>`}
-            <button name="action" value="replace">Replace with current filters</button>
+            <button name="action" value="replace">
+              ${v.page===page.id?"Replace with current filters":"Use this page and filters"}</button>
           </form>
           <button @click=${()=>ctx.run(async()=>{
             if(!confirm(v.team?"Revoke this view and all its links for the team?":"Delete this saved view?"))return;
@@ -93,7 +135,8 @@ export function viewMenu(ctx,board,items,page,period,apply,redraw,local){
         </details>`:""}
       </div></li>`;
   }
-  return html`<details class="live-views"><summary>My views · ${list.length} · Team views · ${shared.length}</summary>
+  return html`<details class="live-views"><summary>My views · ${list.length} · Team views · ${shared.length}
+    ${pending?" · Review required · "+pending:""}</summary>
     <div class="live-body">
       <small>Save dates and filters for this page across your devices. Data stays live.</small>
       <form class="row" @submit=${submit(ctx,async (d,f)=>{
@@ -114,6 +157,7 @@ export function viewMenu(ctx,board,items,page,period,apply,redraw,local){
       </form>
       ${local?html`<button @click=${()=>ctx.run(()=>save({name:"Imported view",
         selection:selection(local,"fixed")}))}>Import this browser’s saved view</button>`:""}
+      ${orphans.length?html`<section><h3>Removed pages</h3><ul>${orphans.map(row)}</ul></section>`:""}
       ${list.length?html`<section><h3>My views</h3><ul>${list.map(row)}</ul></section>`:""}
       ${shared.length?html`<section><h3>Team views</h3><ul>${shared.map(row)}</ul></section>`:""}
     </div>
