@@ -109,21 +109,57 @@ public sealed class ReportTests
         Refuse(null);
         Refuse(draft);
         Refuse(original.Withdraw());
-        Refuse(original with { ExpiresAt = now });
-        Refuse(original with { CapturedAt = now.AddSeconds(1) });
-        Refuse(original with { Dashboard = new(Guid.NewGuid()) });
-        Refuse(original with { Page = new(Guid.NewGuid()) });
-        Refuse(original with { Publication = original.Publication + 1 });
-        Refuse(original with { Id = new(Guid.NewGuid()) });
-        Refuse(original with { ViewName = "Other view" });
-        Refuse(original with { Selection = query with { From = query.From.AddDays(1) } });
-        Refuse(original with { Selection = query with { Filters = filters.SetItem("region", "South") } });
+        Refuse(original with
+        {
+            ExpiresAt = now
+        });
+        Refuse(original with
+        {
+            CapturedAt = now.AddSeconds(1)
+        });
+        Refuse(original with
+        {
+            Dashboard = new(Guid.NewGuid())
+        });
+        Refuse(original with
+        {
+            Page = new(Guid.NewGuid())
+        });
+        Refuse(original with
+        {
+            Publication = original.Publication + 1
+        });
+        Refuse(original with
+        {
+            Id = new(Guid.NewGuid())
+        });
+        Refuse(original with
+        {
+            ViewName = "Other view"
+        });
+        Refuse(original with
+        {
+            Selection = query with
+            {
+                From = query.From.AddDays(1)
+            }
+        });
+        Refuse(original with
+        {
+            Selection = query with
+            {
+                Filters = filters.SetItem("region", "South")
+            }
+        });
         var equivalent = query with
         {
             Filters = filters.Clear(),
             AnyOf = ImmutableDictionary<string, ImmutableArray<string>>.Empty.Add("region", ["North"])
         };
-        Assert.True(correction.CanCompareOriginal(original with { Selection = equivalent }, now));
+        Assert.True(correction.CanCompareOriginal(original with
+        {
+            Selection = equivalent
+        }, now));
     }
 
     [Fact]

@@ -1,8 +1,22 @@
-# MetricHarbor 3.0.0-rc.2
+# MetricHarbor 3.0.0-rc.3
 
 This candidate introduces a breaking change to anonymous access. The latest stable release remains 2.12.1. Review the [public sharing upgrade guide](public-sharing.md) before running migration 030.
 
-## Changes since RC.1
+## Changes since RC.2
+
+| Workflow | What to check |
+| --- | --- |
+| [Report editions](report-editions.md) | Confirm applied filters, linked widgets and fixed dates before capture. The dialog offers to apply or discard pending changes. Reports and downloads carry calculation, grouping, calendar, target, reference and trend context. Gaps, missing groups, zero and withdrawn drafts have separate meanings. |
+| Corrections | Captures reserve referenced originals while the corrections remain. Once the original expires or is withdrawn, an approved correction remains readable. A draft can no longer be published against the unavailable source. |
+| [Scheduled reviews](report-editions.md#recurring-review-approvals) | Enabling a review requires the reviewed team view revision, published revision and schedule precondition. Update API clients before enabling jobs. Changed sources pause existing work. Reviewers can page through older drafts. Queue delay uses dispatch eligibility. |
+| [API contracts](api.md) | Optional identifiers and keys accept null at the property. Use lowercase `filter.` and repeat the exact parameter name for alternatives. Ambiguous filter spellings return 422, including during report replay. |
+| [Visitor approval](public-sharing.md) | Check both axes, public dimensions, local restrictions, default dates and the CSV sample before granting access. The sample uses the same columns and values as the visitor's download. |
+| [Charts](visualizations.md) | Inspect stacked categories by period, including segments narrower than a pixel. Repeated colors have patterns. Availability marks 100% separately from its six-nines scale. Rings retain zero categories in the key. |
+| Existing dashboards | Ratio-of-sums widgets in percentage stacks fall back to grouped bars. Select **Bar** before saving affected layouts. Reader preview uses the reader's canvas width. The mobile catalog keeps the search input visible. |
+
+No database migration is required from RC.2. The public access change below applies when upgrading from 2.x.
+
+## Changes from RC.1 to RC.2
 
 | Workflow | What to check |
 | --- | --- |
@@ -48,10 +62,28 @@ CSV downloads use returned chart values. Data already downloaded cannot be revok
 
 ## Verification scope
 
-Solution formatting and client type checking passed. The local `npm test` run passed 156 .NET tests, 166 client tests and the demo, quality, report and proposal integration workflows. The additional [access](../tests/access.mjs) and [data](../tests/data.mjs) regressions passed. These checks used synthetic projects and disposable PostgreSQL databases.
+**Local results for RC.3** · All 167 .NET tests, 173 client tests and 32 Chromium
+regressions passed. The demo, quality, report, proposal, access and data workflows
+passed against disposable databases. Client type checking and solution formatting
+also passed. An initial browser run encountered a loopback port collision. After the
+fixture began reserving its ports during database startup, the two affected workflows
+passed together and the complete Chromium suite passed on rerun.
 
-The [sharing regression](../tests/public-access.mjs) covers restricted preview, choice parity, unpublished resources, revision conflicts, old routes, address rotation and withdrawal. The [publication regression](../tests/proposals.mjs) covers replacement, reapproval, service scoping and member-only content.
+Use the Git tree at `v3.0.0-rc.3` for repeatable local checks. The [quick suite](../build/quick.mjs)
+combines the .NET and browser-independent client tests with demo, quality, report and
+proposal regressions. Run the [access](../tests/access.mjs) and [data](../tests/data.mjs)
+suites and the [Chromium regressions](../tests/e2e) against the same build.
+These workflows use synthetic projects and disposable PostgreSQL databases.
 
-All 27 Chromium regression tests passed on a complete rerun. The first run exposed a race in the keyboard test. Both revocation tests now wait for the private status before checking the old visitor link. The suite also exercises saved-view recovery, report approval on narrow screens, migration worksheet export, chart inspection and keyboard navigation.
+The [report tests](../tests/reports.mjs) exercise creation and replay, retained identities,
+approval, withdrawal and the contested final capacity slot. The [schedule tests](../tests/reviews.mjs)
+exercise stale source revisions, dispatch dates, repeated approval and pagination through
+101 drafts. The [visitor tests](../tests/public-access.mjs) compare projected and actual
+catalogs and check live responses against the API schema. The [browser workflow](../tests/e2e/public-viewer.spec.js)
+compares the CSV sample with a signed-out user's download.
+
+Report creation retains the project write lock for consistent readings and quota enforcement.
+[Operational measurements](operations.md) now separate render time from waiting. The impact
+under load remains unmeasured.
 
 **Stable promotion remains open.** Follow the [acceptance checklist](acceptance-3.0.md) for three clean release cycles, the [populated upgrade matrix](predecessor.md), isolated recovery, capacity measurements and independent site review on desktop and mobile. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).

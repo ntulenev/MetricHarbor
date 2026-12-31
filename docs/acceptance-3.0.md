@@ -12,6 +12,24 @@ unexecuted, interrupted or insufficiently sampled checks open. Use the
 [release contract](release-contract.md) and [roadmap](roadmap-3.0.md#stable-release-decisions)
 for promotion decisions.
 
+## RC.3 evidence to collect before stable promotion
+
+Keep each result tied to the same candidate commit and deployment image. Repeat a check after
+any change that can affect its outcome.
+
+| Check | Evidence still required |
+| --- | --- |
+| Populated upgrades | [Supported predecessors](predecessor.md), including the exact deployed build, migrated through 030 with saved views, reports, schedules and private access verified. |
+| Restore and rollback | Quarantine, grant reconciliation, restored keys, acceptable loss and elapsed time to resume service. |
+| Capacity | Separate quarter and two-year measurements, including project lock, pool, rendering and transaction times during overlapping deliveries and review jobs. |
+| Release packaging | Three clean verification cycles with retained manifests and matching image, version and published assets. |
+| Independent use | Reader, editor, administrator and operator sign-off using the intended identity provider, actual devices and deployment. |
+
+For the reader session include a correction after the original expires and a withdrawn
+draft export with an editor. Ask an administrator to compare the preview's sample with a
+signed-out download before changing the publication. Inspect a subpixel category with
+the keyboard, a touch screen and 200% zoom in both themes.
+
 ## Installation and recovery · open
 
 - [ ] Verify the actual 2.12.1 installation and the documented intermediate 2.x candidates,

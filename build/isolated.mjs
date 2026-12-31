@@ -5,16 +5,30 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
-async function freePort(forward) {
-  const server = createServer().listen(forward ? Number(new URL(forward).port) : 0, "127.0.0.1");
+// Keep both loopback ports bound while Docker chooses its own host mapping. Releasing
+// them before database startup lets simultaneous fixtures take each other's ports.
+async function reservePort(forward) {
+  const server = createServer(socket=>socket.destroy()).listen(forward ? Number(new URL(forward).port) : 0, "127.0.0.1");
   await once(server, "listening");
-  const port = server.address().port;
-  await new Promise(resolve=>server.close(resolve));
-  return port;
+  return {
+    url: "http://127.0.0.1:" + server.address().port,
+    release() { if (server.listening) server.close(); },
+  };
 }
 export async function isolated(run, prepare, forwards = {}) {
-  const origin = "http://127.0.0.1:" + (await freePort(forwards.portal)),
-    issuer = "http://127.0.0.1:" + (await freePort(forwards.issuer));
+  const portal = await reservePort(forwards.portal);
+  let identity;
+  try {
+    identity = await reservePort(forwards.issuer);
+    return await launchFixture(run, prepare, forwards, portal, identity);
+  } finally {
+    portal.release();
+    identity?.release();
+  }
+}
+
+async function launchFixture(run, prepare, forwards, portal, identity) {
+  const origin = portal.url, issuer = identity.url;
   const children = [];
   return withDatabase(issuer,async ({container,port,sql})=>{
     try {
@@ -39,6 +53,7 @@ export async function isolated(run, prepare, forwards = {}) {
         children.push(child);
         return child;
       };
+      identity.release();
       start(process.execPath, ["build/identity.mjs"]);
       const dll = resolve(process.env.HARBOR_DLL ??
         "src/MetricHarbor/bin/Debug/net10.0/MetricHarbor.dll");
@@ -57,6 +72,7 @@ export async function isolated(run, prepare, forwards = {}) {
         }
         throw Error("Host did not become ready");
       }
+      portal.release();
       let host = await launch();
       const restart = async (demo, candidate) => {
         host.kill();
