@@ -17,11 +17,16 @@ internal static class ReportRoutes
     internal static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/projects/{projectId:guid}/editions");
-        g.MapPost("/{id:guid}", (Guid projectId, Guid id, Guid dashboard, Guid page, long publication,
+        g.MapPost("/{id:guid}", async (Guid projectId, Guid id, Guid dashboard, Guid page, long publication,
             Guid? previous, HttpContext c, IReports reports, CancellationToken token) =>
-            reports.DraftAsync(c.Caller(), new(projectId), new(id), new(dashboard), new(page),
-                publication, MetricRoutes.Query(c.Request.Query),
-                previous is Guid original ? new(original) : null, token));
+        {
+            if (c.Request.Query["interval"].Count > 1 || c.Request.Query["groupBy"].Count > 1)
+                throw new Rejection("invalid_period");
+            var edition = await reports.DraftAsync(c.Caller(), new(projectId), new(id), new(dashboard),
+                new(page), publication, MetricRoutes.Query(c.Request.Query),
+                previous is Guid original ? new(original) : null, token);
+            return c.Reply(edition, edition.Revision);
+        }).Produces<ReportEdition>();
         g.MapPost("/{id:guid}/publish", async (Guid projectId, Guid id, ReportApproval input,
             HttpContext c, IReports reports, CancellationToken token) =>
         {

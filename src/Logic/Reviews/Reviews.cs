@@ -56,6 +56,16 @@ public sealed class Reviews : IReviews
     }
 
     /// <inheritdoc/>
+    public Task<ReportCapacity> CapacityAsync(Actor actor, ProjectId project, CancellationToken token) =>
+        _work.RunAsync(async () =>
+        {
+            await AuthorizeAsync(actor, project, false);
+            var expires = await _store.ExpirationsAsync(project, _clock.Now);
+            var capacity = ReportCapacity.Measure(expires.Length, await _store.ListAsync(project));
+            return capacity with { FirstExpiry = expires.Length > 0 ? expires.Min() : null };
+        }, false, token, snapshot: true);
+
+    /// <inheritdoc/>
     public Task<ReviewSchedule[]> ListAsync(Actor actor, ProjectId project, CancellationToken token) =>
         _work.RunAsync(async () =>
         {
@@ -77,17 +87,10 @@ public sealed class Reviews : IReviews
             {
                 if (current == null)
                     throw new Rejection("not_found");
-                next = current with
-                {
-                    Cadence = current.Cadence with { Enabled = false },
-                    Revision = expected + 1, Status = "paused"
-                };
+                next = current.Pause();
             }
             else
             {
-                if (current?.Cadence.Enabled != true &&
-                    all.Count(s => s.Cadence.Enabled) >= MAX_SCHEDULES)
-                    throw new Rejection("too_large");
                 var selected = await ValidateViewAsync(project, view);
                 var zone = (await _registry.SettingsAsync(scope.Project)).Preferences.Zone;
                 var cutoff = cadence.Boundary(LocalDay(zone));
@@ -99,6 +102,9 @@ public sealed class Reviews : IReviews
                         Status = "already captured", Revision = expected + 1,
                         Draft = current?.ViewRevision == selected.Revision ? existing : null
                     };
+                var now = _clock.Now;
+                ReportCapacity.RequireSchedule(now, await _store.ExpirationsAsync(project, now),
+                    [.. all.Where(item => item.View != view), next]);
             }
             var owner = (await _access.AccountAsync(actor)).Id;
             await _store.SaveAsync(project, owner, next, null);
@@ -116,7 +122,7 @@ public sealed class Reviews : IReviews
             token.ThrowIfCancellationRequested();
             try
             {
-                await _work.RunAsync(() => PrepareAsync(task), false, token, snapshot: true);
+                await _work.RunAsync(() => PrepareAsync(task), false, token);
             }
             catch (Exception error) when (!token.IsCancellationRequested)
             {
@@ -128,7 +134,9 @@ public sealed class Reviews : IReviews
                     {
                         var transient = error is Rejection { Code: "stale_revision" } &&
                             await IsCurrentAsync(task.Project, current);
-                        var failed = current.Fail(!transient && error is Rejection);
+                        var failed = error is Rejection { Code: "report_capacity" }
+                            ? current.Pause("capacity reached")
+                            : current.Fail(!transient && error is Rejection);
                         await _store.SaveAsync(task.Project, task.Owner, failed,
                             _clock.Now.AddMinutes(RETRY_MINUTES));
                         await _registry.AuditAsync(task.Project, task.Owner.ToString(), "reviews.capture",
@@ -200,7 +208,7 @@ public sealed class Reviews : IReviews
                 AnyOf: choices.Where(f => f.Values.Length > 1)
                     .ToImmutableDictionary(f => f.Field.ToString(), f => f.Values));
             await _capture.CaptureAsync(project.Id, completed.Draft!, selected.Dashboard, selected.Page,
-                selected.Publication, query, task.Owner.ToString());
+                selected.Publication, query, task.Owner.ToString(), selected.Name);
             await _store.RecordAsync(project.Id, completed);
         }
         await _store.SaveAsync(project.Id, task.Owner, completed, null);
@@ -229,6 +237,9 @@ public sealed class Reviews : IReviews
         var board = (await _boards.ListAsync(project, true, selected.Dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
         selected.RequireCurrent(board, await _catalog.ListAsync(project, true, selected.Dashboard));
+        var page = board.Design.Pages.Single(p => p.Id == selected.Page);
+        ReportEdition.Select(page, new(selected.Selection.From, selected.Selection.To, "total",
+            null, ImmutableDictionary<string, string>.Empty));
         return selected;
     }
 
@@ -244,7 +255,6 @@ public sealed class Reviews : IReviews
         return scope;
     }
 
-    private const int MAX_SCHEDULES = 100;
     private const int RETRY_MINUTES = 5;
     private const int INITIAL_REVISION = 1;
 

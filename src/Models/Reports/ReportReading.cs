@@ -20,7 +20,11 @@ namespace MetricHarbor.Models;
 /// <param name="Data">
 /// Resolved results with exact decimals and effective restrictions.
 /// </param>
-public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metric, Layout Layout, Series Data)
+/// <param name="Grouped">
+/// Whether null groups represent missing categories rather than an overall total.
+/// </param>
+public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metric, Layout Layout,
+    Series Data, bool Grouped = false)
 {
     /// <summary>
     /// Adds explicit null rows for wholly absent buckets, preserving all observed groups.

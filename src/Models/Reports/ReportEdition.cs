@@ -50,11 +50,62 @@ namespace MetricHarbor.Models;
 /// <param name="Reason">
 /// Explanation published with an incomplete edition.
 /// </param>
+/// <param name="DashboardName">
+/// Dashboard name at capture, absent for legacy editions.
+/// </param>
+/// <param name="ViewName">
+/// Team view name for scheduled reports and their corrections.
+/// </param>
+/// <param name="CurrentPublication">
+/// Current publication observed while opening this edition.
+/// </param>
 public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,
     bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous,
-    MetricQuery Selection, ImmutableArray<ReportReading> Readings, string? Reason = null)
+    MetricQuery Selection, ImmutableArray<ReportReading> Readings, string? Reason = null,
+    string? DashboardName = null, string? ViewName = null, long? CurrentPublication = null)
 {
+    /// <summary>
+    /// Normalizes repeated field values and refuses query options outside the capture contract.
+    /// </summary>
+    /// <param name="selection">
+    /// Input selection before widget binding.
+    /// </param>
+    /// <returns>
+    /// Canonical selection for replay comparisons.
+    /// </returns>
+    public static MetricQuery Normalize(MetricQuery selection)
+    {
+        if (selection.Interval != "total" || selection.GroupBy != null || selection.From >= selection.To)
+            throw new Rejection("invalid_period");
+        if (selection.Empty || selection.PageFilters != null || selection.LocalFilters != null ||
+            selection.PageAnyOf != null || selection.Weekdays != null || selection.Holidays != null)
+            throw new Rejection("invalid_dimension");
+        if (selection.AnyOf == null)
+            return selection;
+        var filters = selection.Filters.ToBuilder();
+        var alternatives = selection.AnyOf.ToBuilder();
+        foreach (var (key, values) in selection.AnyOf)
+        {
+            if (filters.ContainsKey(key) || values.IsDefaultOrEmpty)
+                throw new Rejection("invalid_dimension");
+            var unique = values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+                .ToImmutableArray();
+            if (unique.Length == 1)
+            {
+                filters.Add(key, unique[0]);
+                alternatives.Remove(key);
+            }
+            else
+                alternatives[key] = unique;
+        }
+        return selection with
+        {
+            Filters = filters.ToImmutable(),
+            AnyOf = alternatives.Count == 0 ? null : alternatives.ToImmutable()
+        };
+    }
+
     /// <summary>
     /// Rejects unrepresentable page shapes before any part of the report is persisted.
     /// </summary>
@@ -108,13 +159,15 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     public void RequireReplay(DashboardId dashboard, PageId page, long publication, MetricQuery query,
         EditionId? previous)
     {
+        query = Normalize(query);
+        var original = Normalize(Selection);
         if (Dashboard != dashboard || Page != page || Publication != publication || Previous != previous ||
-            Selection.From != query.From || Selection.To != query.To ||
-            Selection.Filters.Count != query.Filters.Count ||
-            Selection.Filters.Any(p => !query.Filters.TryGetValue(p.Key, out var value) ||
+            original.From != query.From || original.To != query.To ||
+            original.Filters.Count != query.Filters.Count ||
+            original.Filters.Any(p => !query.Filters.TryGetValue(p.Key, out var value) ||
                 value != p.Value) ||
-            (Selection.AnyOf?.Count ?? 0) != (query.AnyOf?.Count ?? 0) ||
-            Selection.AnyOf?.Any(p => query.AnyOf == null ||
+            (original.AnyOf?.Count ?? 0) != (query.AnyOf?.Count ?? 0) ||
+            original.AnyOf?.Any(p => query.AnyOf == null ||
                 !query.AnyOf.TryGetValue(p.Key, out var values) || !values.SequenceEqual(p.Value)) == true)
             throw new Rejection("batch_conflict");
     }

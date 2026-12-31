@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 using MetricHarbor.Abstractions.Ports;
@@ -19,6 +20,24 @@ public sealed class ReviewStore : IReviewStore
     public ReviewStore(ISql db)
     {
         _db = db;
+    }
+
+    /// <inheritdoc/>
+    public Task<DateTime[]> ExpirationsAsync(ProjectId project, DateTime now) =>
+        _db.QueryAsync("""
+            select expires_at from report_editions where project_id=$1 and expires_at>$2
+            """, r => r.GetDateTime(0), project.Value, now);
+
+    /// <inheritdoc/>
+    public async Task SuspendAsync(ProjectId project, ReviewSchedule state)
+    {
+        if (state.Cadence.Enabled)
+            throw new Rejection("invalid_request");
+        if (await _db.ExecuteAsync("""
+            update review_schedules set revision=$3,definition=$4::jsonb,due_at=null
+            where project_id=$1 and view_id=$2 and revision=$3-1
+            """, project.Value, state.View.Value, state.Revision, JsonSerializer.Serialize(state)) != 1)
+            throw new Rejection("stale_revision");
     }
 
     /// <inheritdoc/>
@@ -93,18 +112,50 @@ public sealed class ReviewStore : IReviewStore
                 order by stamp desc,e.id limit $5
             )
             select v.id,v.dashboard_id,v.page_id,v.title,v.stamp,v.incomplete,
-              $3 and exists(select from widget_metrics w join alert_watches a
-                  using(project_id,metric_id,version)
-                where w.project_id=$1 and w.dashboard_id=v.dashboard_id
-                  and w.revision=v.publication and a.definition->>'Since' is not null),
-              $3 and exists(select from widget_metrics w join metric_versions m
-                  using(project_id,metric_id,version)
-                join quality_issues q using(project_id,dataset_id)
-                where w.project_id=$1 and w.dashboard_id=v.dashboard_id and w.revision=v.publication
-                  and q.state in ('open','acknowledged'))
+              v.definition->>'DashboardName', v.definition->>'ViewName',
+              (v.definition#>>'{Selection,From}')::date, (v.definition#>>'{Selection,To}')::date,
+              v.previous_id, v.publication, v.status,
+              case when $3 then (
+                select jsonb_agg(jsonb_build_object(
+                    'Title',w->>'Title','Metric',data->'MetricKey','Version',m.version,
+                    'From',data->>'From','To',data->>'To','AlertSince',a.definition->>'Since',
+                    'Issue',case when q.id is not null then jsonb_build_object('Value',q.id) end))
+                from jsonb_array_elements(v.definition->'Readings') w
+                cross join lateral (select w->'Data' as data) reading
+                join metric_versions m on m.project_id=v.project_id
+                    and m.metric_id=(w#>>'{Metric,Value}')::uuid and m.version=(data->>'Version')::int
+                left join alert_watches a on a.project_id=m.project_id and a.metric_id=m.metric_id
+                    and a.version=m.version and (a.definition->>'Since')::date < (data->>'To')::date
+                    and (a.definition#>>'{Reading,Day}')::date >= (data->>'From')::date
+                left join lateral (
+                    select i.id from quality_issues i
+                    cross join lateral (select i.definition#>>'{Rule,GroupField,Value}' as field) group_key
+                    where i.project_id=m.project_id and i.dataset_id=m.dataset_id
+                      and i.state in ('open','acknowledged')
+                      and i.period < (data->>'To')::date
+                      and i.period + case when i.definition#>>'{Rule,Period}'='weekly' then 7 else 1 end
+                        > (data->>'From')::date
+                      and (i.definition#>>'{Evidence,Status}' <> 'missing_groups' or
+                        case
+                          when data->'Filters' ? field then
+                            i.definition#>'{Evidence,Missing}' ? (data->'Filters'->>field)
+                          when data->'AnyOf' ? field then
+                            i.definition#>'{Evidence,Missing}' ?| array(
+                              select jsonb_array_elements_text(data->'AnyOf'->field))
+                          else true
+                        end)
+                    order by i.period desc,i.id limit 1
+                ) q on true
+                where not (data->>'EmptyIntersection')::boolean and
+                    (q.id is not null or a.definition->>'Since' is not null)
+              ) end
             from visible v order by v.stamp desc,v.id
             """, r => new ReviewNotice(new(r.GetGuid(0)), new(r.GetGuid(1)), new(r.GetGuid(2)),
-            r.GetString(3), r.GetDateTime(4), r.GetBoolean(5), r.GetBoolean(6), r.GetBoolean(7)),
+            r.GetString(3), r.GetDateTime(4), r.GetBoolean(5), r.IsDBNull(6) ? null : r.GetString(6),
+            r.IsDBNull(7) ? null : r.GetString(7), r.GetFieldValue<DateOnly>(8),
+            r.GetFieldValue<DateOnly>(9), r.IsDBNull(10) ? null : new(r.GetGuid(10)), r.GetInt64(11),
+            r.GetString(12), r.IsDBNull(13) ? [] :
+                JsonSerializer.Deserialize<ImmutableArray<ReviewSignal>>(r.GetString(13))),
             project.Value, now, drafts, user.Value, FEED_LIMIT);
         return new(enrolled, [.. rows]);
     }

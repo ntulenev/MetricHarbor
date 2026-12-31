@@ -51,6 +51,27 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void ReplaysAcceptOnlyAnEquivalentValidSelection()
+    {
+        var now = new DateTime(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var filters = ImmutableDictionary<string, string>.Empty;
+        var choices = ImmutableDictionary<string, ImmutableArray<string>>.Empty;
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null, filters,
+            AnyOf: choices.Add("region", ["West", "East"]));
+        var draft = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            3, "Summary", now, now.AddDays(1), true, 1, "draft", null, null, query, []);
+        void Replay(MetricQuery selection) =>
+            draft.RequireReplay(draft.Dashboard, draft.Page, draft.Publication, selection, null);
+        Replay(query with { AnyOf = choices.Add("region", ["East", "West", "East"]) });
+        Assert.Throws<Rejection>(() => Replay(query with { GroupBy = new("region") }));
+        Assert.Throws<Rejection>(() => Replay(query with { Interval = "day" }));
+        Assert.Throws<Rejection>(() => Replay(query with { Empty = true }));
+        Assert.Throws<Rejection>(() => Replay(query with { Filters = filters.Add("region", "East") }));
+        Assert.Throws<Rejection>(() => Replay(query with { AnyOf = choices.Add("region", ["East"]) }));
+        Assert.Throws<Rejection>(() => Replay(query with { From = query.To }));
+    }
+
+    [Fact]
     public void MissingDaysRequireReviewWhileZeroAndCalendarExclusionsDoNot()
     {
         var from = new DateOnly(2028, 2, 28);

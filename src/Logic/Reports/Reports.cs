@@ -54,12 +54,12 @@ public sealed class Reports : IReports, IReportCapture
         var scope = await AuthorizeAsync(actor, project, true);
         return await PrepareAsync(project, id, dashboard, page, publication, query,
             scope.Actor, scope.Channel, previous);
-    }, false, token, snapshot: true);
+    }, false, token);
 
     /// <inheritdoc/>
     public Task<ReportEdition> CaptureAsync(ProjectId project, EditionId id, DashboardId dashboard,
-        PageId page, long publication, MetricQuery query, string actor) =>
-        PrepareAsync(project, id, dashboard, page, publication, query, actor, "scheduler", null);
+        PageId page, long publication, MetricQuery query, string actor, string viewName) =>
+        PrepareAsync(project, id, dashboard, page, publication, query, actor, "scheduler", null, viewName);
 
     /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
@@ -79,7 +79,12 @@ public sealed class Reports : IReports, IReportCapture
         var edition = await _store.FindAsync(project, id, now) ?? throw new Rejection("not_found");
         if (scope.Role == "viewer" && edition.Status != "published")
             throw new Rejection("not_found");
-        var (source, revision) = await SourceAsync(project, edition.Dashboard, edition.Page);
+        var (source, revision, name) = await SourceAsync(project, edition.Dashboard, edition.Page);
+        edition = edition with
+        {
+            CurrentPublication = revision,
+            DashboardName = edition.DashboardName ?? name
+        };
         if (!live)
             return edition;
         Revision.Check(edition.Publication, revision);
@@ -94,7 +99,7 @@ public sealed class Reports : IReports, IReportCapture
         var now = _clock.Now;
         var edition = await _store.FindAsync(project, id, now) ?? throw new Rejection("not_found");
         Revision.Check(expected, edition.Revision);
-        var (_, publication) = await SourceAsync(project, edition.Dashboard, edition.Page);
+        var (_, publication, _) = await SourceAsync(project, edition.Dashboard, edition.Page);
         Revision.Check(edition.Publication, publication);
         if (edition.Previous is { } original &&
             (await _store.FindAsync(project, original, now))?.Status != "published")
@@ -122,10 +127,12 @@ public sealed class Reports : IReports, IReportCapture
     }, false, token);
 
     private async Task<ReportEdition> PrepareAsync(ProjectId project, EditionId id, DashboardId dashboard,
-        PageId page, long publication, MetricQuery query, string actor, string channel, EditionId? previous)
+        PageId page, long publication, MetricQuery query, string actor, string channel, EditionId? previous,
+        string? viewName = null)
     {
         var now = _clock.Now;
-        var (source, revision) = await SourceAsync(project, dashboard, page);
+        query = ReportEdition.Normalize(query);
+        var (source, revision, name) = await SourceAsync(project, dashboard, page);
         var existing = await _store.FindAsync(project, id, now);
         if (existing != null)
         {
@@ -139,9 +146,11 @@ public sealed class Reports : IReports, IReportCapture
             if (original.Status != "published")
                 throw new Rejection("invalid_request");
             original.RequireReplay(dashboard, page, publication, query, original.Previous);
+            viewName = original.ViewName;
         }
         var draft = new ReportEdition(id, dashboard, page, revision, source.Name, now,
-            now.AddDays(RETENTION_DAYS), false, INITIAL_REVISION, "draft", null, previous, query, []);
+            now.AddDays(ReportCapacity.RETENTION_DAYS), false, INITIAL_REVISION, "draft", null,
+            previous, query, [], DashboardName: name, ViewName: viewName);
         var result = await RenderAsync(project, draft, source, now);
         await _store.InsertAsync(project, result);
         await _registry.AuditAsync(project, actor, "report.capture", id.ToString(), "ok", channel);
@@ -169,7 +178,8 @@ public sealed class Reports : IReports, IReportCapture
         {
             var widget = widgets[index];
             var safe = values[index] with { Link = null, SourceToken = null, Generation = null };
-            var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe);
+            var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe,
+                inputs[index].query.GroupBy != null);
             reading = reading.WithGaps(inputs[index].query);
             displayed += reading.Data.Points.Length + (reading.Data.Sparkline?.Length ?? 0);
             if (displayed > Series.PAGE_LIMIT)
@@ -180,14 +190,14 @@ public sealed class Reports : IReports, IReportCapture
         return edition with { Readings = readings.ToImmutable(), Incomplete = incomplete, CapturedAt = now };
     }
 
-    private async Task<(DashboardPage Page, long Revision)> SourceAsync(ProjectId project,
+    private async Task<(DashboardPage Page, long Revision, string Name)> SourceAsync(ProjectId project,
         DashboardId dashboard, PageId page)
     {
         var board = (await _boards.ListAsync(project, true, dashboard)).SingleOrDefault()
             ?? throw new Rejection("not_found");
         var source = board.Design.Pages.SingleOrDefault(p => p.Id == page)
             ?? throw new Rejection("not_found");
-        return (source, board.Revision);
+        return (source, board.Revision, board.Design.Name);
     }
 
     private async Task<Scope> AuthorizeAsync(Actor actor, ProjectId project, bool write)
@@ -201,7 +211,6 @@ public sealed class Reports : IReports, IReportCapture
         return scope;
     }
 
-    private const int RETENTION_DAYS = 365;
     private const long INITIAL_REVISION = 1;
     private readonly IWork _work;
     private readonly IAccess _access;

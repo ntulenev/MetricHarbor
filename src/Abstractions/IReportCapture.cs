@@ -31,9 +31,12 @@ public interface IReportCapture
     /// <param name="actor">
     /// Authorized scheduler identity for the audit log.
     /// </param>
+    /// <param name="viewName">
+    /// Name of the team view authorizing scheduled capture.
+    /// </param>
     /// <returns>
     /// The existing or new edition.
     /// </returns>
     Task<ReportEdition> CaptureAsync(ProjectId project, EditionId id, DashboardId dashboard,
-        PageId page, long publication, MetricQuery query, string actor);
+        PageId page, long publication, MetricQuery query, string actor, string viewName);
 }
