@@ -8,6 +8,7 @@ import { isolated } from "./isolated.mjs";
 import {expectedLedger,quantity} from "./reference-values.mjs";
 import {evidenceIdentity} from "./capacity-controls.mjs";
 import {harnessIdentity,liveHost,remoteOrigins} from "./capacity-host.mjs";
+import {workloadCases} from "./usage-values.mjs";
 
 const label=process.env.HARBOR_CAPACITY_LABEL;
 if(label) assert.match(label,/^[a-zA-Z0-9_-]{1,48}$/);
@@ -20,6 +21,7 @@ const usageMatrix = process.argv.includes("--usage-matrix");
 const sameUi = process.argv.includes("--same-ui");
 const jobs = process.argv.includes("--job-interference");
 const repeatPeak = process.argv.includes("--repeat-peak");
+if (process.argv.some(arg => arg.startsWith("--also="))) workloadCases(process.argv);
 if (repeatPeak) {
   assert.ok(usageMatrix && label?.startsWith("usage-repeat") && !jobs &&
     !process.argv.includes("--compare-viewer") && !process.argv.includes("--workload-review"),

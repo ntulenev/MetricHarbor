@@ -20,6 +20,20 @@ export const scenarios = [
   {name:"mixed", users:peakReaders, waves:20, spread:0, load:"idle"}
 ];
 
+// An optional coverage repeat uses an existing quarter workload without changing
+// the normal matrix, its ordering, or its minimum number of concurrent operations.
+export function workloadCases(args) {
+  const extra = args.filter(arg => arg.startsWith("--also="));
+  assert.ok(extra.length <= 1, "Supply at most one staggered workload");
+  if (extra.length) {
+    assert.ok(args.includes("--workload-review"), "Extra workload requires --workload-review");
+    const name = extra[0].slice("--also=".length);
+    assert.ok(scenarios.some(s => s.name === name && s.spread > 0), "Unknown staggered workload");
+    return scenarios.filter(s => s.name.startsWith("burst-") || s.name === name);
+  }
+  return scenarios.filter(s => s.name.startsWith("burst-"));
+}
+
 export function comparisonCases(mixedOnly, sameUi = false) {
   const selected = mixedOnly ? ["mixed"] : ["normal", "burst-idle", "staggered-idle", "single"];
   if (sameUi && !mixedOnly) selected.push("mixed");

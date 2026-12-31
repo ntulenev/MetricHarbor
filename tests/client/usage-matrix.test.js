@@ -1,11 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {assignment, comparisonCases, peakOverlap, readings, scenarios, summarize} from "../../build/usage-values.mjs";
+import {assignment, comparisonCases, peakOverlap, readings, scenarios, summarize, workloadCases} from "../../build/usage-values.mjs";
 import {p95} from "../../build/capacity-controls.mjs";
 import {trials} from "../../build/viewer-trials.mjs";
 import {aggregateCounters} from "../../build/reporting-probe.mjs";
 import {mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
+
+test("workload diagnostics can repeat one unchanged staggered condition without altering the matrix",()=>{
+  const before=structuredClone(scenarios);
+  const flags=["--workload-review"], extra="--also=staggered-both";
+  const bursts=scenarios.filter(s=>s.name.startsWith("burst-"));
+  assert.equal(bursts.length,5);
+  assert.deepEqual(workloadCases(flags),bursts);
+  assert.deepEqual(workloadCases([...flags,extra]),[...bursts,scenarios.find(s=>s.name==="staggered-both")]);
+  assert.throws(()=>workloadCases([extra]));
+  for(const name of ["","burst-idle","mixed","staggered-unknown"])assert.throws(()=>workloadCases([...flags,"--also="+name]));
+  assert.throws(()=>workloadCases([...flags,extra,extra]));
+  assert.deepEqual(scenarios,before);
+});
 
 test("viewer comparisons reverse order and reject duplicate or modified candidate builds", async () => {
   const home = "src/Host.Tests/bin/TestRuns";

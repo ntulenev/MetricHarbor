@@ -5,7 +5,7 @@ import {browserTimings, watchWave} from "./capacity-navigation.mjs";
 import {clockOffset} from "./navigation-trace.mjs";
 import {checkTotal} from "./reference-values.mjs";
 import {collectTelemetry} from "./capacity-telemetry.mjs";
-import {assignment, comparisonCases, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
+import {assignment, comparisonCases, peakReaders, ranges, readings, scenarios, summarize, workloadCases} from "./usage-values.mjs";
 
 async function setPeriods(api, projects) {
   for (const project of projects) {
@@ -194,7 +194,7 @@ export async function runUsageMatrix(context) {
       {...sameProject,name:"burst-control",canonical:true},
       {...sameProject,name:"burst-scheduled",canonical:true},
       ...scenarios.filter(s=>["normal","single","burst-idle"].includes(s.name)).map(s=>({...s,canonical:true}))
-    ] : workload ? scenarios.filter(s=>s.name.startsWith("burst-")) :
+    ] : workload ? workloadCases(process.argv) :
       compare < 0 ? scenarios : comparisonCases(process.argv.includes("--mixed-only"), sameUi);
     record("usagePlan", {timeOrigin:performance.timeOrigin,browser:browser.version(), readers:peakReaders, ranges,
       scenarios:cases,workloadReview:workload,jobInterference:interference,repeatPeak});
