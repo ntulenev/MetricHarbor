@@ -22,7 +22,7 @@ public interface IRegistry
     Task<Account> IdentifyAsync(Actor actor, bool bootstrap);
 
     /// <summary>
-    /// Looks up one caller's role and access flags in the current reporting snapshot.
+    /// Looks up one caller's local identity, role and access flags in the current reporting snapshot.
     /// </summary>
     /// <param name="actor">
     /// Interactive caller whose identity must still be active.
@@ -33,7 +33,8 @@ public interface IRegistry
     /// <returns>
     /// Current access facts, or null when the normal project access path must be used.
     /// </returns>
-    Task<(bool Blocked, bool Archived, string? Role)?> MembershipAsync(Actor actor, ProjectId project);
+    Task<(UserId User, bool Blocked, bool Archived, string? Role)?> MembershipAsync(Actor actor,
+        ProjectId project);
 
     /// <summary>
     /// Lists assignable identities.

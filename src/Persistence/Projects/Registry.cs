@@ -41,7 +41,7 @@ public sealed class Registry : IRegistry
     }
 
     /// <inheritdoc/>
-    public async Task<(bool Blocked, bool Archived, string? Role)?> MembershipAsync(Actor actor,
+    public async Task<(UserId User, bool Blocked, bool Archived, string? Role)?> MembershipAsync(Actor actor,
         ProjectId project)
     {
         if (!_db.Snapshot || actor.Service || actor == Actor.Visitor)
@@ -49,13 +49,13 @@ public sealed class Registry : IRegistry
 
         // A missing administrator requires the full aggregate's integrity check.
         var result = await _db.QueryAsync("""
-            select u.blocked,p.archived,m.role
+            select u.id,u.blocked,p.archived,m.role
             from users u join projects p on p.project_id=$3
             left join memberships m on m.project_id=p.project_id and m.user_id=u.id
             where u.issuer=$1 and u.subject=$2 and exists(
                 select from memberships a where a.project_id=p.project_id and a.role='admin')
-            """, r => (r.GetBoolean(0), r.GetBoolean(1), r.IsDBNull(2) ? null : r.GetString(2)),
-            actor.Issuer, actor.Subject, project.Value);
+            """, r => (new UserId(r.GetGuid(0)), r.GetBoolean(1), r.GetBoolean(2),
+            r.IsDBNull(3) ? null : r.GetString(3)), actor.Issuer, actor.Subject, project.Value);
         return result.Length == 0 ? null : result.Single();
     }
 

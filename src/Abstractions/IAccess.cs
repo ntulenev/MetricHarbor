@@ -33,6 +33,20 @@ public interface IAccess
     Task<ReportScope> ReportAsync(Actor actor, ProjectId project);
 
     /// <summary>
+    /// Requires an interactive member of an active project for member-only snapshot reads.
+    /// </summary>
+    /// <param name="actor">
+    /// Caller whose identity and role must be checked in the current transaction.
+    /// </param>
+    /// <param name="project">
+    /// Project containing the member's dashboard.
+    /// </param>
+    /// <returns>
+    /// Local account identifier for personal selections and favorites.
+    /// </returns>
+    Task<UserId> ReadMemberAsync(Actor actor, ProjectId project);
+
+    /// <summary>
     /// Locks project state and checks basic visibility.
     /// </summary>
     /// <param name="actor">

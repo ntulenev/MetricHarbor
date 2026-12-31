@@ -56,6 +56,27 @@ public sealed class Access : IAccess
     }
 
     /// <inheritdoc/>
+    public async Task<UserId> ReadMemberAsync(Actor actor, ProjectId project)
+    {
+        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        if (await _registry.MembershipAsync(actor, project) is { } member)
+        {
+            var role = RequireRole(actor, member.Role, member.Blocked, member.Archived, false);
+            if (member.Archived || role is not ("admin" or "editor" or "viewer"))
+                throw new Rejection("forbidden");
+            return member.User;
+        }
+
+        // Keep registration and project integrity checks for a missing snapshot row.
+        var scope = await EnterAsync(actor, project, false, false);
+        scope.Demand("admin editor viewer");
+        if (scope.Allowed != null || scope.Project.Archived)
+            throw new Rejection("forbidden");
+        return new(Guid.Parse(scope.Actor));
+    }
+
+    /// <inheritdoc/>
     public async Task<Scope> EnterAsync(Actor actor, ProjectId project, bool write, bool management)
     {
         if (actor == Actor.Visitor)
