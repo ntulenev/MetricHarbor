@@ -60,6 +60,20 @@ test("counter export retains selected bounded fields and omits pool names and ro
   assert.equal(correlate(telemetry,1002,2000).blocked,null);
 });
 
+test("work histograms retain only bounded workload names and interval p95",()=>{
+  const header="12/31/2026 10:00:00,MetricHarbor,harbor.work.";
+  const data=parseCounters(["header",
+    header+"project (ms)[workload=review;Percentile=95],Metric,6",
+    header+"transaction (ms)[workload=general;Percentile=95],Metric,15",
+    header+"lag (ms)[workload=alert;Percentile=95],Metric,22",
+    header+"render (ms)[workload=report;Percentile=95],Metric,9",
+    header+"pool (ms)[workload=general;Percentile=50],Metric,4",
+    header+"pool (ms)[workload=reviewer;Percentile=95],Metric,3",
+    header+"other (ms)[workload=alert;Percentile=95],Metric,1"].join("\n"),0);
+  assert.deepEqual(data.map(s=>[s.workload,s.value]),[["review",6],["general",15],["alert",22],["report",9]]);
+  assert.ok(data.every(s=>s.p95&&Number.isFinite(s.at)));
+});
+
 test("both candidate orders occur in each tracing profile",()=>{
   const order=blocks();
   assert.deepEqual(order.map(x=>x.rc),[4,5,5,4,5,4,4,5]);

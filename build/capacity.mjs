@@ -18,6 +18,12 @@ const trace=process.env.HARBOR_TRACE==="1";
 const profile=process.env.HARBOR_PROBE || (trace?(process.env.HARBOR_SHARED_WAVE==="1"?"extended":"baseline"):null);
 const usageMatrix = process.argv.includes("--usage-matrix");
 const sameUi = process.argv.includes("--same-ui");
+const jobs = process.argv.includes("--job-interference");
+const usageTelemetry = usageMatrix && !!process.env.HARBOR_COUNTERS && !process.argv.includes("--compare-viewer");
+if (jobs) {
+  assert.ok(usageMatrix && label?.startsWith("usage-jobs") && !process.argv.includes("--compare-viewer") &&
+    !process.argv.includes("--workload-review"), "Use a separate usage-jobs label and a standalone matrix");
+}
 if(process.argv.includes("--workload-review")){
   assert.ok(usageMatrix && !process.argv.includes("--compare-viewer"),
     "Workload review requires a standalone usage matrix");
@@ -120,8 +126,8 @@ const sizes = `select json_agg(row_to_json(s)) from (select relname,
 await isolated(
   async ({ origin, token, sql, container, restart, env, pid }) => {
     if(reuse) {
-      if (sameUi) sql("create extension if not exists pg_stat_statements");
-      if (usageMatrix) record("diagnostic", {profile:sameUi ? "reporting" :
+      if (sameUi || usageTelemetry) sql("create extension if not exists pg_stat_statements");
+      if (usageMatrix) record("diagnostic", {profile:jobs ? "job-interference" : sameUi ? "reporting" :
         process.argv.includes("--workload-review") ? "workload" : "usage", trace:false, identities:25});
       if(trace || profile){
         sql("create extension if not exists pg_stat_statements");
@@ -418,5 +424,5 @@ await isolated(
         record("restoreMs", Math.round(ticks() - begin));
       }
     : undefined,
-  {...remoteOrigins(process.env),statistics:!!profile || trace || sameUi},
+  {...remoteOrigins(process.env),statistics:!!profile || trace || sameUi || usageTelemetry},
 );

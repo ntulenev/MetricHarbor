@@ -61,7 +61,9 @@ export function parseCounters(input,origin) {
     if(!value || !Number.isFinite(Number(value)))continue;
     if(!["System.Runtime","MetricHarbor","Npgsql","Microsoft.AspNetCore.Hosting"].includes(provider))continue;
     const metric=name.split(/[ \[]/)[0];
-    if(!/^(dotnet\.(process|gc|thread_pool)|harbor\.(locks|database|pool)|http\.server|db\.client)\.[a-z._]+$/.test(metric) &&
+    const work=provider==="MetricHarbor" && /^harbor\.work\.(pool|transaction|project|lag|render)$/.test(metric);
+    const workload=work && name.match(/(?:\[|;)workload=(general|report|review|alert)(?=;|\])/)?.[1];
+    if(!workload && !/^(dotnet\.(process|gc|thread_pool)|harbor\.(locks|database|pool)|http\.server|db\.client)\.[a-z._]+$/.test(metric) &&
       !["harbor.locks","harbor.database","harbor.pool","harbor.request"].includes(metric))continue;
     const percentile=name.match(/Percentile=(\d+)/)?.[1];
     if(percentile && percentile!=="95")continue;
@@ -72,7 +74,7 @@ export function parseCounters(input,origin) {
       ??(template?.match(/\/dashboards\/\{[^}]+\}$/)?"publication":undefined);
     const time=Date.parse(stamp);
     samples.push({at:Number.isFinite(time)?Math.round(time-origin):null,metric,
-      ...(tag?{tag}:{}),...(route?{route}:{}),...(percentile?{p95:true}:{}),value:Number(value)});
+      ...(workload?{workload}:{}),...(tag?{tag}:{}),...(route?{route}:{}),...(percentile?{p95:true}:{}),value:Number(value)});
   }
   return samples;
 }
