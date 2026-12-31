@@ -37,19 +37,21 @@ function reading({title,data}){
 }
 
 /** @param {Context} ctx @param {string} dashboard @param {string} page
- * @param {string} [editionId] @param {{revision:number,period:Item}} [source] */
-export async function openReports(ctx,dashboard,page,editionId,source){
+ * @param {string} [editionId] @param {{revision:number,period:Item}} [source] @param {()=>void} [changed] */
+export async function openReports(ctx,dashboard,page,editionId,source,changed){
   if(ctx.signal.aborted)return;
   const editor=["admin","editor"].includes(ctx.project.role)&&!ctx.project.archived;
   const dialog=document.createElement("dialog");
   dialog.className="edition-dialog";
   dialog.setAttribute("aria-label","Report editions");
   const controller=new AbortController();
+  let modified=false;
   const close=()=>dialog.close();
   dialog.onclose=()=>{
     controller.abort();
     ctx.signal.removeEventListener("abort",close);
     dialog.remove();
+    if(modified&&!ctx.signal.aborted)changed?.();
   };
   ctx.signal.addEventListener("abort",close,{once:true});
   document.body.append(dialog);
@@ -142,6 +144,7 @@ export async function openReports(ctx,dashboard,page,editionId,source){
           const fields=new FormData(/** @type {HTMLFormElement} */(event.currentTarget));
           load(async()=>{
             await api("/"+id+"/publish","POST",{reason:fields.get("reason")},edition.revision);
+        modified=true;
             await detail(id);
           });
         }}>
@@ -160,6 +163,7 @@ export async function openReports(ctx,dashboard,page,editionId,source){
         <button @click=${()=>load(async()=>{
           if(!confirm("Withdraw this edition? Readers will lose access immediately."))return;
           await api("/"+id+"/withdraw","POST",{},edition.revision);
+        modified=true;
           await list();
         })}>Withdraw edition</button>
       </div>`:""}`);

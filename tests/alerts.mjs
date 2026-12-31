@@ -31,7 +31,7 @@ export async function alerts({send,base,reader,editor,user,foreign,restart}){
   const board=await send(base+"/dashboards","POST",{name:"Monitoring"},201);
   const dashboard=base+"/dashboards/"+board.id, markers=root+"/markers/"+board.id;
   const widget={id:randomUUID(),type:"kpi",interval:"total",metricId:metric.id,metricVersion:1,
-    title:"Signal total",layout:{x:0,y:0,width:4,height:4}};
+    title:"Signal total",filterField:source.fields[0].id,layout:{x:0,y:0,width:4,height:4}};
   const page={id:randomUUID(),name:"Status",sections:[{id:randomUUID(),name:"Summary",widgets:[widget]}]};
   await send(dashboard+"/draft","PUT",{name:"Monitoring",pages:[page],from:"2028-01-01",to:"2028-02-01"},200,1);
   const visible=()=>send(markers,"GET",undefined,200,null,reader);

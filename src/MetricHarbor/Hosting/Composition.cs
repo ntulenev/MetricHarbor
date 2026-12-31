@@ -61,6 +61,8 @@ internal static class Composition
         services.AddScoped<IAlertSubscriptions, AlertSubscriptions>();
         services.AddScoped<INotifications, Notifications>();
         services.AddScoped<IMarkerStore, MarkerStore>();
+        services.AddScoped<IReviews, Reviews>();
+        services.AddScoped<IReviewStore, ReviewStore>();
         services.AddScoped<IAlerts, Alerts>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IQualityStore, QualityStore>();
@@ -116,6 +118,7 @@ internal static class Composition
             ConfigureAuthentication(services, config, dev);
         if (!config.Demo)
         {
+            Monitor<IReviews>(services, (reviews, token) => reviews.ScanAsync(token));
             Monitor<IQuality>(services, (quality, token) => quality.ScanAsync(token));
             Monitor<IAlerts>(services, (alerts, token) => alerts.ScanAsync(token));
             Monitor<INotifications>(services, (delivery, token) => delivery.DispatchAsync(token));
@@ -278,6 +281,7 @@ internal static class Composition
                     uri.Scheme == Uri.UriSchemeHttp);
         }
 
+        ReviewRoutes.Map(api);
         AlertRoutes.Map(api);
         ViewRoutes.Map(api);
         QualityRoutes.Map(api);

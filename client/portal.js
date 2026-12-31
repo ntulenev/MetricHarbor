@@ -221,7 +221,7 @@ export async function start(doc, request) {
       const pid=project?.id||route.pid;
       let boardName="";
       if(project&&!publicView){
-        if(page==="overview"&&(alias||id&&id!=="templates"&&id!=="proposals")){
+        if(page==="overview"&&(alias||id&&id!=="templates"&&id!=="proposals"&&id!=="report-updates")){
           const names=routeNames(await all(api,"/projects/"+pid+"/dashboards/names"),project.slug);
           if(signal.aborted)return;
           if(alias)id=resolveName(names,alias);

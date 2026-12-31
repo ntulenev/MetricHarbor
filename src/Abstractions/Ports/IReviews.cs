@@ -1,0 +1,121 @@
+using MetricHarbor.Models;
+
+namespace MetricHarbor.Abstractions.Ports;
+
+/// <summary>
+/// Manages recurring team reviews without enabling automatic publication.
+/// </summary>
+public interface IReviews
+{
+    /// <summary>
+    /// Summarizes current publications without changing a public link.
+    /// </summary>
+    /// <param name="actor">
+    /// Project administrator.
+    /// </param>
+    /// <param name="project">
+    /// Project being reviewed.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Current project sharing inventory.
+    /// </returns>
+    Task<SharingInventory> InventoryAsync(Actor actor, ProjectId project, CancellationToken token);
+
+    /// <summary>
+    /// Lists schedules for the review inbox.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Active and paused schedules.
+    /// </returns>
+    Task<ReviewSchedule[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
+
+    /// <summary>
+    /// Approves or pauses recurring captures.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="view">
+    /// Saved team selection.
+    /// </param>
+    /// <param name="cadence">
+    /// Requested calendar.
+    /// </param>
+    /// <param name="expected">
+    /// Current revision.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Saved schedule.
+    /// </returns>
+    Task<ReviewSchedule> ConfigureAsync(Actor actor, ProjectId project, ViewId view,
+        ReviewCadence cadence, long expected, CancellationToken token);
+
+    /// <summary>
+    /// Prepares the next batch of due drafts.
+    /// </summary>
+    /// <param name="token">
+    /// Host shutdown signal.
+    /// </param>
+    /// <returns>
+    /// Completion of this pass.
+    /// </returns>
+    Task ScanAsync(CancellationToken token);
+
+    /// <summary>
+    /// Loads drafts for editors or publication notices for members.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="drafts">
+    /// Use the editor queue.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Visible reports.
+    /// </returns>
+    Task<ReviewFeed> FeedAsync(Actor actor, ProjectId project, bool drafts, CancellationToken token);
+
+    /// <summary>
+    /// Changes the current member notification preference.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Current project.
+    /// </param>
+    /// <param name="enabled">
+    /// Subscribe to new reports.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Current notification state.
+    /// </returns>
+    Task<bool> SubscribeAsync(Actor actor, ProjectId project, bool enabled, CancellationToken token);
+}

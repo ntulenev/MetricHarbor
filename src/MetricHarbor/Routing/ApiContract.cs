@@ -134,6 +134,13 @@ internal static class ApiContract
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
                 _ => "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives."
             };
+        if (resource == "reviews")
+            op.Description = leaf switch
+            {
+                "notifications" => "Private opt-in report updates for the signed-in member.",
+                "{view}" => "An administrator can schedule a team view. Use revision 1 to begin.",
+                _ => "Draft queue and schedules for editors and administrators."
+            };
         if (resource == "alerts")
             op.Description = leaf switch
             {
@@ -188,7 +195,7 @@ internal static class ApiContract
             if (schema != null && (!list || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
-                resource is not ("me" or "workspace" or "quality" or "alerts" or "views") &&
+                resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
                 !calculation && leaf is not ("{batchId}" or "editions")
                 || get && leaf == "members"))
             {
