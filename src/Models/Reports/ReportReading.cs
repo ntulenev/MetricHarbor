@@ -23,8 +23,11 @@ namespace MetricHarbor.Models;
 /// <param name="Grouped">
 /// True for grouped readings, false for totals and null for legacy captures with unknown grouping.
 /// </param>
+/// <param name="Calculation">
+/// Configured transform and calendar, absent for an unrecoverable legacy calculation.
+/// </param>
 public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metric, Layout Layout,
-    Series Data, bool? Grouped = null)
+    Series Data, bool? Grouped = null, ReportCalculation? Calculation = null)
 {
     /// <summary>
     /// Adds explicit null rows for wholly absent buckets, preserving all observed groups.
@@ -61,7 +64,7 @@ public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metri
             {
                 var key = DateOnly.FromDayNumber(bucket).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 if (!observed.Contains(key))
-                    missing.Add(new(key, null, null));
+                    missing.Add(new(key, null, null, Gap: true));
             }
         }
         if (missing.Count == 0)

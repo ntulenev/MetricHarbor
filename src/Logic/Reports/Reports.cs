@@ -87,7 +87,8 @@ public sealed class Reports : IReports, IReportCapture
         {
             CurrentPublication = revision,
             DashboardName = edition.DashboardName ?? name,
-            Readings = edition.ResolveGrouping(source, revision)
+            Readings = edition.ResolveReadings(source, revision),
+            OriginalAvailable = await CheckOriginalAsync(project, edition, now)
         };
         if (!live)
             return edition;
@@ -105,14 +106,15 @@ public sealed class Reports : IReports, IReportCapture
         Revision.Check(expected, edition.Revision);
         var (_, publication, _) = await SourceAsync(project, edition.Dashboard, edition.Page);
         Revision.Check(edition.Publication, publication);
-        if (edition.Previous is { } original &&
-            (await _store.FindAsync(project, original, now))?.Status != "published")
-            throw new Rejection("not_found");
-        var next = edition.Approve(reason, now);
+        var original = edition.Previous is { } prior ? await _store.FindAsync(project, prior, now) : null;
+        var next = edition.Approve(reason, now, original);
         await _store.UpdateAsync(project, next);
         await _registry.AuditAsync(project, scope.Actor, "report.publish", id.ToString(),
             "ok", scope.Channel);
-        return next;
+        return next with
+        {
+            OriginalAvailable = original == null ? null : true
+        };
     }, false, token);
 
     /// <inheritdoc/>
@@ -120,15 +122,23 @@ public sealed class Reports : IReports, IReportCapture
         CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
-        var edition = await _store.FindAsync(project, id, _clock.Now) ?? throw new Rejection("not_found");
+        var now = _clock.Now;
+        var edition = await _store.FindAsync(project, id, now) ?? throw new Rejection("not_found");
         Revision.Check(expected, edition.Revision);
         await SourceAsync(project, edition.Dashboard, edition.Page);
         var next = edition.Withdraw();
         await _store.UpdateAsync(project, next);
         await _registry.AuditAsync(project, scope.Actor, "report.withdraw", id.ToString(),
             "ok", scope.Channel);
-        return next;
+        return next with
+        {
+            OriginalAvailable = await CheckOriginalAsync(project, next, now)
+        };
     }, false, token);
+
+    private async Task<bool?> CheckOriginalAsync(ProjectId project, ReportEdition edition, DateTime now) =>
+        edition.Previous is { } id
+            ? edition.CanCompareOriginal(await _store.FindAsync(project, id, now), now) : null;
 
     private async Task<(ReportEdition Edition, bool Created)> PrepareAsync(ProjectId project, EditionId id,
         DashboardId dashboard,
@@ -142,24 +152,26 @@ public sealed class Reports : IReports, IReportCapture
         if (existing != null)
         {
             existing.RequireReplay(dashboard, page, publication, query, previous);
-            return (existing, false);
+            return (existing with
+            {
+                OriginalAvailable = await CheckOriginalAsync(project, existing, now)
+            }, false);
         }
         Revision.Check(publication, revision);
-        if (previous != null)
-        {
-            var original = await _store.FindAsync(project, previous, now) ?? throw new Rejection("not_found");
-            if (original.Status != "published")
-                throw new Rejection("invalid_request");
-            original.RequireReplay(dashboard, page, publication, query, original.Previous);
-            viewName = original.ViewName;
-        }
+        var original = previous == null ? null :
+            await _store.FindAsync(project, previous, now) ?? throw new Rejection("not_found");
         var draft = new ReportEdition(id, dashboard, page, revision, source.Name, now,
             now.AddDays(ReportCapacity.RETENTION_DAYS), false, INITIAL_REVISION, "draft", null,
-            previous, query, [], DashboardName: name, ViewName: viewName);
+            previous, query, [], DashboardName: name, ViewName: original?.ViewName ?? viewName);
+        if (original != null && original.Status != "published")
+            throw new Rejection("invalid_request");
+        var available = draft.CanCompareOriginal(original, now);
+        if (available == false)
+            throw new Rejection("batch_conflict");
         var result = await RenderAsync(project, draft, source, now);
         await _store.InsertAsync(project, result);
         await _registry.AuditAsync(project, actor, "report.capture", id.ToString(), "ok", channel);
-        return (result, true);
+        return (result with { OriginalAvailable = available }, true);
     }
 
     private async Task<ReportEdition> RenderAsync(ProjectId project, ReportEdition edition,
@@ -176,6 +188,7 @@ public sealed class Reports : IReports, IReportCapture
         var values = await Boards.ReadWidgetsAsync(_catalog, widgets, inputs, now);
         if (values.Sum(v => v.Points.Length + (v.Sparkline?.Length ?? 0)) > Series.PAGE_LIMIT)
             throw new Rejection("too_many_points");
+        var labels = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
         var readings = ImmutableArray.CreateBuilder<ReportReading>();
         var incomplete = false;
         var displayed = 0;
@@ -188,9 +201,17 @@ public sealed class Reports : IReports, IReportCapture
                 SourceToken = null,
                 Generation = null
             };
+            var (metric, query) = inputs[index];
+            foreach (var field in widget.LinkedFields())
+            {
+                var key = field.ToString();
+                if (edition.Selection.Filters.ContainsKey(key) ||
+                    edition.Selection.AnyOf?.ContainsKey(key) == true)
+                    labels.TryAdd(key, metric.Schema.Fields.Single(column => column.Id == field).Name);
+            }
             var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe,
-                inputs[index].query.GroupBy != null);
-            reading = reading.WithGaps(inputs[index].query);
+                query.GroupBy != null, ReportCalculation.From(widget, metric.Aggregation));
+            reading = reading.WithGaps(query);
             displayed += reading.Data.Points.Length + (reading.Data.Sparkline?.Length ?? 0);
             if (displayed > Series.PAGE_LIMIT)
                 throw new Rejection("too_many_points");
@@ -199,6 +220,7 @@ public sealed class Reports : IReports, IReportCapture
         }
         return edition with
         {
+            SelectionLabels = labels.ToImmutable(),
             Readings = readings.ToImmutable(),
             Incomplete = incomplete,
             CapturedAt = now

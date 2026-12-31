@@ -59,14 +59,21 @@ namespace MetricHarbor.Models;
 /// <param name="CurrentPublication">
 /// Current publication observed while opening this edition.
 /// </param>
+/// <param name="OriginalAvailable">
+/// Whether a linked original is still valid for comparison in this response, null for independent editions.
+/// </param>
+/// <param name="SelectionLabels">
+/// Captured names of selected fields, absent for older editions.
+/// </param>
 public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,
     bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous,
     MetricQuery Selection, ImmutableArray<ReportReading> Readings, string? Reason = null,
-    string? DashboardName = null, string? ViewName = null, long? CurrentPublication = null)
+    string? DashboardName = null, string? ViewName = null, long? CurrentPublication = null,
+    bool? OriginalAvailable = null, ImmutableDictionary<string, string>? SelectionLabels = null)
 {
     /// <summary>
-    /// Fills an older reading's grouping only when the exact captured publication is still available.
+    /// Fills older calculation metadata only when the exact captured publication is still available.
     /// </summary>
     /// <param name="source">
     /// Current authorized source page.
@@ -75,17 +82,22 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     /// Revision of the source dashboard.
     /// </param>
     /// <returns>
-    /// Readings with known grouping or an explicit unknown when reconstruction would be ambiguous.
+    /// Readings with known settings or an explicit unknown when reconstruction would be ambiguous.
     /// </returns>
-    public ImmutableArray<ReportReading> ResolveGrouping(DashboardPage source, long revision)
+    public ImmutableArray<ReportReading> ResolveReadings(DashboardPage source, long revision)
     {
-        if (Publication != revision || Page != source.Id || Readings.All(row => row.Grouped.HasValue))
+        if (Publication != revision || Page != source.Id ||
+            Readings.All(row => row.Grouped.HasValue && row.Calculation != null))
             return Readings;
         var widgets = source.Sections.SelectMany(section => section.Widgets)
             .ToDictionary(widget => widget.Id);
         return [.. Readings.Select(row =>
-            row.Grouped.HasValue || !widgets.TryGetValue(row.Widget, out var widget)
-                ? row : row with { Grouped = widget.GroupBy != null })];
+            !widgets.TryGetValue(row.Widget, out var widget) || row.Metric != widget.MetricId ||
+            row.Data.Version != widget.MetricVersion ? row : row with
+            {
+                Grouped = row.Grouped ?? widget.GroupBy != null,
+                Calculation = row.Calculation ?? ReportCalculation.From(widget, null)
+            })];
     }
 
     /// <summary>
@@ -182,18 +194,28 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     public void RequireReplay(DashboardId dashboard, PageId page, long publication, MetricQuery query,
         EditionId? previous)
     {
-        query = Normalize(query);
-        var original = Normalize(Selection);
-        if (Dashboard != dashboard || Page != page || Publication != publication || Previous != previous ||
-            original.From != query.From || original.To != query.To ||
-            original.Filters.Count != query.Filters.Count ||
-            original.Filters.Any(p => !query.Filters.TryGetValue(p.Key, out var value) ||
-                value != p.Value) ||
-            (original.AnyOf?.Count ?? 0) != (query.AnyOf?.Count ?? 0) ||
-            original.AnyOf?.Any(p => query.AnyOf == null ||
-                !query.AnyOf.TryGetValue(p.Key, out var values) || !values.SequenceEqual(p.Value)) == true)
+        if (Previous != previous || !Matches(dashboard, page, publication, query))
             throw new Rejection("batch_conflict");
     }
+
+    /// <summary>
+    /// Checks the original in the same project snapshot before linking or approving a correction.
+    /// </summary>
+    /// <param name="original">
+    /// Edition resolved by the original identity in the authorized project.
+    /// </param>
+    /// <param name="now">
+    /// UTC retention cutoff.
+    /// </param>
+    /// <returns>
+    /// Null for standalone reports, otherwise whether the original can safely be compared.
+    /// </returns>
+    public bool? CanCompareOriginal(ReportEdition? original, DateTime now) =>
+        Previous == null ? null :
+            original is { Status: "published", PublishedAt: not null } &&
+            original.Id == Previous && original.Id != Id && original.CapturedAt <= CapturedAt &&
+            original.ExpiresAt > now && original.ViewName == ViewName &&
+            original.Matches(Dashboard, Page, Publication, Selection);
 
     /// <summary>
     /// Approves a complete draft or records the required reader-visible exception.
@@ -204,11 +226,16 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
     /// <param name="now">
     /// Current UTC approval time.
     /// </param>
+    /// <param name="original">
+    /// Retained published edition being corrected, required only for a correction.
+    /// </param>
     /// <returns>
     /// The next approved version with unchanged captured results.
     /// </returns>
-    public ReportEdition Approve(string? reason, DateTime now)
+    public ReportEdition Approve(string? reason, DateTime now, ReportEdition? original = null)
     {
+        if (CanCompareOriginal(original, now) == false)
+            throw new Rejection("not_found");
         if (Status != "draft" || now >= ExpiresAt)
             throw new Rejection("invalid_request");
         var explanation = reason?.Trim();
@@ -239,6 +266,20 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
             Status = "withdrawn",
             Revision = Revision + 1
         };
+    }
+
+    private bool Matches(DashboardId dashboard, PageId page, long publication, MetricQuery query)
+    {
+        query = Normalize(query);
+        var original = Normalize(Selection);
+        return Dashboard == dashboard && Page == page && Publication == publication &&
+            original.From == query.From && original.To == query.To &&
+            original.Filters.Count == query.Filters.Count &&
+            original.Filters.All(p => query.Filters.TryGetValue(p.Key, out var value) &&
+                value == p.Value) &&
+            (original.AnyOf?.Count ?? 0) == (query.AnyOf?.Count ?? 0) &&
+            original.AnyOf?.All(p => query.AnyOf != null &&
+                query.AnyOf.TryGetValue(p.Key, out var values) && values.SequenceEqual(p.Value)) != false;
     }
 
     private const int REASON_LIMIT = 500;

@@ -25,6 +25,9 @@ public sealed class WireTests
         Wire.Configure(options);
         var point = JsonSerializer.SerializeToElement(new Point(null, null, 2), options);
         Assert.False(point.TryGetProperty("rate", out _));
+        Assert.False(point.TryGetProperty("gap", out _));
+        var gap = JsonSerializer.SerializeToElement(new Point("2028-02-29", null, null, Gap: true), options);
+        Assert.True(gap.GetProperty("gap").GetBoolean());
         var rate = JsonSerializer.SerializeToElement(RateInputs.Percentage(null, null, 9, 10, 2), options);
         Assert.Equal("9", rate.GetProperty("rate").GetProperty("numerator").GetString());
     }

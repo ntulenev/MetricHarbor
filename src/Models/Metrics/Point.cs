@@ -18,8 +18,11 @@ namespace MetricHarbor.Models;
 /// <param name="Previous">
 /// Preceding total and change for a ranked group.
 /// </param>
+/// <param name="Gap">
+/// True only for a synthetic empty calendar bucket, never for a measured category with a null key.
+/// </param>
 public sealed record Point(string? Date, string? Group, decimal? Value, RateInputs? Rate = null,
-    PeriodComparison? Previous = null)
+    PeriodComparison? Previous = null, bool Gap = false)
 {
     /// <summary>
     /// Decimal text before conversion to a client floating point format.

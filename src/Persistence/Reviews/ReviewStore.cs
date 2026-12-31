@@ -148,14 +148,17 @@ public sealed class ReviewStore : IReviewStore
                 ) q on true
                 where not (data->>'EmptyIntersection')::boolean and
                     (q.id is not null or a.definition->>'Since' is not null)
-              ) end
+              ) end,v.definition->'Selection',v.definition->>'SelectionLabels'
             from visible v order by v.stamp desc,v.id
             """, r => new ReviewNotice(new(r.GetGuid(0)), new(r.GetGuid(1)), new(r.GetGuid(2)),
             r.GetString(3), r.GetDateTime(4), r.GetBoolean(5), r.IsDBNull(6) ? null : r.GetString(6),
             r.IsDBNull(7) ? null : r.GetString(7), r.GetFieldValue<DateOnly>(8),
             r.GetFieldValue<DateOnly>(9), r.IsDBNull(10) ? null : new(r.GetGuid(10)), r.GetInt64(11),
             r.GetString(12), r.IsDBNull(13) ? [] :
-                JsonSerializer.Deserialize<ImmutableArray<ReviewSignal>>(r.GetString(13))),
+                JsonSerializer.Deserialize<ImmutableArray<ReviewSignal>>(r.GetString(13)),
+            JsonSerializer.Deserialize<MetricQuery>(r.GetString(14))!,
+            r.IsDBNull(15) ? null : JsonSerializer.Deserialize<ImmutableDictionary<string, string>>(
+                r.GetString(15))),
             project.Value, now, drafts, user.Value, FEED_LIMIT);
         return new(enrolled, [.. rows]);
     }

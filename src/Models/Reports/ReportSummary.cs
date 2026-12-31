@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -51,7 +53,14 @@ namespace MetricHarbor.Models;
 /// <param name="To">
 /// Exclusive requested end.
 /// </param>
+/// <param name="Selection">
+/// Canonical period and page selections for distinguishing captures of the same page.
+/// </param>
+/// <param name="SelectionLabels">
+/// Captured names of selected fields, absent for older editions.
+/// </param>
 public sealed record ReportSummary(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,
     bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous,
-    string? DashboardName, string? ViewName, DateOnly From, DateOnly To);
+    string? DashboardName, string? ViewName, DateOnly From, DateOnly To, MetricQuery Selection,
+    ImmutableDictionary<string, string>? SelectionLabels);

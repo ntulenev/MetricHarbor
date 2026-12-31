@@ -79,6 +79,54 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void CorrectionsRequireTheSamePublishedSourceAndSelectionOnApprovalAndRead()
+    {
+        var now = new DateTime(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var filters = ImmutableDictionary<string, string>.Empty.Add("region", "North");
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null, filters);
+        var draft = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            3, "Summary", now.AddHours(-1), now.AddDays(1), false, 1, "draft", null, null, query, []);
+        var original = draft.Approve(null, now);
+        var correction = draft with
+        {
+            Id = new(Guid.NewGuid()),
+            CapturedAt = now,
+            Previous = original.Id
+        };
+        Assert.Null(original.CanCompareOriginal(null, now));
+        Assert.True(correction.CanCompareOriginal(original, now));
+        var approved = correction.Approve(null, now, original);
+        Assert.Equal("published", approved.Status);
+        Assert.False(approved.CanCompareOriginal(null, now));
+        Assert.Equal(original.Id, approved.Previous);
+
+        void Refuse(ReportEdition? candidate)
+        {
+            Assert.False(correction.CanCompareOriginal(candidate, now));
+            Assert.Throws<Rejection>(() => correction.Approve(null, now, candidate));
+        }
+
+        Refuse(null);
+        Refuse(draft);
+        Refuse(original.Withdraw());
+        Refuse(original with { ExpiresAt = now });
+        Refuse(original with { CapturedAt = now.AddSeconds(1) });
+        Refuse(original with { Dashboard = new(Guid.NewGuid()) });
+        Refuse(original with { Page = new(Guid.NewGuid()) });
+        Refuse(original with { Publication = original.Publication + 1 });
+        Refuse(original with { Id = new(Guid.NewGuid()) });
+        Refuse(original with { ViewName = "Other view" });
+        Refuse(original with { Selection = query with { From = query.From.AddDays(1) } });
+        Refuse(original with { Selection = query with { Filters = filters.SetItem("region", "South") } });
+        var equivalent = query with
+        {
+            Filters = filters.Clear(),
+            AnyOf = ImmutableDictionary<string, ImmutableArray<string>>.Empty.Add("region", ["North"])
+        };
+        Assert.True(correction.CanCompareOriginal(original with { Selection = equivalent }, now));
+    }
+
+    [Fact]
     public void LegacyGroupingRequiresTheSamePublicationAndPage()
     {
         var day = new DateOnly(2028, 2, 29);
@@ -94,13 +142,65 @@ public sealed class ReportTests
         var captured = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), page.Id, 3,
             "Sales", now, now.AddDays(1), false, 1, "draft", null, null, query,
             [new(widget.Id, widget.Title, widget.MetricId, widget.Layout, data)]);
-        Assert.True(captured.ResolveGrouping(page, 3).Single().Grouped);
-        Assert.Null(captured.ResolveGrouping(page, 4).Single().Grouped);
-        Assert.Null(captured.ResolveGrouping(page with
+        var resolved = captured.ResolveReadings(page, 3).Single();
+        Assert.True(resolved.Grouped);
+        Assert.Equal(widget.GroupBy, resolved.Calculation!.GroupBy);
+        Assert.Null(resolved.Calculation.Aggregation);
+        Assert.Null(captured.ResolveReadings(page, 4).Single().Calculation);
+        Assert.Null(captured.ResolveReadings(page, 4).Single().Grouped);
+        Assert.Null(captured.ResolveReadings(page with
         {
             Id = new(Guid.NewGuid())
         }, 3).Single().Grouped);
         Assert.Null(captured.Readings.Single().Grouped);
+    }
+
+    [Theory]
+    [InlineData("rolling7")]
+    [InlineData("rolling30")]
+    [InlineData("rolling90")]
+    [InlineData("cumulative")]
+    public void CapturedAnalysisAndCalendarRemainPinnedAcrossPublications(string mode)
+    {
+        var day = new DateOnly(2028, 2, 29);
+        var filters = ImmutableDictionary<string, string>.Empty;
+        var query = new MetricQuery(day, day.AddDays(1), "total", null, filters);
+        var analysis = new TimeAnalysis(mode, Weekdays: [1, 2], Holidays: [day.AddDays(-1)]);
+        var widget = new Widget(new(Guid.NewGuid()), "line", "Sales", new(Guid.NewGuid()), 1,
+            new(0, 0, 4, 5), "day", new("region"), Analysis: analysis);
+        var page = new DashboardPage(new(Guid.NewGuid()), "Sales",
+            [new Section(new(Guid.NewGuid()), "Daily", [widget with { Analysis = null }])]);
+        var data = new Series(new("orders"), 1, "orders", 0, day, query.To, "UTC", "day",
+            filters, [new("2028-02-29", "North", 2)], null, false, null);
+        var now = new DateTime(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var captured = new ReportEdition(new(Guid.NewGuid()), new(Guid.NewGuid()), page.Id, 3,
+            "Sales", now, now.AddDays(1), false, 1, "draft", null, null, query,
+            [new(widget.Id, widget.Title, widget.MetricId, widget.Layout, data, true,
+                ReportCalculation.From(widget, "sum"))]);
+        var reading = captured.ResolveReadings(page, 4).Single();
+        Assert.Equal(analysis, reading.Calculation!.Analysis);
+        Assert.Equal(widget.GroupBy, reading.Calculation.GroupBy);
+        Assert.Equal("sum", reading.Calculation.Aggregation);
+    }
+
+    [Fact]
+    public void GroupedCalendarGapsRemainDistinctFromMeasuredNullGroupsAndNullMeasurements()
+    {
+        var from = new DateOnly(2028, 2, 28);
+        var filters = ImmutableDictionary<string, string>.Empty;
+        var query = new MetricQuery(from, from.AddDays(2), "day", new("region"), filters);
+        var data = new Series(new("orders"), 1, "orders", 0, from, query.To, "UTC", "day",
+            filters, [new("2028-02-28", null, null), new("2028-02-28", "", 0)], null, false, null);
+        var row = new ReportReading(new(Guid.NewGuid()), "Daily", new(Guid.NewGuid()),
+            new(0, 0, 4, 5), data, true);
+        var points = row.WithGaps(query).WithGaps(query).Data.Points;
+        Assert.Equal(3, points.Length);
+        Assert.False(points[0].Gap);
+        Assert.False(points[1].Gap);
+        Assert.True(points[2].Gap);
+        Assert.Equal("2028-02-29", points[2].Date);
+        Assert.Null(points[2].Group);
+        Assert.Null(points[2].Value);
     }
 
     [Fact]

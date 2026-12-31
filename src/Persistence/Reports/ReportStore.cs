@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 
@@ -40,10 +41,16 @@ public sealed class ReportStore : IReportStore
         await _db.ExecuteAsync("""
             delete from report_editions where project_id=$1 and expires_at<=$2
             """, project.Value, edition.CapturedAt);
-        var count = await _db.QueryAsync("""
-            select count(*)::int from report_editions where project_id=$1
-            """, r => r.GetInt32(0), project.Value);
-        ReportCapacity.RequireSlot(count.Single());
+        // The project write lock serializes expiry, retained references and quota checks.
+        var capacity = (await _db.QueryAsync("""
+            select count(*)::int, coalesce(bool_or(previous_id=$2),false) or
+                exists(select 1 from review_runs where project_id=$1 and edition_id=$2)
+            from report_editions where project_id=$1
+            """, r => (Count: r.GetInt32(0), Reserved: r.GetBoolean(1)),
+            project.Value, edition.Id.Value)).Single();
+        if (capacity.Reserved)
+            throw new Rejection("batch_conflict");
+        ReportCapacity.RequireSlot(capacity.Count);
         await _db.ExecuteAsync("""
             insert into report_editions(project_id,id,dashboard_id,page_id,publication,title,
                 revision,status,captured_at,expires_at,incomplete,previous_id,definition)
@@ -58,7 +65,8 @@ public sealed class ReportStore : IReportStore
         bool editor, DateTime now) => _db.QueryAsync("""
             select id,publication,title,captured_at,expires_at,incomplete,revision,status,published_at,
                 previous_id,definition->>'DashboardName',definition->>'ViewName',
-                (definition#>>'{Selection,From}')::date,(definition#>>'{Selection,To}')::date
+                (definition#>>'{Selection,From}')::date,(definition#>>'{Selection,To}')::date,
+                definition->'Selection',definition->>'SelectionLabels'
             from report_editions
             where project_id=$1 and dashboard_id=$2 and page_id=$3 and expires_at>$4
                 and ($5 or status='published') order by captured_at desc,id
@@ -67,7 +75,9 @@ public sealed class ReportStore : IReportStore
             r.GetString(7), r.IsDBNull(8) ? null : r.GetDateTime(8),
             r.IsDBNull(9) ? null : new(r.GetGuid(9)), r.IsDBNull(10) ? null : r.GetString(10),
             r.IsDBNull(11) ? null : r.GetString(11), r.GetFieldValue<DateOnly>(12),
-            r.GetFieldValue<DateOnly>(13)), project.Value, dashboard.Value, page.Value, now, editor);
+            r.GetFieldValue<DateOnly>(13), JsonSerializer.Deserialize<MetricQuery>(r.GetString(14))!,
+            r.IsDBNull(15) ? null : JsonSerializer.Deserialize<ImmutableDictionary<string, string>>(
+                r.GetString(15))), project.Value, dashboard.Value, page.Value, now, editor);
 
     /// <inheritdoc/>
     public async Task UpdateAsync(ProjectId project, ReportEdition edition)

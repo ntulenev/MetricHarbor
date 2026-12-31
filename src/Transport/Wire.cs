@@ -29,6 +29,9 @@ public static class Wire
             }
             if (type.Type == typeof(Point))
             {
+                foreach (var property in type.Properties.Where(p =>
+                    p.Name.Equals(nameof(Point.Gap), StringComparison.OrdinalIgnoreCase)))
+                    property.ShouldSerialize = (_, value) => value is true;
                 foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(RateInputs) ||
                     p.PropertyType == typeof(PeriodComparison)))
                     property.ShouldSerialize = (_, value) => value != null;
