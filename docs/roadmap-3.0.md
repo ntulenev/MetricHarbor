@@ -1,6 +1,6 @@
 # MetricHarbor roadmap to 3.0.0
 
-**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.2](release-3.0.md)
+**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.3](release-3.0.md)
 
 The five candidate milestones below are implemented for review. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. Performance, browser acceptance, populated upgrades, recovery and site approval remain open before stable promotion.
 
@@ -24,7 +24,7 @@ The **3.0 breaking change** retires automatic project-wide anonymous access. The
 | 2 | 2.14.0 | Reopen a named view on another device and share it with a teammate | Stable publication and permission checks |
 | 3 | 2.15.0 | Reproduce an earlier total after a correction | Saved view and version checks |
 | 4 | 2.16.0 | Prepare a monthly review automatically and inventory existing public links | Report editions and current alert worker behavior |
-| 5 | 3.0.0-rc.2 → 3.0.0 | Publish one dashboard safely and upgrade an existing installation | Approved migration plan and release evidence |
+| 5 | 3.0.0-rc.3 → 3.0.0 | Publish one dashboard safely and upgrade an existing installation | Approved migration plan and release evidence |
 
 **First decision** — Review the 2.13 alert flow and the unfinished startup work independently. If the startup experiment has no measurable benefit, drop it from the candidate. Keep the existing latency targets and record any outstanding misses.
 
