@@ -77,6 +77,56 @@ await isolated(async ({origin,token,sql,restart})=>{
   const accepted=await send(empty+"/publish","POST",{reason:"Late delivery"},200,editor,missing.revision);
   assert.equal(accepted.reason,"Late delivery");
   assert.equal(accepted.incomplete,true);
+  const updated=root+"/"+randomUUID();
+  await send(updated+selected.replace("Central","East")+"&previous="+draft.id,"POST",{},409);
+  const corrected=await send(updated+selected+"&previous="+draft.id,"POST",{});
+  assert.equal(corrected.previous,draft.id);
+  assert.equal(exact(corrected),"22");
+  await send(updated+"/publish","POST",{},200,editor,corrected.revision);
+  assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
+  assert.equal(exact(await send(path,"GET",undefined,200,reader)),"20");
+  await send(path+"/withdraw","POST",{},403,reader,approved.revision);
+  await send(path+"/withdraw","POST",{},412,editor,draft.revision);
+  const withdrawn=await send(path+"/withdraw","POST",{},200,editor,approved.revision);
+  assert.equal(withdrawn.status,"withdrawn");
+  await send(path+"/publish","POST",{},400,editor,withdrawn.revision);
+  await send(path,"GET",undefined,404,reader);
+  await send(path+"?live=true","GET",undefined,404,reader);
+  assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
+  const other="/"+projects.find(p=>p.slug==="engineering").id;
+  await send(other+"/editions/"+corrected.id,"GET",undefined,404,reader);
+  const grant=await send(base+"/integrations","POST",{subject:"sample-reader",profile:"viewer",
+    datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()},201);
+  assert.ok(grant.id);
+  await send(updated,"GET",undefined,403,await token("sample-reader"));
+  await send(dashboard+"/draft","PUT",design,200,owner,3);
+  const active=(await send("")).find(p=>p.id===project.id);
+  await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,4);
+  await send(updated+"?live=true","GET",undefined,412,reader);
+  assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
+  assert.equal(sql("select count(*) from audit_entries where action='report.withdraw'"),"1");
+  sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+missing.id+"'");
+  await send(empty,"GET",undefined,404);
+  const daily={...widget,id:randomUUID(),type:"line",interval:"day",layout:{x:0,y:0,width:7,height:5}};
+  const nextPage={...page,id:randomUUID(),sections:[{...page.sections[0],widgets:[daily]}]};
+  await send(dashboard+"/draft","PUT",{...design,pages:[nextPage]},200,owner,5);
+  await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,6);
+  await send(updated,"GET",undefined,404,reader);
+  await send(root+scope,"GET",undefined,404,reader);
+  const dailyPath=root+"/"+randomUUID();
+  const nextRange=selected.replace(page.id,nextPage.id).replace("publication=3","publication=7")
+    .replace("from=2028-02-29","from=2028-02-28");
+  const calendar=await send(dailyPath+nextRange,"POST",{});
+  assert.equal(calendar.incomplete,true);
+  assert.deepEqual(calendar.readings[0].data.points.map(p=>[p.date,p.exactValue]),
+    [["2028-02-28",null],["2028-02-29","22"]]);
+  await send(dailyPath+"/publish","POST",{reason:"Only one reporting day"},200,editor,calendar.revision);
+  await send(dailyPath,"GET",undefined,200,reader);
+  sql("delete from memberships where project_id='"+project.id+
+      "' and user_id=(select id from users where subject='reader')");
+  await send(dailyPath,"GET",undefined,404,reader);
+  await send(root+scope.replace(page.id,nextPage.id),"GET",undefined,404,reader);
+  console.log("Linked corrections, withdrawal, approval audit, scope and expiration passed");
   console.log("Report approval, stale revisions and incomplete captures passed");
   console.log("Published page capture, exact values, restart, replay, corrections and draft privacy passed");
 });

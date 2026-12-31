@@ -1,6 +1,6 @@
 import {html,render,date,table} from "./ui.js";
 import {download} from "./csv.js";
-import {captureQuery,reportRows} from "./edition-data.js";
+import {captureQuery,reportRows,revisionQuery} from "./edition-data.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Item} data */
@@ -54,7 +54,9 @@ export async function openReports(ctx,dashboard,page,editionId,source){
   ctx.signal.addEventListener("abort",close,{once:true});
   document.body.append(dialog);
   const scope="?"+new URLSearchParams({dashboard,page});
-  const captureId=crypto.randomUUID();
+  let captureId=crypto.randomUUID();
+  /** @type {Map<string,string>} */
+  const revisions=new Map();
   /** @param {string} path @param {string} [method] @param {Item} [input] @param {number} [revision] */
   const api=(path,method="GET",input,revision)=>
     ctx.api("/editions"+path,method,input,revision,controller.signal);
@@ -99,6 +101,7 @@ export async function openReports(ctx,dashboard,page,editionId,source){
         <button class="primary" @click=${()=>load(async()=>{
           const query=captureQuery(dashboard,page,source.revision,source.period);
           const created=await api("/"+captureId+"?"+query,"POST",{});
+          captureId=crypto.randomUUID();
           await detail(created.id);
         })}>Prepare draft</button></div>`:""}
       ${items.length?table(["Page","Captured","Status",""],items.map(item=>[
@@ -119,12 +122,16 @@ export async function openReports(ctx,dashboard,page,editionId,source){
         <button aria-pressed=${live} ?disabled=${changed}
           @click=${()=>load(()=>detail(id,true))}>Live now</button>
         <button @click=${()=>load(async()=>{
-          const current=await api(path);
-          if(!controller.signal.aborted)download("report-"+id+(live?"-live":"-reviewed")+".csv",reportRows(current,live));
+          // Recheck the grant and the publication before downloading the exact displayed data.
+          await api(path);
+          if(!controller.signal.aborted)download("report-"+id+(live?"-live":"-reviewed")+".csv",reportRows(edition,live));
         })}>Download ${live?"live":"reviewed"} CSV</button>
       </div>
       <p><strong>${live?"Live now":"As reviewed"}</strong> · ${date(edition.capturedAt)}
         · ${edition.status} · Publication ${edition.publication}</p>
+      <small>Available until ${date(edition.expiresAt)}</small>
+      ${edition.previous?html`<p><button @click=${()=>load(()=>detail(edition.previous))}>
+        Open original edition</button></p>`:""}
       ${changed?html`<p role="status">Publication changed. Review the current definition before comparing values.</p>`:""}
       ${edition.incomplete?html`<p><strong>Incomplete.</strong> Check for missing or stale data.
         ${live?"":edition.reason||""}</p>`:""}
@@ -141,7 +148,21 @@ export async function openReports(ctx,dashboard,page,editionId,source){
         ${edition.incomplete?html`<label>Explain missing or stale data to readers
           <textarea name="reason" maxlength="500" required></textarea></label>`:""}
         <button class="primary">Publish to project members</button>
-      </form>`:""}`);
+      </form>`:""}
+      ${editor&&!live&&edition.status!=="withdrawn"?html`<div class="row">
+        ${edition.status==="published"&&!changed?html`<button @click=${()=>load(async()=>{
+          const next=revisions.get(id)||crypto.randomUUID();
+          revisions.set(id,next);
+          const created=await api("/"+next+"?"+revisionQuery(edition),"POST",{});
+          revisions.delete(id);
+          await detail(created.id);
+        })}>Prepare corrected edition</button>`:""}
+        <button @click=${()=>load(async()=>{
+          if(!confirm("Withdraw this edition? Readers will lose access immediately."))return;
+          await api("/"+id+"/withdraw","POST",{},edition.revision);
+          await list();
+        })}>Withdraw edition</button>
+      </div>`:""}`);
   }
   frame("Report editions",html`<p role="status">Loading editions…</p>`);
   dialog.showModal();

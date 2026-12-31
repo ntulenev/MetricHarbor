@@ -29,6 +29,13 @@ internal static class ReportRoutes
                 input.Reason, token);
             return c.Reply(edition, edition.Revision);
         }).Produces<ReportEdition>();
+        g.MapPost("/{id:guid}/withdraw", async (Guid projectId, Guid id, HttpContext c,
+            IReports reports, CancellationToken token) =>
+        {
+            var edition = await reports.WithdrawAsync(c.Caller(), new(projectId), new(id),
+                c.Expected(), token);
+            return c.Reply(edition, edition.Revision);
+        }).Produces<ReportEdition>();
         g.MapGet("", (Guid projectId, Guid dashboard, Guid page, HttpContext c,
             IReports reports, CancellationToken token) =>
             reports.ListAsync(c.Caller(), new(projectId), new(dashboard), new(page), token));

@@ -1,0 +1,82 @@
+# Report editions
+
+A report edition captures the displayed aggregate readings on a published page.
+A saved live view remembers the selection and continues to read the latest observations.
+
+## Prepare a draft
+
+1. Open a published page as a project editor or administrator. Choose the dates and filters.
+2. Select **Report editions** and **Prepare draft**. The report uses every supported
+   aggregate widget on the page, including inactive chart tabs. Each widget keeps its
+   own filter restrictions, effective period, reporting zone and pinned metric version.
+3. Review the exact values, units and last deliveries. A dash marks an unavailable result.
+   A measured zero remains zero. Entirely absent reporting days, weeks and months appear
+   as missing rows. Calendar exclusions apply before checking for gaps. Missing individual
+   group members cannot be inferred when another group reported for the same period.
+4. Choose **Publish to project members**. Missing values, stale readings, empty ranges
+   and gaps require a reader-visible explanation of up to 500 characters. Keep private
+   investigation notes in the alert center.
+
+Editors can inspect drafts and withdrawn reports. Readers can open only published editions
+while they remain members and the source page remains published. The portal checks those
+conditions on each read and before downloading values. Anonymous visitors, the demo
+profile and service credentials cannot use editions. Withdrawal stops future reads.
+Copies already downloaded remain with their recipients.
+
+## Compare and correct
+
+Open an edition and choose **As reviewed** or **Live now**. Both use the same dates
+and restrictions. The CSV names its source and capture time, uses exact decimal strings
+and leaves missing values blank. Use **Prepare corrected edition** to make a new linked
+draft with the original selection. Publishing the correction keeps the original unchanged.
+Choose **Open original edition** while the original is still available.
+
+For example, morning and afternoon readings of 12 and 8 give a reviewed total of 20.
+Correcting 8 to 10 makes the live reading 22. Publishing a corrected edition makes both
+values available to reviewers. Withdrawing the first edition removes it from reader access.
+
+A new dashboard publication stops live comparisons, approvals of earlier drafts and
+corrections against the earlier layout. Open the republished page and prepare a fresh
+draft. Previously approved results remain readable while the page is still published.
+A retired page, project archive, access removal or expiration prevents reading.
+
+## Limits and recovery
+
+- Up to 16 aggregate widgets per page. Supported types are KPI, line, bar, stacked bar,
+  heatmap, ring, availability and labeled bars. Unsupported widget types, record links,
+  record sections, planning-year sections, hourly readings and rankings reject the entire
+  request. Use a summary page when a dashboard includes detail tables.
+- The capture stores display readings, widget titles and positions, pinned versions,
+  periods, filters, freshness and the publication revision in one transaction. Raw rows,
+  chart annotations, personal notes and incident history are excluded. The reading view
+  is a table. It does not recreate the original interactive chart.
+- A capture must fit the normal page point limit and a 2 MiB serialized draft.
+  A project can retain 200 editions including drafts and withdrawals. Each expires 365
+  days after capture. Access ends on expiry. A subsequent successful capture in that
+  project removes expired rows. Monitor storage for inactive projects separately.
+- Migration 028 adds the report table. Keep an installation backup with the matching
+  keys, application and operator configuration. Project data packages exclude editions.
+  After restoring the installation, run the [quarantine procedure](backups.md) in
+  isolation. Published editions revert to drafts for a new approval decision. Reconcile
+  revoked access and withdrawn reports before reopening. To roll back, restore the
+  matching pre-upgrade installation and account for later writes separately.
+
+## Authenticated REST
+
+Use the prefix `/api/v1/projects/{projectId}/editions`. Each ID is a UUID.
+Use a fresh edition ID for a capture. Retrying an identical capture with the same ID
+while retained returns the existing result. Reusing the ID for a different selection
+returns 409.
+
+| Method and suffix | Purpose |
+| --- | --- |
+| `POST /{id}?dashboard=…&page=…&publication=…&from=2028-02-01&to=2028-03-01` | Capture a draft. The last day is excluded. Supply page filters as `filter.{fieldId}` and repeat for alternatives. Add `previous={editionId}` to link a correction. |
+| `GET ?dashboard=…&page=…` | List summaries visible to the caller, newest first. |
+| `GET /{id}` | Fetch a retained edition and its ETag. |
+| `GET /{id}?live=true` | Recalculate with the same publication, effective dates and filters. A changed publication returns 412. |
+| `POST /{id}/publish` | Send `{"reason":"Awaiting the final delivery"}` or `{}` for a complete draft. Include the current ETag in `If-Match`. |
+| `POST /{id}/withdraw` | Withdraw a draft or published report using its current `If-Match` value. |
+
+Use [the regression checks](implementation.md#current-default) with disposable databases.
+The [report scenario](../tests/reports.mjs) covers corrections, role isolation, restart,
+stale revisions, missing periods, approval, withdrawal and loss of access.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {captureQuery,reportRows} from "../../client/edition-data.js";
+import {captureQuery,reportRows,revisionQuery} from "../../client/edition-data.js";
 
 test("report selection preserves dates and repeated linked restrictions only",()=>{
   const q=new URLSearchParams(captureQuery("board","page",7,{from:"2028-02-29",to:"2028-03-01",
@@ -20,4 +20,13 @@ test("capture CSV distinguishes missing values and exact decimals from live data
   assert.deepEqual(rows.map(row=>row[heads.indexOf("Exact value")]),["0","0.10000000000000001",null,undefined]);
   assert.equal(rows[0][0],"As reviewed");
   assert.equal(reportRows(edition,true)[1][0],"Live now");
+});
+
+test("a correction replays the original period, selection and source",()=>{
+  const q=new URLSearchParams(revisionQuery({dashboard:"board",page:"A",publication:3,id:"original",
+    selection:{from:"2028-02-29",to:"2028-03-01",filters:{area:"West"},anyOf:{team:["A","B"]}}}));
+  assert.equal(q.get("previous"),"original");
+  assert.equal(q.get("filter.area"),"West");
+  assert.deepEqual(q.getAll("filter.team"),["A","B"]);
+  assert.equal(q.get("to"),"2028-03-01");
 });

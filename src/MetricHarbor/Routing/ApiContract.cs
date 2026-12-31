@@ -80,7 +80,8 @@ internal static class ApiContract
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
                 "schema-versions"
-            or "{replacement}" || resource == "dashboards" && leaf == "preview" ||
+            or "{replacement}" || resource == "editions" && leaf == "withdraw" ||
+                resource == "dashboards" && leaf == "preview" ||
                 resource == "proposals" && leaf == "review");
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
@@ -121,6 +122,15 @@ internal static class ApiContract
                 "review" => "Revalidate the pending proposal and return a live private preview.",
                 "proposals" => "List proposals as an editor or administrator.",
                 _ => "Reject or adopt as a new draft using the reviewed audience revision."
+            };
+        if (resource == "editions")
+            op.Description = leaf switch
+            {
+                "publish" => "Approve an editor draft. Missing or stale data requires a reason.",
+                "withdraw" => "Withdraw the report from all readers.",
+                "editions" => "Retained reports on this page. Drafts are visible to editors only.",
+                _ when get => "Read the edition. With live=true, use its exact dates and version.",
+                _ => "Capture a draft with a fresh UUID. Repeat filter.<field UUID> for alternatives."
             };
         if (resource == "alerts")
             op.Description = leaf switch
@@ -177,7 +187,7 @@ internal static class ApiContract
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts") &&
-                !calculation && leaf != "{batchId}"
+                !calculation && leaf is not ("{batchId}" or "editions")
                 || get && leaf == "members"))
             {
                 if (!(method == HttpMethod.Delete && leaf == "{rowId}"))

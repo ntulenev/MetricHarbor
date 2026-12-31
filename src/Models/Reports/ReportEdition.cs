@@ -148,6 +148,19 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
         };
     }
 
+    /// <summary>
+    /// Ends reader visibility without modifying the original captured measurements.
+    /// </summary>
+    /// <returns>
+    /// The withdrawn edition at a new revision.
+    /// </returns>
+    public ReportEdition Withdraw()
+    {
+        if (Status is not ("draft" or "published"))
+            throw new Rejection("invalid_request");
+        return this with { Status = "withdrawn", Revision = Revision + 1 };
+    }
+
     private const int REASON_LIMIT = 500;
     private const int WIDGET_LIMIT = 16;
 }

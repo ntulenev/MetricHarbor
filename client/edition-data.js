@@ -12,6 +12,16 @@ export function captureQuery(dashboard,page,publication,period,previous){
   return search.toString();
 }
 
+/** @param {Item} edition */
+export function revisionQuery(edition){
+  const selection=edition.selection;
+  /** @type {Item} */
+  const period={from:selection.from,to:selection.to};
+  for(const [key,value] of Object.entries({...selection.filters,...selection.anyOf}))
+    period["filter."+key]=value;
+  return captureQuery(edition.dashboard,edition.page,edition.publication,period,edition.id);
+}
+
 /** @param {Item} edition @param {boolean} live */
 export function reportRows(edition,live){
   /** @type {unknown[][]} */

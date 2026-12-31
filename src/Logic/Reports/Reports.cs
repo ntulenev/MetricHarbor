@@ -96,9 +96,27 @@ public sealed class Reports : IReports, IReportCapture
         Revision.Check(expected, edition.Revision);
         var (_, publication) = await SourceAsync(project, edition.Dashboard, edition.Page);
         Revision.Check(edition.Publication, publication);
+        if (edition.Previous is { } original &&
+            (await _store.FindAsync(project, original, now))?.Status != "published")
+            throw new Rejection("not_found");
         var next = edition.Approve(reason, now);
         await _store.UpdateAsync(project, next);
         await _registry.AuditAsync(project, scope.Actor, "report.publish", id.ToString(),
+            "ok", scope.Channel);
+        return next;
+    }, false, token);
+
+    /// <inheritdoc/>
+    public Task<ReportEdition> WithdrawAsync(Actor actor, ProjectId project, EditionId id, long expected,
+        CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await AuthorizeAsync(actor, project, true);
+        var edition = await _store.FindAsync(project, id, _clock.Now) ?? throw new Rejection("not_found");
+        Revision.Check(expected, edition.Revision);
+        await SourceAsync(project, edition.Dashboard, edition.Page);
+        var next = edition.Withdraw();
+        await _store.UpdateAsync(project, next);
+        await _registry.AuditAsync(project, scope.Actor, "report.withdraw", id.ToString(),
             "ok", scope.Channel);
         return next;
     }, false, token);
@@ -146,12 +164,17 @@ public sealed class Reports : IReports, IReportCapture
             throw new Rejection("too_many_points");
         var readings = ImmutableArray.CreateBuilder<ReportReading>();
         var incomplete = false;
+        var displayed = 0;
         for (var index = 0; index < widgets.Length; index++)
         {
             var widget = widgets[index];
             var safe = values[index] with { Link = null, SourceToken = null, Generation = null };
             var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe);
-            incomplete |= reading.RequiresReview(inputs[index].query);
+            reading = reading.WithGaps(inputs[index].query);
+            displayed += reading.Data.Points.Length + (reading.Data.Sparkline?.Length ?? 0);
+            if (displayed > Series.PAGE_LIMIT)
+                throw new Rejection("too_many_points");
+            incomplete |= reading.RequiresReview();
             readings.Add(reading);
         }
         return edition with { Readings = readings.ToImmutable(), Incomplete = incomplete, CapturedAt = now };

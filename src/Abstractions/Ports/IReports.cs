@@ -118,4 +118,28 @@ public interface IReports
     /// </returns>
     Task<ReportEdition> ApproveAsync(Actor actor, ProjectId project, EditionId id, long expected,
         string? reason, CancellationToken token);
+
+    /// <summary>
+    /// Withdraws a report for all readers.
+    /// </summary>
+    /// <param name="actor">
+    /// Authorized editor.
+    /// </param>
+    /// <param name="project">
+    /// Authorized owning project.
+    /// </param>
+    /// <param name="id">
+    /// Stable capture and replay identity.
+    /// </param>
+    /// <param name="expected">
+    /// Revision being withdrawn.
+    /// </param>
+    /// <param name="token">
+    /// Request lifetime.
+    /// </param>
+    /// <returns>
+    /// The retained private copy.
+    /// </returns>
+    Task<ReportEdition> WithdrawAsync(Actor actor, ProjectId project, EditionId id, long expected,
+        CancellationToken token);
 }
