@@ -74,7 +74,7 @@ public sealed record ReportEdition(EditionId Id, DashboardId Dashboard, PageId P
             "line" or "stackedBar" or "heatmap" or "ring" or "labelBar" or "availability") ||
             item.Interval == "hour" || item.Record != null || item.Ranking != null) ||
             page.Sections.Any(section => section.Visibility == "records" || section.Year != null))
-            throw new Rejection("unsupported_report");
+            throw new Rejection("invalid_widget");
         if (widgets.Length > WIDGET_LIMIT)
             throw new Rejection("too_large");
         if (selection.Interval != "total" || selection.GroupBy != null || selection.From >= selection.To)
