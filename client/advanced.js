@@ -173,7 +173,9 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
     rows=legend.filter(r=>!hidden.has(r.name)).map(row=>({...row,
       values:labels.map(label=>model.point(row.name,label)?.value??null)}));
     events=eventSpans(widget.annotations,data,labels,rows.map(r=>r.name));
-    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain,axes,whole});
+    const spansYears=model.labels[0]?.slice(0,4)!==model.labels.at(-1)?.slice(0,4);
+    const frame=plot({width:Math.max(160,width),rows,labels,prefix,events,domain,axes,whole,
+      spansYears,interval:data.interval});
     rowIndex=0;
     top=frame.top;
     bottom=frame.bottom;

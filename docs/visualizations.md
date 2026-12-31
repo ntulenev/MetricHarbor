@@ -59,6 +59,32 @@ meaning because the units differ.
   Use the labeled values to compare dates. Each axis has its own metric
   information and export. Sharing a trend does not establish a cause.
 
+## Reading special charts
+
+**Labeled bars**, **100% stacked bars**, **Availability** and advanced charts
+use the reporting calendar. Scheduled dates without observations remain visible.
+An excluded holiday or weekday does not introduce a gap. On hourly charts a
+daylight-saving skip is excluded and repeated local hours share a bucket.
+**Include missing periods** in the values table shows gaps alongside returned
+values, one page at a time. Quarterly bars combine the monthly source rows
+using decimal amounts. The values table and downloads retain those source rows.
+
+On 100% stacked bars a dash means there is no numeric reading. A zero marks
+a measured total of zero, where a percentage cannot be calculated. Focus or
+tap a column to inspect it. Missing and empty dimension values use **(Missing)**
+and **(Empty)**. A real category with the same spelling appears in quotes.
+Metric and dashboard CSV downloads keep the original label and add **Group
+state** to distinguish ungrouped, missing, empty and populated values.
+
+For a **Ring**, hover a slice or focus its key to read the category, amount,
+unit and share together. The slice thickens and the corresponding key is
+outlined, even when two slices share a color. Click or tap to pin. Use the
+key again or press Escape to clear. The values table includes zero amounts.
+
+Whole counts use integer tick steps. When dual axes compare counts with rates,
+the fractional side keeps its independent scale. Advanced charts keep the year
+on monthly ticks and on dates spanning different years.
+
 ## Publish and reuse
 
 A dual-axis widget has one layout and time range. Dimension filters must

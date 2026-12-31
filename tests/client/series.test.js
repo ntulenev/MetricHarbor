@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartData, format } from "../../client/series.js";
+import { chartData, format, groupLabel, groupState, timeTick, readingCalendar } from "../../client/series.js";
 test("leap day and zero stay distinct from gaps", () => {
   const data = chartData(
     {
@@ -29,4 +29,22 @@ test("sparse histories expand only the series requested by the reader",()=>{
   assert.equal(data.series.length,48);
   assert.equal(data.labels.length,1096);
   assert.equal(data.series[47].data[59],47);
+});
+
+test("advanced ticks distinguish months across years and keep the hour",()=>{
+  const months=readingCalendar({interval:"month",from:"2028-01-01",to:"2030-01-01"});
+  assert.equal(new Set(months.map(m=>timeTick(m,"month",true))).size,24);
+  assert.equal(timeTick(months[11],"month",true),"Dec 2028");
+  assert.equal(timeTick(months[12],"month",true),"Jan 2029");
+  assert.equal(timeTick("2029-01-01 03:00","hour",true),"2029-01-01 03:00");
+  assert.equal(timeTick("2029-01-01 03:00","hour",false),"01-01 03:00");
+  assert.equal(timeTick("2029-01-01","day",true),"2029-01-01");
+});
+
+test("CSV fields retain group state without treating an empty label as an ungrouped total",()=>{
+  assert.equal(groupState(null,null),"Ungrouped");
+  assert.equal(groupState("store",null),"Missing");
+  assert.equal(groupState("store",""),"Empty");
+  assert.equal(groupState("store","All"),"Value");
+  assert.equal(groupLabel("All"),'"All"');
 });

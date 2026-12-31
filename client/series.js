@@ -3,7 +3,13 @@
 export function groupLabel(group) {
   if (group == null) return "(Missing)";
   if (group === "") return "(Empty)";
-  return /^(\(|")|^\s|\s$/.test(group) ? JSON.stringify(group) : group;
+  return group==="All"||/^(\(|")|^\s|\s$/.test(group) ? JSON.stringify(group) : group;
+}
+
+/** CSV keeps the original unquoted value and a separate classification.
+ * @param {string|null|undefined} groupBy @param {string|null} group */
+export function groupState(groupBy,group){
+  return !groupBy?"Ungrouped":group==null?"Missing":group===""?"Empty":"Value";
 }
 
 /** Divide only a published group label. Preserve any extra separators in the final column.
@@ -48,7 +54,7 @@ export function chartData(result, widget) {
         },
       ],
     };
-  const labels = calendar(result.from, result.to, result.interval);
+  const labels = readingCalendar(result,widget.analysis);
   // Expand only the group window being read. Sparse histories can contain many distinct groups.
   return {
     exact,point,
@@ -68,6 +74,48 @@ export function chartData(result, widget) {
   };
 }
 
+const maxBuckets=30000;
+
+/** @param {Item} data @param {Item} [analysis] */
+export function readingCalendar(data,analysis){
+  if(!data.interval||data.interval==="total")return [];
+  if(!analysis?.weekdays?.length&&!analysis?.holidays?.length&&
+      (data.interval!=="hour"||!data.timeZone||data.timeZone==="UTC"))
+    return calendar(data.from,data.to,data.interval);
+  const holidays=new Set(analysis?.holidays||[]);
+  /** @param {string} day */
+  const included=day=>!holidays.has(day)&&(!analysis?.weekdays?.length||
+    analysis.weekdays.includes(new Date(day).getUTCDay()||7));
+  /** @type {Set<string>} */
+  const result=new Set();
+  if(data.interval==="hour"){
+    // Enumerate actual instants so daylight-saving gaps are not flagged as lost data.
+    // Repeated hours share the same local bucket in the readings API.
+    const clock=new Intl.DateTimeFormat("en-CA",{timeZone:data.timeZone||"UTC",hourCycle:"h23",
+      year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit"});
+    const hour=3600000;
+    const offsetMargin=15*hour;
+    const end=Date.parse(data.to)+offsetMargin;
+    if(Date.parse(data.to)-Date.parse(data.from)>maxBuckets*hour)
+      throw Error("Choose a shorter period or a coarser interval.");
+    for(let time=Date.parse(data.from)-offsetMargin;time<end;time+=hour){
+      const parts=Object.fromEntries(clock.formatToParts(time).map(part=>[part.type,part.value]));
+      const date=parts.year+"-"+parts.month+"-"+parts.day;
+      if(date>=data.from&&date<data.to&&included(date))result.add(date+" "+parts.hour+":00");
+    }
+    return [...result];
+  }
+  for(const date of calendar(data.from,data.to,"day")){
+    if(!included(date))continue;
+    if(data.interval==="week"){
+      const day=new Date(date);
+      day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+      result.add(day.toISOString().slice(0,10));
+    }else result.add(data.interval==="month"?date.slice(0,7)+"-01":date);
+  }
+  return [...result];
+}
+
 /** @param {string} from @param {string} to @param {string} interval */
 export function calendar(from, to, interval) {
   const tick = new Date(from);
@@ -77,7 +125,7 @@ export function calendar(from, to, interval) {
   if (interval === "month") tick.setUTCDate(1);
   const labels = [];
   while (tick.getTime() < stop) {
-    if (labels.length >= 30000)
+    if (labels.length >= maxBuckets)
       throw new Error("Choose a shorter period or a coarser interval.");
     labels.push(
       tick
@@ -91,6 +139,24 @@ export function calendar(from, to, interval) {
   }
   return labels;
 }
+/** Read one page of a sparse time series without materializing every group and bucket.
+ * @param {Item} data @param {Item} widget */
+export function calendarRows(data,widget){
+  const model=chartData(data,widget);
+  const names=model.series.map(s=>s.name);
+  const length=model.labels.length*names.length;
+  /** @param {number} start @param {number} end @returns {Item[]} */
+  function slice(start,end){
+    return Array.from({length:Math.min(length,end)-start},(_,i)=>{
+      const index=start+i;
+      const date=model.labels[Math.floor(index/names.length)];
+      const name=names[index%names.length];
+      return model.point(name,date)??{date,gap:true,name,value:null};
+    });
+  }
+  return {length,slice};
+}
+
 /** @type {Map<number,Intl.NumberFormat>} */
 const formats=new Map();
 /** @param {number|`${number}`|null} value @param {number} precision */
@@ -160,4 +226,13 @@ export function periodLabel(label,data){
   const to=end>data.to?data.to:end;
   const last=new Date(Date.parse(to)-86400000).toISOString().slice(0,10);
   return from+" – "+last+(from!==label||to!==end?" (partial)":"");
+}
+
+const months=new Intl.DateTimeFormat("en",{month:"short",year:"numeric",timeZone:"UTC"});
+
+/** Keep years visible across windows of a multi-year query.
+ * @param {string} label @param {string} interval @param {boolean} spansYears */
+export function timeTick(label,interval,spansYears){
+  if(interval==="month")return months.format(new Date(label));
+  return spansYears?label:label.slice(5);
 }

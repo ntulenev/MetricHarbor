@@ -1,6 +1,6 @@
 import {readingQuality,freshness} from "./reading-quality.js";
 import {analysisLabels} from "./time-analysis.js";
-import {groupLabel} from "./series.js";
+import {groupLabel,groupState} from "./series.js";
 import {calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {comparisonDetails} from "./period-comparison.js";
@@ -136,13 +136,14 @@ export function explain(ctx,w,m,data,revision,metrics){
   function csv(){
     download("metric-values.csv",[
       ["Project","Dashboard","Revision","Widget","Metric","Version","From","Until","Time zone","Filters","Page filters","Local filters","Effective filters","Conflict",
-        ...(w.analysis?["Time analysis"]:[]),"Period","Group","Missing group","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
+        ...(w.analysis?["Time analysis"]:[]),"Period","Group","Missing group","Group state","Unit","Exact value","Last delivery","Last change",...(data.goal?["Direction","Target","Target status","Actual − target"]:[]),
         ...(data.previous||points[0]?.previous?["Previous from","Previous until","Previous value","Change","Change unit","Relative percent"]:[]),
         ...(points[0]?.rate?["Numerator","Denominator","Excluded pairs"]:[])],
       ...points.map(p=>[ctx.project.name,ctx.id,revision,w.title,measure,w.metricVersion,data.from,data.to,zone,filters,
         JSON.stringify({...data.pageFilters,...data.pageAnyOf}),JSON.stringify(data.localFilters||{}),
         JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
-        ...(w.analysis?[JSON.stringify(w.analysis)]:[]),p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",data.unit,p.exactValue??p.value,
+        ...(w.analysis?[JSON.stringify(w.analysis)]:[]),p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",
+        groupState(w.groupBy,p.group),data.unit,p.exactValue??p.value,
         data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
         ...previousColumns(p.previous??data.previous),
         ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[])])
