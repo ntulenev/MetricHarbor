@@ -37,6 +37,8 @@ import {addContent,content} from "./story-blocks.js";
 import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
 import {monitored,relevant,watchMarkers} from "./alert-markers.js";
+import "./live-views.css";
+import {viewMenu,effective,savedId,publicationImpact} from "./live-views.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
 const uid = () => crypto.randomUUID();
@@ -59,6 +61,8 @@ export async function boards(ctx) {
   const published = !id || draft ? await all(api, "/dashboards") : [];
   if (!id) {
     const list = edit ? await all(api, "/dashboards?draft=true") : published;
+    if(mine.enabled&&!project.archived)await mine.sync();
+    if(signal.aborted)return;
     const names=ctx.me.publicView?new Map():routeNames(published.map(b=>({id:b.id,name:b.design.name})),project.slug);
     let favorites=false;
     function drawList(){
@@ -87,7 +91,7 @@ export async function boards(ctx) {
             <button aria-pressed=${!favorites} @click=${()=>{favorites=false;drawList();}}>All dashboards <span>${list.length}</span></button>
             <button aria-pressed=${favorites} @click=${()=>{favorites=true;drawList();}}>Favorites <span>${saved.length}</span></button>
           </div>
-          <small>Favorites are private to your account in this browser.</small>
+          <small>Favorites are private to your account. Published dashboards sync across devices.</small>
         </div>`:""}
         ${visible.length
           ? html`<div class="panel board-list">
@@ -106,7 +110,7 @@ export async function boards(ctx) {
                       : ""}</small
                   >
                   </div>
-                  ${mine.star(b,drawList)}
+                  ${mine.star(live||b,drawList)}
                   ${edit&&live?html`<button @click=${()=>run(async()=>{
                     const {exportLayout}=await import("./templates.js");
                     if(!signal.aborted)await exportLayout(ctx,live);
@@ -134,6 +138,8 @@ export async function boards(ctx) {
       if(error.status!==404)throw error;
       return undefined;
     }) : undefined;
+  const useViews=mine.enabled&&!draft&&!project.archived;
+  const savedViews=useViews?api("/views?dashboard="+id,"GET",undefined,undefined,signal).catch(()=>null):null;
   /** @type {Item[]|null|undefined} */
   let signals=[];
   let denied=false;
@@ -183,7 +189,8 @@ export async function boards(ctx) {
   const url=pageId=>publicationPath(project,id,ctx.boardName,
     ctx.boardName?names.get(pageId):pageId);
   let sharedHash=!draft&&!ctx.me.publicView&&location.hash.startsWith("#view=")?location.hash:"";
-  if(!draft&&ctx.boardName)ctx.replace?.(url(requested));
+  const fromView=sharedHash.startsWith("#view=saved-");
+  if(!draft&&ctx.boardName)ctx.replace?.(url(requested)+(fromView?sharedHash:""));
   let tab = pages.find((p) => p.id === (requested || design.start)) || pages[0],
     section = tab?.sections[0];
   /** @type {Item|undefined} */
@@ -195,6 +202,39 @@ export async function boards(ctx) {
     view = new AbortController();
   /** @type {Item} */
   let period = history.state?.reloadPeriod || defaultPeriod();
+  /** @type {Item[]|null} */
+  const views=await savedViews;
+  if(signal.aborted)return;
+  /** @param {Item} p */
+  function pageDefault(p){
+    return views?.find(v=>v.default&&v.page===p?.id);
+  }
+  const starting=pageDefault(tab);
+  if(!sharedHash&&!history.state?.reloadPeriod&&starting){
+    if(starting.publication!==revision){
+      show(html`${heading("Default view needs review")}
+        <p role="alert">${starting.name} was saved for an earlier publication. Its filters have not been applied.</p>
+        <button @click=${()=>{
+          history.replaceState({reloadPeriod:defaultPeriod()},"",url(tab.id));
+          ctx.refresh();
+        }}>Open published defaults to review My views</button>`);
+      return;
+    }
+    period=effective(starting);
+  }
+  if(fromView){
+    const key=savedId(sharedHash);
+    const opened=key&&useViews?await api("/views/"+key,"GET",undefined,undefined,signal).catch(()=>null):null;
+    if(signal.aborted)return;
+    if(!opened||opened.dashboard!==id||opened.page!==tab?.id||opened.publication!==revision){
+      show(html`${heading("View unavailable")}
+        <p role="alert">This view needs review, was revoked, or is no longer available to your account.</p>
+        <a href=${url(tab?.id)}>Open the dashboard without this view</a>`);
+      return;
+    }
+    period=effective(opened);
+    sharedHash="";
+  }
   let restorePin=history.state?.pin;
   /** @type {Map<string,string>} */
   const choices=new Map();
@@ -243,7 +283,10 @@ export async function boards(ctx) {
   function switchPage(p) {
     if (!draft) {
       if (tab === p) return;
-      period=linkedPeriod(p,period);
+      const start=pageDefault(p);
+      if(start&&start.publication!==revision&&
+        !confirm("The default view needs review. Open published defaults and inspect My views?"))return;
+      period=start?(start.publication===revision?effective(start):defaultPeriod()):linkedPeriod(p,period);
       filterHistory.length=0;
       linkNotice="";
       history.pushState({reloadPeriod:period}, "", url(p.id));
@@ -356,6 +399,8 @@ export async function boards(ctx) {
   }
   async function publish() {
     if (dirty) await save();
+    const impact=live?publicationImpact(await api("/views?dashboard="+id),pages,metrics):"";
+    if(signal.aborted)return;
     /** @type {Item[]} */
     const before = live?.design.pages || [];
     const exposed = new Set();
@@ -381,7 +426,7 @@ export async function boards(ctx) {
       confirm(
         (project.anonymousViewer
           ? "Publish to everyone, including anonymous visitors? All linked metrics and their permitted dimensions become public."
-           : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+
+           : "Publish to project members?") + audienceSummary(design)+"\n"+defaults(design)+impact+
            (live&&defaults(live.design)!==defaults(design)?"\nPreviously\n"+defaults(live.design):"")+"\nAdded — " +
           names(added) +
           "\nChanged — " +
@@ -817,9 +862,10 @@ export async function boards(ctx) {
   }
   /** @type {Item[]} */
   const filterHistory=[];
-  let linkNotice="";
+  let linkNotice=fromView?"Saved view applied.":"";
   /** @param {Item} next */
   function applyFilters(next){
+    if(!draft&&savedId(location.hash))ctx.replace?.(url(tab.id));
     if(!draft&&JSON.stringify(next)!==JSON.stringify(period)){
       filterHistory.push(period);
       if(filterHistory.length>20)filterHistory.shift();
@@ -1137,6 +1183,8 @@ export async function boards(ctx) {
             period=filterHistory.pop()||defaults;linkNotice="";draw();
           }}>Undo filter</button>`:""}
           ${ctx.me.publicView||!ctx.boardName?"":html`<button @click=${()=>ctx.run(share)}>Copy filtered link</button>`}
+          ${views?viewMenu(ctx,board,views,tab,linkedPeriod(tab,period),metrics,draw,mine.get(id+"/"+tab.id)):
+            useViews?html`<small role="status">Saved views unavailable. Reload to try again.</small>`:""}
           <small id="share-result" role="status" aria-live="polite">${linkNotice}</small>
         </div>`:""}
         ${draft&&filtered?html`<small class="effective-period">Applied · ${period.from} – ${inclusive(period.to)}
