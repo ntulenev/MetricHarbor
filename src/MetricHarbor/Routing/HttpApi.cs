@@ -172,6 +172,7 @@ internal static class HttpApi
                 "unauthorized" => 401,
                 "forbidden" => 403,
                 "not_found" => 404,
+                "public_approval_required" => 410,
                 "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or
                     "last_admin" => 409,
                 "stale_revision" => 412,
@@ -307,6 +308,22 @@ internal static class HttpApi
                     revision
                 }, revision);
             });
+        var approvals = g.MapGroup("/public-approvals");
+        approvals.MapGet("", async (Guid projectId, HttpContext c, IDirectoryService d,
+            CancellationToken t) =>
+        {
+            var current = await d.SharingAsync(c.Caller(), new(projectId), null, 0, false, t);
+            return c.Reply(current, current.Revision);
+        }).Produces<PublicReview>();
+        approvals.MapPost("/preview", (Guid projectId, HttpContext c, PublicSelection input,
+            IDirectoryService d, CancellationToken t) =>
+            d.SharingAsync(c.Caller(), new(projectId), input, c.Expected(), false, t));
+        approvals.MapPut("", async (Guid projectId, HttpContext c, PublicSelection input,
+            IDirectoryService d, CancellationToken t) =>
+        {
+            var changed = await d.SharingAsync(c.Caller(), new(projectId), input, c.Expected(), true, t);
+            return c.Reply(changed, changed.Revision);
+        }).Produces<PublicReview>();
         g.MapPut("/anonymous-viewer", async (Guid projectId, ViewerAccessInput input, HttpContext c,
             IDirectoryService d, CancellationToken t) =>
         {

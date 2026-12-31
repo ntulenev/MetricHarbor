@@ -162,6 +162,8 @@ public sealed class Registry : IRegistry
             delete from backup_schedules s where s.project_id=$1 and not exists(
                 select from backup_operators b where b.project_id=s.project_id and b.user_id=s.owner_id)
             """, id);
+        if (!state.AnonymousViewer && state.Revision > 1)
+            await _db.ExecuteAsync("delete from public_approvals where project_id=$1", id);
         if (state.Archived)
             await _db.ExecuteAsync("update integration_grants set revoked=true,revision=revision+1 where " +
                 "project_id=$1 and not revoked", id);
@@ -219,6 +221,28 @@ public sealed class Registry : IRegistry
             update projects set preferences=jsonb_build_object('description',$2::text,'landing',$3::text,
               'zone',$4::text,'request',$5::text),settings_changed_at=now() where project_id=$1
             """, project.Value, preferences.Description, preferences.Landing, preferences.Zone, request);
+
+    /// <inheritdoc/>
+    public Task<PublicationApproval[]> ApprovalsAsync(ProjectId project) =>
+        _db.QueryAsync("""
+            select a.dashboard_id, a.revision
+            from public_approvals a join dashboards d on d.project_id=a.project_id
+                and d.id=a.dashboard_id and d.published=a.revision
+            where a.project_id=$1 order by a.dashboard_id
+            """, r => new PublicationApproval(new(r.GetGuid(0)), r.GetInt64(1)), project.Value);
+
+    /// <inheritdoc/>
+    public async Task ReplaceApprovalsAsync(ProjectId project, PublicSelection selection, UserId approver)
+    {
+        await _db.ExecuteAsync("delete from public_approvals where project_id=$1", project.Value);
+        if (!selection.Publications.IsEmpty)
+            await _db.ExecuteAsync("""
+                insert into public_approvals(project_id,dashboard_id,revision,approved_by)
+                select $1, p.id, p.rev, $2 from unnest($3::uuid[], $4::bigint[]) p(id,rev)
+                """, project.Value, approver.Value,
+                selection.Publications.Select(p => p.Dashboard.Value).ToArray(),
+                selection.Publications.Select(p => p.Revision).ToArray());
+    }
 
     private readonly ISql _db;
 }

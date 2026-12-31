@@ -74,13 +74,14 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
-        var calculation = leaf is "values" or "data" or "preview" or "series";
+        var calculation = resource != "public-approvals" &&
+            leaf is "values" or "data" or "preview" or "series";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
                 "schema-versions"
             or "{replacement}" || resource == "dashboards" && leaf == "preview" ||
-                resource == "proposals" && leaf == "review");
+                resource == "proposals" && leaf == "review" || resource == "public-approvals");
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
@@ -114,6 +115,11 @@ internal static class ApiContract
         }
         if (leaf == "series" || leaf == "preview" && segments.Contains("pages"))
             op.Description += " Pass start (zero-based) and count (1–16) for a window in layout order.";
+        if (leaf == "anonymous-viewer")
+            op.Description = "Emergency disable only. Enabling sharing requires public approvals.";
+        if (resource == "public-approvals")
+            op.Description = "Project administrator only. Review exact published revisions. " +
+                "PUT replaces the entire set. An empty set retires the address.";
         if (resource == "proposals")
             op.Description = leaf switch
             {
@@ -185,6 +191,8 @@ internal static class ApiContract
             if (created)
                 Header(response, "Location", "Address of the created resource.");
         }
+        if (leaf == "anonymous-viewer")
+            responses["410"] = new OpenApiResponse { Description = "Project-wide sharing retired." };
         foreach (var status in _errors.Where(code => !visitor || code is 400 or 404 or 412 or 422 or 500))
             responses[status.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
                 new OpenApiResponseReference("Error" + status, doc);

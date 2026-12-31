@@ -287,7 +287,14 @@ internal static class Composition
         BoardRoutes.Map(api);
         GrantRoutes.Map(api);
         if (!config.Demo)
-            PublicRoutes.Map(app.MapGroup("/public/v1/projects/{projectId:guid}"));
+        {
+            app.MapGet("/public/v1/{**legacy}", (HttpContext context) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.Problem(statusCode: StatusCodes.Status410Gone,
+                    title: "Public v1 retired. Ask a project administrator for an approved link.");
+            }).ExcludeFromDescription();
+        }
         foreach (var resource in new[] { "api", "mcp/client", "mcp/admin", "mcp/author" })
         {
             if (resource != "api")
