@@ -6,7 +6,8 @@ import {isolatedPoint} from "./chart-style.js";
 /** @typedef {{traces:Trace[],labels:string[],unit:string,bar:boolean,inline:boolean,
  * bands:{first:number,last:number}[],calendar:Intl.DateTimeFormat,goal?:number,whole:boolean}} Frame */
 
-const compact=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
+/** @type {Intl.NumberFormat|undefined} */
+let compact;
 let nextChart=0;
 const strokes=["","M-1 1L1 -1M0 6L6 0M5 7L7 5","M0 3H6","M-1 5L1 7M0 0L6 6M5 -1L7 1"];
 const patterns=["none","8 4","2 4","8 3 2 3"];
@@ -14,6 +15,7 @@ const symbols=["M-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0",
   "M0 -4L4 0 0 4 -4 0Z","M-3 -3H3V3H-3Z","M0 -4L4 3H-4Z"];
 /** @param {number} value */
 function tick(value){
+  compact??=new Intl.NumberFormat("en",{notation:"compact",maximumSignificantDigits:4});
   const label=compact.format(value);
   return label.length>8||value!==0&&Number(label)===0?value.toExponential(1):label;
 }

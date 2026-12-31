@@ -16,7 +16,8 @@ import {rateLabel} from "./rates.js";
 import {comparison} from "./period-comparison.js";
 import {targetLabel,verdict,pointGoal} from "./goals.js";
 /** @import {Item,Context} from './ui.js' */
-const compactTick=new Intl.NumberFormat("en",{notation:"compact"});
+/** @type {Intl.NumberFormat|undefined} */
+let compactTick;
 /** @type {Intl.Collator|undefined} */
 let readingOrder;
 /** @param {Item[]} notes */
@@ -64,13 +65,22 @@ function categoryTicks(labels, width) {
   return ticks;
 }
 
+// Share the style read and contrast checks across siblings in one render pass.
+/** @type {Map<string,string[]>} */
+const palettes=new Map();
 /** @param {Item} widget */
 function chartPalette(widget) {
-  const theme=getComputedStyle(document.documentElement);
   const first=widget.type==="bar"||widget.type==="stackedBar"?"--chart-bar":"--chart-line";
+  const style=document.documentElement.dataset.theme+"/"+first+"/"+(widget.color||"");
+  const existing=palettes.get(style);
+  if(existing)return existing;
+  const theme=getComputedStyle(document.documentElement);
   const colors=[first,"--chart-coral","--chart-violet","--chart-gold","--chart-line","--chart-bar","--chart-teal"];
-  return paletteFor(theme.getPropertyValue("--panel").trim(),
+  const values=paletteFor(theme.getPropertyValue("--panel").trim(),
     [widget.color||"",...colors.map(key=>theme.getPropertyValue(key).trim())]);
+  if(!palettes.size)queueMicrotask(()=>palettes.clear());
+  palettes.set(style,values);
+  return values;
 }
 
 /** @param {Item} widget */
@@ -80,25 +90,6 @@ export function widgetColor(widget) { return chartPalette(widget)[0]; }
 export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined, receivedData=()=>{}) {
   try {
     render(html`<p>Loading…</p>`, target);
-    const filters = Object.entries(period).filter(
-      ([k, v]) => v && k.startsWith("filter."),
-    );
-    const params = new URLSearchParams({
-      from: w.from || period.from,
-      to: w.to || period.to,
-      version: String(w.metricVersion),
-      interval: w.interval,
-    });
-    if (w.groupBy) params.set("groupBy", w.groupBy);
-    /** @param {string} id */
-    const key = (id) =>
-      m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
-    for (const [k, v] of filters)
-      for(const field of [w.filterField,...(w.filters||[])])
-        if (k === "filter." + field && key(field))
-          for(const value of Array.isArray(v)?v:[v])params.append("filter."+key(field),value);
-    if (!draft) params.set("publication", String(revision));
-    const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
     const page=combined?await combined:null;
     if(signal.aborted)return;
     if(page?.changed){
@@ -109,8 +100,30 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     }
     if(page?.failure)throw page.failure;
     if(page?.[w.id]?.failure)throw page[w.id].failure;
-    const data = page?.[w.id] ?? await ctx.api(path + "?" + params, draft ? "POST" : "GET",
-      draft || undefined, draft ? revision : undefined, signal);
+    let data=page?.[w.id];
+    if(data==null){
+      const filters = Object.entries(period).filter(
+        ([k, v]) => v && k.startsWith("filter."),
+      );
+      const params = new URLSearchParams({
+        from: w.from || period.from,
+        to: w.to || period.to,
+        version: String(w.metricVersion),
+        interval: w.interval,
+      });
+      if (w.groupBy) params.set("groupBy", w.groupBy);
+      /** @param {string} id */
+      const key = (id) =>
+        m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;
+      for (const [k, v] of filters)
+        for(const field of [w.filterField,...(w.filters||[])])
+          if (k === "filter." + field && key(field))
+            for(const value of Array.isArray(v)?v:[v])params.append("filter."+key(field),value);
+      if (!draft) params.set("publication", String(revision));
+      const path = "/dashboards/" + ctx.id + "/widgets/" + w.id + (draft ? "/preview" : "/data");
+      data = await ctx.api(path + "?" + params, draft ? "POST" : "GET",
+        draft || undefined, draft ? revision : undefined, signal);
+    }
     if (signal.aborted) return;
     /** @type {Item[]} */
     const points = data.points;
@@ -556,7 +569,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           }),
           nameTextStyle: { color: ink, align: "left", width: Math.max(100, bounds.width - 80), overflow: "truncate" },
           axisLabel: { color: ink, hideOverlap:true, formatter:(/** @type {number} */ value)=>
-            Math.abs(value)>=100000?compactTick.format(value):String(value) },
+            Math.abs(value)>=100000?(compactTick??=new Intl.NumberFormat("en",{notation:"compact"})).format(value):String(value) },
           splitLine: { lineStyle: { color: theme.getPropertyValue("--line") } },
         },
         series: series.map((s, i) => ({
