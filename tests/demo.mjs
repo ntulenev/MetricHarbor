@@ -152,6 +152,7 @@ async function verify({ origin, issuer, token, restart }, rerun) {
   const response = await fetch(origin + "/api/v1/projects");
   assert.equal(response.status, 200);
   const projects = await response.json();
+  assert.equal((await (await fetch(origin + "/api/v1/me")).json()).tag, versionTag);
   assert.equal(
     (await (await fetch(origin + "/version")).json()).tag,
     versionTag,

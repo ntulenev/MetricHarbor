@@ -92,8 +92,9 @@ export async function start(doc, request) {
   let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod,false,!publicView);
   let directory=publicView?null:publicationDirectory(api,parseRoute(location.pathname,location.hash,false),controller.signal);
   directory?.catch(()=>{}); // Refresh owns the error if the session and address remain current.
-  const version=request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
-  const tag=until(version,"");
+  // Visitors and older hosts can still read the version independently.
+  const version=()=>request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
+  const tag=until(sessionRequest?sessionRequest.then(session=>session.tag||version(),version):version(),"");
   try {
     if (publicView) {
       me = { name: "Visitor", publicView: true, portal: false };
