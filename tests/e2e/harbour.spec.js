@@ -155,6 +155,8 @@ test("harbour themes, responsive charts and dashboard filters", async ({ page })
 
     await button("Edit dashboard").click();
     await expect(button("Preview as viewer")).toBeVisible();
+    await expect(button("Overview")).toBeHidden();
+    await page.locator(".tree summary").press("Enter");
     await button("Overview").click();
     await button("Edit").first().click();
     await button("Display").click();
