@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MetricHarbor.Persistence.Tests" />
     <ProjectReference Include="../Abstractions/Abstractions.csproj" />
     <ProjectReference Include="../Models/Models.csproj" />
     <PackageReference Include="Npgsql" />

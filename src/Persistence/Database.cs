@@ -19,15 +19,18 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// Typed configuration supplied by the host.
     /// </param>
     /// <returns>
-    /// Whether a PostgreSQL host was supplied in a parsable connection string.
+    /// Whether the connection string specifies a host and a usable pool configuration.
     /// </returns>
     public static bool IsConfigured(DatabaseOptions options)
     {
         try
         {
-            return options.MigrationTimeoutSeconds is > 0 and <= MAX_MIGRATION_SECONDS &&
-                !string.IsNullOrWhiteSpace(options.Connection) &&
-                !string.IsNullOrWhiteSpace(new NpgsqlConnectionStringBuilder(options.Connection).Host);
+            if (options.MigrationTimeoutSeconds is <= 0 or > MAX_MIGRATION_SECONDS ||
+                string.IsNullOrWhiteSpace(options.Connection))
+                return false;
+            var settings = ConnectionSettings(options);
+            return !string.IsNullOrWhiteSpace(settings.Host) && (!settings.Pooling ||
+                settings.MaxPoolSize > 0 && settings.MinPoolSize <= settings.MaxPoolSize);
         }
         catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
         {
@@ -43,8 +46,18 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// </param>
     public Database(IOptions<DatabaseOptions> options)
     {
-        Source = NpgsqlDataSource.Create(options.Value.Connection);
+        Source = NpgsqlDataSource.Create(ConnectionSettings(options.Value).ConnectionString);
         _migrationSeconds = options.Value.MigrationTimeoutSeconds;
+    }
+
+    private static NpgsqlConnectionStringBuilder ConnectionSettings(DatabaseOptions options)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(options.Connection);
+        // Npgsql normalizes aliases to this key. ContainsKey also matches unspecified options.
+        if (settings.Pooling && !settings.ShouldSerialize(MAXIMUM_POOL_SIZE))
+            settings.MaxPoolSize = Math.Clamp(settings.MinPoolSize, DEFAULT_POOL_LIMIT,
+                settings.MaxPoolSize);
+        return settings;
     }
 
     /// <summary>
@@ -106,6 +119,8 @@ public sealed class Database : IDatabase, IAsyncDisposable
     /// <inheritdoc/>
     public ValueTask DisposeAsync() => Source.DisposeAsync();
 
+    private const string MAXIMUM_POOL_SIZE = "Maximum Pool Size";
+    private const int DEFAULT_POOL_LIMIT = 32;
     private const int MAX_MIGRATION_SECONDS = 86_400;
     private const int MIGRATION_LOCK = 790432;
     private readonly int _migrationSeconds;

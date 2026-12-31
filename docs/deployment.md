@@ -30,6 +30,14 @@ The published application image accepts these environment settings.
 | Identity__AllowPublicViewing | Installation-wide permission for administrators to enable sharing. The Helm chart sets this to false by default |
 | Identity__Demo | Disabled by default. Only enable against a dedicated seeded synthetic database |
 
+The application shares a pool of up to 32 PostgreSQL connections per process by default.
+When all are in use, requests wait for a connection within the configured connection timeout.
+Budget for other processes, backups, monitoring and reserved PostgreSQL sessions before
+raising the limit. Set `Maximum Pool Size` or `MaxPoolSize` in `Database__Connection` to
+choose an explicit positive limit. A higher `Minimum Pool Size` raises the default up to
+the driver's maximum. Set both limits explicitly for larger pools. The maximum must cover
+the minimum. Setting `Pooling=false` disables the pool and its concurrency limit.
+
 For [assisted dashboard design](proposals.md), register the additional resource
 `<origin>/mcp/author` at the issuer and permit only separately approved service
 identities to request that audience. Existing integrations need no new permissions.
