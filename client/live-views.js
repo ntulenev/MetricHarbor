@@ -86,8 +86,22 @@ export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
     items.splice(0,items.length,...next);
     redraw();
   }
+  /** Check only on mutation so opening a dashboard never waits for the schedule list.
+   * @param {Item} v */
+  async function dependency(v){
+    const schedules=await ctx.api("/reviews","GET",undefined,undefined,ctx.signal);
+    const schedule=schedules.find((/** @type {Item} */ s)=>s.view===v.id);
+    if(!schedule)return "";
+    return "\nThe "+schedule.cadence.frequency+" report schedule for "+v.name+
+      (schedule.cadence.enabled?" will pause.":" is already paused.")+
+      " An administrator can set up future drafts in Report reviews.";
+  }
   /** @param {Item} data @param {Item} [original] */
   async function save(data,original){
+    if(original?.team){
+      const warning=await dependency(original);
+      if(ctx.signal.aborted||warning&&!confirm("Save changes to the team view?"+warning))return;
+    }
     const body={name:data.name,dashboard:board.id,page:page.id,publication:board.revision,
       selection:data.selection,default:!!data.default,team:original?.team??!!data.team};
     await ctx.api(original?"/views/"+original.id:"/views",original?"PUT":"POST",body,original?.revision);
@@ -128,7 +142,9 @@ export function viewMenu(ctx,board,items,page,period,metrics,redraw,local){
               ${v.page===page.id?"Replace with current filters":"Use this page and filters"}</button>
           </form>
           <button @click=${()=>ctx.run(async()=>{
-            if(!confirm(v.team?"Revoke this view and all its links for the team?":"Delete this saved view?"))return;
+            const warning=v.team?"Revoke this view and all its links for the team?"+await dependency(v):
+              "Delete this saved view?";
+            if(ctx.signal.aborted||!confirm(warning))return;
             await ctx.api("/views/"+v.id,"DELETE",undefined,v.revision);
             await refresh();
           })}>${v.team?"Revoke team view":"Delete view"}</button>

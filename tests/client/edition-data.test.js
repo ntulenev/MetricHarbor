@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {captureQuery,reportRows,revisionQuery} from "../../client/edition-data.js";
+import {captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
 
 test("report selection preserves dates and repeated linked restrictions only",()=>{
   const q=new URLSearchParams(captureQuery("board","page",7,{from:"2028-02-29",to:"2028-03-01",
@@ -29,4 +29,72 @@ test("a correction replays the original period, selection and source",()=>{
   assert.equal(q.get("filter.area"),"West");
   assert.deepEqual(q.getAll("filter.team"),["A","B"]);
   assert.equal(q.get("to"),"2028-03-01");
+});
+
+test("capture preflight names unsupported sections and widgets and checks the aggregate limit",()=>{
+  const widgets=["kpi","bar","line","stackedBar","heatmap","ring","labelBar","availability"]
+    .map(type=>({type,title:type}));
+  const problems=items=>captureProblems({sections:[{widgets:items}]});
+  assert.deepEqual(problems([...widgets,...widgets]),[]);
+  assert.match(problems([...widgets,...widgets,widgets[0]])[0],/17.*16/);
+  assert.match(problems([])[0],/No aggregate/);
+  assert.deepEqual(problems([{type:"table",title:"Orders"},{type:"dualAxis",title:"Time"},
+    {type:"bar",title:"Buckets",interval:"hour",record:{},ranking:{}}]),
+    ["Orders · table","Time · dual axis","Buckets · hourly readings, record details, ranking"]);
+  assert.deepEqual(captureProblems({sections:[{name:"Details",visibility:"records",widgets},
+    {name:"Goals",year:2028,widgets}]}),["Details · record section","Goals · planning year"]);
+});
+
+test("approval names disambiguate dashboards, team sources and corrections",()=>{
+  const item={id:"draft-id",status:"draft",title:"Overview",dashboardName:"Readings",viewName:"North",
+    from:"2028-02-01",to:"2028-03-01",previous:"prior-id"};
+  assert.match(reviewLabel(item),/^Preview draft .*Readings .*Overview .*North .*2028-02-01.*Correction/);
+  assert.notEqual(reviewLabel(item),reviewLabel({...item,dashboardName:"Quality"}));
+  assert.match(reviewLabel({...item,status:"published"}),/^Open report/);
+});
+
+test("group state, capture lineage and effective restrictions survive reviewed and live CSV",()=>{
+  const data={points:[{group:null,exactValue:"0"},{group:"",exactValue:"12"},{group:"orders",exactValue:"8"},
+    {group:"(Missing)",exactValue:"8"},{group:"All",exactValue:"8"}],pageFilters:{site:"West"},
+    pageAnyOf:{region:["NW","SW"]},localFilters:{region:"NW"},filters:{site:"West",region:"NW"}};
+  const edition={title:"Overview",status:"published",dashboardName:"Readings",viewName:"North",
+    selection:{from:"2028-02-28",to:"2028-03-01",anyOf:{region:["NW","SW"]}},
+    capturedAt:"2028-03-02",incomplete:true,reason:"Late delivery",previous:"original",
+    readings:[{data,grouped:true},{data:{points:[{group:null,exactValue:"20"}]},grouped:false}]};
+  const [heads,...rows]=reportRows(edition,false);
+  const column=name=>rows.map(r=>r[heads.indexOf(name)]);
+  assert.deepEqual(column("Group state"),["Missing","Empty","Value","Value","Value","Ungrouped"]);
+  assert.deepEqual(column("Group"),[null,"","orders","(Missing)","All",null]);
+  assert.equal(column("Previous edition")[0],"original");
+  assert.equal(column("Team view")[0],"North");
+  assert.equal(column("Selection from")[0],"2028-02-28");
+  assert.deepEqual(JSON.parse(column("Selection filters")[0]),edition.selection.anyOf);
+  assert.deepEqual(JSON.parse(column("Widget filters")[0]),data.localFilters);
+  assert.deepEqual(JSON.parse(column("Page filters")[0]),{site:"West",region:["NW","SW"]});
+  const [,live]=reportRows({...edition,capturedAt:"2028-03-03",reason:null,incomplete:false},true,edition);
+  assert.equal(live[heads.indexOf("Original capture UTC")],"2028-03-02");
+  assert.equal(live[heads.indexOf("Captured UTC")],"2028-03-03");
+  assert.equal(live[heads.indexOf("Capture explanation")],"Late delivery");
+  assert.equal(live[heads.indexOf("Capture incomplete")],true);
+  assert.equal(live[heads.indexOf("Result incomplete")],false);
+  assert.equal(hasGroups({data}),true);
+  assert.equal(hasGroups({grouped:true,data:{points:[{group:null}]}}),true);
+  assert.equal(hasGroups(edition.readings[1]),false);
+  assert.deepEqual(data.points.map(p=>reportGroup(true,p)),
+    ["(Missing)","(Empty)","orders",'"(Missing)"','"All"']);
+  assert.equal(reportGroup(false,{group:null}),"All");
+});
+
+test("changes align by group and period, retaining gaps, decimals and measured zero",()=>{
+  const point=(date,group,exactValue)=>({date:"2028-"+date,group,exactValue});
+  const before=[point("02-28",null,"20"),point("02-28","","1"),point("02-28","North","2.00"),
+    point("02-29",null,null),point("03-01","North","9007199254740992.1")];
+  const after=[point("02-28","North","2"),point("02-28",null,"22"),point("02-29",null,"0"),
+    point("03-01","North","9007199254740992.2"),point("03-01","East","3")];
+  const delta=changes(before,after);
+  assert.deepEqual(delta.map(r=>r.state),["Changed","Missing","Unchanged","Added","Changed","Added"]);
+  assert.deepEqual([delta[0].before,delta[0].after],["20","22"]);
+  assert.deepEqual([delta[3].before,delta[3].after],[null,"0"]);
+  assert.equal(changes(after,before)[3].state,"Missing");
+  assert.deepEqual(changes(before,before).map(r=>r.state),Array(5).fill("Unchanged"));
 });
