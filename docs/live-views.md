@@ -16,6 +16,19 @@ Use **Open** to apply a view. Under **Manage**, rename, duplicate or delete it.
 Notes and comparisons stay local. Starring a published dashboard saves the favorite to your
 account. Previous browser favorites remain on that browser until removed.
 
+## Team sharing
+
+Editors and administrators can choose **Publish team view** and confirm the audience.
+This publishes dates and selections to current members without sharing private notes.
+**Copy team link** puts only opaque identifiers and the project path in the address.
+Recipients must sign in. The link reuses the filtered-link sign-in flow. If session
+storage is unavailable, reopen the link after signing in. **Save personal copy**
+creates an independent private selection. Editors can revoke a team link in **Manage**.
+
+For the API use `team: true` with `default: false`. Team views have a separate limit
+of 50 per dashboard. A view cannot change its audience in place. Create a separate
+copy instead. Team creation, edits and revocation are audited without field values.
+
 ## Member API
 
 Use the authenticated project prefix `/api/v1/projects/{projectId}`. Service credentials,

@@ -37,7 +37,7 @@ import {addContent,content} from "./story-blocks.js";
 import {reportTypes,checkChart,chartChoices,chartHint} from "./advanced-series.js";
 import "./advanced.css";
 import "./live-views.css";
-import {viewMenu,effective} from "./live-views.js";
+import {viewMenu,effective,savedId} from "./live-views.js";
 import {monitored,relevant} from "./alert-markers.js";
 import {annotationEditor} from "./annotations.js";
 import "./story.css";
@@ -176,7 +176,8 @@ export async function boards(ctx) {
   const url=pageId=>publicationPath(project,id,ctx.boardName,
     ctx.boardName?names.get(pageId):pageId);
   let sharedHash=!draft&&!ctx.me.publicView&&location.hash.startsWith("#view=")?location.hash:"";
-  if(!draft&&ctx.boardName)ctx.replace?.(url(requested));
+  const fromView=sharedHash.startsWith("#view=saved-");
+  if(!draft&&ctx.boardName)ctx.replace?.(url(requested)+(fromView?sharedHash:""));
   let tab = pages.find((p) => p.id === (requested || design.start)) || pages[0],
     section = tab?.sections[0];
   /** @type {Item|undefined} */
@@ -197,6 +198,19 @@ export async function boards(ctx) {
   }
   const starting=pageDefault(tab);
   if(!history.state?.reloadPeriod&&!sharedHash&&starting)period=effective(starting);
+  if(fromView){
+    const key=savedId(sharedHash);
+    const opened=key&&useViews?await api("/views/"+key,"GET",undefined,undefined,signal).catch(()=>null):null;
+    if(signal.aborted)return;
+    if(!opened||opened.dashboard!==id||opened.page!==tab?.id||opened.publication!==revision){
+      show(html`${heading("View unavailable")}
+        <p role="alert">This view needs review, was revoked, or is no longer available to your account.</p>
+        <a href=${url(tab?.id)}>Open the dashboard without this view</a>`);
+      return;
+    }
+    period=effective(opened);
+    sharedHash="";
+  }
   let restorePin=history.state?.pin;
   /** @type {Map<string,string>} */
   const choices=new Map();
@@ -820,9 +834,10 @@ export async function boards(ctx) {
   }
   /** @type {Item[]} */
   const filterHistory=[];
-  let linkNotice="";
+  let linkNotice=fromView?"Saved view applied.":"";
   /** @param {Item} next */
   function applyFilters(next){
+    if(!draft&&savedId(location.hash))ctx.replace?.(url(tab.id));
     if(!draft&&JSON.stringify(next)!==JSON.stringify(period)){
       filterHistory.push(period);
       if(filterHistory.length>20)filterHistory.shift();

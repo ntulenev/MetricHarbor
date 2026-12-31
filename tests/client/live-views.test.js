@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {effective,selection} from "../../client/live-views.js";
+import {effective,selection,viewPath,savedId} from "../../client/live-views.js";
 
 test("saved selection keeps stable IDs, dates and alternatives without browser notes",()=>{
   const values=["west","east"];
@@ -14,4 +14,14 @@ test("saved selection keeps stable IDs, dates and alternatives without browser n
   assert.deepEqual(restored,{...dates,"filter.region":["west","east"],"filter.store":"central"});
   restored["filter.region"].pop();
   assert.equal(saved.filters[0].values.length,2);
+});
+
+test("a named view link contains identifiers only and survives the authenticated route parser",()=>{
+  const id="a30cbd07-ce3a-42ba-8511-15597d288089";
+  const path=viewPath("orders",{dashboard:"board",page:"page",id,name:"sensitive",
+    selection:{filters:[{values:["private"]}]}});
+  assert.equal(path,"/orders/overview/board/page#view=saved-"+id);
+  assert.equal(savedId(new URL(path,"https://example.invalid").hash),id);
+  assert.equal(savedId("#view=saved-../favorites"),undefined);
+  assert.equal(savedId("#view=%7B%7D"),undefined);
 });

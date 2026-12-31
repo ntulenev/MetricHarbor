@@ -38,5 +38,22 @@ export async function savedViews({send,base,reader,editor,foreign}){
   assert.deepEqual(await get(root+"/favorites",editor),[]);
   await send(star+"false","POST",undefined,200,null,reader);
   assert.deepEqual(await get(root+"/favorites"),[]);
+  const shared={...body,team:true,default:false};
+  await create(shared,reader,403);
+  await create({...shared,default:true},editor,400);
+  const team=await create(shared,editor);
+  const link=root+"/"+team.id;
+  assert.deepEqual(await get(link),team);
+  assert.deepEqual((await get(list,editor)).map(v=>v.id),[team.id]);
+  const copy=await create({...body,default:false});
+  await send(link,"PUT",shared,403,team.revision,reader);
+  await send(link,"DELETE",undefined,403,team.revision,reader);
+  const updated=await send(link,"PUT",{...shared,name:"Updated"},200,team.revision,editor);
+  assert.equal((await get(copyPath(copy))).name,body.name);
+  await send(link,"DELETE",undefined,200,updated.revision,editor);
+  await get(link,reader,404);
+  assert.deepEqual(await get(copyPath(copy)),copy);
+  function copyPath(view){return root+"/"+view.id;}
+  console.log("Team views, editing, copy isolation and revocation passed");
   console.log("Account views, defaults, favorites and revision conflicts passed");
 }

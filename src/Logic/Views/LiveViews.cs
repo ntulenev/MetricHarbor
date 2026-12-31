@@ -5,7 +5,7 @@ using MetricHarbor.Models;
 namespace MetricHarbor.Logic;
 
 /// <summary>
-/// Coordinates personal selections against a single authorized publication.
+/// Coordinates personal and team selections against a single authorized publication.
 /// </summary>
 public sealed class LiveViews : ILiveViews
 {
@@ -30,8 +30,11 @@ public sealed class LiveViews : ILiveViews
     /// <param name="clock">
     /// Current UTC time.
     /// </param>
+    /// <param name="registry">
+    /// Project audit history for shared changes.
+    /// </param>
     public LiveViews(IWork work, IAccess access, IViewStore views, IBoardStore boards,
-        ICatalog catalog, IClock clock)
+        ICatalog catalog, IClock clock, IRegistry registry)
     {
         _work = work;
         _access = access;
@@ -39,6 +42,7 @@ public sealed class LiveViews : ILiveViews
         _boards = boards;
         _catalog = catalog;
         _clock = clock;
+        _registry = registry;
     }
 
     /// <inheritdoc/>
@@ -67,7 +71,9 @@ public sealed class LiveViews : ILiveViews
         long? expected, CancellationToken token) => _work.RunAsync(async () =>
     {
         var scope = await AuthorizeAsync(actor, project, true);
-        if (input.Dashboard == null || input.Selection == null || input.Page == null || input.Team)
+        if (input.Team)
+            scope.Demand("admin editor");
+        if (input.Dashboard == null || input.Selection == null || input.Page == null)
             throw new Rejection("invalid_request");
         var owner = Owner(scope);
         if (id != null)
@@ -85,6 +91,9 @@ public sealed class LiveViews : ILiveViews
             input.Publication, input.Selection));
         await CheckAsync(project, next);
         await _views.SaveAsync(project, owner, next);
+        if (next.Team)
+            await _registry.AuditAsync(project, scope.Actor, id == null ? "views.share" : "views.edit",
+                next.Id.ToString(), "ok", scope.Channel);
         return next;
     }, false, token);
 
@@ -95,9 +104,12 @@ public sealed class LiveViews : ILiveViews
         var scope = await AuthorizeAsync(actor, project, true);
         var current = await FindAsync(scope, id);
         if (current.Team)
-            throw new Rejection("forbidden");
+            scope.Demand("admin editor");
         Revision.Check(expected, current.Revision);
         await _views.RemoveAsync(project, id);
+        if (current.Team)
+            await _registry.AuditAsync(project, scope.Actor, "views.revoke", id.ToString(), "ok",
+                scope.Channel);
         return current;
     }, false, token);
 
@@ -154,4 +166,5 @@ public sealed class LiveViews : ILiveViews
     private readonly IBoardStore _boards;
     private readonly ICatalog _catalog;
     private readonly IClock _clock;
+    private readonly IRegistry _registry;
 }
