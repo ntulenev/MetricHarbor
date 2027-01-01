@@ -26,8 +26,12 @@ namespace MetricHarbor.Models;
 /// <param name="Calculation">
 /// Configured transform and calendar, absent for an unrecoverable legacy calculation.
 /// </param>
+/// <param name="Presentation">
+/// Frozen chart and section settings, absent for earlier editions that stored only values.
+/// </param>
 public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metric, Layout Layout,
-    Series Data, bool? Grouped = null, ReportCalculation? Calculation = null)
+    Series Data, bool? Grouped = null, ReportCalculation? Calculation = null,
+    ReportPresentation? Presentation = null)
 {
     /// <summary>
     /// Adds explicit null rows for wholly absent buckets, preserving all observed groups.

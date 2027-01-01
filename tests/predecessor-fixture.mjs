@@ -21,7 +21,7 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const schema=tag==="v3.0.0"?targetSchema:supported.get(tag);
+  const schema=["v3.0.0","v3.0.1"].includes(tag)?targetSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
   return {tag,schema,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};
@@ -166,6 +166,7 @@ export async function verifyModern(api,fixture,restored=false){
     assert.equal(edition.status,restored?"draft":"published");
     assert.equal(edition.publication,fixture.publication);
     assert.equal(edition.readings[0].data.points[0].exactValue,"20");
+    assert.equal(edition.readings[0].presentation??null,null);
     await api(path,{subject:"reader",status:restored?404:200});
     const correction="/editions/"+fixture.correction;
     const replacement=await api(correction);

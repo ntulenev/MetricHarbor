@@ -222,7 +222,8 @@ public sealed class Reports : IReports, IReportCapture
                 labels.TryAdd(key, metric.Schema.Fields.Single(column => column.Id == field).Name);
             }
             var reading = new ReportReading(widget.Id, widget.Title, widget.MetricId, widget.Layout, safe,
-                query.GroupBy != null, ReportCalculation.From(widget, metric.Aggregation));
+                query.GroupBy != null, ReportCalculation.From(widget, metric.Aggregation),
+                ReportPresentation.From(source, widget));
             reading = reading.WithGaps(query);
             displayed += reading.Data.Points.Length + (reading.Data.Sparkline?.Length ?? 0);
             if (displayed > Series.PAGE_LIMIT)

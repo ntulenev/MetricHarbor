@@ -19228,6 +19228,93 @@
         },
         "description": "One local calendar period with exclusive UTC end and an elapsed grace interval."
       },
+      "ReportPresentation": {
+        "required": [
+          "sectionIndex",
+          "sectionName",
+          "collapsed",
+          "compact",
+          "type",
+          "color",
+          "featured",
+          "caption",
+          "emptyDisplay",
+          "tab",
+          "panel"
+        ],
+        "type": "object",
+        "properties": {
+          "sectionIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Zero-based position in the captured page, independent of the section name.",
+            "format": "int32"
+          },
+          "sectionName": {
+            "type": "string",
+            "description": "Published section heading at capture time."
+          },
+          "collapsed": {
+            "type": "boolean",
+            "description": "Whether the section initially opens collapsed."
+          },
+          "compact": {
+            "type": "boolean",
+            "description": "Whether the page uses compact sizing."
+          },
+          "type": {
+            "type": "string",
+            "description": "Published aggregate visualization."
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional series color."
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Whether to emphasize this reading."
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional explanation below the chart."
+          },
+          "emptyDisplay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Published wording for missing data."
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Chart label within the panel, if any."
+          },
+          "panel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Immutable tab or composite layout, without links or record identifiers.",
+                "$ref": "#/components/schemas/ChartPanel"
+              }
+            ]
+          }
+        },
+        "description": "Freezes display settings independently of future publications, with no live actions or raw records."
+      },
       "ReportReading": {
         "required": [
           "widget",
@@ -19273,6 +19360,17 @@
               {
                 "description": "Configured transform and calendar, absent for an unrecoverable legacy calculation.",
                 "$ref": "#/components/schemas/ReportCalculation"
+              }
+            ]
+          },
+          "presentation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Frozen chart and section settings, absent for earlier editions that stored only values.",
+                "$ref": "#/components/schemas/ReportPresentation"
               }
             ]
           }
