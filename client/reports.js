@@ -3,7 +3,7 @@ import {html,render,date} from "./ui.js";
 import {download} from "./csv.js";
 import {captureProblems,captureQuery,reportRows,reportTitle,revisionQuery} from "./edition-data.js";
 export {unapplied} from "./edition-data.js";
-import {captureState,sameCapture,sameSource,selectionText} from "./edition-data.js";
+import {captureState,editionReferences,sameCapture,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {changeSummary} from "./edition-summary.js";
@@ -49,8 +49,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     for(const element of locked)element.removeAttribute("disabled");
     locked=[];
   }
-  /** @param {()=>Promise<void>} fn */
-  async function load(fn){
+  /** @param {()=>Promise<void>} fn @param {string} [requested] */
+  async function load(fn,requested){
     if(busy||controller.signal.aborted)return;
     busy=true;
     dialog.setAttribute("aria-busy","true");
@@ -73,7 +73,9 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         <button @click=${()=>load(list)}>Back to editions</button>`);
       else if(dialog.querySelector(".edition-loading,.edition-retry")){
         frame("Unable to load reports",html`<p role="status">${message}</p>
-          <button class="edition-retry" @click=${()=>load(list)}>Retry loading editions</button>`);
+          ${requested?html`<button class="edition-retry" @click=${()=>load(()=>detail(requested),requested)}>Retry report</button>
+            <button @click=${()=>load(list)}>Page history</button>`:
+            html`<button class="edition-retry" @click=${()=>load(list)}>Retry loading editions</button>`}`);
       }
       else {
         const warning=dialog.querySelector('[role="alert"]');
@@ -175,6 +177,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     }
     // Read membership and lifecycle metadata last, including on deep links.
     const history=/** @type {Item[]} */(await api(scope));
+    const shortId=editionReferences(history);
     const index=history.findIndex(item=>item.id===id);
     /** @param {Item} item */
     const visible=item=>history.some(row=>row.id===item.id&&row.revision===item.revision&&
@@ -277,7 +280,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         <strong>${edition.selection.from} to ${edition.selection.to} (exclusive)</strong>
         <span>${selectionText(edition)}</span>
         <small>${current?"Live readings retrieved "+date(current.capturedAt):"Captured "+date(captured.capturedAt)}
-          ${previous?" · Original captured "+date(previous.capturedAt):""} · ${edition.id.slice(0,8)}
+          ${previous?" · Original captured "+date(previous.capturedAt):""} · ${shortId(edition.id)}
           ${selecting?" · "+(captured.previous?"Correction":"Original")+" · "+(captured.incomplete?"Incomplete":"Complete"):""}</small>
       </div>
       <div class="row edition-tabs" role="group" aria-label="Edition view">
@@ -290,7 +293,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
       ${corrections.length?html`<details class="edition-lineage">
         <summary>Published corrections (${corrections.length})</summary>
         ${corrections.map(item=>html`<div class="row">
-          <span>${date(item.capturedAt)} · ${item.id.slice(0,8)}</span>
+          <span>${date(item.capturedAt)} · ${shortId(item.id)}</span>
           <button @click=${()=>load(()=>detail(item.id))}>Open correction</button>
         </div>`)}
       </details>`:""}
@@ -309,11 +312,11 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
           }}>
             <option value="">Choose a published edition…</option>
             ${choices.map(item=>html`<option value=${item.id}>
-              ${item.id.slice(0,8)} · ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)}
+              ${shortId(item.id)} · ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)}
             </option>`)}
           </select>
         </label>`:html`<p role="status">No compatible published editions are available for this selection.</p>`}
-        ${baseline?html`<p><strong>Baseline · ${baseline.id.slice(0,8)}</strong> · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
+        ${baseline?html`<p><strong title=${baseline.id}>Baseline · ${shortId(baseline.id)}</strong> · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
           ${baseline.previous?"Correction":"Original"} · ${baseline.incomplete?"Incomplete":"Complete"} · Captured ${date(baseline.capturedAt)}.
           Matching filters · ${selectionText(captured)}.
           Changes show selected minus baseline. Periods align by calendar position.
@@ -410,5 +413,5 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
   }
   frame("Report editions",html`<p class="edition-loading" role="status">Loading editions…</p>`);
   dialog.showModal();
-  await load(editionId?()=>detail(editionId,"captured",[],library?.retained):list);
+  await load(editionId?()=>detail(editionId,"captured",[],library?.retained):list,editionId);
 }

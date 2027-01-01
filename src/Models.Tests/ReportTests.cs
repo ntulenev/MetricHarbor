@@ -20,6 +20,11 @@ public sealed class ReportTests
         var first = new ReportSearch().Select([item, revision], (0, 1));
         var last = new ReportSearch().Select([revision, item], (1, 1));
         Assert.Equal(2, first.Total);
+        Assert.Equal(first.Inventory, last.Inventory);
+        Assert.NotEqual(first.Inventory, new ReportSearch().Select([item, item with
+        {
+            Id = new(Guid.NewGuid())
+        }], (0, 1)).Inventory);
         Assert.Equal(1, first.NextCursor);
         Assert.Null(last.NextCursor);
         Assert.NotEqual(first.Items.Single().Id, last.Items.Single().Id);
@@ -38,6 +43,26 @@ public sealed class ReportTests
         }).Select([revision], (0, 10)).Items);
         Assert.Throws<Rejection>(() => new ReportSearch(Page: item.Page).Select([], (0, 10)));
         Assert.Throws<Rejection>(() => new ReportSearch(From: item.To, To: item.To).Select([], (0, 1)));
+    }
+
+    [Fact]
+    public void ShortReferencesAreDisambiguatedAcrossPagesOfTheSameSearch()
+    {
+        var first = new ReportEntry(new(Guid.Parse("abcdef01-0000-4000-8000-000000000001")),
+            new(Guid.NewGuid()), new(Guid.NewGuid()), "Orders", "Board", null, 1, DateTime.UtcNow,
+            new(2028, 2, 1), new(2028, 3, 1), "published", false, null,
+            ImmutableDictionary<string, ImmutableArray<string>>.Empty, null);
+        var second = first with
+        {
+            Id = new(Guid.Parse("abcdef01-0000-4000-8000-000000000002")),
+            Title = "Deliveries"
+        };
+        var search = new ReportSearch();
+        Assert.True(search.Select([first, second], (0, 1)).Items.Single().UseFullId);
+        Assert.True(search.Select([first, second], (1, 1)).Items.Single().UseFullId);
+        var filtered = new ReportSearch(Text: "Orders").Select([first, second], (0, 1));
+        Assert.False(filtered.Items.Single().UseFullId);
+        Assert.Equal(search.Select([first], (0, 1)).Inventory, filtered.Inventory);
     }
 
     [Fact]

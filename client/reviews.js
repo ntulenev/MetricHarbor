@@ -1,6 +1,6 @@
 import {nextRuns,completedPeriod,projectedRuns,reviewedSource,approval} from "./review-calendar.js";
 import {html,heading,all,date,table} from "./ui.js";
-import {captureProblems,reviewLabel} from "./edition-data.js";
+import {captureProblems,editionReferences,reviewLabel} from "./edition-data.js";
 import {captureHelp,reportContext,usage} from "./edition-context.js";
 import {download} from "./csv.js";
 import {sharingWorksheet} from "./sharing-inventory.js";
@@ -19,9 +19,10 @@ function currentSignals(ctx,item){
 
 /** @param {Context} ctx @param {Item[]} entries @param {boolean} drafts */
 function rows(ctx,entries,drafts){
+  const reference=editionReferences(entries);
   const heads=["Report",drafts?"Captured":"Published","Status and capture coverage",...(drafts?["Current issues and alerts"]:[]),""];
   return entries.length?table(heads,entries.map(item=>[
-    reportContext(item),date(item.at),html`<span>${item.status} <small>${item.incomplete?"Coverage incomplete":"Complete"}</small></span>`,
+    reportContext(item,reference),date(item.at),html`<span>${item.status} <small>${item.incomplete?"Coverage incomplete":"Complete"}</small></span>`,
     ...(drafts?[currentSignals(ctx,item)]:[]),
     html`<button aria-label=${reviewLabel(item)} @click=${()=>ctx.run(async()=>{
       const {openReports}=await import("./reports.js");

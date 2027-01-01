@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {captureState,sameCapture,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+import {captureState,sameCapture,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,
+  editionReferences,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+
+test("short IDs distinguish same-prefix reports, including shared original references",()=>{
+  const first="abcdef01-0000-4000-8000-000000000001";
+  const second="abcdef01-0000-4000-8000-000000000002";
+  const third="abcdef01-0000-4000-8000-000000010001";
+  const label=editionReferences([{id:first},{id:second,previous:first}]);
+  assert.equal(label(first),"abcdef01…0001");
+  assert.equal(label(second),"abcdef01…0002");
+  const full=editionReferences([{id:first},{id:third}]);
+  assert.equal(full(first),first);
+  assert.equal(full(third),third);
+  assert.equal(editionReferences([{id:first},{id:"abcdefgh",previous:first}])(first),"abcdef01");
+});
 
 test("export checks the capture even when a replacement has the same revision",()=>{
   const saved={id:"a",dashboard:"d",page:"p",publication:3,revision:2,status:"published",

@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -72,10 +75,20 @@ public sealed record ReportSearch(string? Text = null, DashboardId? Dashboard = 
             _ => matches
         };
         var results = sorted.ToArray();
-        var items = results.Skip(window.Cursor).Take(window.Limit).ToArray();
+        // Include only authorized matches. Equal totals can hide a removal and insertion.
+        var ids = results.Select(row => row.Id.ToString()).ToArray();
+        var inventory = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Concat(ids))));
+        var prefixes = ids.GroupBy(id => id[..REFERENCE_LENGTH])
+            .Where(group => group.Skip(1).Any()).Select(group => group.Key).ToHashSet();
+        var items = results.Skip(window.Cursor).Take(window.Limit)
+            .Select(row => prefixes.Contains(row.Id.ToString()[..REFERENCE_LENGTH])
+                ? row with
+                {
+                    UseFullId = true
+                } : row).ToArray();
         var next = window.Cursor + items.Length;
         return new([.. items], results.Length, window.Cursor, next < results.Length ? next : null,
-            [.. sources], [.. views]);
+            [.. sources], [.. views], inventory);
     }
 
     private bool Matches(ReportEntry row, string? term) =>
@@ -94,5 +107,6 @@ public sealed record ReportSearch(string? Text = null, DashboardId? Dashboard = 
             row.Id.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
             row.Previous?.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) == true);
 
+    private const int REFERENCE_LENGTH = 8;
     private const int SEARCH_LIMIT = 256;
 }

@@ -23,5 +23,8 @@ namespace MetricHarbor.Models;
 /// <param name="Views">
 /// Distinct visible team view names.
 /// </param>
+/// <param name="Inventory">
+/// Identifies the ordered, authorized matches across all pages of this search.
+/// </param>
 public sealed record ReportCatalog(ImmutableArray<ReportEntry> Items, int Total, int Cursor,
-    int? NextCursor, ImmutableArray<ReportSource> Sources, ImmutableArray<string> Views);
+    int? NextCursor, ImmutableArray<ReportSource> Sources, ImmutableArray<string> Views, string Inventory);

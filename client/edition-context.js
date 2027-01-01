@@ -3,12 +3,12 @@ import {asList} from "./filter-values.js";
 import {reportTitle,selectionText} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
-/** @param {Item} item */
-export function reportContext(item){
+/** @param {Item} item @param {(id:string)=>string} reference */
+export function reportContext(item,reference){
   return html`<div><strong>${reportTitle(item)}</strong>
     <small>${item.from} to ${item.to} (exclusive) · Publication ${item.publication}</small>
     <small>${selectionText(item)}</small>
-    <small>${item.previous?"Correction of "+item.previous.slice(0,8)+" · ":""}Edition ${item.id.slice(0,8)}</small></div>`;
+    <small>${item.previous?"Correction of "+reference(item.previous)+" · ":""}Edition ${reference(item.id)}</small></div>`;
 }
 
 /** @param {Item} source */
