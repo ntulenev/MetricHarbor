@@ -35,7 +35,10 @@ export function personal(ctx){
   async function sync(){
     try{
       favorites=new Set(await ctx.api("/views/favorites","GET",undefined,undefined,ctx.signal));
-    }catch{if(!ctx.signal.aborted)ctx.error(Error("Account favorites unavailable. Showing browser favorites."));}
+    }catch{
+      favorites=undefined;
+      if(!ctx.signal.aborted)ctx.error(Error("Could not sync favorites. Changes stay in this browser."));
+    }
   }
   /** @param {string} id */
   const favorite=id=>!!favorites?.has(id)||!!get("favorite/"+id);
@@ -70,7 +73,7 @@ export function personal(ctx){
         <button @click=${()=>{put(key,null);apply(period);}}>Forget view</button>`:""}
       <small>Private to this browser profile</small></div>`;
   }
-  return {enabled,star,favorite,view,get,put,sync};
+  return {enabled,star,favorite,view,get,put,sync,get synced(){return favorites!==undefined;}};
 }
 
 /** @param {Item} metric @param {Item} data */

@@ -1,8 +1,9 @@
 // Explicit operator rehearsal. Never imported by the routine unit or regression runner.
 import {isolated} from "../build/isolated.mjs";
+import {protectTestRun} from "../build/test-activity.mjs";
 import {versionTag} from "./version.mjs";
 import {profileFor,project,releaseMatrix,seedModern,targetSchema,verifyLedger,verifyModern,
-  verifyPending,verifyReading,verifyRetirement} from "./predecessor-fixture.mjs";
+  verifyPending,verifyPreserved,verifyReading,verifyRetirement} from "./predecessor-fixture.mjs";
 import {execFileSync,spawn} from "node:child_process";
 import {createHash,randomUUID} from "node:crypto";
 import {once} from "node:events";
@@ -119,6 +120,7 @@ async function verifyForward(context,profile,fixture){
 }
 
 async function rehearse(profile){
+  protectTestRun();
   const root=resolve("src/Host.Tests/bin/TestRuns/previous-"+randomUUID());
   mkdirSync(root,{recursive:true});
   const previous=join(root,"published","MetricHarbor.dll");
@@ -138,11 +140,15 @@ async function rehearse(profile){
       const {env,sql,container,stop,dll}=context;
       const ledger=verifyLedger(sql,targetSchema);
       const api=await verify(env,profile,versionTag,fixture);
-      assert.equal(sql("select count(*) from public_approvals"),"0");
-      assert.equal(sql("select count(*) from projects where anonymous_viewer or public_address is not null"),"0");
-      if(profile.modern){
-        await verifyPending(api,fixture,sql);
-        await verifyRetirement(env,api,fixture);
+      if(schema===targetSchema){
+        await verifyPreserved(env,api,fixture,sql);
+      }else{
+        assert.equal(sql("select count(*) from public_approvals"),"0");
+        assert.equal(sql("select count(*) from projects where anonymous_viewer or public_address is not null"),"0");
+        if(profile.modern){
+          await verifyPending(api,fixture,sql);
+          await verifyRetirement(env,api,fixture);
+        }
       }
       // Freeze the candidate before restoring the independent, pre-upgrade backup.
       await stop();
@@ -154,7 +160,8 @@ async function rehearse(profile){
         const original=await verify(frozen,profile,tag,fixture,true);
         if(profile.modern){
           await verifyPending(original,fixture,restored,true);
-          assert.equal((await fetch(frozen.ASPNETCORE_URLS+"/public/v1/projects/"+fixture.address)).status,404);
+          const route=schema===targetSchema?"v2":"v1";
+          assert.equal((await fetch(frozen.ASPNETCORE_URLS+"/public/"+route+"/projects/"+fixture.address)).status,404);
         }
       });
       const rollbackMs=Date.now()-rollbackStart;

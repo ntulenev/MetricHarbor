@@ -1,4 +1,5 @@
 import {spawnSync} from "node:child_process";
+import {protectTestRun} from "./test-activity.mjs";
 
 // Regression checks use the Debug host built by the solution test run.
 const env={...process.env};
@@ -11,6 +12,7 @@ function run(command,...args){
 }
 
 const start=performance.now();
+protectTestRun();
 run("dotnet","test","src/MetricHarbor.slnx");
 run(process.execPath,"--test","tests/client/*.test.js");
 run(process.execPath,"tests/demo.mjs");

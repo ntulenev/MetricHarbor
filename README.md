@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-**[MetricHarbor 3.0.0](docs/release-3.0.md)** adds saved team views, report editions, recurring reviews and approval of individual dashboard revisions for visitors.
+**[MetricHarbor 3.0.1](docs/release-3.0.md)** clarifies favorite sync and empty dashboards, improves report recovery and protects active test runs during cleanup. It uses the same database schema as 3.0.0.
 
 **Upgrading from 2.x retires every existing public link.** Before migration 030, inventory clients and back up the database, keys and settings together. Reapprove the dashboards visitors should see and move public API clients to v2. See the [migration guide](docs/public-sharing.md), [release checks](docs/acceptance-3.0.md) and [local performance limits](docs/capacity-diagnostics.md#accepted-local-baseline).
 

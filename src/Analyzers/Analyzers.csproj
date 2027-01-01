@@ -6,6 +6,5 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
-    <AdditionalFiles Include="AnalyzerReleases.*.md" />
   </ItemGroup>
 </Project>

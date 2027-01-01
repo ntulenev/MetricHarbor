@@ -50,7 +50,9 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         e.status===413?"The report is too large. Choose a smaller page or period.":
         e.code==="invalid_widget"?"This page includes unsupported widgets. Choose an aggregate summary page.":
         e.message||"Unable to load this report.";
-      if([401,403,404].includes(e.status))frame("Report unavailable",html`<p>Access or availability changed.</p>`);
+      if([401,403,404].includes(e.status))frame("Report unavailable",html`
+        <p>This edition may have expired, been withdrawn or become unavailable to your account.</p>
+        <button @click=${()=>load(list)}>Back to editions</button>`);
       else {
         const warning=dialog.querySelector('[role="alert"]');
         if(warning){warning.textContent=message;warning.scrollIntoView({block:"nearest"});}
@@ -98,7 +100,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         reportContext(item),date(item.capturedAt),(item.status==="withdrawn"?captureState(item).label:item.status)+(item.incomplete?" · Incomplete":""),
         html`<button aria-label=${reviewLabel(item)} @click=${()=>load(()=>detail(item.id))}>
           ${item.status==="draft"?"Preview draft":"Open report"}</button>`])):
-        html`<p class="empty">No editions for this page yet.</p>`}`);
+        html`<div class="empty" role="status"><p>No editions for this page yet.</p>
+          <p>${editor&&source?"Prepare a draft above to save these readings.":"Published reports for this page will appear here."}</p></div>`}`);
   }
 
   /** @param {Item} correction */

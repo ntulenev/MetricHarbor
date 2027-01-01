@@ -92,7 +92,11 @@ test("manage a delivery, inspect health and recover a publication without publis
     await button("Review correction").click();
     await button("Apply correction").click();
     await expect(button("Undo batch")).toBeVisible();
+    await page.route("**/views/favorites", route=>route.fulfill({status:503,json:{code:"offline"}}), {times:1});
     await link("Dashboards").click();
+    await expect(page.getByText(/Showing favorites saved in this browser/)).toBeVisible();
+    await button("Retry sync").click();
+    await expect(page.getByText(/Published favorites sync across devices/)).toBeVisible();
     await button("Favorite Sales overview").click();
     await expect(button("Favorite Sales overview")).toHaveAttribute("aria-pressed","true");
     await page.getByRole("button",{name:/^Favorites 1/}).click();

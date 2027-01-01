@@ -1,4 +1,18 @@
-# MetricHarbor 3.0.0
+# MetricHarbor 3.0
+
+## 3.0.1 maintenance
+
+Published dashboard favorites sync to the signed-in account. When sync is unavailable,
+the dashboard list shows browser-only favorites and offers **Retry sync**. Empty
+dashboard and edition lists give guidance for the current role. If a reader loses
+access to an edition, the dialog clears its contents and offers a return to the list.
+
+The analyzer package supplies both release files, removing duplicate formatter inputs.
+Cleanup checks for active local fixture processes before deleting build outputs.
+Version 3.0.1 retains schema 030 and the 3.0.0 API. Upgrading from 3.0.0 preserves
+approved visitor links, editions and staged imports.
+
+## 3.0.0 major release
 
 **Breaking change for anonymous viewers.** Migration 030 disables existing visitor
 addresses. Public v1 reads return 410. Inventory consumers, preserve an isolated backup

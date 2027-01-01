@@ -28,11 +28,14 @@ psql -X -v ON_ERROR_STOP=1 -f src/Persistence/Operations/check-deliveries.sql
 - **Publication history** in the designer compares saved layouts. Restore as a new draft, preview against
   today's observations, check the audience, then publish. Applied edits and layout moves are also saved
   in this tab when browser storage is available. Signing out clears that account's tab copies.
-- **Save view** remembers the applied period and filters per page. Use Reset filters to return to the publication
-  defaults and Forget view to remove the saved selection.
+- **My views** saves the applied dates and filters to your account. Choose a personal default
+  for a page, or import a [legacy browser selection](live-views.md#personal-selections).
+  Notes and comparisons stay on the device.
 - On **Dashboards**, select **Favorite** to move a dashboard to the top and add it to
-  the **Favorites** list. Select **Favorited** to remove it. Favorites belong to the signed-in account
-  and project in this browser profile. Avoid shared browser profiles for sensitive filters.
+  the **Favorites** list. Select **Favorited** to remove it. Published dashboard favorites sync
+  across devices for your account and project. Drafts, older browser favorites and changes
+  made while sync is unavailable stay on this browser. Remove a browser-only favorite and
+  mark it again when connected to save it to your account.
 - **Metrics** lets readers search the versions used on published dashboards. Expand **Details** for
   dashboard links, dimensions and delivery time. **Preview** opens a read-only calculation for the
   chosen version. It starts with the last three complete calendar months, across all values.
