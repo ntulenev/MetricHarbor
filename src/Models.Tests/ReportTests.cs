@@ -11,7 +11,7 @@ public sealed class ReportTests
     {
         var item = new ReportEntry(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
             "Volume", "Orders", "East", 1, DateTime.UtcNow, new(2028, 2, 1), new(2028, 3, 1),
-            "published", false, null);
+            "published", false, null, ImmutableDictionary<string, ImmutableArray<string>>.Empty, null);
         var revision = item with
         {
             Id = new(Guid.NewGuid()),
@@ -38,6 +38,33 @@ public sealed class ReportTests
         }).Select([revision], (0, 10)).Items);
         Assert.Throws<Rejection>(() => new ReportSearch(Page: item.Page).Select([], (0, 10)));
         Assert.Throws<Rejection>(() => new ReportSearch(From: item.To, To: item.To).Select([], (0, 1)));
+    }
+
+    [Fact]
+    public void CatalogFindsEachSelectedValueAndKeepsTheNewestDashboardNameAcrossPages()
+    {
+        var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null,
+            ImmutableDictionary<string, string>.Empty.Add("store", "Central"),
+            AnyOf: ImmutableDictionary<string, ImmutableArray<string>>.Empty.Add("areas", ["West", "East"]));
+        var entry = new ReportEntry(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            "Volume", "Orders", null, 1, DateTime.UtcNow, query.From, query.To, "published", false,
+            null, ReportEntry.PageFilters(query), ImmutableDictionary<string, string>.Empty.Add("areas", "Zones"));
+        var latest = entry with
+        {
+            Id = new(Guid.NewGuid()),
+            Page = new(Guid.NewGuid()),
+            DashboardName = "Shipping",
+            CapturedAt = entry.CapturedAt.AddSeconds(1),
+            Filters = entry.Filters.Clear(),
+            SelectionLabels = null
+        };
+        foreach (var term in new[] { "central", "WEST", "east", "Zones", "Orders" })
+        {
+            var result = new ReportSearch(term).Select([entry, latest], (0, 10));
+            Assert.Equal(entry, Assert.Single(result.Items));
+            Assert.All(result.Sources, source => Assert.Equal("Shipping", source.DashboardName));
+        }
+        Assert.Empty(new ReportSearch("South").Select([entry, latest], (0, 10)).Items);
     }
 
     [Fact]

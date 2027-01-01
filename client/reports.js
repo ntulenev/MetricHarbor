@@ -257,7 +257,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         <strong>${edition.selection.from} to ${edition.selection.to} (exclusive)</strong>
         <span>${selectionText(edition)}</span>
         <small>${current?"Live readings retrieved "+date(current.capturedAt):"Captured "+date(captured.capturedAt)}
-          ${previous?" · Original captured "+date(previous.capturedAt):""} · ${edition.id.slice(0,8)}</small>
+          ${previous?" · Original captured "+date(previous.capturedAt):""} · ${edition.id.slice(0,8)}
+          ${selecting?" · "+(captured.previous?"Correction":"Original")+" · "+(captured.incomplete?"Incomplete":"Complete"):""}</small>
       </div>
       <div class="row edition-tabs" role="group" aria-label="Edition view">
         ${tab("captured",capturedLabel)}
@@ -288,12 +289,12 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
           }}>
             <option value="">Choose a published edition…</option>
             ${choices.map(item=>html`<option value=${item.id}>
-              ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)} · ${item.id.slice(0,8)}
+              ${item.id.slice(0,8)} · ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)}
             </option>`)}
           </select>
         </label>`:html`<p role="status">No compatible published editions are available for this selection.</p>`}
-        ${baseline?html`<p>Baseline · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
-          ${baseline.previous?"Correction":"Original"} captured ${date(baseline.capturedAt)}.
+        ${baseline?html`<p><strong>Baseline · ${baseline.id.slice(0,8)}</strong> · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
+          ${baseline.previous?"Correction":"Original"} · ${baseline.incomplete?"Incomplete":"Complete"} · Captured ${date(baseline.capturedAt)}.
           Matching filters · ${selectionText(captured)}.
           Changes show selected minus baseline. Periods align by calendar position.
           End dates are exclusive.</p>

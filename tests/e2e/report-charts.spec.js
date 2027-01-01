@@ -50,6 +50,30 @@ test("summary actions reveal exact rows after the first page and clear Changes o
   await expect(page.locator("tbody tr:focus")).toContainText("+10 orders");
 });
 
+test("mobile cards and keyboard order follow the saved grid without reordering tabs",async({page})=>{
+  await page.setViewportSize({width:375,height:844});
+  await renderCharts(page,'<div id="report"></div>');
+  await page.evaluate(()=>{
+    const panel={title:"Breakdown",defaultTab:"South"};
+    const items=["Right","North","Left","South"].map((title,i)=>({
+      widget:String(i),metric:"volume",grouped:false,calculation:{aggregation:"sum"},title,
+      layout:{x:[8,4,0,4][i],y:i===1?5:0,width:4,height:5},
+      presentation:{type:"labelBar",sectionIndex:0,sectionName:"Regions",...(i%2?{tab:title,panel}:{})},
+      data:{unit:"orders",version:1,precision:0,interval:"day",timeZone:"UTC",from:"2028-01-01",
+        to:"2028-01-02",points:[{date:"2028-01-01",value:i+1,exactValue:String(i+1)}]}
+    }));
+    window.chart.dashboard(document.getElementById("report"),items,{me:{}},new AbortController().signal,new Map());
+  });
+  const report=page.locator("#report");
+  await expect(report.locator(".widget-title")).toHaveText(["Left","Breakdown","Right"]);
+  await expect(report.getByRole("group",{name:"Breakdown"}).getByRole("button")).toHaveText(["North","South"]);
+  await report.getByRole("button",{name:"2028-01-01 · orders 3"}).focus();
+  await page.keyboard.press("Tab");
+  await expect(report.getByText("View values",{exact:true}).first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(report.getByRole("button",{name:"North",exact:true})).toBeFocused();
+});
+
 test("historical panels keep saved tabs, combined values, collapse and a legacy fallback",async({page})=>{
   await renderCharts(page,'<div id="report"></div><div id="legacy"></div>');
   const errors=[];

@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
-/// Identifies a retained report without its filters, notes or measurement payload.
+/// Identifies a retained report by its page filters without loading notes or measurements.
 /// </summary>
 /// <param name="Id">
 /// Stable report identity.
@@ -42,6 +44,31 @@ namespace MetricHarbor.Models;
 /// <param name="Previous">
 /// Original edition for a correction.
 /// </param>
+/// <param name="Filters">
+/// Selected values by page field, including single and multiple choices.
+/// </param>
+/// <param name="SelectionLabels">
+/// Field names at capture, when available.
+/// </param>
 public sealed record ReportEntry(EditionId Id, DashboardId Dashboard, PageId Page,
     string Title, string DashboardName, string? ViewName, long Publication, DateTime CapturedAt,
-    DateOnly From, DateOnly To, string Status, bool Incomplete, EditionId? Previous);
+    DateOnly From, DateOnly To, string Status, bool Incomplete, EditionId? Previous,
+    ImmutableDictionary<string, ImmutableArray<string>> Filters,
+    ImmutableDictionary<string, string>? SelectionLabels)
+{
+    /// <summary>
+    /// Combines exact and alternative matches from a canonical page selection.
+    /// </summary>
+    /// <param name="selection">
+    /// Stored page selection.
+    /// </param>
+    /// <returns>
+    /// Values grouped by their field identity.
+    /// </returns>
+    public static ImmutableDictionary<string, ImmutableArray<string>> PageFilters(MetricQuery selection)
+    {
+        var fields = selection.Filters.ToImmutableDictionary(pair => pair.Key,
+            pair => ImmutableArray.Create(pair.Value));
+        return selection.AnyOf == null ? fields : fields.AddRange(selection.AnyOf);
+    }
+}
