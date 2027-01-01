@@ -71,7 +71,7 @@ internal static class MetricRoutes
             {
                 rows = rows.Select(r => new
                 {
-                    r.Selection, r.Revision, r.Total, r.Days,
+                    r.Selection, r.Revision, r.Total, r.Days, r.QualityVerified,
                     definition = Published(r.Definition),
                     r.Definition.Schema.Grain
                 }),

@@ -54,6 +54,35 @@ public sealed class PortfolioTests
         Assert.Throws<Rejection>(() => (request with { Selections = [] }).Validate());
     }
 
+    [Fact]
+    public void RefusesIncompleteQualityWithoutDiscardingTheReading()
+    {
+        var entry = Entry(10) with { QualityVerified = false };
+        var total = PortfolioTotal.Combine([Entry(5), entry], true);
+        Assert.Null(total.Reading);
+        Assert.Equal("quality", total.Reason);
+        Assert.Equal(10, entry.Total.Points[0].Value);
+    }
+
+    [Fact]
+    public void ChecksOnlyOverlappingDuePeriodsIncludingTheMonthContainingTheFirstDay()
+    {
+        var entry = Entry(10);
+        var range = new PortfolioRequest(new(2028, 2, 15), new(2028, 3, 5), [entry.Selection], true);
+        var rule = new DeliveryRule("monthly", 0, null, [], 2);
+        var now = new DateTime(2028, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        var zone = TimeZoneInfo.Utc;
+        var february = rule.Latest(now, zone)!;
+        var complete = new DeliveryAssessment(february, "complete", 2, [], null);
+        Assert.True(rule.Verified(range, complete, [new(2028, 1, 1), new(2028, 3, 1)], now, zone));
+        Assert.False(rule.Verified(range, complete, [february.Start], now, zone));
+        Assert.False(rule.Verified(range, complete with { Status = "incomplete" }, [], now, zone));
+        Assert.False(rule.Verified(range, null, [], now, zone));
+        Assert.False(rule.Verified(range, complete, [], now.AddMonths(1), zone));
+        Assert.True(rule.Verified(range with { To = new(2028, 3, 1) }, complete, [], now.AddMonths(1), zone));
+        Assert.True((rule with { Period = "off" }).Verified(range, null, [], now, zone));
+    }
+
     private static PortfolioEntry Entry(decimal value, decimal? denominator = null, int excluded = 0,
         string calculation = "sum", string zone = "UTC", int version = 1, string unit = "events",
         string name = "Events")

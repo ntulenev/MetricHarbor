@@ -12,6 +12,7 @@ function summary(result){
     calendar:"Reporting calendars differ.",version:"Published metric versions differ.",
     definition:"Metric definitions differ.",fields:"Fields or conditions differ.",
     filters:"Filters or date windows differ.",unconfirmed:"Confirm the populations are disjoint to combine them.",
+    quality:"A required delivery check is incomplete. Review the flagged projects before combining.",
     coverage:"At least one day has missing data.",freshness:"A delivery is missing or overdue.",
     non_additive:"This calculation cannot be summed.",incomplete_pairs:"Some ratio inputs are missing.",
     zero_denominator:"The combined denominator is zero.",range:"The combined result is out of range."
@@ -150,6 +151,7 @@ export async function portfolio(ctx){
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
       <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
+      ${row.qualityVerified===false?html`<strong>Provisional · delivery check incomplete</strong>`:""}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>
