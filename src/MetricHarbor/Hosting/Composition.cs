@@ -214,12 +214,10 @@ internal static class Composition
         app.MapGet("/health/ready", async (CancellationToken token) =>
             await app.Services.GetRequiredService<IDatabase>().ReadyAsync(token) ? Results.Ok() :
                 Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
-        app.MapGet("/version", () => new
-        {
-            tag = "v" +
-            typeof(Composition).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>(
-            )!.InformationalVersion
-        });
+        var assembly = typeof(Composition).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        var tag = "v" + version!.InformationalVersion;
+        app.MapGet("/version", () => new { tag });
         var logger = app.Services.GetRequiredService<ILogger<Program>>();
         ArgumentNullException.ThrowIfNull(logger);
         app.Use((HttpContext context, RequestDelegate next) => HttpApi.ErrorsAsync(context, next, logger));
@@ -298,7 +296,7 @@ internal static class Composition
         });
         app.MapOpenApi();
         var api = app.MapGroup("/api/v1");
-        HttpApi.Projects(api, config.AllowPublicViewing && !config.Demo);
+        HttpApi.Projects(api, config.AllowPublicViewing && !config.Demo, tag);
         static bool ValidOrigin(string origin, bool local)
         {
             return Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&

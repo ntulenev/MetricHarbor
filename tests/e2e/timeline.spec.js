@@ -1,6 +1,7 @@
 import {test,expect} from "@playwright/test";
 import {readFileSync} from "node:fs";
 import {isolated} from "../../build/isolated.mjs";
+import {versionTag} from "../version.mjs";
 
 test("single timelines keep exact readings and defer the group renderer on a deep link",async({page},info)=>{
   await isolated(async({origin,sql})=>{
@@ -37,7 +38,8 @@ test("single timelines keep exact readings and defer the group renderer on a dee
     } finally {
       version.resolve();
     }
-    await expect(page.getByText("v0.0.0-test",{exact:true})).toBeVisible();
+    await expect(page.locator("footer")).toContainText(versionTag);
+    expect(requests.filter(r=>new URL(r).pathname==="/version")).toHaveLength(0);
     expect(requests.filter(r=>r.includes("/series?"))).toHaveLength(1);
     expect(requests.filter(r=>r.includes("/designer-grid.js"))).toHaveLength(0);
     expect(requests.filter(r=>r.includes("/chart-engine.js"))).toHaveLength(0);

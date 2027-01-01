@@ -214,12 +214,16 @@ internal static class HttpApi
     /// <param name="sharingAllowed">
     /// Whether this installation supports public projects.
     /// </param>
-    internal static void Projects(RouteGroupBuilder api, bool sharingAllowed)
+    /// <param name="tag">
+    /// Running application version displayed in the portal.
+    /// </param>
+    internal static void Projects(RouteGroupBuilder api, bool sharingAllowed, string tag)
     {
         api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf,
             CancellationToken t) =>
             new
             {
+                tag,
                 sharingAllowed,
                 account = await d.MeAsync(c.Caller(), t),
                 demo = c.Caller().Channel == "demo",
