@@ -4,6 +4,10 @@
 
 The stable release is [3.4.0](release-3.4.md). See the [release history](release-history.md) for verification results.
 
+## 3.8 · Project standards
+
+Use [portable project standards](templates.md#project-standards) for reviewed rollout to individual projects.
+
 ## 3.7 · Agent deliveries
 
 Start with the [writer handoff and exception process](team-operations.md#agent-deliveries).
