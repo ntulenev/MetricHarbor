@@ -103,7 +103,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal((await list("?q=central")).total,0);
   assert.equal((await send(catalog+"?q=central")).total,1);
   for(const key of ["readings","selection","definition","reason"]) assert.ok(!(key in pending.items[0]));
-  for(const query of ["?order=bad","?limit=0","?q=a&q=b","?from=2028-03-01&to=2028-02-29"])
+  for(const query of ["?order=bad","?limit=0","?q=a&q=b","?from=2028-03-01&to=2028-02-29",
+    "?from=03/01/2028","?to=2028-3-1","?from=2028-02-30","?from=2028-02-29%20","?to="])
     await send(catalog+query,"GET",undefined,400);
   await send(path,"GET",undefined,404,reader);
   await send(path+"?live=true","GET",undefined,404,reader);
@@ -136,6 +137,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(updated+selected,"POST",{},409);
   const summary=(await send(root+scope)).find(item=>item.id===corrected.id);
   assert.equal(summary.dashboardName,design.name);
+  assert.equal(summary.currentPublication,3);
   assert.equal(summary.from,"2028-02-29");
   assert.equal(summary.to,"2028-03-01");
   assert.equal(summary.previous,draft.id);
@@ -250,6 +252,9 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,4);
   await send(updated+"?live=true","GET",undefined,412,reader);
   assert.equal((await send(updated,"GET",undefined,200,reader)).currentPublication,5);
+  const historical=(await send(root+scope,"GET",undefined,200,reader)).find(row=>row.id===corrected.id);
+  assert.equal(historical.currentPublication,5);
+  assert.equal(historical.publication,3);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
   assert.equal(sql("select count(*) from audit_entries where action='report.withdraw'"),"1");
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+missing.id+"'");

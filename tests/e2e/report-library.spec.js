@@ -116,6 +116,10 @@ test("a reader finds reports across eight pages and returns from signed-in links
     await summary.getByRole("button",{name:"Handled shipments"}).press("Enter");
     await expect(dialog.locator(".edition-reading tbody tr").first()).toBeFocused();
     expect(calls.every(path=>!path.includes("live=true"))).toBe(true);
+    const reads=calls.filter(path=>/\/editions\/[0-9a-f-]{36}$/.test(path));
+    expect(reads).toHaveLength(2);
+    expect(new Set(reads).size).toBe(2);
+    expect(calls.filter(path=>path.includes("/editions?dashboard="))).toHaveLength(3);
     expect(url).toMatch(/overview\/reports\/[0-9a-f-]{36}$/);
     await button("Close").click();
     await expect(results).toHaveCount(8);

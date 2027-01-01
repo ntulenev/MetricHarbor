@@ -59,8 +59,11 @@ namespace MetricHarbor.Models;
 /// <param name="SelectionLabels">
 /// Captured names of linked fields, absent for older editions.
 /// </param>
+/// <param name="CurrentPublication">
+/// Revision of the published source at the time of this authorized history read.
+/// </param>
 public sealed record ReportSummary(EditionId Id, DashboardId Dashboard, PageId Page,
     long Publication, string Title, DateTime CapturedAt, DateTime ExpiresAt,
     bool Incomplete, long Revision, string Status, DateTime? PublishedAt, EditionId? Previous,
     string? DashboardName, string? ViewName, DateOnly From, DateOnly To, MetricQuery Selection,
-    ImmutableDictionary<string, string>? SelectionLabels);
+    ImmutableDictionary<string, string>? SelectionLabels, long CurrentPublication);

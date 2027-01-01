@@ -80,8 +80,9 @@ public sealed class Reports : IReports, IReportCapture
         PageId page, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
         var scope = await AuthorizeAsync(actor, project, false);
-        await SourceAsync(project, dashboard, page);
-        return await _store.ListAsync(project, dashboard, page, scope.Role != "viewer", _clock.Now);
+        var source = await SourceAsync(project, dashboard, page);
+        return await _store.ListAsync(project, dashboard, page, scope.Role != "viewer",
+            source.Revision, _clock.Now);
     }, false, token, snapshot: true);
 
     /// <inheritdoc/>

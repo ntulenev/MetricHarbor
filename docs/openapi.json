@@ -19756,7 +19756,8 @@
           "from",
           "to",
           "selection",
-          "selectionLabels"
+          "selectionLabels",
+          "currentPublication"
         ],
         "type": "object",
         "properties": {
@@ -19868,6 +19869,15 @@
               "type": "string"
             },
             "description": "Captured names of linked fields, absent for older editions."
+          },
+          "currentPublication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Revision of the published source at the time of this authorized history read.",
+            "format": "int64"
           }
         },
         "description": "Describes an edition without loading captured series."

@@ -26,6 +26,13 @@ while present. The library requests 20 summaries at a time. Full readings use
 the existing edition endpoint. The 200-edition project limit bounds the server's
 metadata filtering and sorting. No new copies of captured readings are stored.
 
+Catalog paging currently bounds the response. PostgreSQL still projects metadata
+from the authorized JSON documents before the application filters and sorts them.
+The cost of reading compressed documents near the retention limit remains unmeasured.
+Before raising that limit, compare query plans and I/O for a full inventory and a
+narrow search. Consider indexed metadata columns and database paging if needed.
+Keep visibility, option lists and counts on the same authorized snapshot.
+
 Member links use `/{project}/overview/reports/{editionId}` so an existing
 dashboard named Reports keeps its address. Existing history, review schedules,
 notifications, approvals and CSV formats remain available. Summary counts

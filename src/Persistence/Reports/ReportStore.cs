@@ -88,22 +88,24 @@ public sealed class ReportStore : IReportStore
 
     /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
-        bool editor, DateTime now) => _db.QueryAsync("""
+        bool editor, long currentPublication, DateTime now) => _db.QueryAsync("""
             select id,publication,title,captured_at,expires_at,incomplete,revision,status,published_at,
                 previous_id,definition->>'DashboardName',definition->>'ViewName',
-                (definition#>>'{Selection,From}')::date,(definition#>>'{Selection,To}')::date,
                 definition->'Selection',definition->>'SelectionLabels'
             from report_editions
             where project_id=$1 and dashboard_id=$2 and page_id=$3 and expires_at>$4
                 and ($5 or status='published') order by captured_at desc,id
-            """, r => new ReportSummary(new(r.GetGuid(0)), dashboard, page, r.GetInt64(1),
-            r.GetString(2), r.GetDateTime(3), r.GetDateTime(4), r.GetBoolean(5), r.GetInt64(6),
-            r.GetString(7), r.IsDBNull(8) ? null : r.GetDateTime(8),
-            r.IsDBNull(9) ? null : new(r.GetGuid(9)), r.IsDBNull(10) ? null : r.GetString(10),
-            r.IsDBNull(11) ? null : r.GetString(11), r.GetFieldValue<DateOnly>(12),
-            r.GetFieldValue<DateOnly>(13), JsonSerializer.Deserialize<MetricQuery>(r.GetString(14))!,
-            r.IsDBNull(15) ? null : JsonSerializer.Deserialize<ImmutableDictionary<string, string>>(
-                r.GetString(15))), project.Value, dashboard.Value, page.Value, now, editor);
+            """, r =>
+        {
+            var selection = JsonSerializer.Deserialize<MetricQuery>(r.GetString(12))!;
+            return new ReportSummary(new(r.GetGuid(0)), dashboard, page, r.GetInt64(1),
+                r.GetString(2), r.GetDateTime(3), r.GetDateTime(4), r.GetBoolean(5), r.GetInt64(6),
+                r.GetString(7), r.IsDBNull(8) ? null : r.GetDateTime(8),
+                r.IsDBNull(9) ? null : new(r.GetGuid(9)), r.IsDBNull(10) ? null : r.GetString(10),
+                r.IsDBNull(11) ? null : r.GetString(11), selection.From, selection.To, selection,
+                r.IsDBNull(13) ? null : JsonSerializer.Deserialize<ImmutableDictionary<string, string>>(
+                    r.GetString(13)), currentPublication);
+        }, project.Value, dashboard.Value, page.Value, now, editor);
 
     /// <inheritdoc/>
     public async Task UpdateAsync(ProjectId project, ReportEdition edition)
