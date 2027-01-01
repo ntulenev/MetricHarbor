@@ -8,6 +8,13 @@ Subscribe to `harbor.tools` for MCP outcomes even when HTTP returns 200. Track `
 
 ## Telemetry and escalation
 
+For repeatable-read snapshots, the shared advisory lock and first lookup travel in
+one batch. The lock timer runs until the driver receives the first result row. This
+is an upper bound that can include buffering, lookup execution and scheduling.
+Do not interpret it as time blocked on the lock or compare it directly with
+pre-batching values. Database duration includes that interval. Both statements
+still count toward the command total. Use PostgreSQL wait samples to check blocking.
+
 Subscribe a .NET meter listener to `MetricHarbor`. The duration histograms `harbor.request`, `harbor.pool`, `harbor.locks`, `harbor.database` and `harbor.import` use milliseconds. Pool measures acquiring a connection and locks measures the coordination lock. Database measures individual successful command durations including project locks. Import includes validation and idempotent replay. Group by channel and outcome. `harbor.freshness` samples seconds since the latest import on queried datasets. This sample needs an independent schedule monitor for datasets nobody reads.
 
 The same meter separates contention by one fixed `workload` label. `report` covers
