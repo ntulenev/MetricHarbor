@@ -22,7 +22,7 @@ export function setupProgress({admin,datasets,metric,draft,published}){
     {title:"Create a metric",done:metric,
       detail:metric ? "Open the catalog to check the calculation, unit and preview." :
         "Choose a field, calculation and unit. Test the result for a period with data.",
-      action:metric ? "View metrics" : "Define metric",path:metric ? "metrics" : schema ? "metrics/new" : ""},
+      action:metric ? "View metrics" : "Define metric",path:metric ? "metrics" : schema ? "metrics/new/guided" : ""},
     {title:"Build a dashboard",done:design,
       detail:design ? "A dashboard exists. Check the draft layout on large and small screens." :
         "Create a draft with an overview and a detail page, or reuse a template.",

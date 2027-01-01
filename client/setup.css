@@ -11,6 +11,19 @@
 .schema-suggestions label { max-width:100%; min-width:0; }
 .schema-suggestions input[type=file] { width:100%; }
 .schema-suggestions > button { justify-self:start; }
+.draft-reading:not(:empty) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:6px;
+  padding:15px;
+  background:var(--tint);
+  border-radius:10px;
+  margin:12px 0;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.draft-reading[hidden] { display:none; }
+.draft-reading strong { font-size:1.35rem; }
 article:has(#nerpa-slot.guiding) .setup-progress img { display:none; }
 article:has(#nerpa-slot.guiding) .setup-progress { display:block; }
 .setup-progress progress { display:block; width:100%; margin:12px 0; height:12px; accent-color:var(--primary); }

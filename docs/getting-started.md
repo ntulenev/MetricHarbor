@@ -47,6 +47,14 @@ verify that the published widgets use the intended dataset before sharing.
 Administrators define datasets. Editors can take over at the import step.
 Use **Guide** for help or return to **Dashboards** at any time.
 
+In **Build your first metric**, choose the source, aggregation and unit. The guided
+preview starts with 30 calendar days ending on the last observation in the dataset’s
+time zone. Enable dimensions to use them for a test. In Online Store, sum `count`
+in orders, enable Store and Region, and preview February 29, 2028 until March 1
+(exclusive). Filter Store to `north` and break down by Region. The two regions
+contribute 12 and 8 orders for a total of 20. The preview filter and dates only
+apply to this calculation. **Save metric** is a separate step.
+
 1. Open **Online Store → Sales overview**. Set From to 2028-02-29 and Until to 2028-03-01. The orders KPI shows 25. Enter `north` for Store and apply the filters. The linked KPI shows 20 and the unlinked bar chart keeps both stores.
 2. Open **Regions**. Follow the same steps in **Engineering** to see a different calculation for the same `volume` code and separate units.
 3. Sign in as owner in development. Choose **Portal admin** to create a project with an existing user. In **Datasets**, use one required numeric column and a text row key. Observation time in UTC is always part of the key. Add records, then define a sum in **Metrics**.
