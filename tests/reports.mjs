@@ -210,6 +210,10 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+"/withdraw","POST",{},412,editor,draft.revision);
   const withdrawn=await send(path+"/withdraw","POST",{},200,editor,approved.revision);
   assert.equal(withdrawn.status,"withdrawn");
+  const capacity=await send(base+"/reviews/capacity");
+  assert.equal(capacity.plan.withdrawn,1);
+  assert.equal(capacity.plan.corrections,1);
+  assert.equal(capacity.used,capacity.plan.drafts+capacity.plan.published+capacity.plan.withdrawn);
   await hiddenDecision(send,work.root,originalWork);
   assert.deepEqual((await send(work.root)).items,[independent]);
   await send(path+"/publish","POST",{},400,editor,withdrawn.revision);

@@ -8,7 +8,7 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IReviewStore
 {
     /// <summary>
-    /// Reads expiration times without fetching report payloads.
+    /// Reads status, correction presence and expiration without fetching report payloads.
     /// </summary>
     /// <param name="project">
     /// Current project.
@@ -17,9 +17,9 @@ public interface IReviewStore
     /// UTC time for retained editions.
     /// </param>
     /// <returns>
-    /// One expiry per occupied slot.
+    /// One entry per occupied slot.
     /// </returns>
-    Task<DateTime[]> ExpirationsAsync(ProjectId project, DateTime now);
+    Task<ReportSlot[]> SlotsAsync(ProjectId project, DateTime now);
 
     /// <summary>
     /// Stops a schedule after a team view change without changing its approving owner.

@@ -2,6 +2,7 @@ import {nextRuns,completedPeriod,projectedRuns,reviewedSource,approval} from "./
 import {html,heading,all,date,table} from "./ui.js";
 import {captureProblems,editionReferences,reviewLabel} from "./edition-data.js";
 import {captureHelp,reportContext,usage} from "./edition-context.js";
+import {capacityPlan} from "./capacity-plan.js";
 import {download} from "./csv.js";
 import {sharingWorksheet} from "./sharing-inventory.js";
 import {projectPath} from "./routes.js";
@@ -120,6 +121,7 @@ export async function reviews(ctx){
           (existing(id)?.revision!==previous&&existing(id)?
             `Schedule v${previous} → v${existing(id).revision} · ${existing(id).status}.`:"");
       }else if(code==="report_capacity"){
+        [schedules,capacity]=await Promise.all([ctx.api("/reviews"),ctx.api("/reviews/capacity")]);
         warning="There is no room for all planned captures before current editions expire. "+
           "Reduce the frequency or pause another schedule.";
       }else throw error;
@@ -164,8 +166,7 @@ export async function reviews(ctx){
       ${rows(ctx,queue.items,true)}</section>
       <section class="panel work-form report-list"><h2>Schedules</h2>
       ${usage(capacity)}
-      <p>Enabled schedules can create up to ${capacity.annual} drafts per year.
-        Leave room for manual captures and corrections.</p>
+      ${capacityPlan(capacity,schedules)}
       ${admin?html`<p>A schedule uses the team filters and replaces the view dates with the last completed week or month.
         The first draft is due immediately unless this period was already captured. Readers see editions only after approval.</p>
         <div class="schedule-form"><label>Dashboard<select .value=${dashboard} ?disabled=${saving}

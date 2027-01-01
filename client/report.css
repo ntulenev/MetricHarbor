@@ -79,6 +79,22 @@
 .schedule-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
   align-items:end; gap:.75rem; }
 .report-list p { margin:0; }
+.capacity-plan {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:.5rem;
+  padding:1rem;
+  background:var(--tint);
+  border-radius:10px;
+  overflow-wrap:anywhere;
+}
+.capacity-plan [role=status] {
+  padding-inline-start:.8rem;
+  border-inline-start:4px solid var(--accent);
+}
+.capacity-plan summary { cursor:pointer; padding-block:.6rem; }
+.capacity-plan table { table-layout:fixed; width:100%; }
+.capacity-plan :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
 .report-list td small,.edition-dialog td small { display:block; margin-top:.25rem; }
 .report-list td button,.edition-dialog td button { white-space:normal; }
 .review-signals { margin:0; padding:0; list-style:none; }

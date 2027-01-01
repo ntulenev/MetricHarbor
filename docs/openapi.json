@@ -16424,6 +16424,84 @@
         },
         "description": "Proposed catalog settings before binding to an authorized schema."
       },
+      "CapacityPlan": {
+        "required": [
+          "drafts",
+          "published",
+          "withdrawn",
+          "corrections",
+          "runs",
+          "constraint",
+          "pauses"
+        ],
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained drafts awaiting a decision.",
+            "format": "int32"
+          },
+          "published": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained published editions.",
+            "format": "int32"
+          },
+          "withdrawn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained withdrawn editions.",
+            "format": "int32"
+          },
+          "corrections": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Corrections already included in the three status counts.",
+            "format": "int32"
+          },
+          "runs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Projected draft attempts before the end of the window.",
+            "format": "int32"
+          },
+          "constraint": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "First run with insufficient space.",
+                "$ref": "#/components/schemas/RunConstraint"
+              }
+            ]
+          },
+          "pauses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PauseImpact"
+            },
+            "description": "Independent projections for each eligible schedule."
+          }
+        },
+        "description": "Retention breakdown and calendar projection for active team schedules."
+      },
       "ChangeInput": {
         "type": "object",
         "properties": {
@@ -18034,6 +18112,41 @@
         "type": "string",
         "description": "Stable page identity independent of its display label.",
         "format": "uuid"
+      },
+      "PauseImpact": {
+        "required": [
+          "view",
+          "avoided",
+          "constraint"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "description": "Team view whose future runs are excluded.",
+            "$ref": "#/components/schemas/ViewId"
+          },
+          "avoided": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Projected drafts avoided within this retention window.",
+            "format": "int32"
+          },
+          "constraint": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "First remaining conflict with this view paused, if any.",
+                "$ref": "#/components/schemas/RunConstraint"
+              }
+            ]
+          }
+        },
+        "description": "Forecast for a single proposed pause without changing the schedule."
       },
       "PeriodComparison": {
         "required": [
@@ -19777,6 +19890,17 @@
             "description": "UTC time of the earliest slot release, if any.",
             "format": "date-time"
           },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Detailed forecast when the complete inventory is available.",
+                "$ref": "#/components/schemas/CapacityPlan"
+              }
+            ]
+          },
           "limit": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -21012,6 +21136,35 @@
         "type": "string",
         "description": "Stable row identity independent of its display label.",
         "format": "uuid"
+      },
+      "RunConstraint": {
+        "required": [
+          "at",
+          "available",
+          "views"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "UTC instant of the constrained run.",
+            "format": "date-time"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Free slots after expirations and earlier runs.",
+            "format": "int32"
+          },
+          "views": {
+            "type": "array",
+            "description": "Team views competing for the available slots at this instant."
+          }
+        },
+        "description": "The first set of simultaneous drafts that exceeds available slots."
       },
       "SchemaChange": {
         "required": [

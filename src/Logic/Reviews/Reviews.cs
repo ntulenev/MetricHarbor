@@ -60,12 +60,9 @@ public sealed class Reviews : IReviews, IReviewGuard
         _work.RunAsync(async () =>
         {
             await AuthorizeAsync(actor, project, false);
-            var expires = await _store.ExpirationsAsync(project, _clock.Now);
-            var capacity = ReportCapacity.Measure(expires.Length, await EnabledAsync(project));
-            return capacity with
-            {
-                FirstExpiry = expires.Length > 0 ? expires.Min() : null
-            };
+            var now = _clock.Now;
+            var slots = await _store.SlotsAsync(project, now);
+            return ReportCapacity.Forecast(now, slots, await EnabledAsync(project));
         }, false, token, snapshot: true);
 
     /// <inheritdoc/>
@@ -134,7 +131,8 @@ public sealed class Reviews : IReviews, IReviewGuard
                     };
                 var now = _clock.Now;
                 var all = await EnabledAsync(project);
-                ReportCapacity.RequireSchedule(now, await _store.ExpirationsAsync(project, now),
+                var expires = (await _store.SlotsAsync(project, now)).Select(slot => slot.Expires);
+                ReportCapacity.RequireSchedule(now, [.. expires],
                     [.. all.Where(item => item.View != view), next]);
             }
             var owner = (await _access.AccountAsync(actor)).Id;

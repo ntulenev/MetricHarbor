@@ -23,10 +23,12 @@ public sealed class ReviewStore : IReviewStore
     }
 
     /// <inheritdoc/>
-    public Task<DateTime[]> ExpirationsAsync(ProjectId project, DateTime now) =>
+    public Task<ReportSlot[]> SlotsAsync(ProjectId project, DateTime now) =>
         _db.QueryAsync("""
-            select expires_at from report_editions where project_id=$1 and expires_at>$2
-            """, r => r.GetDateTime(0), project.Value, now);
+            select expires_at,status,previous_id is not null from report_editions
+            where project_id=$1 and expires_at>$2
+            """, r => new ReportSlot(r.GetDateTime(0), r.GetString(1), r.GetBoolean(2)),
+            project.Value, now);
 
     /// <inheritdoc/>
     public async Task SuspendAsync(ProjectId project, ReviewSchedule state)
