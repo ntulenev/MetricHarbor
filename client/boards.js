@@ -88,6 +88,7 @@ export async function boards(ctx) {
               ${field("Dashboard name", "name")}<button class="primary">
                 Create dashboard
               </button>
+              ${ctx.me.demo?"":html`<button type="button" @click=${()=>go("overview/setup/starter")}>Start from a metric</button>`}
               <button type="button" @click=${()=>go("overview/templates")}>Use a template</button>
               <button type="button" @click=${()=>go("overview/proposals")}>Review proposals</button>
             </form>`

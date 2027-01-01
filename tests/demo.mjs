@@ -1,5 +1,6 @@
 import { statistics } from "./statistics.mjs";
 import { draftQuery, draftReading } from "../client/metric-draft.js";
+import { starterPlan } from "../client/starter-design.js";
 import { verifySnapshots } from "./contracts.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
@@ -159,6 +160,8 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     assert.deepEqual(reading.rows.map(row=>Number(row[2])).sort((a,b)=>a-b),[8,12]);
     await queryRegression(origin,token,list[1].id,store,headers);
     await statistics(origin,token,list[1].id,store,headers);
+    await verifyStarter(store,headers,await header("editor"),"store");
+    await verifyStarter(engineering,headers,await header("editor"),"team");
   }
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
@@ -251,6 +254,40 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     403,
   );
   console.log("Isolated read-only demonstration passed");
+}
+
+async function verifyStarter(project,headers,member,dimension){
+  const get=async(path,auth=headers)=>(await fetch(project+path,{headers:auth})).json();
+  const metric=(await get("/metrics")).find(m=>m.key==="volume");
+  const field=metric.schema.fields.find(f=>f.key===dimension);
+  const plan=starterPlan(metric,{name:"Daily review",dimension:field.id,
+    from:"2028-02-28",to:"2028-03-01"},randomUUID());
+  const before=await get("/dashboards",member);
+  const send=async(path,body,revision,method="POST")=>{
+    const response=await fetch(project+path,{method,headers:{...headers,
+      ...(revision?{"If-Match":String(revision)}:{})},body:JSON.stringify(body)});
+    const result=await response.json();
+    assert.ok(response.ok,path+" "+response.status+" "+JSON.stringify(result.error??result.code));
+    return result;
+  };
+  const review=await send("/dashboards/templates/preview",plan);
+  assert.equal(review.readings.length,4);
+  assert.equal(review.readings[0].unit,metric.unit);
+  const {dashboard}=await send("/dashboards/templates/apply",plan,review.audienceRevision);
+  const [overview,details]=dashboard.design.pages;
+  const [kpi,trend,bar]=overview.sections[0].widgets;
+  assert.equal(kpi.filterField,field.id);
+  assert.equal(bar.filterField??null,null);
+  assert.deepEqual(bar.detail,{dashboard:dashboard.id,page:details.id});
+  trend.layout.y=14;
+  const route="/dashboards/"+dashboard.id+"/draft";
+  await send(route,dashboard.design,dashboard.revision,"PUT");
+  const saved=(await get(route)).design.pages[0].sections[0].widgets.find(w=>w.id===trend.id);
+  assert.equal(saved.layout.y,14);
+  assert.equal(saved.metricId,metric.id);
+  assert.equal(saved.metricVersion,metric.version);
+  assert.equal(saved.filterField,field.id);
+  assert.deepEqual(await get("/dashboards",member),before);
 }
 
 async function queryRegression(origin,token,projectId,store,headers){

@@ -253,7 +253,7 @@ export async function start(doc, request) {
       const reports=page==="overview"&&id==="reports";
       const setup=page==="overview"&&id==="setup";
       const canSetup=canSetUp(role,!!project?.archived,publicView,!!account.demo);
-      if(setup&&(!canSetup||sub))return unavailable();
+      if(setup&&(!canSetup||(sub&&sub!=="starter")))return unavailable();
       const projectNav = [
         ...(role
           ? [
@@ -525,8 +525,8 @@ export async function start(doc, request) {
         return;
       }
       if(setup){
-        const {projectSetup}=await import("./workspace.js");
-        if(!signal.aborted)await projectSetup(ctx);
+        const {projectSetup,starterDashboard}=await import("./workspace.js");
+        if(!signal.aborted)await (sub==="starter"?starterDashboard:projectSetup)(ctx);
         return;
       }
       if(reports){

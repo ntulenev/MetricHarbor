@@ -55,6 +55,13 @@ in orders, enable Store and Region, and preview February 29, 2028 until March 1
 contribute 12 and 8 orders for a total of 20. The preview filter and dates only
 apply to this calculation. **Save metric** is a separate step.
 
+Choose **Dashboards → Start from a metric**. Select a metric version and an enabled
+dimension, then check the dates. **Preview draft** calculates readings for both pages.
+**Create draft** opens the designer. On Overview, the filter changes the KPI and trend.
+The breakdown keeps all groups available for comparison. Move or resize widgets,
+check both pages, then publish when ready. Select a bar on the published chart and
+open its details to see the daily readings for that group.
+
 1. Open **Online Store → Sales overview**. Set From to 2028-02-29 and Until to 2028-03-01. The orders KPI shows 25. Enter `north` for Store and apply the filters. The linked KPI shows 20 and the unlinked bar chart keeps both stores.
 2. Open **Regions**. Follow the same steps in **Engineering** to see a different calculation for the same `volume` code and separate units.
 3. Sign in as owner in development. Choose **Portal admin** to create a project with an existing user. In **Datasets**, use one required numeric column and a text row key. Observation time in UTC is always part of the key. Add records, then define a sum in **Metrics**.
