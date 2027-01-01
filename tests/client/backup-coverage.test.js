@@ -1,11 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {recoveryCoverage} from "../../client/backup-coverage.js";
+import {localBackup,recoveryCoverage} from "../../client/backup-coverage.js";
 
 const point={operation:"backup",stage:"complete",eligible:true,expires_at:"2028-04-20T14:00:00Z",
   last_verified_at:"2028-03-22T11:00:00Z",verified_at:"2028-03-22T11:00:00Z",
   result:{cutoff:"2028-03-21T11:00:00Z",counts:{observations:42,dashboards:2}}};
 const now=Date.parse("2028-04-01T11:00:00Z");
+
+test("an imported copy cannot replace a verified local full backup",()=>{
+  const imported={...point,imported:true,project_id:"same",result:{source:"same"}};
+  assert.match(recoveryCoverage(imported,now).origin,/Imported/);
+  assert.equal(recoveryCoverage(imported,now).verified,true);
+  for(const latest of [null,undefined,{...point,verified_at:null},{...point,expires_at:new Date(now).toISOString()}])
+    assert.equal(localBackup({latest,jobs:[imported]},now),null);
+  assert.equal(localBackup({latest:point,jobs:[imported]},now),point);
+});
 
 test("package coverage separates the recovery point from its last verification",()=>{
   const full=recoveryCoverage(point,now);

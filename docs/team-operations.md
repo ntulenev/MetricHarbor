@@ -12,6 +12,12 @@ backup readiness separately. When adopting a project standard, compare the local
 versions. A matching definition with a different version stays separate in Portfolio.
 Keep real version history and review the published pins before combining projects.
 
+**Local backup coverage** uses the latest verified, unexpired full package created here.
+Operations, Project setup and Backups share this rule. Imported packages remain available
+for recovery even when the original project ID matches this installation. Create and
+verify a local full backup for each new project. A configuration copy only protects layout
+and definition data.
+
 **Operator inbox** shows current work and a rolling 24-hour or seven-day summary of failures.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,

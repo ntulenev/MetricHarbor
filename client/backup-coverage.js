@@ -1,5 +1,12 @@
 /** @import {Item} from "./ui.js" */
 
+/** Only the server's pinned local backup establishes recovery coverage.
+ * @param {Item} panel @param {number} [now] */
+export function localBackup(panel,now=Date.now()){
+  const copy=panel.latest;
+  return copy&&Number.isFinite(Date.parse(copy.verified_at))&&Date.parse(copy.expires_at)>now?copy:null;
+}
+
 /** A historical success can survive a failed recheck or an expired package.
  * @param {Item} job @param {number} [now] */
 export function recoveryCoverage(job,now=Date.now()){
@@ -16,7 +23,7 @@ export function recoveryCoverage(job,now=Date.now()){
   const selection=scope?.selection==="dashboard"?"Dashboard · "+(scope.name||"Unknown")+" · "+scope.dashboard:
     scope?.selection==="all"?"All published dashboards":full?"All project dashboards":"Legacy scope unavailable";
   const origin=job.result?.source&&job.project_id?
-    (job.result.source===job.project_id?"Local":"Imported")+" · "+(scope?.project||job.result.source):"Source unavailable";
+    (!job.imported&&job.result.source===job.project_id?"Local":"Imported")+" · "+(scope?.project||job.result.source):"Source unavailable";
   return {last,failed,available,verified,state,origin,selection,
     scope:full?"Full project package":"Configuration only",
     includes:full?"Datasets, metrics, observations, import receipts and dashboard revisions.":

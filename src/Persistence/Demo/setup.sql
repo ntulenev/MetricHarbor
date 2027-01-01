@@ -33,7 +33,7 @@ begin
     -- Serialize with the migrator and keep other writers out during the empty-state check.
     perform pg_advisory_xact_lock(790432);
     if (select array_agg(version order by version) from schema_history) is distinct from array(select generate_series(1,33)) then
-        raise exception 'Demo setup requires MetricHarbor schema 032';
+        raise exception 'Demo setup requires MetricHarbor schema 033';
     end if;
     if demo_issuer !~ '^http://(localhost|127[.]0[.]0[.]1):[0-9]+$' then
         raise exception 'Demo setup requires a loopback issuer';

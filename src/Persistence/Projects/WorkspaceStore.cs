@@ -108,7 +108,17 @@ public sealed class WorkspaceStore : IWorkspaceStore
             {
                 "migration-panel" => "select migration_page($1,$2,$3::jsonb)::text",
                 "health" => "select health_page($1,($3::jsonb->>'offset')::int,$2)::text",
-                "backups" => "select backup_page($1,$2,($3::jsonb->>'offset')::int)::text",
+                "backups" => """
+                    with panel as materialized (
+                        select backup_page($1,$2,($3::jsonb->>'offset')::int) as data
+                    )
+                    select jsonb_set(data,'{jobs}',coalesce((
+                        select jsonb_agg(item || jsonb_build_object(
+                            'imported',j.options->>'foreign' is not null) order by position)
+                        from jsonb_array_elements(data->'jobs') with ordinality as jobs(item,position)
+                        join project_jobs j on j.project_id=$1 and j.id=(item->>'id')::uuid
+                    ),'[]'))::text from panel
+                    """,
                 _ => "select workspace_run($1,$2,$3,$4::uuid,$5::jsonb)::text"
             };
             object?[] parameters = command.Input is PanelPage &&

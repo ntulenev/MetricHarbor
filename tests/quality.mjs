@@ -43,7 +43,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   const saved=await configure(rule);
   assert.equal(saved.latest.status,"missing_delivery");
   assert.equal(saved.revision,2);
-  assert.deepEqual((await send(quality+"/rules"))[0],saved);
+  assert.deepEqual((await send(quality+"/rules"))[0],{...saved,monitoredFrom:saved.latest.window.start,pendingPeriods:0});
   await configure(rule,412);
   const day=Date.parse(saved.latest.window.from);
   const observation=(service,offset=0)=>({service,quantity:4,observedAt:new Date(day+offset*86400000+3600000).toISOString()});
