@@ -12,7 +12,12 @@ export function recoveryCoverage(job,now=Date.now()){
   const state=job.stage!=="complete"?job.stage:!available?"Recovery window closed":
     failed?"Verification failed":verified?"Verified":"Verification needed";
   const counts=job.result?.counts;
-  return {last,failed,available,verified,state,
+  const scope=job.result?.scope;
+  const selection=scope?.selection==="dashboard"?"Dashboard · "+(scope.name||"Unknown")+" · "+scope.dashboard:
+    scope?.selection==="all"?"All published dashboards":full?"All project dashboards":"Legacy scope unavailable";
+  const origin=job.result?.source&&job.project_id?
+    (job.result.source===job.project_id?"Local":"Imported")+" · "+(scope?.project||job.result.source):"Source unavailable";
+  return {last,failed,available,verified,state,origin,selection,
     scope:full?"Full project package":"Configuration only",
     includes:full?"Datasets, metrics, observations, import receipts and dashboard revisions.":
       "Definitions and published dashboard layouts. Restored layouts start as drafts.",

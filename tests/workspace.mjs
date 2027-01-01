@@ -102,6 +102,9 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.equal(designCoverage.verified,true);
   assert.equal(designCoverage.rows,null);
   assert.equal(designCoverage.dashboards,1);
+  assert.ok(designCoverage.selection.includes(dashboard));
+  assert.match(designCoverage.origin,/Local/);
+  assert.ok(structure.result.scope.name);
   console.log("Encrypted snapshots, separate verification, truncation and storage failure passed");
   const copy=async (source,slug)=>job("recover",{id:source.id,name:"Recovered "+slug,slug});
   const first=(await copy(full,"recovered")).result.project;

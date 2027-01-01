@@ -6,6 +6,11 @@ select jsonb_build_object('type','project','value',jsonb_build_object(
  'sources',(select jsonb_object_agg(id,source_state(project_id,id)) from datasets
      where project_id=:'pid' and :'full_copy'::boolean),
  'format',2,'preferences',preferences-'request','source',project_id,'name',name,'slug',slug,'revision',revision,'cutoff',transaction_timestamp(),
+ 'scope',jsonb_build_object('project',name,'selection',
+   case when :'full_copy'::boolean then 'full' when :'only_board'='' then 'all' else 'dashboard' end,
+   'dashboard',nullif(:'only_board',''),'name',(select r.definition#>>'{Design,Name}'
+    from dashboard_revisions r join dashboards d on d.project_id=r.project_id and d.id=r.dashboard_id
+    and d.published=r.revision where d.project_id=:'pid' and d.id=nullif(:'only_board','')::uuid)),
  'schema',(select max(version) from schema_history),'full',:'full_copy'::boolean,
  'release',:'release','audit',(select max(id) from audit_entries where project_id=:'pid'),
  'members',case when :'full_copy'::boolean then (select jsonb_agg(jsonb_build_object('role',role,'name',u.name))

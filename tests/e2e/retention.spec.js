@@ -77,5 +77,10 @@ test("private capacity preview and backup coverage remain readable on mobile",as
     await expect(page.getByText(/Excluded .*Observations/).last()).toBeVisible();
     await page.getByRole("button",{name:"Back",exact:true}).click();
     await expect(history).toBeVisible();
+    await expect(config.getByText("Restore a copy")).toBeFocused();
+    sql("update project_jobs set expires_at=now()+interval '3 seconds' where operation='configuration'");
+    await page.getByRole("button",{name:"Refresh",exact:true}).click();
+    await expect(config.getByText("Recovery window closed").first()).toBeVisible();
+    await expect(config.getByText("Restore a copy")).toHaveCount(0);
   });
 });
