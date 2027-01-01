@@ -425,7 +425,7 @@ export async function datasets(ctx) {
                 <p>${r.code==="review_required"?
                   "Bulk replacement blocked. A team lead must review the source and apply corrections manually.":
                   "Nothing was written. Fix the source, validate again and use a new batch ID."}</p>
-                <button @click=${()=>go("deliveries")}>Review manual import options</button>
+                <button @click=${()=>go("deliveries/"+schema.id+"/"+r.batchId+"_"+schema.version)}>Review manual import options</button>
                 <button @click=${()=>go("health/inbox")}>Check quality after repair</button>
               </div>`:""}
             </details>`,

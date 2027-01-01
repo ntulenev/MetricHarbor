@@ -89,3 +89,57 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     expect(contract.datasets[0].fields[0].key).toBe("quantity");
   });
 });
+
+test("a manual correction stays with its rejected receipt and destination",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const admin=sql("select id from users where subject='owner'");
+    const owner=await token("owner");
+    async function create(path,data,status=201){
+      const response=await fetch(origin+"/api/v1/projects"+path,{method:"POST",
+        headers:{authorization:"Bearer "+owner,"content-type":"application/json"},body:JSON.stringify(data)});
+      expect(response.status,path).toBe(status);
+      return response.json();
+    }
+    const project=await create("",{admin,name:"Sample repair",slug:"sample-repair"});
+    const base="/"+project.id+"/datasets";
+    const feed=n=>create(base,{key:"feed_"+n,name:"Feed "+n,grain:"instant",timeZone:"UTC",
+      fields:[{key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false}]});
+    const first=await feed(0),last=await feed(9);
+    const batchId=randomUUID();
+    await create(base+"/"+last.id+"/imports",{mode:"upsert",batchId,schemaVersion:1,
+      rows:[{observedAt:"2026-01-01T00:00:00Z",quantity:"bad"}]},422);
+    const button=name=>page.getByRole("button",{name,exact:true});
+    await page.goto(origin);
+    for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
+    const prefix=origin+"/sample-repair/";
+    await page.goto(prefix+"datasets/"+last.id+"/"+batchId);
+    await page.locator("details.receipt summary").press("Enter");
+    await button("Review manual import options").press("Enter");
+    await expect(page.getByLabel("Destination dataset")).toHaveValue(last.id);
+    await expect(page.locator("select[name=target] option")).toHaveCount(1);
+    await page.setViewportSize({width:360,height:800});
+    await page.locator("input[type=file]").setInputFiles({name:"repair.csv",mimeType:"text/csv",
+      buffer:Buffer.from("observedAt,quantity\n2026-01-01T00:00:00Z,8\n")});
+    await button("Map columns").click();
+    await button("Validate file").click();
+    await expect(page.getByText("Rejected batch "+batchId)).toBeVisible();
+    await button("Stage rows").click();
+    await expect(button("Apply validated rows")).toBeVisible();
+    await page.reload();
+    page.once("dialog",async dialog=>{
+      expect(dialog.message()).toContain("Sample repair / Feed 9");
+      expect(dialog.message()).toContain(batchId);
+      await dialog.accept();
+    });
+    await button("Apply validated rows").click();
+    await expect(page.getByText(/file · complete/)).toBeVisible();
+    expect(sql(`select count(*) from observations where dataset_id='${first.id}'`)).toBe("0");
+    expect(sql(`select count(*) from observations where dataset_id='${last.id}'`)).toBe("1");
+    for(const route of [first.id+"/"+batchId+"_1",last.id+"/"+batchId+"_2",randomUUID()]){
+      await page.goto(prefix+"deliveries/"+route);
+      await expect(page.getByText(/destination or receipt is unavailable/)).toBeVisible();
+      await expect(button("Map columns")).toHaveCount(0);
+    }
+  });
+});

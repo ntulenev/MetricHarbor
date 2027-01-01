@@ -108,7 +108,10 @@ public static class WorkspaceReader
                 Optional("source") is { } source ? new(source) : null,
                 Optional("backup") is { } backup ? new(backup) : null, Stamp(), Integer("count"),
                 Value("file"), [.. body.GetProperty("chunks").EnumerateArray().Select(c =>
-                    c.GetString() ?? throw Invalid())]),
+                    c.GetString() ?? throw Invalid())])
+            {
+                Repair = Optional("repair") is { } repair ? new(repair) : null
+            },
             "compare" or "cutover" or "rollback" or "apply-file" or "abandon" or "pause-upload" or
                 "resume-upload" or "cancel-upload" or "takeover" =>
                 new JobTransition(new(Id("job")), Value("reason")),

@@ -10,7 +10,24 @@ export async function deliveries(ctx) {
   const admin=ctx.project.role==="admin";
   const active=!ctx.project.archived;
   let jobs=/** @type {Item[]} */(panel.jobs);
-  const choices=datasets.map(d=>[d.id,d.name+" · v"+d.version]);
+  const target=datasets.find(d=>d.id===ctx.id);
+  const match=/^([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})_(\d+)$/i.exec(ctx.sub);
+  const repair=match?.[1];
+  const unavailable=()=>ctx.show(html`${heading("Imports and migration")}
+    <p role="alert">This destination or receipt is unavailable or has changed. Reopen the receipt to review the current dataset.</p>`);
+  if(ctx.id&&!target)return unavailable();
+  if(ctx.sub){
+    if(!active||!target||!repair||Number(match?.[2])!==target.version)return unavailable();
+    const receipt=await ctx.api("/datasets/"+target.id+"/imports/"+repair)
+      .catch(error=>{if([403,404].includes(error.status))return null;throw error;});
+    if(receipt?.status!=="rejected")return unavailable();
+  }
+  /** @param {string} dataset @param {string} batch */
+  const link=(dataset,batch)=>html`<a href=${"#"+ctx.project.id+"/datasets/"+dataset+"/"+batch}>
+    Rejected batch ${batch}</a>`;
+  const context=repair&&target?html`<p>${ctx.project.name} · ${target.name} · v${target.version}
+    <br>${link(target.id,repair)}</p>`:"";
+  const choices=(repair&&target?[target]:datasets).map(d=>[d.id,d.name+" · v"+d.version]);
   /** @param {string} command @param {Item} values @param {string} [key] */
   const post=(command,values,key=crypto.randomUUID().toString())=>
     ctx.api("/workspace/"+command+"/"+key,"POST",values);
@@ -22,7 +39,12 @@ export async function deliveries(ctx) {
       }
       if(action==="abandon"&&!confirm("Close this review? The replacement stays separate for inspection. Start again with a new empty dataset."))return;
         if(action==="cancel-upload"&&!confirm("Discard the staged rows? Existing data stays in place."))return;
-      if(action==="apply-file"&&!confirm("Apply all validated rows to the selected destination?"))return;
+      if(action==="apply-file"){
+        const destination=datasets.find(d=>d.id===job.options.target);
+        if(!destination||destination.version!==job.options.schema)return unavailable();
+        if(!confirm("Apply validated rows to "+ctx.project.name+" / "+destination.name+" · v"+destination.version+
+          (job.options.repair?" for rejected batch "+job.options.repair:"")+"?"))return;
+      }
       if(action==="takeover"&&!confirm("Take responsibility for this migration? This action is recorded."))return;
       await post(action,{job:job.id},action==="apply-file"?await identity(job.id+"/apply"):undefined);ctx.refresh();
     })}>${label}</button>`;
@@ -32,7 +54,8 @@ export async function deliveries(ctx) {
     const target=datasets.find(d=>d.id===job.options.target);
     return html`<div class="panel work-form">
       <div><small>${date(job.updated_at)} · ${job.operation} · ${job.stage}</small>
-      <h2>${target?.name||"Retired destination"}</h2></div>
+      <h2>${target?.name||"Retired destination"}</h2>
+      ${job.options.repair?html`<p>${ctx.project.name} · ${link(job.options.target,job.options.repair)}</p>`:""}</div>
       <progress max="100" value=${job.progress} aria-label="Upload progress"></progress>
       <span>${job.progress}% · ${job.options.count} rows · ${job.result.loaded??job.options.count} processed</span>
       ${job.takeover&&active? action(job,"takeover","Take over migration"):active?html`<div class="row">
@@ -88,7 +111,7 @@ export async function deliveries(ctx) {
     };
     ctx.guard(()=>confirm("Leave the delivery preview? Saved checkpoints are retained."));
     const back=()=>{ctx.guard(()=>true);ctx.refresh();};
-    ctx.show(html`${heading("Map file columns")}
+    ctx.show(html`${heading("Map file columns")}${context}
       <p>${file.rows.length} rows · ${schema.name} · schema ${schema.version} · ${schema.timeZone} · ${schema.grain}</p>
       <form class="panel work-form" @submit=${submit(ctx,async (d,form)=>{
         const work=preparation(form);
@@ -158,15 +181,15 @@ export async function deliveries(ctx) {
       totals.unchanged+=result.unchanged;
     }
     const currentStamp=stamp;
-    const file=await identity(JSON.stringify([base,source,hashes]));
+    const file=await identity(JSON.stringify(repair?[base,source,hashes,repair]:[base,source,hashes]));
     if(cancelled||ctx.signal.aborted)return;
-    const previous=jobs.find(j=>!j.takeover&&j.options.file===file&&j.stage==="staging");
+    const previous=jobs.find(j=>!j.takeover&&j.options.file===file&&j.options.repair===repair&&j.stage==="staging");
     const beginKey=crypto.randomUUID();
     let jobId=previous?.id,position=Number(previous?.result.position??0);
     async function stage(){
       paused=false;
       const job=jobId??=(await post(source?"begin-migration":"begin-file",
-        {...base,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.count,file,chunks:hashes},beginKey)).id;
+        {...base,repair,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.count,file,chunks:hashes},beginKey)).id;
       for(const [index,chunk] of chunks.entries()){
         if(ctx.signal.aborted)return;
         if(index<position)continue;
@@ -181,7 +204,7 @@ export async function deliveries(ctx) {
     }
     let paused=false,started=false;
     const safeErrors=(limit=errors.length)=>errors.slice(0,limit).map((/** @type {Item} */ e)=>[e.row,e.field,e.error]);
-    ctx.show(html`${heading("Review file delivery")}
+    ctx.show(html`${heading("Review file delivery")}${context}
       <p>${schema.name} · ${mapped.count} mapped rows · ${errors.length} validation issues</p>
       ${errors.length?html`<div role="alert">Fix the input before staging. Check each listed row and column.</div>
         ${table(["Row","Field","Issue"],safeErrors(20))}
@@ -243,10 +266,12 @@ export async function deliveries(ctx) {
     }};
   }
   const maxRows=600000,partBytes=16*1024*1024,totalBytes=6*partBytes;
+  const checkpoints=()=>repair?jobs.filter(j=>j.options.target===ctx.id&&j.options.repair===repair):jobs;
   const draw=()=>ctx.show(html`${heading("Imports and migration")}
     ${!active?"Archived project":!choices.length?html`<a href=${"#"+ctx.project.id+"/datasets"}>Create a dataset first</a>`:
     html`<form class="panel work-form" @submit=${submit(ctx,async (values,form)=>{
       const source=values.source||"";
+      if(repair&&(source||values.target!==ctx.id))return unavailable();
       if(source===values.target)throw Error("Choose a separate destination.");
       if(source&&!panel.verified)throw Error("Create and verify a full backup first.");
       const files=Array.from(/** @type {HTMLInputElement} */(form.elements.namedItem("delivery")).files||[]);
@@ -279,7 +304,7 @@ export async function deliveries(ctx) {
         lines:parts.length===1?parts[0].lines:parts.flatMap(p=>p.lines)
       });
     })}>
-    <h2>Load a UTF-8 CSV file</h2>
+    <h2>Load a UTF-8 CSV file</h2>${context}
     <p>Up to 600,000 rows · 16 MiB per file · 96 MiB total. Select all CSV parts with identical headings together.</p>
       <div class="work-fields" @change=${(/** @type {Event} */ event)=>{
         const select=event.target;
@@ -294,7 +319,7 @@ export async function deliveries(ctx) {
             (info.sourceRows>maxRows?"Over the migration limit":"Within the row limit");
         });
       }}>
-        ${admin?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
+        ${admin&&!repair?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
     ${select("Destination dataset","target",choices,ctx.id)}
     ${select("Delimiter","delimiter",[[",","Comma"],[";","Semicolon"],["\t","Tab"]])}
     <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" multiple required></label></div>
@@ -317,6 +342,6 @@ export async function deliveries(ctx) {
         .map((/** @type {Item} */ g)=>[g.subject,g.profile,g.dataset_id?datasets.find(d=>d.id===g.dataset_id)?.name||g.dataset_id:"Project"] )):""}
     </details>
     <h2>Deliveries and checkpoints</h2>${paging(panel.more,jobsPage,n=>jobsPage=n)}
-    ${jobs.length?jobs.map(summary):"No file deliveries yet."}`);
+    ${checkpoints().length?checkpoints().map(summary):"No file deliveries yet."}`);
   draw();
 }
