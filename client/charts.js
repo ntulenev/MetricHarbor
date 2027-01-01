@@ -665,6 +665,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       { once: true },
     );
   } catch (e) {
+    // A snapshot cannot recover by refreshing the live publication.
+    if(captured)throw e;
     if (!signal.aborted && !draft && e instanceof Error && e.message === "stale revision") {
       publicationChanged();
       return;

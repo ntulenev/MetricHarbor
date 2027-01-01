@@ -1,5 +1,5 @@
 import {html,render} from "./ui.js";
-import {reading} from "./edition-table.js";
+import {reading,filters} from "./edition-table.js";
 import {compatiblePanel} from "./report-data.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -38,13 +38,13 @@ async function plot(slot,members,ctx,signal){
       if(signal.aborted)return;
       const panel=compatiblePanel(widgets[0].panel,widgets,metrics);
       slot.classList.add("combined-report");
-      combine(slot,panel,widgets,data,widgetColor,signal);
+      combine(slot,{...panel,help:null},widgets,data,widgetColor,signal);
       return;
     }
     await fill(slot,widgets[0],metrics[0],{...ctx,signal,explore:undefined,pin:undefined},
       {},null,0,signal,()=>{},metrics,Promise.resolve(data),undefined,true);
   }catch{
-    if(!signal.aborted)slot.textContent="Chart unavailable. Choose Exact values to inspect the readings.";
+    if(!signal.aborted)render(html`<p role="status">Chart unavailable. Choose Exact values to inspect the readings.</p>`,slot);
   }
 }
 
@@ -54,8 +54,7 @@ function card(members,ctx,signal,layout=members[0].layout){
   const {presentation}=members[0];
   const panel=presentation.panel;
   const tabs=panel&&!panel.mode;
-  const content=document.createElement("div");
-  content.className="widget-body";
+
   node.style.gridColumn=(layout.x+1)+" / span "+layout.width;
   node.style.gridRow=(layout.y+1)+" / span "+layout.height;
   node.setAttribute("gs-h",layout.height);
@@ -67,15 +66,17 @@ function card(members,ctx,signal,layout=members[0].layout){
     active?.abort();
     active=new AbortController();
     const {data}=item;
-    const filters=Object.entries({...data.filters,...data.anyOf})
-      .map(([k,v])=>k+" = "+(Array.isArray(v)?v.join(" or "):v)).join(" · ");
+    const content=document.createElement("div");
+    content.className="widget-body";
+    const effective=filters(data);
     render(html`<div class=${"grid-stack-item-content"+(item.presentation.featured?" featured":"")}>
       <div class="widget-title"><span>${panel?.title||item.title}</span></div>
       ${tabs?html`<div class="row" role="group" aria-label=${panel.title}>
         ${members.map(m=>html`<button aria-pressed=${m===item} @click=${()=>show(m)}>${m.presentation.tab}</button>`)}
       </div>`:""}
-      ${panel?.mode?"":html`<small>${data.from} to ${data.to} (exclusive) · ${data.timeZone}
-        ${filters?html`<br>${filters}`:""}</small>`}
+      <small>${data.from} to ${data.to} (exclusive) · ${data.timeZone}
+        ${panel?.mode?members.map(member=>html`<br>${member.presentation.tab} · ${filters(member.data)||"All values"}
+          ${member.data.stale?" · Stale":""}`):effective?html`<br>${effective}`:""}</small>
       ${content}
       ${panel?.help?html`<small>${panel.help}</small>`:""}
     </div>`,node);
@@ -107,14 +108,15 @@ function section(items,ctx,signal){
 }
 
 /** @param {HTMLElement} target @param {Item[]} items @param {Context} ctx
- * @param {AbortSignal} signal @param {Map<string,number>} offsets */
-export function dashboard(target,items,ctx,signal,offsets){
+ * @param {AbortSignal} signal @param {Map<string,number>} offsets @param {{charts:boolean}} [preference] */
+export function dashboard(target,items,ctx,signal,offsets,preference={charts:true}){
   const visual=items.length>0&&items.every(item=>item.presentation);
   /** @type {AbortController|undefined} */
   let active;
   signal.addEventListener("abort",()=>active?.abort(),{once:true});
   /** @param {boolean} charts */
   function draw(charts){
+    if(visual)preference.charts=charts;
     active?.abort();
     const view=active=new AbortController();
     const groups=new Map();
@@ -131,5 +133,5 @@ export function dashboard(target,items,ctx,signal,offsets){
       ${[...groups.keys()].sort((a,b)=>a-b).map(key=>section(groups.get(key),ctx,view.signal))}
     </div>`:items.map(item=>reading(item,offsets))}`,target);
   }
-  draw(visual);
+  draw(visual&&preference.charts);
 }

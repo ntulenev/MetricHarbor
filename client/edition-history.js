@@ -7,6 +7,7 @@ import {captureState,reportTitle,reviewLabel,selectionText} from "./edition-data
 export function historyList(items,state,editor,open){
   const block=document.createElement("div");
   const results=document.createElement("div");
+  results.className="edition-results";
   const options=["All editions","Corrections","Incomplete",...(editor?["Drafts","Published","Withdrawn"]:[])];
   const search=items.map(item=>[reportTitle(item),selectionText(item),item.from,item.to,item.id,item.previous]
     .filter(Boolean).join(" ").toLowerCase());
@@ -36,7 +37,7 @@ export function historyList(items,state,editor,open){
     }}>
     <label>Find an edition<input type="search" placeholder="Period, filter, name or ID" .value=${state.term}
       @input=${(/** @type {Event} */ event)=>{state.term=/** @type {HTMLInputElement} */(event.target).value;filter();}}></label>
-    <label>Show<select @change=${(/** @type {Event} */ event)=>{
+    <label>Show<select aria-label="Show" @change=${(/** @type {Event} */ event)=>{
       state.kind=/** @type {HTMLSelectElement} */(event.target).value;filter();
     }}>${options.map(name=>html`<option ?selected=${state.kind===name}>${name}</option>`)}</select></label>
     <button type="reset">Reset filters</button>
