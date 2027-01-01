@@ -71,7 +71,13 @@ function definition(calculation){
 
 /** @param {Item} current @param {Item} baseline */
 export function compatible(current,baseline){
-  if(!eligible(current,baseline)||current.readings.length!==baseline.readings.length)return false;
+  return eligible(current,baseline)&&matchingReadings(current,baseline);
+}
+
+/** Verify calculation metadata independently of the workflow's status and lineage rules.
+ * @param {Item} current @param {Item} baseline */
+export function matchingReadings(current,baseline){
+  if(current.readings.length!==baseline.readings.length)return false;
   const others=new Map(baseline.readings.map((/** @type {Item} */ row)=>[row.widget,row]));
   if(others.size!==baseline.readings.length)return false;
   return current.readings.every((/** @type {Item} */ a)=>{

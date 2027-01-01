@@ -82,11 +82,13 @@ test("withdrawn reports keep their approval state and calculation evidence in CS
     assert.equal(row[headers.indexOf(name)],value);
 });
 
-test("a gap gives way to observed categories including null readings without a phantom unchanged row",()=>{
+test("a gap yields to grouped rows without counting a null as an added measurement",()=>{
   const date="2028-01-03",gap={date,gap:true,group:null,exactValue:null};
   const points=[{date,group:null,exactValue:null},{date,group:"North",exactValue:"0"}];
-  assert.deepEqual(changes([gap],points).map(row=>row.state),["Added","Added"]);
-  assert.deepEqual(changes(points,[gap]).map(row=>row.state),["Missing","Missing"]);
+  const rows=changes([gap],points);
+  assert.deepEqual(rows.map(row=>row.point),points);
+  assert.deepEqual(rows.map(row=>row.state),["Unchanged","Added"]);
+  assert.deepEqual(changes(points,[gap]).map(row=>row.state),["Unchanged","Missing"]);
   assert.equal(changes([gap],[gap])[0].state,"Unchanged");
   const [headers,row]=reportRows({readings:[{grouped:true,data:{points:[gap]}}]},false);
   assert.equal(row[headers.indexOf("Group state")],"Calendar gap");

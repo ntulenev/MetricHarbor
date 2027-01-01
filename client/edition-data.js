@@ -140,7 +140,8 @@ export function changes(before,after){
   /** @param {Item|undefined} left @param {Item|undefined} right */
   function compare(left,right){
     const was=left?.exactValue,now=right?.exactValue;
-    const state=!left?"Added":!right?"Missing":was==null?(now==null?"Unchanged":"Added"):
+    // An explicit null and an absent row both lack a measurement. Zero is a value.
+    const state=was==null?(now==null?"Unchanged":"Added"):
       now==null?"Missing":readingNumber({exactValue:was}).eq(now)?"Unchanged":"Changed";
     return {point:left??right,before:was,after:now,state,beforeRate:left?.rate,afterRate:right?.rate};
   }

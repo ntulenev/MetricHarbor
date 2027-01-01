@@ -25,7 +25,7 @@ function value(exact,data){
 /** @param {Item} item */
 export function calculationText(item){
   const c=item.calculation;
-  if(!c)return "Calculation unavailable for this earlier capture";
+  if(!c?.aggregation)return "Calculation unavailable for this earlier capture";
   const analysis=c.analysis;
   return [aggregations[c.aggregation]||c.aggregation,
     ...analysisLabels(analysis),c.comparePrevious&&!analysis?.mode?"Previous period":"",

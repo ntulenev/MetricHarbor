@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {aligned,compatible,eligible,suggestion,fixedDates,evidence} from "../../client/edition-compare.js";
+import {aligned,compatible,eligible,matchingReadings,suggestion,fixedDates,evidence} from "../../client/edition-compare.js";
+
+test("calendar gaps and empty measurements never imply a numeric gain or loss",()=>{
+  const data=(from,points)=>({from,to:from.slice(0,8)+"06",interval:"day",points});
+  const a=data("2028-02-01",[
+    {date:"2028-02-01",gap:true},{date:"2028-02-02",exactValue:null},
+    {date:"2028-02-03",exactValue:"0"},{date:"2028-02-04",gap:true},
+    {date:"2028-02-05",group:"North",exactValue:null,rate:{denominator:"0"}}]);
+  const b=data("2028-03-01",[
+    {date:"2028-03-01",exactValue:null},{date:"2028-03-02",gap:true},
+    {date:"2028-03-03",exactValue:"10"},{date:"2028-03-04",group:"South",exactValue:"0"},
+    {date:"2028-03-05",gap:true}]);
+  const rows=aligned(a,b);
+  assert.deepEqual(rows.map(row=>row.state),["Unchanged","Unchanged","Changed","Added","Unchanged"]);
+  assert.deepEqual(rows.map(row=>row.difference),[null,null,"10",null,null]);
+  assert.deepEqual(aligned(b,a).map(row=>row.state),["Unchanged","Unchanged","Changed","Missing","Unchanged"]);
+});
+
+test("correction previews require a verified definition even before approval",()=>{
+  const row={widget:"a",metric:"orders",calculation:{aggregation:"sum"},data:{interval:"day"}};
+  const draft={status:"draft",readings:[row]};
+  const published={status:"published",readings:[row]};
+  assert.ok(matchingReadings(draft,published));
+  for(const calculation of [null,{}, {aggregation:null},{aggregation:"last"}]){
+    const legacy={...published,readings:[{...row,calculation}]};
+    assert.equal(matchingReadings(draft,legacy),false);
+    assert.equal(matchingReadings(legacy,draft),false);
+  }
+});
 
 test("only one complete adjacent edition can be suggested, even across a leap month",()=>{
   const common={dashboard:"a",page:"b",publication:1,status:"published"};

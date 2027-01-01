@@ -99,6 +99,14 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await expect(picker.locator('option[value="'+feb.id+'"]')).toHaveCount(0);
     await picker.selectOption(correction.id);
     await expect(dialog.locator(".change-summary")).toBeVisible();
+    await page.goto(url.replace(march.id,correction.id));
+    await button("Compare with original").click();
+    await expect(dialog).toContainText("cannot be verified");
+    await expect(dialog.locator(".change-summary")).toHaveCount(0);
+    await button("Open original edition").click();
+    await button("Exact values").click();
+    await expect(dialog).toContainText("Calculation unavailable");
+    await page.goto(url);
     const withdraw=entry=>send("/editions/"+entry.id+"/withdraw","POST",{},entry.revision);
     await button("Compare editions").click();
     await expect(dialog.locator(".edition-suggestion")).toBeVisible();
