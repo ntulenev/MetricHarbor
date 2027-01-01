@@ -76,6 +76,12 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await picker.selectOption(correction.id);
     await expect(dialog.locator(".change-summary")).toContainText("Target reached");
 
+    const daily=dialog.locator(".edition-reading").filter({hasText:"Daily shipments"});
+    await expect(daily).toContainText("0 of 17 rows differ");
+    await expect(daily).toContainText("10 unpaired");
+    await expect(dialog.locator(".change-summary")).toContainText("0 added");
+    await expect(dialog.locator(".change-summary")).toContainText("0 missing");
+
     // Retain a valid manual alternative when a legacy snapshot has no definition.
     host.sql("update report_editions set definition=definition #- '{Readings,0,Calculation}' where id='"+feb.id+"'");
     await picker.selectOption(feb.id);

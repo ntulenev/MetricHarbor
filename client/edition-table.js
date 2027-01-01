@@ -63,7 +63,7 @@ export function reading(item,offsets,other,original=false,editions=false,rows,ta
   const grouped=hasGroups(item)??(other?hasGroups(other):null);
   const reverse=original||editions;
   const left=other&&reverse?other:item,right=other&&!reverse?other:item;
-  const delta=other?rows??aligned(left.data,right.data):null;
+  const delta=other?rows??aligned(left.data,right.data,left.calculation?.analysis,right.calculation?.analysis):null;
   let min=0,max=0;
   for(const row of delta||[]){
     min=Math.min(min,Number(row.before??0),Number(row.after??0));

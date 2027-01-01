@@ -69,6 +69,26 @@ test("period coverage separates missing values, zeros and unpaired calendar posi
   assert.equal(review.rows.length,5);
 });
 
+test("excluded days stay unpaired while a real data gap remains a change",()=>{
+  const analysis={weekdays:[1,2,3,4,5],holidays:["2028-03-03"]};
+  const item=(from,to,points)=>({data:{from,to,points,interval:"day"},calculation:{analysis}});
+  const a=item("2028-02-01","2028-02-06",[point("2028-02-01","0"),
+    {...point("2028-02-02",null),gap:true},point("2028-02-03","9"),point("2028-02-04","5")]);
+  const b=item("2028-03-01","2028-03-06",[point("2028-03-01","0"),point("2028-03-02","20")]);
+  const {rows}=evidence(a,b);
+  assert.deepEqual(rows.map(r=>r.state),["Unchanged","Added","Unpaired","Unpaired"]);
+  assert.ok(rows.slice(1).every(row=>row.difference===null));
+  assert.deepEqual(evidence(b,a).rows.map(r=>r.state),["Unchanged","Missing","Unpaired","Unpaired"]);
+});
+
+test("weekly exclusions respect partial starts and included days within the same week",()=>{
+  const item=(from,to,dates)=>({data:{from,to,interval:"week",points:dates.map(d=>point(d,"5"))},
+    calculation:{analysis:{weekdays:[1,3],holidays:["2028-01-10"]}}});
+  const partial=item("2028-01-06","2028-01-14",["2028-01-10"]);
+  const full=item("2028-01-17","2028-01-27",["2028-01-17","2028-01-24"]);
+  assert.deepEqual(evidence(partial,full).rows.map(row=>row.state),["Unpaired","Unchanged"]);
+});
+
 test("changes retain exact signed decimal differences across the full source scale",()=>{
   const large=series("2028-01-01","total",[point(null,"100000000000000000000")]);
   const small=series("2028-01-01","total",[point(null,"0.0000000000000000000000000001")]);

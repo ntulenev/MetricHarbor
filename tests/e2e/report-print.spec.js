@@ -109,6 +109,11 @@ test("print an entire approved report without dashboard controls and reject a st
     await expect(sheet).toContainText("Edition comparison");
     expect(await sheet.locator("tbody tr").count()).toBeGreaterThan(100);
     await expect(sheet).toContainText("2028-01-31");
+    await page.emulateMedia({media:"print"});
+    const counts=sheet.locator(".change-links").filter({hasText:"Daily orders"});
+    await expect(counts.locator("span")).toHaveCount(2);
+    expect(await counts.innerText()).toMatch(/\d+ added\s+\d+ unpaired/);
+    await page.emulateMedia({media:"screen"});
     await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
     await button("As reviewed").click();
     sql("update report_editions set expires_at=now()-interval '1 minute'");
