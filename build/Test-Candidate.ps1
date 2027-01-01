@@ -31,10 +31,11 @@ try {
             node tests/data.mjs
             node tests/demo.mjs
             node tests/quality.mjs
+            node tests/reports.mjs
             node tests/proposals.mjs
             node tests/upgrade.mjs
-            node tests/recovery.mjs
             npx playwright install chromium --only-shell
+            node tests/recovery.mjs
             npm run test:e2e
             dotnet publish src/MetricHarbor -c Release --no-restore
             $stage = Join-Path $checkout ".git/published-$cycle"

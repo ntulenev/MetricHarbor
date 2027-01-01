@@ -63,8 +63,10 @@ node tests/workspace.mjs
 node tests/data.mjs
 node tests/demo.mjs
 node tests/quality.mjs
+node tests/reports.mjs
 node tests/proposals.mjs
 node tests/upgrade.mjs
+npx playwright install chromium --only-shell
 node tests/recovery.mjs
 # Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1
 node tests/legacy.mjs
@@ -81,7 +83,6 @@ node tests/predecessor.mjs v2.9.0-rc.1
 node tests/predecessor.mjs v2.10.0-rc.1
 # Six populated 3.0 upgrade scenarios. Requires the tags listed in docs/predecessor.md.
 node tests/predecessor.mjs --matrix
-npx playwright install chromium --only-shell
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
 $env:HARBOR_DLL = 'src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll'

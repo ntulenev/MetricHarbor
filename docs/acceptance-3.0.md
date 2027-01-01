@@ -12,6 +12,18 @@ unexecuted, interrupted or insufficiently sampled checks open. Use the
 [release contract](release-contract.md) and [roadmap](roadmap-3.0.md#stable-release-decisions)
 for promotion decisions.
 
+## Automated coverage of the original project requirements
+
+| Requirement | Evidence to inspect |
+| --- | --- |
+| A1 · Two independent projects | [Portal workflow](../tests/e2e/portal.spec.js) creates two projects, datasets, a shared metric code with different units and separate dashboards in a running portal. |
+| A2 · Access boundaries | [Access](../tests/access.mjs), [service access](../tests/demo.mjs), [visitor projection](../tests/public-access.mjs) and [concurrent member reads](../src/Host.Tests/DashboardReadTests.cs) cover foreign identifiers, revoked access, private state and public revisions. |
+| A3 · Administrative continuity | [Concurrent membership tests](../tests/access.mjs) check competing changes, ownership transfer and final administrator protection. |
+| A4 · Delivery integrity | [Data](../tests/data.mjs) and [quality](../tests/quality.mjs) exercise replay, refusal, correction, transaction boundaries and restart. |
+| A5 · Calculation parity | [Demo](../tests/demo.mjs) and [browser](../tests/e2e/portal.spec.js) compare REST, MCP and rendered readings for the same dates, including north 20, total 25, corrected 27 and restored 25. |
+| A6 · Publication boundaries | [Browser workflow](../tests/e2e/portal.spec.js) checks independent readers, stale edits, the published revision and restart. [Reports](../tests/reports.mjs) cover immutable captures, corrections and withdrawal. |
+| A7 · Repeatability | [Candidate cycles](../build/Test-Candidate.ps1) check clean builds, both renderers, analyzer enforcement, published file manifests and [cleanup](../build/Test-Clean.ps1). Run [negative build controls](../build/Test-Standards.ps1) separately. |
+
 ## RC.4 evidence for promotion
 
 Keep each result tied to the same candidate commit and deployment image. Repeat a check after
