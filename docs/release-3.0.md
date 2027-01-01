@@ -88,7 +88,10 @@ CSV downloads use returned chart values. Data already downloaded cannot be revok
 
 ## Verification scope
 
-The [stable verification record](acceptance-3.0.md) covers the original seven requirements,
+Three clean cycles passed, each with 185 .NET tests, 188 client tests, 32 browser
+scenarios and nine repeat checks on the published application. All three normalized
+publish manifests matched. The [stable verification record](acceptance-3.0.md)
+covers the original seven requirements,
 21 earlier 2.x tags, a separate recovery of 3.0.0 and a disposable Kubernetes installation.
 The release image now builds the browser bundle with the same compiler configuration as
 the checkout. Run the [asset check](../build/verify-image.mjs) before installation.
