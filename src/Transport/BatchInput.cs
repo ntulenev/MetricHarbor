@@ -30,7 +30,7 @@ public sealed record BatchInput(Guid BatchId, int SchemaVersion, JsonElement[] R
     /// </returns>
     public ImportBatch Parse()
     {
-        if (Rows == null)
+        if (Rows == null || SchemaVersion < 1)
             throw new Rejection("invalid_request");
         const int MAXIMUM_ROWS = 1000;
         if (Rows.Length > MAXIMUM_ROWS)

@@ -93,7 +93,8 @@ with IDs returned to this member.
 }
 ```
 
-The request and each selection reject unsupported fields with HTTP 400
+The read route accepts only the JSON body. Query parameters, including
+`filter.*` and `interval`, return HTTP 400. The request and each selection reject unsupported fields with HTTP 400
 `invalid_request`. Omit dashboard filter fields. The comparison covers all groups.
 
 The read uses a single repeatable-read snapshot. Each row carries the pin, current

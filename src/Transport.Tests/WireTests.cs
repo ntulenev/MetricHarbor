@@ -33,6 +33,24 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void BatchOptionsAreClosedAndRequirePositiveSchemaVersions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Wire.Configure(options);
+        var body = """
+            {"batchId":"c637b416-f5ad-40d0-b721-a17ca144ca21","schemaVersion":1,"rows":[{}]}
+            """;
+        var batch = JsonSerializer.Deserialize<BatchInput>(body, options)!;
+        Assert.Equal("upsert", batch.Parse().Mode);
+        Assert.Equal("append", (batch with { Mode = "append" }).Parse().Mode);
+        var typo = body.Replace("\"rows\"", "\"writeMode\":\"append\",\"rows\"");
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BatchInput>(typo, options));
+        foreach (var version in new[] { -1, 0 })
+            Assert.Equal("invalid_request",
+                Assert.Throws<Rejection>(() => (batch with { SchemaVersion = version }).Parse()).Code);
+    }
+
+    [Fact]
     public void IdentifiersStayScalarAndNumbersAreCanonical()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);

@@ -66,6 +66,8 @@ internal static class MetricRoutes
         api.MapPost("/portfolio/read", async (PortfolioRequest input, HttpContext c, IMetrics metrics,
             CancellationToken t) =>
         {
+            if (c.Request.Query.Count != 0)
+                throw new Rejection("invalid_request");
             var rows = await metrics.PortfolioAsync(c.Caller(), input, t);
             return new
             {
