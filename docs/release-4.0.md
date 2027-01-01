@@ -1,11 +1,29 @@
-# MetricHarbor 4.0.0-rc.2
+# MetricHarbor 4.0.0-rc.3
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
 
-## What changed since RC.1
+## What changed in RC.3
+
+- An active rule now withholds a combined reading for dates before monitoring
+  began. Project administrators can [queue earlier periods](quality.md#set-a-reporting-rule)
+  for that rule. A changed rule requires another review of earlier coverage.
+- [Portfolio totals](portfolios.md) accept recognized quantities or recomputed
+  paired ratios. Ambiguous units stay separate. Readers can inspect calculation
+  differences and see the direction of signed daily values. Unsupported scope
+  fields on the portfolio request return HTTP 400.
+- Accepted file rows include unchanged observations. Applying identical data keeps
+  delivery timestamps intact. Operators review changed or unknown schema versions
+  when repairing a refusal. Editing a manifest clears the previous result.
+- An omitted optional field and an explicit null have the same impact on existing
+  data. A retry still requires the original payload. A writer’s [failure notice](../examples/validation-notice.mjs)
+  can direct a lead to the right dataset even if validation stopped before submission.
+- Operations links to the full paginated list of rejected deliveries when a dataset
+  reaches the recent failure limit. An unavailable project marks the summary incomplete.
+
+## What changed in RC.2
 
 - Rejected receipts open a manual file workflow pinned to the original dataset.
   The project, schema and rejected batch stay visible through confirmation.
@@ -36,24 +54,31 @@ version is 3.4.0. The sequence also includes [retention and recovery](retention-
 
 Use the [deployment guide](deployment.md). Back up the installation and keys
 before migrating. Migration 032 changes the trigger that queues affected reporting
-windows after corrections. Versions 3.6 through this candidate use schema 032.
-Retain the previous image and restore a separate pre-upgrade backup if reverting
-to 031. Never change a ledger entry to fit an older binary.
+windows after corrections. Versions 3.6 through 4.0.0-rc.2 use schema 032.
+Migration 033 updates file delivery accounting and change detection. It recovers
+accepted counts from retained job evidence where possible. Unrecoverable counts
+remain unknown. Allow time for this step on installations with long import history.
+Retain the previous image and restore a separate pre-upgrade backup when reverting
+to 031 or 032. Never change a ledger entry to fit an older binary.
 
 ## Reproduce the local checks
 
 Use a disposable Docker environment with PostgreSQL 17, .NET 10 and Node 24.
-The predecessor checks also require the two Git tags and local Git history.
+The predecessor checks also require the matching Git tags and local Git history.
 
 ```powershell
 npm ci
 npm run typecheck
 npm test
 node tests/data.mjs
-npm run test:e2e -- operations.spec.js portfolio.spec.js workspace.spec.js project-setup.spec.js retention.spec.js standards.spec.js keyboard.spec.js portal.spec.js
+node tests/access.mjs
+npm run test:e2e -- operations.spec.js portfolio.spec.js workspace.spec.js project-setup.spec.js retention.spec.js standards.spec.js keyboard.spec.js portal.spec.js chart-regressions.spec.js touch.spec.js rate.spec.js report-charts.spec.js
 node tests/portfolio-restore.mjs
 node tests/decision-restore.mjs
 node tests/recovery.mjs
+node tests/predecessor.mjs v3.4.0
+node tests/predecessor.mjs v4.0.0-rc.1
+node tests/predecessor.mjs v4.0.0-rc.2
 ```
 
 The earlier RC.1 predecessor checks can be repeated separately.
@@ -71,10 +96,12 @@ alone and service credentials give no portfolio access.
 
 The operations check covers five projects, automated corrections through REST and MCP,
 duplicate receipt reconciliation and the credential-free writer download. The
-standards check reuses a file after a reload and verifies that the destination
-keeps one metric. The isolated predecessor rehearsals applied migration 032 from
-3.5 and opened 3.8 without extra migrations. They restored the original schemas
-and checked their earlier binaries independently.
+standards check applies a file across five private destinations and verifies that
+a local schema change remains intact after reloading the same file.
+
+During RC.1 the predecessor rehearsals applied migration 032 from 3.5 and opened
+3.8 without extra migrations. They restored the original schemas and checked
+their earlier binaries independently.
 
 ## RC.1 results
 
@@ -108,8 +135,38 @@ five previous writer grants were denied. Reconciliation counts survived the rest
 The source inventory stayed unchanged. Separate checks restored the installation
 and two decision revisions with public links disabled and schedules paused.
 
+## RC.3 verification
+
+Type checking, 218 .NET tests, 239 client tests, four routine integration
+workflows and the separate REST, MCP and membership checks passed. All 28
+focused browser scenarios passed. They covered mobile and keyboard navigation,
+chart interactions, agent recovery and adoption of a standard across five
+private destinations. The five-project rehearsal also checked positive and
+negative bars on opposite sides of zero at a viewport width of 320 pixels.
+
+The 90-day comparison withheld the total until each project had checked the
+full period. It then showed 2,700. A missing group withheld the total again.
+Repair restored a verified 2,703 and an agent correction brought it to 2,710.
+Two additional deliveries switched between REST and MCP. Both counted omitted
+and null optional values as unchanged. Reusing an ID with a different payload
+still failed.
+
+The isolated restore preserved 9,671 observations, 60 datasets, 10 published
+dashboards and 67 receipts across five projects. Each lead could see only their
+project. The reader saw 2,710 and all five old writer credentials were denied.
+Separate checks restored the full installation and compared 85 observations,
+two report editions and two decision revisions. The sources stayed unchanged.
+
+Upgrades from 4.0.0-rc.1 and 4.0.0-rc.2 applied migration 033. The RC.2 check
+recovered the accepted count for an unchanged file delivery. Both previous
+binaries reopened their separate schema 032 backups. The upgrade from 3.4.0
+applied 032 and 033 and the older binary reopened its schema 031 backup.
+All data was synthetic. Performance tests were skipped.
+
 ## Before stable promotion
 
-Revisit the automatic replacement threshold and confirm the operating process for
-weekly or monthly sources that need separate results. Performance and capacity
+Keep the provisional limit of 25 real changes per automated upsert. A team lead
+reviews larger corrections through the file workflow. Each external agent needs
+a working alert channel for validation failures. Review weekly and monthly readings
+side by side unless they have complete daily coverage. Performance and capacity
 checks remain open. No new latency or throughput claim is made for this candidate.

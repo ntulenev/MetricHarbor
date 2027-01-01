@@ -9,7 +9,7 @@ Choose a start date and an exclusive end date. For February 2028, enter
 2028-02-01 and 2028-03-01. The default is the 90 days preceding the current UTC
 date. Dates are evaluated at local midnight in each dataset. A range can include up to
 731 days. **Compare readings** loads current totals and daily values. The daily
-bars are scaled within a project. Use the exact labels for comparisons across projects.
+bars use a separate scale per project. For signed data, bars extend left for negative values and right for positive values from a central zero. A dashed track marks a missing reading. Use the exact labels for comparisons across projects.
 
 ## When a combined reading makes sense
 
@@ -26,6 +26,15 @@ pass its freshness check and have a nonmissing value for each local day.
 A weekly or monthly feed with only one observation per period can still be
 compared side by side. Missing dates do not contribute zeros.
 
+The reader response includes `qualityState` and `monitoredFrom`. A value of
+`off` means no active rule and `not_due` means the range has no due period.
+Both allow the other compatibility checks to proceed. Only `verified` confirms
+an assessed due interval. The legacy `qualityVerified` flag indicates whether
+this check allows combination. An interval marked `unchecked` predates the
+current monitoring scope. Shorten it or have the project administrator
+[queue the earlier periods](quality.md#set-a-reporting-rule). `pending` and
+`incomplete` also withhold the aggregate until the lead resolves outstanding work.
+
 For datasets with reporting rules, each overlapping due period under the current
 rule must have completed its checks. An open or acknowledged issue, a pending
 recheck or a missed check leaves the reading provisional. The API sets
@@ -35,7 +44,13 @@ run **Check now** in the Quality inbox. Readers can compare the results again af
 the check completes. Periods outside the comparison and future deadlines do not
 block a combined reading.
 
-Only additive totals are summed. Rates use the sum of paired numerators divided
+Only row counts and sums, including conditional versions, with recognized quantity
+units can be added. The allowlist uses the published unit after trimming and
+case folding. It includes `items`, `events`, `orders`, `releases`, `tasks`,
+`requests`, `incidents`, `cases`, `tickets`, `records`, `rows`, `changes`,
+`units`, `count`, `bytes`, `kb`, `mb`, `gb`, `seconds`, `minutes`, `hours`,
+`days`, `usd`, `eur` and `gbp`. Both sources must still use identical unit text.
+Unclassified units stay separate. Do not relabel a rate to enable addition. Rates use the sum of paired numerators divided
 by the sum of paired denominators, multiplied by 100. Incomplete pairs and zero
 denominators suppress the result. Plain percentages, prepared readings and
 percentiles stay separate. Use the published dashboard for grouped shares.
@@ -77,6 +92,9 @@ with IDs returned to this member.
   ]
 }
 ```
+
+The request and each selection reject unsupported fields with HTTP 400
+`invalid_request`. Omit dashboard filter fields. The comparison covers all groups.
 
 The read uses a single repeatable-read snapshot. Each row carries the pin, current
 publication revision, reader definition, total and daily series. Inspect

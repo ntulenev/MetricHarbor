@@ -9,10 +9,11 @@ or grant a service access to the monitoring feed.
 
 1. Open a project, choose **Project health**, find the dataset and expand
    **Reporting window**. Each dataset starts with the window check off.
-2. Select **Daily** or **Weekly**. A week starts on Monday. Both use local midnight
-   in the dataset time zone, including changes to the UTC offset.
-3. Enter a grace interval of 0–168 elapsed hours after the exclusive end of the
-   window. Choose a minimum of 1–1,000,000 observations. One checks for any data.
+2. Select **Daily**, **Weekly** or **Calendar month**. A week starts on Monday.
+   Months begin on the first day. All boundaries follow local midnight in the
+   dataset time zone, including changes to the UTC offset.
+3. Choose 0–20 extra weekdays after the exclusive end of the window. Monday through
+   Friday count, including holidays. Then add 0–168 elapsed grace hours. Choose a minimum of 1–1,000,000 observations. One checks for any data.
 4. To check expected groups, choose a text field and enter one required value per
    line. Matching is exact and case sensitive. Commas belong to the value.
    The form trims surrounding whitespace. Use up to 100 distinct values with
@@ -21,6 +22,17 @@ or grant a service access to the monitoring feed.
    deadline has passed. Earlier periods are outside the new rule. Changing the
    requirements retires outstanding issues for the old version. Switching off
    keeps their history.
+6. To extend this rule into earlier months, choose **Check earlier periods from**
+   and **Queue history check**. Use dates up to 731 days before the first monitored
+   period per request. A partial period includes its full local calendar window.
+   Repeating an already covered request adds no work. The queue checks up to 32
+   changed periods per dataset per pass. Use **Check now** in the Quality inbox
+   or let the monitor process the queue. Resolve any findings and compare again.
+
+Project administrators can also post to
+`/api/v1/projects/{projectId}/quality/rules/{dataset}/history?from=2028-01-01`
+with the reviewed rule revision in `If-Match`. The response is the number of
+periods added to the queue. A concurrent change to the rule returns 412.
 
 For example, set a weekly rule in UTC with six hours of grace, a minimum of
 14 observations and required services East and West. The period from Monday

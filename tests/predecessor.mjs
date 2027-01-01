@@ -127,7 +127,7 @@ async function rehearse(profile){
   const {tag,schema}=profile;
   const startedAt=new Date().toISOString();
   const start=performance.now();
-  let fixture;
+  let fixture,legacyFile;
   try{
     const commit=run("git",["rev-parse","--verify","refs/tags/"+tag+"^{commit}"],{encoding:"utf8"}).trim();
     const blob=run("git",["archive","--format=tar",commit],{maxBuffer:128*1024*1024});
@@ -140,6 +140,16 @@ async function rehearse(profile){
       const {env,sql,container,stop,dll}=context;
       const ledger=verifyLedger(sql,targetSchema);
       const api=await verify(env,profile,versionTag,fixture);
+      if(legacyFile){
+        const path="/datasets/"+fixture.source.id+"/imports";
+        const file=await api(path+"/"+legacyFile);
+        assert.equal(file.schemaVersion,1);
+        assert.equal(file.unchanged,1);
+        assert.equal(file.inputCountKnown,true);
+        const summary=await api(path+"/reconcile",{body:[legacyFile]});
+        assert.equal(summary.acceptedRows,1);
+        assert.equal(summary.distinctKeys,null);
+      }
       if(profile.visual){
         const scope=new URLSearchParams({dashboard:fixture.dashboard,page:fixture.page,q:"north"});
         const catalog=await api("/editions/catalog?"+scope,{subject:"reader"});
@@ -201,6 +211,19 @@ async function rehearse(profile){
           mode:"upsert",schemaVersion:1,rows:[{observedAt:"2028-02-29T21:00:00Z",store:"west",
             region:"Central",count:7,revenue:35}]}});
         assert.equal(receipt.inserted,1);
+        if(schema===32){
+          const command=action=>"/workspace/"+action+"/"+randomUUID();
+          const packet={target:source.id,schema:source.version,rows:[{observedAt:"2028-02-29T21:00:00Z",
+            store:"west",region:"Central",count:7,revenue:35}]};
+          const inspection=await api(command("inspect"),{body:packet});
+          assert.equal(inspection.unchanged,1);
+          const manifest={target:source.id,schema:source.version,stamp:inspection.stamp,
+            count:1,file:randomUUID(),chunks:[inspection.chunk]};
+          const {id:job}=await api(command("begin-file"),{body:manifest});
+          await api(command("stage"),{body:{...packet,job}});
+          await api(command("apply-file"),{body:{job}});
+          legacyFile=job;
+        }
         if(profile.modern){
           const [board]=await api("/dashboards");
           fixture=await seedModern(env,api,profile,source,board);

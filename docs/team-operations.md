@@ -8,7 +8,9 @@ service expiry and edition retention. No service credentials are required for th
 **Operator inbox** shows current work and a rolling 24-hour or seven-day summary of failures.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,
-plus recent backup jobs. Open the linked inbox or history for older records. This is an in-app
+plus recent backup jobs. The summary checks the latest ten failures per dataset.
+Use **All rejected imports** to page through older refusals. An unavailable
+project makes the summary incomplete. Refresh to retry. This is an in-app
 view. Use the existing [monitor feed](quality.md) for off-site notifications.
 
 ## Bring a team online
@@ -42,7 +44,13 @@ and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
    reports the first error per bad row in `issues`. Structure and append conflicts may
    stop at the first error. Validation alone produces no failure receipt. Configure
    the agent to notify the lead separately on a failed run, including project,
-   dataset, run ID, batch ID and error code. Omit row values and credentials.
+   dataset, schema version, run ID, batch ID, counts and a safe error code.
+   Use [the failure notice example](../examples/validation-notice.mjs) to prepare
+   a notice from the downloaded contract. The external agent must deliver it
+   through the team's existing channel and deduplicate by project, dataset and
+   run ID. The `manualReview` URL opens the dataset in the import wizard. Check
+   the current schema and destination. A preview refusal has no receipt. Do not
+   submit a rejected payload just to create one. Omit row values and credentials.
 2. Submit the same content and ID. Check the receipt after a timeout. Retry the
    **identical** payload and ID for a transient failure. For different content use a
    fresh ID. A run with multiple batches can have partial success. Resolve uncertain
@@ -56,7 +64,10 @@ and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
 4. Changing more than 25 stored rows in one service upsert returns `review_required`.
    Keep the batch intact. The lead reviews the source and opens **Review manual import
    options** on the failed receipt. Confirm the dataset and batch at preview and apply.
-   The repair checkpoint links back to the refusal. Project administrators and editors
+   The repair checkpoint links back to the refusal. If the schema changed or
+   the original version is unknown, review the new mapping before staging.
+   An unchanged file counts toward accepted inputs and preserves the freshness
+   timestamp. A partially repaired refusal stays in history. Project administrators and editors
    can apply the file. Lead review is an operating procedure. Check quality after repair. No automatic exception
    approval is issued. This guard applies per request. It does not impose a cumulative
    daily quota. Revoke a suspected misbehaving service immediately.
