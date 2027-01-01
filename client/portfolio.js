@@ -1,0 +1,168 @@
+import {html,all,heading,date} from "./ui.js";
+import {projectPath} from "./routes.js";
+import "./portfolio.css";
+/** @import {Context,Item} from "./ui.js" */
+
+/** @param {Context} ctx */
+export async function portfolio(ctx){
+  const {signal,api,show}=ctx;
+  let generation=0,waiting=false;
+  /** @type {Item[]} */
+  let projects=[];
+  /** @type {Map<string,Item>} */
+  const selected=new Map();
+  /** @type {Item|undefined} */
+  let response;
+  let disjoint=false;
+  let until=new Date().toISOString().slice(0,10);
+  let from=new Date(Date.parse(until)-90*86400000).toISOString().slice(0,10);
+  const title=heading("Project portfolio",html`<a class="button" href="/">Projects</a>`);
+  function reset(){
+    generation++;
+    projects=[];
+    selected.clear();
+    response=undefined;
+    waiting=false;
+    disjoint=false;
+  }
+  async function load(){
+    reset();
+    const ticket=generation;
+    show(html`${title}<p role="status">Checking membership…</p>`);
+    try{
+      const list=await all(api,"/portfolio");
+      if(signal.aborted||ticket!==generation)return;
+      projects=list.filter(p=>!p.archived);
+      draw();
+    }catch{if(ticket===generation)unavailable();}
+  }
+  function unavailable(){
+    reset();
+    show(html`${title}<p role="alert">Access or a publication changed, or the request failed.
+      Recheck membership to choose current sources.</p>
+      <button @click=${()=>ctx.run(load)}>Recheck membership</button>`);
+  }
+  /** @param {Item} p */
+  async function toggle(p){
+    if(waiting)return;
+    response=undefined;
+    disjoint=false;
+    if(selected.delete(p.id)){draw();return;}
+    if(selected.size>=5)return;
+    const ticket=++generation;
+    waiting=true;
+    draw();
+    try{
+      const metrics=await all(api,"/projects/"+p.id+"/metric-discovery");
+      if(ticket!==generation||signal.aborted)return;
+      const options=metrics.filter(m=>m.aggregation!=="percentOfTotal")
+        .flatMap(m=>m.publications.map((/** @type {Item} */ b)=>({m,b})));
+      selected.set(p.id,{p,options,choice:""});
+      waiting=false;
+      draw();
+    }catch{if(ticket===generation)unavailable();}
+  }
+  async function compare(){
+    if(waiting)return;
+    const choices=Array.from(selected.values());
+    const selections=choices.map(x=>{
+      const {m,b}=x.options[Number(x.choice)];
+      return {project:x.p.id,dashboard:b.dashboard,key:m.key,version:m.version};
+    });
+    const ticket=++generation;
+    response=undefined;
+    waiting=true;
+    draw();
+    try{
+      const result=await api("/portfolio/read","POST",{selections,from,to:until,disjoint});
+      if(ticket!==generation||signal.aborted)return;
+      waiting=false;
+      response=result;
+      draw();
+      document.getElementById("portfolio-readings")?.focus();
+    }catch(error){
+      if(ticket!==generation)return;
+      const code=/** @type {Item} */(error).code;
+      if(["incompatible_grain","invalid_period","too_large","negative_weight"].includes(code)){
+        waiting=false;
+        draw("Choose a shorter period or a metric that supports ungrouped totals.");
+      }else unavailable();
+    }
+  }
+  function edited(){
+    response=undefined;
+    disjoint=false;
+    draw();
+  }
+  /** @param {Item} row */
+  function card(row){
+    const {definition:d,total,selection}=row;
+    const source=selected.get(selection.project);
+    if(!source)return "";
+    const board=source.options[Number(source.choice)].b;
+    const point=total.points[0];
+    const days=/** @type {Item[]} */(row.days.points);
+    const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
+    return html`<article class="panel work-form">
+      <h3>${source.p.name}</h3>
+      <div>${d.name} · v${d.version}</div>
+      <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
+      <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
+        ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
+      <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>
+      <details><summary>Definition</summary>
+        <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
+        <p>${d.description}</p>
+      </details>
+      <details><summary>Daily trend · ${d.unit}</summary>
+        <p>Bars show magnitude within this project. Missing dates have no observation.</p>
+        <div class="portfolio-days" tabindex="0" role="region" aria-label=${source.p.name+" daily values"}>
+          ${days.map(day=>html`<div><time>${day.date}</time>
+            <span>${day.exactValue??"Missing"}</span>
+            <i aria-hidden="true" style=${"width:"+(max?Math.abs(day.value||0)*100/max:0)+"%"}></i></div>`)}
+        </div></details>
+    </article>`;
+  }
+  function draw(error=""){
+    const rows=Array.from(selected.values());
+    const valid=rows.length&&rows.every(x=>x.choice!=="")&&from&&until&&
+      until>from&&(Date.parse(until)-Date.parse(from))/86400000<=731;
+    show(html`${title}
+      <section class="panel work-form portfolio">
+        <div class="row"><strong>Choose up to five projects</strong>
+          <button @click=${()=>ctx.run(load)}>Refresh membership</button></div>
+        <p>Compare published metric versions over the same local dates. Dashboard filters do not apply.</p>
+        ${projects.length?html`<div class="row">${projects.map(p=>html`<label>
+          <input type="checkbox" .checked=${selected.has(p.id)}
+            ?disabled=${waiting||rows.length===5&&!selected.has(p.id)}
+            @change=${()=>ctx.run(()=>toggle(p))}>${p.name}</label>`)}</div>`:
+          html`<p>No active project memberships.</p>`}
+        ${rows.map(x=>html`<label>${x.p.name}
+          <select aria-label=${"Metric for "+x.p.name} ?disabled=${waiting||!x.options.length}
+            @change=${(/** @type {Event} */ e)=>{x.choice=/** @type {HTMLSelectElement} */(e.target).value;edited();}}>
+            <option value="" ?selected=${!x.choice}>${x.options.length?"Choose a metric and dashboard":"No eligible publications"}</option>
+            ${x.options.map((/** @type {Item} */ opt,/** @type {number} */ i)=>html`<option value=${String(i)}
+              ?selected=${x.choice===String(i)}>${opt.m.name} · ${opt.m.key} v${opt.m.version} · ${opt.m.unit} · ${opt.b.name}</option>`)}
+          </select></label>`)}
+        ${rows.length?html`<div class="row">
+          <label>From<input type="date" .value=${from} ?disabled=${waiting}
+            @change=${(/** @type {Event} */ e)=>{from=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
+          <label>Until (exclusive)<input type="date" .value=${until} ?disabled=${waiting}
+            @change=${(/** @type {Event} */ e)=>{until=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
+          <button class="primary" ?disabled=${waiting||!valid} @click=${()=>ctx.run(compare)}>Compare readings</button>
+        </div><small>Choose 1 to 731 days. Each period starts at local midnight.</small>`:""}
+        ${waiting?html`<p role="status">Loading current publications…</p>`:""}
+        ${error?html`<p role="alert">${error}</p>`:""}
+      </section>
+      ${response?html`<section class="portfolio" id="portfolio-readings" tabindex="-1">
+        <h2>${from} to ${until} exclusive</h2>
+        ${response.mismatch?html`<p>Separate readings · ${response.mismatch.replaceAll("_"," ")}</p>`:""}
+        <div class="portfolio-results">${response.rows.map(card)}</div>
+      </section>`:""}`);
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){reset();show(html`<p>Rechecking membership…</p>`);}
+    else ctx.run(load);
+  },{signal});
+  await load();
+}

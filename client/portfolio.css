@@ -1,0 +1,36 @@
+.portfolio, .portfolio article, .portfolio label, .portfolio select, .portfolio h2 {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.portfolio-results {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  align-items: start;
+}
+.portfolio-value {
+  font-size: clamp(1.5rem,3vw,2.4rem);
+  font-variant-numeric: tabular-nums;
+}
+.portfolio-days {
+  max-height: 19rem;
+  overflow: auto;
+  padding: .5rem;
+  font-variant-numeric: tabular-nums;
+}
+.portfolio-days div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: .4rem 0;
+  row-gap: .35rem;
+}
+.portfolio-days i {
+  display: block;
+  background: currentColor;
+  height: .3rem;
+  border-radius: .2rem;
+  margin-right: auto;
+}
+.portfolio-days span { text-align: right; width: calc(100% - 6.5rem); }
