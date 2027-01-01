@@ -18,6 +18,10 @@ For a reproducible example, [load the sample projects](getting-started.md#load-t
 
 ## Find help for another task
 
+For a new project, open **Project setup** as a project administrator or editor.
+Nerpa explains the progress summary and points to the next available task.
+The checklist uses saved project data across sessions. It stores no private notes or tokens.
+
 Use **Guide topic** outside a dialog to read ahead. This leaves your page, filters and drafts in place. Select **This page** to return to the current topic. **Show me** appears when the associated control is visible on the current screen.
 
 | Task | Where to look |

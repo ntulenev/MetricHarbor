@@ -4,6 +4,7 @@ export { until } from "lit-html/directives/until.js";
 import {
   createIcons,
   LayoutDashboard,
+  ListChecks,
   FileText,
   ChartNoAxesCombined,
   Database,
@@ -22,6 +23,7 @@ export function icons() {
   createIcons({
     icons: {
       LayoutDashboard,
+      ListChecks,
       FileText,
       ChartNoAxesCombined,
       Database,
