@@ -409,6 +409,8 @@ export async function start(doc, request) {
                     >`
                   : "",
               )}
+          ${!admin && !account.demo && projects.some(p=>!p.archived&&["admin","editor"].includes(p.role))?
+            html`<button @click=${()=>ctx.run(async()=> (await import("./operations.js")).operations(ctx))}>Operations</button>`:""}
           ${!admin && account.id && !account.demo ? html`<details class="panel">
             <summary>My account ID</summary>
             <p>Share this ID with a project administrator to request membership.</p>
