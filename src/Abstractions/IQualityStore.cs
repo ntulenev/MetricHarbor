@@ -8,6 +8,21 @@ namespace MetricHarbor.Abstractions;
 public interface IQualityStore
 {
     /// <summary>
+    /// Reads the source schedule and unsettled periods in a portfolio snapshot.
+    /// </summary>
+    /// <param name="schema">
+    /// Authorized metric source.
+    /// </param>
+    /// <param name="range">
+    /// Requested comparison dates.
+    /// </param>
+    /// <returns>
+    /// Current assessment and periods needing verification, or no schedule.
+    /// </returns>
+    Task<(DeliverySchedule Schedule, DateOnly[] Unverified)?> EvidenceAsync(Dataset schema,
+        PortfolioRequest range);
+
+    /// <summary>
     /// Reads public fields of lifecycle changes after filtering by the current grant.
     /// </summary>
     /// <param name="scope">

@@ -22,6 +22,11 @@ public sealed record PortfolioEntry(
     PortfolioSelection Selection, long Revision, MetricDefinition Definition, Series Total, Series Days)
 {
     /// <summary>
+    /// Indicates whether the applicable delivery checks allow combination.
+    /// </summary>
+    public bool QualityVerified { get; init; } = true;
+
+    /// <summary>
     /// Checks calculation semantics before reporting whether values are comparable.
     /// </summary>
     /// <param name="entries">

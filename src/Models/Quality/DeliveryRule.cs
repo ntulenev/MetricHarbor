@@ -158,6 +158,45 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
     public ReportingWindow Next(ReportingWindow previous, TimeZoneInfo zone) =>
         Window(Shift(previous.Start, 1), zone);
 
+    /// <summary>
+    /// Checks covered calendar periods against the monitor watermark and unresolved changes.
+    /// </summary>
+    /// <param name="range">
+    /// Portfolio interval in dataset dates.
+    /// </param>
+    /// <param name="latest">
+    /// Most recent assessment for this rule revision.
+    /// </param>
+    /// <param name="unverified">
+    /// Open issues and periods queued for rechecking.
+    /// </param>
+    /// <param name="now">
+    /// Snapshot time in UTC.
+    /// </param>
+    /// <param name="zone">
+    /// Dataset calendar.
+    /// </param>
+    /// <returns>
+    /// Whether all applicable due periods can contribute to a combined reading.
+    /// </returns>
+    public bool Verified(PortfolioRequest range, DeliveryAssessment? latest,
+        IReadOnlyList<DateOnly> unverified, DateTime now, TimeZoneInfo zone)
+    {
+        if (Latest(now, zone) is not { } due)
+            return true;
+        bool Intersects(DateOnly start) => start < range.To && Shift(start, 1) > range.From;
+        if (Shift(due.Start, 1) <= range.From)
+            return true;
+        if (latest == null)
+            return false;
+        var checkedThrough = latest.Window.Start;
+        if (checkedThrough < due.Start && Shift(checkedThrough, 1) < range.To)
+            return false;
+        if (Intersects(checkedThrough) && latest.Status != "complete")
+            return false;
+        return !unverified.Any(start => start <= due.Start && Intersects(start));
+    }
+
     private DateOnly Shift(DateOnly date, int count) => Period == "monthly"
         ? date.AddMonths(count)
         : date.AddDays(Period == "weekly" ? count * DAYS_PER_WEEK : count);

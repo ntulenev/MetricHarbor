@@ -27,6 +27,8 @@ public sealed record PortfolioTotal(Point? Reading, string? Reason)
     {
         if (PortfolioEntry.Difference(entries) is { } reason)
             return new(null, reason);
+        if (entries.Any(e => !e.QualityVerified))
+            return new(null, "quality");
         if (!disjoint)
             return new(null, "unconfirmed");
         if (entries.Any(e => e.Total.Stale || e.Total.LastImportedAt == null))

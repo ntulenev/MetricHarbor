@@ -33,9 +33,13 @@ public sealed class Metrics : IMetrics
     /// <param name="boards">
     /// Publication store for scope-aware navigation links.
     /// </param>
+    /// <param name="quality">
+    /// Provides delivery evidence within the authorized read transaction.
+    /// </param>
     public Metrics(IWork work, IAccess access, ICatalog catalog, IRegistry registry, IDataStore store,
-        IClock clock, IBoardStore boards)
+        IClock clock, IBoardStore boards, IQualityStore quality)
     {
+        _quality = quality;
         _boards = boards;
         _work = work;
         _access = access;
@@ -186,7 +190,14 @@ public sealed class Metrics : IMetrics
                 throw new Rejection("invalid_dimension");
             var series = await _catalog.ReadPageAsync([(metric, total),
                 (metric, total with { Interval = "day" })], now);
-            result.Add(new(pin, board.Revision, metric, series[0], series[1]));
+            var evidence = await _quality.EvidenceAsync(metric.Schema, request);
+            var verified = evidence is not { } check || check.Schedule.Rule.Verified(request,
+                check.Schedule.Latest, check.Unverified, now,
+                TimeZoneInfo.FindSystemTimeZoneById(metric.Schema.TimeZone));
+            result.Add(new(pin, board.Revision, metric, series[0], series[1])
+            {
+                QualityVerified = verified
+            });
         }
         return result.ToArray();
     }, false, token, snapshot: true);
@@ -218,6 +229,7 @@ public sealed class Metrics : IMetrics
             dashboard, offset, limit, allowed, key, version);
         return (scope, catalog);
     }
+    private readonly IQualityStore _quality;
     private readonly IBoardStore _boards;
     private readonly IWork _work;
     private readonly IAccess _access;

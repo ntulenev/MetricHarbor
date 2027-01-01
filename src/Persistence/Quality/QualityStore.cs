@@ -22,6 +22,27 @@ public sealed class QualityStore : IQualityStore
     }
 
     /// <inheritdoc/>
+    public async Task<(DeliverySchedule Schedule, DateOnly[] Unverified)?> EvidenceAsync(Dataset schema,
+        PortfolioRequest range)
+    {
+        // Include the start of any weekly or monthly period crossing the left boundary.
+        const int LONGEST_PERIOD_DAYS = 31;
+        var lower = DateOnly.FromDayNumber(Math.Max(0, range.From.DayNumber - LONGEST_PERIOD_DAYS));
+        var result = await _db.QueryAsync("""
+            select definition, array(
+                select period from quality_issues where project_id=$1 and dataset_id=$2
+                  and period >= $3 and period < $4 and state in ('open','acknowledged')
+                  and rule_revision=(r.definition->>'Revision')::bigint
+                union all
+                select period from quality_pending where project_id=$1 and dataset_id=$2
+                  and period >= $3 and period < $4
+            ) from quality_rules r where project_id=$1 and dataset_id=$2
+            """, r => (JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!,
+                r.GetFieldValue<DateOnly[]>(1)), schema.ProjectId.Value, schema.Id.Value, lower, range.To);
+        return result.Length == 0 ? null : result.Single();
+    }
+
+    /// <inheritdoc/>
     public Task<DeliverySchedule[]> RulesAsync(ProjectId project) =>
         _db.QueryAsync("select definition from quality_rules where project_id=$1 order by dataset_id",
             r => JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!, project.Value);
