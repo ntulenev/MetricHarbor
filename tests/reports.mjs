@@ -3,6 +3,7 @@ import {responseReader} from "./response-reader.mjs";
 import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {isolated} from "../build/isolated.mjs";
+import {decisions} from "./decisions.mjs";
 
 await isolated(async ({origin,token,sql,restart})=>{
   sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
@@ -138,6 +139,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(retiredReport+"/withdraw","POST",{},404,editor,publishedOnce.revision);
   await send(path+"/publish","POST",{},412,editor,draft.revision);
   assert.equal(approved.status,"published");
+  const work=await decisions({base,send,sql,owner,editor,reader,edition:draft.id,widget:widget.id});
   assert.equal(exact(await send(path,"GET",undefined,200,reader)),"20");
   assert.equal(exact(await send(path+"?live=true","GET",undefined,200,reader)),"22");
   assert.equal((await send(root+scope,"GET",undefined,200,reader)).length,1);

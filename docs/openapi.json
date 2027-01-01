@@ -12654,6 +12654,481 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/decisions": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators only. Visible while the source is published. Point is the zero-based index in the saved series. Due dates are inclusive. Use assign with owner and due, or release, close or reopen without those fields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Address of the created resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDecision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators only. Visible while the source is published. Point is the zero-based index in the saved series. Due dates are inclusive. Use assign with owner and due, or release, close or reopen without those fields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "closed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/decisions/{id}": {
+      "put": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators only. Visible while the source is published. Point is the zero-based index in the saved series. Due dates are inclusive. Use assign with owner and due, or release, close or reopen without those fields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDecision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators only. Visible while the source is published. Point is the zero-based index in the saved series. Due dates are inclusive. Use assign with owner and due, or release, close or reopen without those fields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDecision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/decisions/{id}/history": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators only. Visible while the source is published. Point is the zero-based index in the saved series. Due dates are inclusive. Use assign with owner and due, or release, close or reopen without those fields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/dashboards/names": {
       "get": {
         "tags": [
@@ -16532,6 +17007,119 @@
         "type": "string",
         "description": "Stable dataset code independent of its display label."
       },
+      "DecisionChange": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Assign, release, close or reopen the work."
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Eligible project editor or administrator for assignment.",
+            "format": "uuid"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Calendar deadline for assignment.",
+            "format": "date"
+          }
+        },
+        "description": "Requests one explicit transition of an existing decision."
+      },
+      "DecisionId": {
+        "type": "string",
+        "description": "Identifies one decision across its assignment and resolution history.",
+        "format": "uuid"
+      },
+      "DecisionPage": {
+        "required": [
+          "items",
+          "total",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDecision"
+            },
+            "description": "Matching revisions."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Count before paging.",
+            "format": "int32"
+          },
+          "nextCursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Next offset when more entries exist.",
+            "format": "int32"
+          }
+        },
+        "description": "One ordered page of results from the same authorized snapshot as the count."
+      },
+      "DecisionRequest": {
+        "required": [
+          "edition",
+          "widget",
+          "point",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "edition": {
+            "description": "Retained published edition.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "widget": {
+            "description": "Widget or axis identity in the capture.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "point": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Position in the original captured series.",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string",
+            "description": "Private decision text."
+          },
+          "issue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional existing quality finding for the same dataset.",
+            "format": "uuid"
+          }
+        },
+        "description": "Selects one captured point for an editorial decision."
+      },
       "DeliveryAssessment": {
         "required": [
           "window",
@@ -19069,6 +19657,34 @@
         },
         "description": "Persisted outcome of one submission."
       },
+      "ReportAnchor": {
+        "required": [
+          "edition",
+          "widget",
+          "point"
+        ],
+        "type": "object",
+        "properties": {
+          "edition": {
+            "description": "Published snapshot containing the reading.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "widget": {
+            "description": "Captured widget or secondary axis.",
+            "$ref": "#/components/schemas/WidgetId"
+          },
+          "point": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Zero-based position in the captured series, including explicit gaps.",
+            "format": "int32"
+          }
+        },
+        "description": "Locates an exact point in the immutable capture, independent of the current chart or table order."
+      },
       "ReportApproval": {
         "required": [
           "reason"
@@ -19267,6 +19883,93 @@
           }
         },
         "description": "Provides one page of report matches and filters from the same authorized snapshot."
+      },
+      "ReportDecision": {
+        "required": [
+          "id",
+          "project",
+          "source",
+          "note",
+          "issue",
+          "actor",
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable decision identity.",
+            "$ref": "#/components/schemas/DecisionId"
+          },
+          "project": {
+            "description": "Owning workspace.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "source": {
+            "description": "Exact edition, widget and captured row.",
+            "$ref": "#/components/schemas/ReportAnchor"
+          },
+          "note": {
+            "type": "string",
+            "description": "Decision recorded by the reviewer."
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Linked delivery issue in the same project, if any.",
+                "$ref": "#/components/schemas/QualityIssueId"
+              }
+            ]
+          },
+          "actor": {
+            "description": "Member responsible for this revision.",
+            "$ref": "#/components/schemas/UserId"
+          },
+          "updated": {
+            "type": "string",
+            "description": "UTC time of this revision.",
+            "format": "date-time"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Current assignee, retained after departure for attribution.",
+            "format": "uuid"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Calendar deadline for assigned work.",
+            "format": "date"
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "Whether the decision is resolved.",
+            "default": false
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Optimistic concurrency token.",
+            "format": "int64",
+            "default": 1
+          },
+          "action": {
+            "type": "string",
+            "description": "Transition that produced this revision.",
+            "default": "record"
+          }
+        },
+        "description": "A private editorial decision kept separately from the captured reading and any later correction."
       },
       "ReportEdition": {
         "required": [

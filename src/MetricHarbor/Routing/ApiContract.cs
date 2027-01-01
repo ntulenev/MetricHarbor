@@ -98,6 +98,7 @@ internal static class ApiContract
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
         if (list || resource == "editions" && leaf == "catalog" ||
+            get && resource == "decisions" && leaf is "decisions" or "history" ||
             resource == "alerts" && leaf == "history" ||
             get && resource == "reviews" && leaf is "inbox" or "notifications" ||
             resource == "quality" && leaf is "issues" or "history")
@@ -150,6 +151,10 @@ internal static class ApiContract
             };
         if (resource == "views")
             op.Description = "Project members only. Personal selections remain private to their owner.";
+        if (resource == "decisions")
+            op.Description = "Editors and administrators only. Visible while the source is published. " +
+                "Point is the zero-based index in the saved series. Due dates are inclusive. " +
+                "Use assign with owner and due, or release, close or reopen without those fields.";
         if (resource == "editions")
             op.Description = leaf switch
             {
@@ -227,7 +232,8 @@ internal static class ApiContract
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
-                !calculation && leaf is not ("{batchId}" or "editions" or "catalog")
+                !calculation && leaf is not ("{batchId}" or "editions" or "catalog" or "decisions")
+                && !(resource == "decisions" && leaf == "history")
                 && resource != "sharing-inventory" || get && leaf == "members" ||
                 resource == "views" && leaf == "{id}" ||
                 resource == "editions" && leaf == "{id}"))
