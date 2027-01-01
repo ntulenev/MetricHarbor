@@ -1,6 +1,6 @@
 import {html,all,date} from "./ui.js";
 import {projectPath} from "./routes.js";
-import {recoveryCoverage} from "./backup-coverage.js";
+import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx @param {Item[]} datasets */
@@ -13,7 +13,7 @@ export async function commissioning(ctx,datasets){
   const windowFor=d=>rules.find((/** @type {Item} */ r)=>r.dataset===d.id)?.rule.period;
   const connected=datasets.filter(d=>writers.some(w=>w.datasets.includes(d.id)));
   const configured=connected.filter(d=>d.owner_id&&d.last_imported_at&&windowFor(d)&&windowFor(d)!=="off");
-  const full=backups.jobs.find((/** @type {Item} */ j)=>j.operation==="backup"&&recoveryCoverage(j)?.verified);
+  const full=localBackup(backups);
   /** @param {string} path */
   const href=path=>projectPath(ctx.project.slug,path);
   return html`<details class="panel work-form">
@@ -28,8 +28,8 @@ export async function commissioning(ctx,datasets){
       <li><a href=${href("integrations")}>Connect a dedicated data writer</a> · ${writers.length} active</li>
       <li>Match each source to a dataset, assign an owner and set expected reporting windows in
         <a href=${href("health")}>Project health</a>.</li>
-      <li><a href=${href("backups")}>Check recovery</a> · ${full?"Verified "+date(full.verified_at):
-        "No verified full backup in recent jobs"} · ${backups.schedule?.due?"Next "+date(backups.schedule.due):"No schedule"}</li>
+      <li><a href=${href("backups")}>Check recovery</a> · ${full?"Verified local full backup · "+date(full.verified_at):
+        "No verified local full backup"} · ${backups.schedule?.due?"Next "+date(backups.schedule.due):"No schedule"}</li>
     </ol>
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·

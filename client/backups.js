@@ -1,5 +1,5 @@
 import {html,heading,date,select,field,table,submit,all} from "./ui.js";
-import {recoveryCoverage} from "./backup-coverage.js";
+import {localBackup,recoveryCoverage} from "./backup-coverage.js";
 
 /** @param {import("./ui.js").Item} job */
 function coveragePanel(job,expanded=false){
@@ -128,7 +128,7 @@ export async function backups(ctx){
   function draw(){
     restoring=false;
     const jobs=/** @type {any[]} */(state.jobs);
-    const latest=Date.parse(state.latest?.expires_at)>Date.now()?state.latest:null;
+    const latest=localBackup(state);
     const restored=state.restored;
     const busy=jobs.some(j=>["queued","working"].includes(j.stage));
     const manage=ctx.me.portal&&!ctx.project.archived;
@@ -138,7 +138,7 @@ export async function backups(ctx){
       <div class="panel work-grid">
         <div><small>Verified local project backup</small><h2>${date(latest?.verified_at)}</h2>
           ${latest?html`<span>${Math.floor((Date.now()-Date.parse(latest.result.cutoff))/3600000)} hours old · Until ${date(latest.expires_at)}</span>`:
-      html`<strong role="alert">No usable verified full backup</strong>`}</div>
+      html`<strong role="alert">No verified local full backup</strong>`}</div>
         <div><small>Last private restore</small><h2>${date(restored)}</h2></div>
         <div><small>Next scheduled backup</small><h2>${date(state.schedule?.due)}</h2></div>
       </div>

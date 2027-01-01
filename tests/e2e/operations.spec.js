@@ -181,6 +181,37 @@ test("five active workspaces reconcile delivery windows and operator visibility"
   });
 });
 
+test("a verified transfer never signals local backup coverage",async({page})=>{
+  await isolated(async({origin,sql})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const source=randomUUID();
+    sql("insert into project_jobs(id,project_id,owner_id,operation,input_revision,stage,options,result,progress,verified_at,expires_at) "+
+      "select gen_random_uuid(),project_id,id,'backup',3,'complete',jsonb_build_object('foreign','"+source+"'::text),"+
+      "jsonb_build_object('source','"+source+"'::text,'cutoff',now()),100,now(),now()+interval '30 days' "+
+      "from projects cross join users where slug='engineering' and portal");
+    await page.goto(origin);
+    for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
+    await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
+    const warning="No verified local full backup";
+    await expect(page.locator('a[href="/engineering/backups"]')).toHaveText(warning);
+    await page.goto(origin+"/engineering/overview/setup");
+    await page.getByText(/Operator checklist/).click();
+    await expect(page.getByText(/Check recovery · No verified local full backup/)).toBeVisible();
+    await page.goto(origin+"/engineering/backups");
+    await expect(page.getByText(warning)).toBeVisible();
+    await page.getByText("Coverage and exclusions").first().press("Enter");
+    await expect(page.getByText(/Imported ·/).first()).toBeVisible();
+    // An independent installation can have the same project ID as this one.
+    sql("update project_jobs set result=jsonb_build_object('source',project_id,'cutoff',now()),"+
+      "options=jsonb_build_object('foreign',project_id) where options->>'foreign'='"+source+"'");
+    await page.reload();
+    await expect(page.getByText(warning)).toBeVisible();
+    const details=page.getByText("Coverage and exclusions").first();
+    if(!await details.locator("..").evaluate(el=>el.open))await details.press("Enter");
+    await expect(page.getByText(/Imported ·/).first()).toBeVisible();
+  });
+});
+
 test("a manual correction stays with its rejected receipt and destination",async({page})=>{
   await isolated(async({origin,sql,token})=>{
     sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));

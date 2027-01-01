@@ -14,6 +14,9 @@ const project = "e8110000-0000-4000-8000-000000000001";
 const quarantine=readFileSync("src/Persistence/Recovery/quarantine.sql","utf8");
 const inventory = "select count(*) from observations;select count(*) from metric_versions;"+
   "select count(*) from dashboards where published=draft;select count(*) from import_batches;";
+const approvalsSchema=30;
+const approved="select count(*) from public_approvals a join dashboards d on d.project_id=a.project_id "+
+  "and d.id=a.dashboard_id and d.published=a.revision where a.project_id='"+project+"'";
 const start=Number(process.argv[2]??5);
 assert.ok(Number.isInteger(start)&&start>=5&&start<scripts.length);
 for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) {
@@ -22,9 +25,11 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
       assert.equal(+sql("select count(*) from schema_history"), scripts.length);
       assert.equal(
         sql("select coalesce(public_address::text,'private') from projects where slug='engineering'"),
-        "private",
+        version>=approvalsSchema?project:"private",
       );
-      assert.equal(sql("select count(*) from public_approvals"),"0");
+      const retained=version>=approvalsSchema?"1":"0";
+      assert.equal(sql("select count(*) from public_approvals"),retained);
+      assert.equal(sql(approved),retained);
       assert.equal(sql(inventory),"84\n6\n2\n2");
       checkDays(sql);
       const response = await fetch(origin+"/api/v1/projects/"+project+"/dashboards", {
@@ -56,9 +61,10 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
             .join("\n") + "\ncommit;",
       );
       // The demo uses explicit columns common to all these ledgers. Keep its guard specific to this fixture.
-      const versions = Array.from({length:version},(_,i)=>i+1).join(",");
-      const fixture=readFileSync("src/Persistence/Demo/setup.sql","utf8")
-        .replace(/array\[1,2,3,4,5,6,7,8,9,10,[\d,]+\]/,"array["+versions+"]");
+      const sample=readFileSync("src/Persistence/Demo/setup.sql","utf8");
+      const guard="array(select generate_series(1,"+scripts.length+"))";
+      assert.equal(sample.split(guard).length,2,"Expected a single current schema guard in the demo");
+      const fixture=sample.replace(guard,"array(select generate_series(1,"+version+"))");
       sql(fixture);
       sql("insert into integration_grants(project_id,id,subject,profile,expires,author) "+
         "select p.project_id,gen_random_uuid(),'fixture','viewer',now()+interval '1 day',u.id "+
@@ -67,6 +73,13 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
         "join datasets d on d.project_id=g.project_id;");
       if (version>=6) sql("update projects set anonymous_viewer=true"+
         (version>=7?", public_address=project_id":"")+" where slug='engineering'");
+      // Only upgrades crossing 030 retire legacy links. Later installations have revision approvals.
+      if(version>=approvalsSchema){
+        sql("insert into public_approvals(project_id,dashboard_id,revision,approved_by) "+
+          "select d.project_id,d.id,d.published,u.id from dashboards d cross join users u "+
+          "where d.project_id='"+project+"' and u.portal");
+        assert.equal(sql(approved),"1");
+      }
       sql("create database restored template postgres");
       const restored = input => sql("\\connect restored\n"+input);
       const retire = "\\set restored_database restored\n"+quarantine;
@@ -84,6 +97,7 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
       assert.equal(restored(inventory),"84\n6\n2\n2");
       checkDays(restored);
       assert.equal(restored("select count(*) from projects where public_address is not null"),"0");
+      assert.equal(restored("select count(*) from public_approvals"),"0");
       if (version === 5) {
         sql("alter table projects add column public_address uuid");
         await assert.rejects(migrate());

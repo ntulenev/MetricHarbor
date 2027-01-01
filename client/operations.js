@@ -1,7 +1,7 @@
 import {notices} from "./operating-notices.js";
 import {html,heading,date,all} from "./ui.js";
 import {projectPath} from "./routes.js";
-import {recoveryCoverage} from "./backup-coverage.js";
+import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -35,7 +35,7 @@ export async function operations(ctx){
     const pending=proposals.filter((/** @type {Item} */ a)=>a.state==="pending");
     /** @param {string} path */
     const link=path=>projectPath(p.slug,path);
-    const verified=backups?.jobs.find((/** @type {Item} */ j)=>j.operation==="backup"&&recoveryCoverage(j)?.verified);
+    const verified=backups?localBackup(backups):null;
     return html`<article class="panel work-form">
       <div class="row"><h2><a href=${link("health")}>${p.name}</a></h2>
         <span>Last upload · ${date(p.lastImportedAt)}</span></div>
@@ -45,7 +45,7 @@ export async function operations(ctx){
         <a href=${link("health/alerts")}>${incidents.length} active alerts</a>
         <a href=${link("overview/proposals")}>${pending.length} pending in latest ${proposals.length} proposals</a></div>
       ${backups?html`<div class="row"><a href=${link("backups")}>${verified?
-        "Full backup verified · "+date(verified.verified_at):"No verified full backup in recent jobs"}</a>
+        "Verified local full backup · "+date(verified.verified_at):"No verified local full backup"}</a>
         <a href=${link("health/reviews")}>${capacity.used} of ${capacity.limit} editions · ${capacity.retentionDays} days</a></div>`:""}
     </article>`;
   }

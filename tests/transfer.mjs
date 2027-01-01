@@ -34,9 +34,21 @@ export async function transfer({env,full,id,owner,dir}){
       await call(target,"--once");
     }
     assert.equal(sql("select migration_panel('"+project+"','"+account+"')->>'verified'"),"");
+    const backups=async()=>{
+      const response=await fetch(origin+"/api/v1/projects/"+project+"/workspace/backups",{
+        headers:{authorization:"Bearer "+await token("owner")}});
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    const panel=await backups();
+    assert.equal(panel.latest,null);
+    assert.equal(panel.jobs.find(job=>job.id===full.id).imported,true);
     const local=sql("select gen_random_uuid()");
     sql("insert into project_jobs(id,project_id,owner_id,operation,input_revision,stage,result,verified_at,expires_at) "+
       "values('"+local+"','"+project+"','"+account+"','backup',3,'complete',jsonb_build_object('source','"+project+"'::text),now(),now()+interval '1 day')");
+    const current=await backups();
+    assert.ok(current.latest.verified_at);
+    assert.equal(current.jobs.find(job=>job.id===local).imported,false);
     const refused=await fetch(origin+"/api/v1/projects/"+project+"/workspace/expire/"+randomUUID(),{
       method:"POST",headers:{authorization:"Bearer "+await token("owner"),"content-type":"application/json"},
       body:JSON.stringify({id:local})});
