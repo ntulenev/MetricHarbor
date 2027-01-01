@@ -156,7 +156,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfbooleanAndAccountAndbooleanAndstring"
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring"
                 }
               }
             }
@@ -15436,32 +15436,6 @@
         },
         "description": "Versioned monitor with its current incident state."
       },
-      "AnonymousTypeOfbooleanAndAccountAndbooleanAndstring": {
-        "required": [
-          "sharingAllowed",
-          "account",
-          "demo",
-          "csrf"
-        ],
-        "type": "object",
-        "properties": {
-          "sharingAllowed": {
-            "type": "boolean"
-          },
-          "account": {
-            "$ref": "#/components/schemas/Account"
-          },
-          "demo": {
-            "type": "boolean"
-          },
-          "csrf": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
       "AnonymousTypeOfGuidAndstringAndstring": {
         "required": [
           "id",
@@ -15495,6 +15469,39 @@
         "type": "object",
         "properties": {
           "tag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring": {
+        "required": [
+          "tag",
+          "sharingAllowed",
+          "account",
+          "demo",
+          "csrf"
+        ],
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharingAllowed": {
+            "type": "boolean"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "csrf": {
             "type": [
               "null",
               "string"

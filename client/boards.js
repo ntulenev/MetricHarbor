@@ -189,7 +189,7 @@ export async function boards(ctx) {
     return;
   }
   /** @type {Item} */
-  const design = structuredClone(board.design);
+  const design = draft ? structuredClone(board.design) : board.design;
   const recovery=archive(ctx,board);
   /** @type {Item[]} */
   const pages = design.pages;
@@ -952,7 +952,7 @@ export async function boards(ctx) {
     const compact=!!tab?.compact&&!editing;
     document.body.classList.toggle("report-mode",compact);
     const years=[...new Set(allSections.map(s=>s.year).filter(Boolean))].sort();
-    const picked=Number(choice("/year",""));
+    const picked=years.length?Number(choice("/year","")):0;
     const year=years.includes(picked)?picked:years[0];
     const sections=allSections.filter(s=>(!hideTables||s.visibility!=="records")&&(editing||!s.year||s.year===year));
     const timezone=metric(allSections.find(s=>s.widgets.length)?.widgets[0]||{}).schema.timeZone||"UTC";
@@ -1415,7 +1415,7 @@ export async function boards(ctx) {
     );
     const allSlots=readingSlots(allSections.flatMap(s=>s.widgets));
     /** @param {Item} s @returns {Item[]} */
-    const visible=s=>editing?s.widgets:panelWidgets(s,choice("/tab/"+s.id,""));
+    const visible=s=>editing||!s.panel||s.panel.mode?s.widgets:panelWidgets(s,choice("/tab/"+s.id,""));
     const pageWidgets=sections.filter(s=>!collapsed(s)).flatMap(visible);
     const slots=readingSlots(pageWidgets);
     performance.clearMarks("harbor-data");

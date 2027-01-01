@@ -114,12 +114,13 @@ const clock=timeZone=>new Intl.DateTimeFormat(undefined,{
   timeZone,timeZoneName:"short",year:"numeric",month:"numeric",day:"numeric",
   hour:"numeric",minute:"numeric",second:"numeric"
 });
-let projectClock=clock("UTC");
+/** @type {Intl.DateTimeFormat|undefined} */
+let projectClock;
 /** @param {string} iso */
 export function date(iso){
   if(!iso)return "—";
   const instant=new Date(iso);
-  return Number.isNaN(instant.getTime())?instant.toString():projectClock.format(instant);
+  return Number.isNaN(instant.getTime())?instant.toString():(projectClock??=clock("UTC")).format(instant);
 }
 /** @param {string} [value] */
 export function projectZone(value="UTC"){

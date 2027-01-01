@@ -75,13 +75,24 @@ export function chartData(result, widget) {
 }
 
 const maxBuckets=30000;
+/** @type {{from:string,to:string,interval:string,labels:string[]}|undefined} */
+let sharedCalendar;
 
 /** @param {Item} data @param {Item} [analysis] */
 export function readingCalendar(data,analysis){
   if(!data.interval||data.interval==="total")return [];
   if(!analysis?.weekdays?.length&&!analysis?.holidays?.length&&
-      (data.interval!=="hour"||!data.timeZone||data.timeZone==="UTC"))
-    return calendar(data.from,data.to,data.interval);
+      (data.interval!=="hour"||!data.timeZone||data.timeZone==="UTC")){
+    // Sibling plots often have identical date buckets. Share the generation
+    // work for this render batch only, with an independent array per chart.
+    const {from,to,interval}=data;
+    if(!sharedCalendar||sharedCalendar.from!==from||sharedCalendar.to!==to||sharedCalendar.interval!==interval){
+      const labels=calendar(from,to,interval);
+      if(!sharedCalendar)queueMicrotask(()=>{sharedCalendar=undefined;});
+      sharedCalendar={from,to,interval,labels};
+    }
+    return sharedCalendar.labels.slice();
+  }
   const holidays=new Set(analysis?.holidays||[]);
   /** @param {string} day */
   const included=day=>!holidays.has(day)&&(!analysis?.weekdays?.length||
@@ -228,11 +239,15 @@ export function periodLabel(label,data){
   return from+" – "+last+(from!==label||to!==end?" (partial)":"");
 }
 
-const months=new Intl.DateTimeFormat("en",{month:"short",year:"numeric",timeZone:"UTC"});
+/** @type {Intl.DateTimeFormat|undefined} */
+let months;
 
 /** Keep years visible across windows of a multi-year query.
  * @param {string} label @param {string} interval @param {boolean} spansYears */
 export function timeTick(label,interval,spansYears){
-  if(interval==="month")return months.format(new Date(label));
+  if(interval==="month"){
+    months??=new Intl.DateTimeFormat("en",{month:"short",year:"numeric",timeZone:"UTC"});
+    return months.format(new Date(label));
+  }
   return spansYears?label:label.slice(5);
 }

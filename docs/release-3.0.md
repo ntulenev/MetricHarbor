@@ -14,6 +14,9 @@ as RC.3. Keep the 2-second quarter and 5-second history targets for both data an
 - During an import, open the same dashboard with alert markers and personal views.
   Readers see a consistent snapshot. Verify that a committed revocation blocks the
   next request. Project writes and background evaluations retain their locks.
+- The default application pool now holds at most 32 connections per process.
+  Review [explicit overrides](deployment.md) when budgeting for backups and monitoring.
+  The signed-in portal gets the same version tag from `GET /api/v1/me` as from `GET /version`.
 - Compare document request, response and application timings for a slow navigation.
   For snapshots, the advisory timer includes time to receive the first result of a
   batch. See [operational metrics](operations.md) before comparing different builds.

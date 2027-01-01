@@ -5,6 +5,8 @@ import {preload,seriesPath} from "../../client/page-query.js";
 import {publicationDirectory} from "../../client/publication-directory.js";
 import {parseRoute} from "../../client/routes.js";
 import {date,projectZone} from "../../client/ui.js";
+import {widgetColor} from "../../client/charts.js";
+import {readingCalendar} from "../../client/series.js";
 
 const project={id:crypto.randomUUID(),slug:"orders"};
 const board={id:crypto.randomUUID(),name:"Orders monthly"};
@@ -137,4 +139,42 @@ test("shared delivery date formatting follows project time zones and switches ba
     }
   }
   assert.equal(date(null),"—");
+});
+
+test("sibling plots keep independent dates and respect calendar overrides",()=>{
+  const series={interval:"day",from:"2028-02-28",to:"2028-03-02"};
+  const days=readingCalendar(series);
+  days.pop();
+  assert.deepEqual(readingCalendar(series),["2028-02-28","2028-02-29","2028-03-01"]);
+  assert.deepEqual(readingCalendar(series,{holidays:["2028-02-29"]}),["2028-02-28","2028-03-01"]);
+  assert.deepEqual(readingCalendar({...series,interval:"month"}),["2028-02-01","2028-03-01"]);
+  assert.deepEqual(readingCalendar({...series,from:"2028-03-01"}),["2028-03-01"]);
+});
+
+test("siblings share palette checks only for the same theme and color in one render pass",async()=>{
+  const dataset={theme:"light"};
+  const light={"--panel":"#ffffff","--chart-line":"#003355","--chart-bar":"#554400"};
+  const dark={"--panel":"#000000","--chart-line":"#abcdef"};
+  let reads=0;
+  globalThis.document={documentElement:{dataset}};
+  globalThis.getComputedStyle=()=>{
+    reads++;
+    const palette=dataset.theme==="dark"?dark:light;
+    return {getPropertyValue:key=>palette[key]||""};
+  };
+  try{
+    assert.equal(widgetColor({type:"line"}),"#003355");
+    assert.equal(widgetColor({type:"line"}),"#003355");
+    assert.equal(reads,1);
+    assert.equal(widgetColor({type:"bar"}),"#554400");
+    assert.equal(widgetColor({type:"bar",color:"#770000"}),"#770000");
+    dataset.theme="dark";
+    assert.equal(widgetColor({type:"line"}),"#abcdef");
+    await Promise.resolve();
+    dark["--chart-line"]="#ddeeff";
+    assert.equal(widgetColor({type:"line"}),"#ddeeff");
+  }finally{
+    delete globalThis.document;
+    delete globalThis.getComputedStyle;
+  }
 });
