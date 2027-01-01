@@ -1,4 +1,6 @@
 import {historyList} from "./edition-history.js";
+import {canFollow} from "./decision-data.js";
+import {followUps} from "./decisions.js";
 import {html,render,date} from "./ui.js";
 import {download} from "./csv.js";
 import {captureProblems,captureQuery,reportRows,reportTitle,revisionQuery} from "./edition-data.js";
@@ -290,6 +292,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         ${tab("compare","Compare with live",changed)}
         ${captured.status==="published"?tab("editions","Compare editions"):""}
         ${edition.previous?tab("original","Compare with original",!!unavailable):""}
+        ${mode==="captured"&&captured.status==="published"&&canFollow(ctx.project,ctx.me)?
+          html`<button @click=${()=>followUps(ctx,captured.id)}>Follow-ups</button>`:""}
       </div>
       ${corrections.length?html`<details class="edition-lineage">
         <summary>Published corrections (${corrections.length})</summary>
