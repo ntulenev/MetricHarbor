@@ -10,6 +10,8 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
+**[MetricHarbor 3.2.0-rc.1](docs/release-3.2.md)** adds a project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings.
+
 **[MetricHarbor 3.1.0](docs/release-3.1.md)** adds [interactive report history](docs/report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
 
 **[MetricHarbor 3.0.1](docs/release-3.0.md)** clarifies favorite sync and empty dashboards, improves report recovery and protects active test runs during cleanup. It uses the same database schema as 3.0.0.
@@ -405,6 +407,22 @@ Expand a section to see the full pages.
 **Dashboards** lists publications and provides the entry point to the designer.
 
 ![Online Store dashboard list with Sales overview published](docs/screenshots/dashboards.png)
+
+</details>
+
+<details>
+<summary>Project reports and changes since the previous period</summary>
+
+Open **Reports** to search across dashboard pages. Filter by dates, dashboard,
+page, team view, completeness or correction status. A subscription is optional.
+See the [report library guide](docs/report-editions.md#find-a-report).
+
+![Reader searching the project report library across eight pages](docs/screenshots/report-library.png)
+
+Choose **Compare editions**. Select **Use previous period** when a single complete
+match exists, or choose a baseline manually. Select a changed KPI to inspect the exact row.
+
+![A comparison showing the shipment target crossing from 30 to 40](docs/screenshots/report-summary.png)
 
 </details>
 

@@ -11,6 +11,10 @@ async function renderCharts(page,content){
     stdin:{contents:`import "./client/app.css"; import "./client/board.css";
       import "./client/advanced.css"; import "./client/report.css";
       export {dashboard} from "./client/edition-dashboard.js"; export {fill} from "./client/charts.js";
+      export {reading} from "./client/edition-table.js";
+      export {evidence} from "./client/edition-compare.js";
+      export {changeSummary} from "./client/edition-summary.js";
+      export {render} from "./client/ui.js";
       export {reportPlot,combine} from "./client/report-plot.js";`,
       resolveDir:process.cwd()},
     bundle:true,format:"iife",globalName:"chart",write:false,outfile:"synthetic.js"
@@ -21,6 +25,30 @@ async function renderCharts(page,content){
     else await page.addScriptTag({content:file.text});
   }
 }
+
+test("summary actions reveal exact rows after the first page and clear Changes only",async({page})=>{
+  await renderCharts(page,'<div id="summary"></div>');
+  await page.evaluate(()=>{
+    const sample=last=>({title:"Orders by area",widget:"orders",calculation:{aggregation:"sum"},grouped:true,
+      data:{unit:"orders",precision:0,version:1,metricKey:"orders",from:"2028-03-01",to:"2028-04-01",
+        timeZone:"UTC",interval:"total",points:Array.from({length:105},(_,i)=>({
+          date:null,group:"Area "+i,exactValue:i===104?last:"0"}))}});
+    const a=sample("20"),b=sample("30");
+    const entry=window.chart.evidence(a,b);
+    const targets=new Map();
+    document.body.append(window.chart.reading(b,new Map(),a,false,true,entry.rows,targets));
+    window.chart.render(window.chart.changeSummary([entry],(id,index)=>targets.get(id)(index)),
+      document.getElementById("summary"));
+  });
+  const button=page.getByRole("button",{name:"Changes only"});
+  await button.click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button",{name:"1 changed"}).press("Enter");
+  await expect(button).toHaveAttribute("aria-pressed","false");
+  await expect(page.locator("tbody tr")).toHaveCount(5);
+  await expect(page.locator("tbody tr:focus")).toContainText("Area 104");
+  await expect(page.locator("tbody tr:focus")).toContainText("+10 orders");
+});
 
 test("historical panels keep saved tabs, combined values, collapse and a legacy fallback",async({page})=>{
   await renderCharts(page,'<div id="report"></div><div id="legacy"></div>');

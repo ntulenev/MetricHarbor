@@ -21,16 +21,16 @@ export function changeSummary(items,jump){
         <strong>${action(item,0,item.title)}</strong>
         <div>${k.before} → ${k.after} ${k.unit}</div>
         <b>${k.delta}${k.relative==null?"":" ("+k.relative+"%)"}</b>
-        ${k.crossing?html`<strong class="change-goal">${k.crossing}</strong>`:""}
+        ${k.crossing?html`<span class="change-goal"><b>${k.crossing}</b> · ${k.goal.direction==="atMost"?"≤":"≥"} ${k.goal.target} ${k.unit}</span>`:""}
       </div>`:"";
     })}</div>`:""}
-    ${links.map(item=>html`<div class="change-links">
+    ${links.map(item=>html`<div class="change-links" role="group" aria-label=${item.title}>
       <strong>${item.title}</strong>
       ${categories.slice(0,-1).map(key=>{
         const part=item.counts.get(key);
         return part?action(item,part.index,part.count+" "+key.toLowerCase()):"";
       })}
     </div>`)}
-    ${jump&&(links.length||kpis.length)?html`<small>Select a KPI or count to inspect its first matching row.</small>`:""}
+    ${jump&&(links.length||kpis.length)?html`<small>Select an underlined value or KPI to inspect the first matching row.</small>`:""}
   </section>`;
 }

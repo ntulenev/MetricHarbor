@@ -105,7 +105,7 @@ export function reading(item,offsets,other,original=false,editions=false,rows,ta
         ${effective?html`<br>${effective}`:""}</p>
       ${other?html`${context(left,names[0])}${context(right,names[1])}`:context(item,"")}
       ${changed?html`<div class="row edition-summary">
-        <strong>${changed.length} of ${count-unpaired} rows differ</strong>
+        <strong>${changed.length} of ${count-unpaired} ${count-unpaired===1?"row":"rows"} ${changed.length===1?"differs":"differ"}</strong>
         ${unpaired?html`<span>${unpaired} unpaired · no matching period</span>`:""}
         ${changed.length&&changed.length<count?html`<button aria-pressed=${differencesOnly}
           @click=${()=>{differencesOnly=!differencesOnly;show(differencesOnly?0:offsets.get(widget)||0);}}>
