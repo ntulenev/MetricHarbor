@@ -16,6 +16,31 @@ Independent human acceptance was waived. No customer installation was exercised.
 | A6 · Publication boundaries | [Browser workflow](../tests/e2e/portal.spec.js) checks independent readers, stale edits, the published revision and restart. [Reports](../tests/reports.mjs) cover immutable captures, corrections and withdrawal. |
 | A7 · Repeatability | [Candidate cycles](../build/Test-Candidate.ps1) check clean builds, both renderers, analyzer enforcement, published file manifests and [cleanup](../build/Test-Clean.ps1). Run [negative build controls](../build/Test-Standards.ps1) separately. |
 
+## Release verification
+
+All three clean cycles passed on application commit `e6472ed` with .NET SDK 10.0.404
+and Node 24.22.1. Later packaging and documentation changes left the application,
+client and Helm sources unchanged. The Docker packaging fix was verified separately
+on `b952f2b`. The functional checks used synthetic data on this machine.
+
+| Checks in each cycle | Result |
+| --- | --- |
+| Solution build, formatting and client type checking | Passed |
+| .NET and browser-independent client tests | 185 and 188 passed |
+| Access, workspace, data, demo, quality, reports and proposals | Passed |
+| Schema upgrades, interrupted transaction and full restore | Passed |
+| Chromium on the development host | 32 passed |
+| Demo and selected Chromium checks on the published host | Demo and 9 browser checks passed |
+| Published files | 76 per cycle, including all 24 web assets |
+
+The three raw manifests differ only in the SDK-generated endpoint file. The
+[comparison procedure](implementation.md#full-release-verification) normalizes its
+Last-Modified values. All three SHA-256 comparison digests were
+`c972f742be8bc0c8da54ffbf1ca82281f9a2f27f38e5f5c3cc6d2bcd2aca3a02`.
+All three web asset sets matched the publish used for the container comparison.
+The explicit cleanup controls passed. The [README gallery](../README.md#portal-screenshots)
+uses the synthetic release build.
+
 ## Build controls
 
 The [analyzer controls](../build/Test-Standards.ps1) passed with both the .NET CLI and
@@ -59,7 +84,9 @@ The small synthetic archive and test issuer limit the scope of these timings.
 
 ## Container and installation
 
-The release image runs as a non-root user. The [image check](../build/verify-image.mjs)
+The local release image ran as a non-root user. Its Docker image ID was
+`sha256:8959a05ce74b5717644909f2c14d4460e76ba2808a1cfd7b3196c21da0cd3684`.
+This identifies the tested local build. No image was published to a registry. The [image check](../build/verify-image.mjs)
 matched 24 published assets, including both compressed formats after decoding.
 It rejected an earlier image built without the shared JavaScript configuration.
 The corrected Dockerfile includes that configuration. The disposable Kubernetes
