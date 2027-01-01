@@ -36,6 +36,18 @@ or open a live metric. **Exact values** shows all widgets including inactive tab
 calculation settings, calendar gaps and unrounded decimals. Older editions open in
 this view automatically. **Live now** is a separate, explicit request.
 
+## Print and save a PDF
+
+Choose **Print / Save PDF** from a saved edition or a comparison of saved editions.
+Choose a printer or **Save as PDF** in the browser print dialog. Disable browser
+headers and footers to omit the local portal address. The portal checks access and
+revision again before preparing the document locally. It includes every widget,
+inactive tabs, all result rows, exact values, units, effective filters, capture dates,
+approval status and correction references. Comparisons print every change and
+unchanged row, even with **Changes only** enabled. A shared scale per widget
+shows negative and positive values around zero. Live readings remain available
+as a CSV. Store downloaded files according to your project's access policy.
+
 ## Compare and correct
 
 Check the dashboard, page, team view, period and edition identifier before approving
