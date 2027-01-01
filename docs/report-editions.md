@@ -68,10 +68,11 @@ A retired page, project archive, access removal or expiration prevents reading.
   heatmap, ring, availability and labeled bars. Unsupported widget types, record links,
   record sections, planning-year sections, hourly readings and rankings reject the entire
   request. Use a summary page when a dashboard includes detail tables.
-- The capture stores display readings, widget titles and positions, pinned versions,
+- New captures preserve chart types, section and panel settings, captions, colors,
+  display readings, widget titles and positions, pinned versions,
   periods, filters, freshness and the publication revision in one transaction. Raw rows,
-  chart annotations, personal notes and incident history are excluded. The reading view
-  is a table. It does not recreate the original interactive chart.
+  chart annotations, personal notes and incident history are excluded. Earlier captures
+  retain their tables. They never inherit settings from a newer dashboard.
 - A capture must fit the normal page point limit and a 2 MiB serialized draft.
   A project can retain 200 editions including drafts and withdrawals. Each expires 365
   days after capture. Access ends on expiry. A subsequent successful capture in that

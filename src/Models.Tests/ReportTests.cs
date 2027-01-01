@@ -7,6 +7,25 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ReportTests
 {
     [Fact]
+    public void PresentationBelongsToTheCapturedPageAndExcludesLaterEdits()
+    {
+        var widget = new Widget(new(Guid.NewGuid()), "bar", "Orders", new(Guid.NewGuid()), 1,
+            new(0, 0, 6, 5), "day", Color: "#336699", Tab: "North", Caption: "Orders shipped");
+        var second = widget with { Id = new(Guid.NewGuid()), Tab = "South" };
+        var section = new Section(new(Guid.NewGuid()), "Volume", [widget, second],
+            Visibility: "collapsed", Panel: new("Regions", "North"));
+        var page = new DashboardPage(new(Guid.NewGuid()), "Summary", [section], Compact: true);
+        var captured = ReportPresentation.From(page, widget);
+        Assert.Equal("bar", captured.Type);
+        Assert.True(captured.Compact && captured.Collapsed);
+        Assert.Equal("North", captured.Panel!.DefaultTab);
+        Assert.Equal(widget.Caption, captured.Caption);
+        var edited = widget with { Color = "#449955" };
+        Assert.Throws<Rejection>(() => ReportPresentation.From(page, edited));
+        Assert.Equal("#336699", captured.Color);
+    }
+
+    [Fact]
     public void CaptureChecksTheWholePageAndEveryRequestedDimension()
     {
         var query = new MetricQuery(new(2028, 2, 1), new(2028, 3, 1), "total", null,
@@ -217,6 +236,7 @@ public sealed class ReportTests
         Assert.Equal(analysis, reading.Calculation!.Analysis);
         Assert.Equal(widget.GroupBy, reading.Calculation.GroupBy);
         Assert.Equal("sum", reading.Calculation.Aggregation);
+        Assert.Null(reading.Presentation);
     }
 
     [Fact]

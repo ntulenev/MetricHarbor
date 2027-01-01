@@ -81,6 +81,9 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(draft.incomplete,false);
   const exact=edition=>edition.readings[0].data.points[0].exactValue;
   assert.equal(exact(draft),"20");
+  assert.equal(draft.readings[0].presentation.type,"kpi");
+  assert.equal(draft.readings[0].presentation.sectionName,"Summary");
+  assert.deepEqual(draft.readings[0].layout,widget.layout);
   assert.equal(draft.readings[0].data.sourceToken,null);
   assert.equal(draft.readings[0].data.filters.zone,"Central");
   assert.deepEqual(await send(root+scope,"GET",undefined,200,reader),[]);
@@ -233,6 +236,11 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(dailyPath+"/publish","POST",{reason:"Only one reporting day"},200,editor,calendar.revision);
   const stored=await send(dailyPath,"GET",undefined,200,reader);
   const [line,kpi]=stored.readings;
+  assert.equal(line.presentation.type,"line");
+  assert.equal(kpi.presentation.type,"kpi");
+  assert.equal(line.presentation.sectionIndex,0);
+  for(const key of ["annotations","detail","record","sourceToken","filters"])
+    assert.ok(!(key in line.presentation));
   assert.equal(line.calculation.groupBy,"zone");
   assert.equal(line.calculation.aggregation,"sum");
   assert.equal(line.calculation.analysis.mode,"cumulative");
