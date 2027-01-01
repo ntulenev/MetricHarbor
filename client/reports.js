@@ -12,8 +12,9 @@ import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx @param {string} dashboard @param {string} page
- * @param {string} [editionId] @param {{revision:number,period:Item,page?:Item,name?:string,pending?:boolean,resolve?:(apply:boolean)=>void}} [source] @param {()=>void} [changed] */
-export async function openReports(ctx,dashboard,page,editionId,source,changed){
+ * @param {string} [editionId] @param {{revision:number,period:Item,page?:Item,name?:string,pending?:boolean,resolve?:(apply:boolean)=>void}} [source] @param {()=>void} [changed]
+ * @param {{retained?:Item,closed:()=>void,viewed:(id:string)=>void}} [library] */
+export async function openReports(ctx,dashboard,page,editionId,source,changed,library){
   if(ctx.signal.aborted)return;
   const editor=["admin","editor"].includes(ctx.project.role)&&!ctx.project.archived;
   const dialog=document.createElement("dialog");
@@ -29,6 +30,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     ctx.signal.removeEventListener("abort",close);
     dialog.remove();
     if(modified&&!ctx.signal.aborted)changed?.();
+    if(!ctx.signal.aborted)library?.closed();
   };
   ctx.signal.addEventListener("abort",close,{once:true});
   document.body.append(dialog);
@@ -92,6 +94,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       editor&&source?ctx.api("/reviews/capacity","GET",undefined,undefined,controller.signal):null
     ]);
     const problems=source?.page?captureProblems(source.page):[];
+    library?.viewed("");
     frame("Report editions",html`
       <p>Each edition preserves the readings at capture time. Published editions are visible to project members.</p>
       ${editor&&source?html`<div class="panel">
@@ -303,6 +306,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         })}>Withdraw edition</button>
       </div>`:""}`,label);
     dialog.dataset.edition=id;
+    library?.viewed(id);
     const picker=/** @type {HTMLSelectElement|null} */(dialog.querySelector(".edition-picker select"));
     if(picker)picker.value=baseline?.id||"";
     if(!other&&!selecting)drawDashboard(display,edition.readings,ctx,view.signal,offsets,preference);
@@ -317,5 +321,5 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
   }
   frame("Report editions",html`<p class="edition-loading" role="status">Loading editions…</p>`);
   dialog.showModal();
-  await load(editionId?()=>detail(editionId):list);
+  await load(editionId?()=>detail(editionId,"captured",[],library?.retained):list);
 }
