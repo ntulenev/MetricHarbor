@@ -191,6 +191,42 @@ binaries reopened their separate schema 032 backups. The upgrade from 3.4.0
 applied 032 and 033 and the older binary reopened its schema 031 backup.
 All data was synthetic. Performance tests were skipped.
 
+## RC.4 verification
+
+The tested code is commit `d1c6160431897e75f3f42b4fe1a7b76c7dad15ac`.
+The follow-up commit only records these results. The local run used .NET SDK
+10.0.404, Node 24.22.1 and isolated PostgreSQL 17 instances with synthetic data.
+
+- Formatting, type checking and the solution build passed. The compiler controls
+  passed under both the .NET CLI and Visual Studio MSBuild.
+- All 219 .NET tests, 241 client tests and 51 Chromium scenarios passed. The
+  demo, data, access, quality, workspace, report and proposal regressions passed,
+  including REST, MCP SDK, replay and cross-project refusal checks.
+- With five project leads and five scoped writers, the restored inventory contained
+  60 datasets, 9,671 observations, 10 published dashboards and 67 receipts.
+  All previous writer grants were denied. The combined reading returned 2,710.
+  The restored copy processed a queue of 89 earlier daily periods in three passes.
+  The backlog fell to 57, then 25, then zero before verification. The original
+  installation inventory stayed unchanged.
+- The installation restore reached schema 033 with one replay and zero notification
+  attempts. Separate recovery checks covered 85 observations, two report editions,
+  two decision revisions and the legacy 1.3.0 full and configuration packages.
+- All 28 upgrade paths from 005 through 032 passed. Migration 020 rolled back
+  after an interrupted commit. Migration 030 retired legacy links. Upgrades from
+  030 or later retained approved revisions. Quarantine removed visitor access.
+- The populated 3.4.0 rehearsal applied 032 and 033. RC.1 and RC.2 each applied 033.
+  RC.3 required no migration. Each earlier binary reopened its own pre-upgrade backup.
+- Three Release publishes from an archive of the tested commit, cleaned between
+  builds, produced 78 files each. Only generated endpoint timestamps differed.
+  The comparison SHA-256 was
+  `8617b9d659ca3063f734260a78e3d7c14c503d24ecfa0f332924c308aa8f39c2`.
+  The final staged distribution passed the demo and nine additional browser
+  checks covering charts, comparisons, timelines and consistent page reads.
+
+The full regression suite ran once. The repeated publishes checked distribution
+consistency. No performance tests, live agent notifications or site acceptance
+checks were run.
+
 ## Before stable promotion
 
 Keep the provisional limit of 25 real changes per automated upsert. A team lead
