@@ -97,10 +97,18 @@ Run `node tests/upgrade.mjs` and `node tests/recovery.mjs` against the built hos
 
 ```sh
 version=$(node --input-type=module -e 'import {versionTag} from "./tests/version.mjs"; console.log(versionTag.slice(1))')
+npm ci
+dotnet publish src/MetricHarbor -c Release
 docker build --target identity -t "metricharbor-fixture:$version" .
 docker build -t "metricharbor:$version" .
+node build/verify-image.mjs
 node build/cluster.mjs
 ```
+
+The image check compares the published site with the filesystem of a stopped
+container. It verifies the complete file list, uncompressed content and both
+compressed representations after decoding. Keep the same JavaScript compiler
+configuration in both builds. A change to strict mode can change bundle hashes.
 
 For a Windows installation using the Chocolatey kubernetes-cli package, set the
 forwarding process to the executable inside the package before running the script.

@@ -2,6 +2,7 @@ FROM node:24-bookworm-slim AS browser
 WORKDIR /work
 COPY package*.json ./
 RUN npm ci
+COPY jsconfig.json ./
 COPY build/client.mjs build/
 COPY client client/
 RUN npm run build:client
