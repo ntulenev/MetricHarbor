@@ -239,6 +239,12 @@ internal static class HttpApi
             IDirectoryService d, CancellationToken t) =>
             c.Reply(await d.BlockAsync(c.Caller(), new(id), input.Blocked ??
                 throw new Rejection("invalid_request"), c.Expected(), t), c.Expected() + 1));
+        api.MapGet("/portfolio", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
+        {
+            var (offset, limit) = c.Window();
+            var items = await d.PortfolioAsync(c.Caller(), offset, limit, t);
+            return items.Select(p => new { p.Id, p.Slug, p.Name, p.Archived });
+        });
         api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
         {
             var (offset, limit) = c.Window();
