@@ -104,6 +104,7 @@ export const topics = {
   integrations: {name:"API & MCP access",tips:[
     ["read","Choose an integration","Create a service identity at your provider with the kind claim set to service. Enter its subject here and choose the narrowest profile for this client.","[name=subject]"],
     ["think","Limit access","Choose an expiry and allowed datasets. A Dashboard author can propose through /mcp/author. An editor or admin still reviews the proposal before publication.","[name=profile]"],
+    ["chart","Compare the same reading","Open Check service access to choose a published metric. Run both generated requests with your reader account and compare the results.",".check-access"],
     ["look","Review old grants","Check existing grants and revoke unused access. Keep service tokens in a secret store, out of URLs and screenshots.","table"],
   ]},
   backups: {name:"Backups",tips:[

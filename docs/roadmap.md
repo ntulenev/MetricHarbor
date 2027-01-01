@@ -2,7 +2,11 @@
 
 **[Roadmap to 4.0](roadmap-4.0.md)** — Guide teams through their first dashboard, track report decisions, rehearse recovery and compare projects with compatible metrics.
 
-See [3.2.0](release-3.2.md) for the current release scope and [release history](release-history.md) for earlier releases and verification results.
+The stable release is [3.2.0](release-3.2.md). See the [release history](release-history.md) for verification results.
+
+## 3.3 · Guided project setup
+
+[3.3.0-rc.1](release-3.3.md) connects dataset suggestions, import validation, metric previews, dashboard drafts and service access checks. [Try the guided route](getting-started.md#try-it) with the synthetic workspace.
 
 ## 3.2 · Project reports
 

@@ -47,6 +47,14 @@ verify that the published widgets use the intended dataset before sharing.
 Administrators define datasets. Editors can take over at the import step.
 Use **Guide** for help or return to **Dashboards** at any time.
 
+For a new dataset, an administrator can use **Suggest fields from CSV**.
+Choose a delimiter and a UTF-8 file. Review the observation column, field types
+and row keys. **Use suggested fields** fills the form. You can still change
+the field definitions before creating the dataset. The browser inspects up to
+100 complete rows within 128 KiB. Choose the file again for the import, confirm
+the mapping and validate all rows before loading observations. Full validation
+can catch errors beyond the sample.
+
 In **Build your first metric**, choose the source, aggregation and unit. The guided
 preview starts with 30 calendar days ending on the last observation in the dataset’s
 time zone. Enable dimensions to use them for a test. In Online Store, sum `count`

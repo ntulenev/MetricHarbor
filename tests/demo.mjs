@@ -1,6 +1,7 @@
 import { statistics } from "./statistics.mjs";
 import { draftQuery, draftReading } from "../client/metric-draft.js";
 import { starterPlan } from "../client/starter-design.js";
+import { accessQuery, scopedGrants } from "../client/access-query.js";
 import { verifySnapshots } from "./contracts.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
@@ -162,6 +163,7 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     await statistics(origin,token,list[1].id,store,headers);
     await verifyStarter(store,headers,await header("editor"),"store");
     await verifyStarter(engineering,headers,await header("editor"),"team");
+    await verifyServiceAccess(origin,token,list[1].id,store,headers,orders);
   }
   await restart(true);
   const response = await fetch(origin + "/api/v1/projects");
@@ -254,6 +256,64 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     403,
   );
   console.log("Isolated read-only demonstration passed");
+}
+
+async function verifyServiceAccess(origin,token,projectId,store,headers,dataset){
+  const get=async path=>(await fetch(store+path,{headers})).json();
+  const catalog=await get("/metric-discovery?limit=200");
+  const published=catalog.find(m=>m.key==="volume"&&m.publications.length);
+  const metric=await get("/metrics/volume?version="+published.version);
+  assert.equal(metric.schema.id,dataset.id);
+  const grants=await get("/integrations");
+  assert.deepEqual(scopedGrants(grants,dataset.id),[["sample-reader"],["sample-writer"]]);
+  const writer=grants.find(g=>g.profile==="writer");
+  const period={from:"2028-02-29",to:"2028-03-01"};
+  const {rest,tool}=accessQuery(projectId,metric,period,new Map([["filter.store",["north"]]]));
+  const [board]=await get("/dashboards");
+  const page=board.design.pages[0];
+  const kpi=page.sections[0].widgets.find(w=>w.type==="kpi"&&w.metricId===metric.id);
+  const params=new URLSearchParams({...period,publication:board.revision,["filter."+kpi.filterField]:"north"});
+  const pageData=await get("/dashboards/"+board.id+"/pages/"+page.id+"/series?"+params);
+  const expected=pageData[kpi.id];
+  assert.equal(expected.points[0].value,20);
+  assert.equal(expected.unit,"orders");
+  const auth=async subject=>({Authorization:"Bearer "+await token(subject),"Content-Type":"application/json"});
+  const readerAuth=await auth("sample-reader"),writerAuth=await auth("sample-writer");
+  const batch={mode:"upsert",batchId:randomUUID(),schemaVersion:dataset.version,
+    rows:[{observedAt:"2028-02-29T08:00:00Z",store:"north",region:"Coast",count:12,revenue:384}]};
+  const send=(identity,data)=>fetch(store+"/datasets/"+dataset.id+"/imports",{
+    method:"POST",headers:identity,body:JSON.stringify(data)});
+  assert.equal((await send(readerAuth,batch)).status,403);
+  for(let i=0;i<2;i++)assert.ok((await send(writerAuth,batch)).ok);
+  const reader=new Client({name:"service-check",version:"0.1.0"});
+  await reader.connect(new StreamableHTTPClientTransport(new URL("/mcp/client",origin),{
+    requestInit:{headers:{Authorization:"Bearer "+await token("sample-reader","mcp/client")}}
+  }));
+  async function check(){
+    const response=await fetch(origin+rest,{headers:readerAuth});
+    assert.equal(response.status,200);
+    const result=await reader.callTool(tool);
+    assert.ok(!result.isError);
+    for(const actual of [await response.json(),result.structuredContent]){
+      for(const field of ["version","unit","precision","from","to","filters","points"])
+        assert.deepEqual(actual[field],expected[field],field);
+    }
+  }
+  try{
+    assert.ok(!(await reader.listTools()).tools.some(t=>t.name==="upsert_rows"));
+    const denied=await reader.callTool({name:"upsert_rows",arguments:{
+      projectId,datasetId:dataset.id,batchId:randomUUID(),schemaVersion:dataset.version,rows:batch.rows
+    }});
+    assert.equal(denied.isError,true);
+    assert.equal(denied.structuredContent.code,"forbidden");
+    await check();
+    const revoke=await fetch(store+"/integrations/"+writer.id+"/revoke",{method:"POST",
+      headers:{...headers,"If-Match":String(writer.revision)},body:"{}"});
+    assert.equal(revoke.status,200);
+    assert.equal((await send(writerAuth,{...batch,batchId:randomUUID()})).status,404);
+    await check();
+  }finally{await reader.close();}
+  console.log("Dashboard, REST and Client MCP agree on 20 orders before and after writer revocation");
 }
 
 async function verifyStarter(project,headers,member,dimension){

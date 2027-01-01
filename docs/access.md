@@ -73,6 +73,25 @@ The optional **Quality monitor** profile grants [read-only event access](quality
 
 Each subject can have one unrevoked grant across the installation. Use a distinct subject for another project. The identity provider issues access tokens with `kind=service`, a matching `sub` and an audience for the selected resource. **Grant access** records the permissions in MetricHarbor. It does not generate a token.
 
+### Check service access
+
+Open **Integrations → Check service access** as the project administrator.
+Choose a published metric version. Check which Viewer and Data writer grants
+include its dataset. Reopen this dialog after changing grants.
+
+For the demo, choose **Orders** with code `volume`, set February 29, 2028 until
+March 1 (exclusive), and select `north` for Store. Choose **Calculate and show
+requests**. The portal uses your own session to show **20 orders**.
+Run the GET request and the Client MCP tool with separate reader tokens for
+the corresponding audiences. Compare the returned version, filters, unit
+and value. With no Store filter the same period gives 25 orders.
+
+Use the ingestion identifiers to check `get_dataset_schema` on Admin MCP
+with the writer. Test revocation only on a disposable grant. The next writer
+request should fail and the reader should still see 20. The guide never asks
+for service tokens or sends a batch. Generated requests include the selected
+filters, so keep them within the project audience.
+
 ### Connect a REST or MCP client
 
 Use the full resource URL as the token audience. Send `Authorization: Bearer <access-token>` on each request. Configure an MCP client for **Streamable HTTP**, supply the endpoint and bearer header through its secret settings, then initialize the connection and list tools. Use a separate token for each audience.
