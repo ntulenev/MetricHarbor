@@ -1,5 +1,7 @@
 # Comparing local dashboard latency
 
+For the separate report catalog workload, see the [3.5 capacity decision](retention-3.5.md#deferred-catalog-experiment).
+
 These experiments use the local test issuer, disposable PostgreSQL containers and a
 Playwright browser. They change no portal, database migration or API code. Run them
 sequentially on an idle host. Keep build jobs, other test suites and unrelated load
