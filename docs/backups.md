@@ -25,6 +25,9 @@ does not validate installation keys, infrastructure or recovery of private repor
 
 ## Private report decisions
 
+Use the [isolated restore rehearsal](restore-rehearsal.md) to check a synthetic
+copy and review the operator checklist before an installation recovery.
+
 Project packages omit report editions and all associated decisions, assignments and
 history. A full installation database backup contains the private revisions, including
 those still stored for hidden editions. Apply the same retention and access controls

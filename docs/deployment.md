@@ -75,6 +75,9 @@ Use this offline procedure only with independent authorization and a verified ba
 
 ## Recovery and rollback
 
+The [restore rehearsal](restore-rehearsal.md) records the recovery point, checks
+exact values and verifies quarantine on an independent PostgreSQL instance.
+
 Version 3.4 requires ledger 031. Migration 031 adds private decision history to 3.3 installations. Before upgrading from 2.x, follow the [visitor migration guide](public-sharing.md). The migration retires all existing visitor addresses. Stop writers and scheduled work, including any schema 020 daily totals backfill. Restore a matching image and database together if you roll back.
 
 The guarded quarantine script supports ledgers 005 through 031. It checks the ledger before referencing newer tables. A 005 restoration has grants only. A 006 restoration has the sharing flag. Later ledgers have separate visitor addresses. The script also removes alert subscriptions from 026, holds published editions as drafts from 028, pauses review schedules and clears subscriptions from 029, and removes visitor approvals from 030. On 031, review [retained decisions](backups.md#private-report-decisions) before approving restored reports.
