@@ -41,6 +41,17 @@ internal static class ReportRoutes
                 c.Expected(), token);
             return c.Reply(edition, edition.Revision);
         }).Produces<ReportEdition>();
+        g.MapGet("/catalog", (Guid projectId, string? q, Guid? dashboard, Guid? page, string? view,
+            DateOnly? from, DateOnly? to, string? status, bool? incomplete, bool? correction,
+            string? order, HttpContext c, IReports reports, CancellationToken token) =>
+        {
+            if (c.Request.Query.Any(pair => pair.Value.Count > 1))
+                throw new Rejection("invalid_request");
+            var search = new ReportSearch(q, dashboard is Guid board ? new(board) : null,
+                page is Guid source ? new(source) : null, view, from, to, status, incomplete,
+                correction, order);
+            return reports.CatalogAsync(c.Caller(), new(projectId), search, c.Window(), token);
+        });
         g.MapGet("", (Guid projectId, Guid dashboard, Guid page, HttpContext c,
             IReports reports, CancellationToken token) =>
             reports.ListAsync(c.Caller(), new(projectId), new(dashboard), new(page), token));

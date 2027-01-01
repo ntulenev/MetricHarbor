@@ -97,7 +97,8 @@ internal static class ApiContract
         if (revision)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
-        if (list || resource == "alerts" && leaf == "history" ||
+        if (list || resource == "editions" && leaf == "catalog" ||
+            resource == "alerts" && leaf == "history" ||
             get && resource == "reviews" && leaf is "inbox" or "notifications" ||
             resource == "quality" && leaf is "issues" or "history")
         {
@@ -154,6 +155,8 @@ internal static class ApiContract
             {
                 "publish" => "Approve an editor draft. Missing or stale data requires a reason.",
                 "withdraw" => "Withdraw the report from all readers.",
+                "catalog" => "Search visible report summaries by overlapping [from,to) dates. " +
+                    "Order by newest, oldest or period. Page requires dashboard.",
                 "editions" => "Retained reports on this page. Drafts are visible to editors only.",
                 _ when get => "Read the edition. With live=true, use its exact dates and version.",
                 _ => "Capture with a caller-provided UUID. Creation returns 201 and Location. " +
@@ -224,7 +227,7 @@ internal static class ApiContract
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
-                !calculation && leaf is not ("{batchId}" or "editions")
+                !calculation && leaf is not ("{batchId}" or "editions" or "catalog")
                 && resource != "sharing-inventory" || get && leaf == "members" ||
                 resource == "views" && leaf == "{id}" ||
                 resource == "editions" && leaf == "{id}"))

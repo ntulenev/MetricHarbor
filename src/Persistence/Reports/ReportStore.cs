@@ -61,6 +61,26 @@ public sealed class ReportStore : IReportStore
     }
 
     /// <inheritdoc/>
+    public Task<ReportEntry[]> CatalogAsync(ProjectId project, bool editor, DateTime now) =>
+        _db.QueryAsync("""
+            select e.id,e.dashboard_id,e.page_id,e.title,
+                coalesce(e.definition->>'DashboardName',r.definition#>>'{Design,Name}'),
+                e.definition->>'ViewName',e.publication,e.captured_at,
+                (e.definition#>>'{Selection,From}')::date,(e.definition#>>'{Selection,To}')::date,
+                e.status,e.incomplete,e.previous_id
+            from report_editions e join dashboards d on d.project_id=e.project_id and d.id=e.dashboard_id
+            join dashboard_revisions r on r.project_id=d.project_id and r.dashboard_id=d.id
+                and r.revision=d.published
+            where e.project_id=$1 and ($2 or e.status='published') and e.expires_at>$3
+                and exists(select from jsonb_array_elements(r.definition#>'{Design,Pages}') p
+                    where p#>>'{Id,Value}'=e.page_id::text)
+            """, r => new ReportEntry(new(r.GetGuid(0)), new(r.GetGuid(1)), new(r.GetGuid(2)),
+            r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.GetInt64(6),
+            r.GetDateTime(7), r.GetFieldValue<DateOnly>(8), r.GetFieldValue<DateOnly>(9),
+            r.GetString(10), r.GetBoolean(11), r.IsDBNull(12) ? null : new(r.GetGuid(12))),
+            project.Value, editor, now);
+
+    /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
         bool editor, DateTime now) => _db.QueryAsync("""
             select id,publication,title,captured_at,expires_at,incomplete,revision,status,published_at,

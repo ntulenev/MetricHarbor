@@ -87,6 +87,18 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(draft.readings[0].data.sourceToken,null);
   assert.equal(draft.readings[0].data.filters.zone,"Central");
   assert.deepEqual(await send(root+scope,"GET",undefined,200,reader),[]);
+  const catalog=root+"/catalog";
+  const list=(suffix="")=>send(catalog+suffix,"GET",undefined,200,reader);
+  const hidden=await list("?status=draft");
+  assert.equal(hidden.total,0);
+  assert.deepEqual(hidden.sources,[]);
+  assert.deepEqual(hidden.views,[]);
+  const pending=await send(catalog+scope+"&status=draft");
+  assert.equal(pending.total,1);
+  assert.equal(pending.items[0].id,draft.id);
+  for(const key of ["readings","selection","definition","reason"]) assert.ok(!(key in pending.items[0]));
+  for(const query of ["?order=bad","?limit=0","?q=a&q=b","?from=2028-03-01&to=2028-02-29"])
+    await send(catalog+query,"GET",undefined,400);
   await send(path,"GET",undefined,404,reader);
   await send(path+"?live=true","GET",undefined,404,reader);
   await record(10);
@@ -135,6 +147,14 @@ await isolated(async ({origin,token,sql,restart})=>{
   replaceSelection("Central");
   assert.equal(exact(corrected),"22");
   await send(updated+"/publish","POST",{},200,editor,corrected.revision);
+  const found=await list(scope+"&from=2028-02-29&to=2028-03-01&correction=true&incomplete=false");
+  assert.deepEqual(found.items.map(row=>row.id),[corrected.id]);
+  assert.equal(found.items[0].previous,draft.id);
+  assert.equal((await list("?q="+corrected.id)).total,1);
+  const firstPage=await list("?limit=2");
+  assert.equal(firstPage.total,3);
+  assert.equal(firstPage.nextCursor,2);
+  assert.equal(new Set([...firstPage.items,...(await list("?cursor=2")).items].map(row=>row.id)).size,3);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
   assert.equal(exact(await send(path,"GET",undefined,200,reader)),"20");
   await send(path+"/withdraw","POST",{},403,reader,approved.revision);
@@ -146,6 +166,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+"?live=true","GET",undefined,404,reader);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
   assert.equal((await send(updated,"GET",undefined,200,reader)).originalAvailable,false);
+  assert.equal((await list("?status=withdrawn")).total,0);
+  assert.equal((await list()).total,2);
   // Expiry must not turn a retained correction's original into a reusable request ID.
   const secondPath=root+"/"+randomUUID();
   const second=await send(secondPath+selected,"POST",{},201);
@@ -155,6 +177,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(linkedPath+"/publish","POST",{},200,editor,linked.revision);
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+second.id+"'");
   await send(secondPath,"GET",undefined,404,reader);
+  assert.ok(!(await list()).items.some(row=>secondPath.endsWith(row.id)));
   await send(secondPath+selected.replace("Central","East"),"POST",{},409);
   await send(root+"/"+randomUUID()+range,"POST",{},201);
   assert.equal(sql("select count(*) from report_editions where id='"+second.id+"'"),"0");
@@ -226,6 +249,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,6);
   await send(updated,"GET",undefined,404,reader);
   await send(root+scope,"GET",undefined,404,reader);
+  assert.equal((await list(scope)).total,0);
+  assert.ok(!(await list()).sources.some(source=>source.page===page.id));
   const dailyPath=root+"/"+randomUUID();
   const nextRange=selected.replace(page.id,nextPage.id).replace("publication=3","publication=7")
     .replace("from=2028-02-29","from=2028-02-28");
@@ -262,6 +287,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   sql("delete from memberships where project_id='"+project.id+
       "' and user_id=(select id from users where subject='reader')");
   await send(dailyPath,"GET",undefined,404,reader);
+  await send(catalog,"GET",undefined,404,reader);
   await send(root+scope.replace(page.id,nextPage.id),"GET",undefined,404,reader);
   // Populate only this isolated project, then race two distinct requests for the last slot.
   const occupied=()=>Number(sql("select count(*) from report_editions where expires_at>now() and project_id='"+

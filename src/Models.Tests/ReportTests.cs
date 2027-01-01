@@ -7,6 +7,28 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ReportTests
 {
     [Fact]
+    public void CatalogUsesStablePagesAndOverlappingPeriods()
+    {
+        var item = new ReportEntry(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            "Volume", "Orders", "East", 1, DateTime.UtcNow, new(2028, 2, 1), new(2028, 3, 1),
+            "published", false, null);
+        var revision = item with { Id = new(Guid.NewGuid()), Previous = item.Id };
+        var first = new ReportSearch().Select([item, revision], (0, 1));
+        var last = new ReportSearch().Select([revision, item], (1, 1));
+        Assert.Equal(2, first.Total);
+        Assert.Equal(1, first.NextCursor);
+        Assert.Null(last.NextCursor);
+        Assert.NotEqual(first.Items.Single().Id, last.Items.Single().Id);
+        var search = new ReportSearch("VoLu", item.Dashboard, item.Page, "East", new(2028, 2, 29),
+            item.To, "published", false, true);
+        Assert.Equal(revision, search.Select([item, revision], (0, 10)).Items.Single());
+        Assert.Empty((search with { From = item.To, To = null }).Select([revision], (0, 10)).Items);
+        Assert.Empty((search with { From = null, To = item.From }).Select([revision], (0, 10)).Items);
+        Assert.Throws<Rejection>(() => new ReportSearch(Page: item.Page).Select([], (0, 10)));
+        Assert.Throws<Rejection>(() => new ReportSearch(From: item.To, To: item.To).Select([], (0, 1)));
+    }
+
+    [Fact]
     public void PresentationBelongsToTheCapturedPageAndExcludesLaterEdits()
     {
         var widget = new Widget(new(Guid.NewGuid()), "bar", "Orders", new(Guid.NewGuid()), 1,

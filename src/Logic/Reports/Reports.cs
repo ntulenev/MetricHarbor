@@ -66,6 +66,16 @@ public sealed class Reports : IReports, IReportCapture
             null, viewName)).Edition;
 
     /// <inheritdoc/>
+    public Task<ReportCatalog> CatalogAsync(Actor actor, ProjectId project, ReportSearch search,
+        (int Cursor, int Limit) window, CancellationToken token) =>
+        _work.RunAsync(Workload.Report, async () =>
+        {
+            var scope = await AuthorizeAsync(actor, project, false);
+            var visible = await _store.CatalogAsync(project, scope.Role != "viewer", _clock.Now);
+            return search.Select(visible, window);
+        }, false, token, snapshot: true);
+
+    /// <inheritdoc/>
     public Task<ReportSummary[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
         PageId page, CancellationToken token) => _work.RunAsync(Workload.Report, async () =>
     {
