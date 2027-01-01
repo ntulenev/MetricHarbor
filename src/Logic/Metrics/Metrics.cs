@@ -160,6 +160,37 @@ public sealed class Metrics : IMetrics
             .Select(m => m.ForVisitor(readings)).ToArray();
     }
 
+    /// <inheritdoc/>
+    public Task<PortfolioEntry[]> PortfolioAsync(Actor actor, PortfolioRequest request,
+        CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        request.Validate();
+        var result = new List<PortfolioEntry>();
+        var now = _clock.Now;
+        var total = new MetricQuery(request.From, request.To, "total", null,
+            System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
+        foreach (var pin in request.Selections)
+        {
+            var membership = await _registry.MembershipAsync(actor, pin.Project);
+            if (membership is not { Role: "viewer" or "admin" or "editor", Blocked: false, Archived: false })
+                throw new Rejection("not_found");
+            var metrics = await _catalog.ListAsync(pin.Project, true, pin.Dashboard, 0, 1, null,
+                pin.Key, pin.Version);
+            var metric = metrics.SingleOrDefault() ?? throw new Rejection("not_found");
+            var board = (await _boards.ListAsync(pin.Project, true, pin.Dashboard)).SingleOrDefault()
+                ?? throw new Rejection("not_found");
+            if (metric.Aggregation == MetricDefinition.PERCENT_OF_TOTAL)
+                throw new Rejection("invalid_dimension");
+            var series = await _catalog.ReadPageAsync([(metric, total),
+                (metric, total with { Interval = "day" })], now);
+            result.Add(new(pin, board.Revision, metric, series[0], series[1]));
+        }
+        return result.ToArray();
+    }, false, token, snapshot: true);
+
     private async Task<(ReportScope Scope, MetricDefinition[] Metrics)> VisibleAsync(Actor actor,
         ProjectId project, DashboardId? dashboard = null, int offset = 0, int? limit = null,
         DatasetId? dataset = null, MetricKey? key = null, int? version = null)

@@ -8,6 +8,23 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IMetrics
 {
     /// <summary>
+    /// Reads pinned publications together, checking membership within one snapshot.
+    /// </summary>
+    /// <param name="actor">
+    /// Signed-in member.
+    /// </param>
+    /// <param name="request">
+    /// Pinned sources and shared date range.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Authorized totals and daily readings.
+    /// </returns>
+    Task<PortfolioEntry[]> PortfolioAsync(Actor actor, PortfolioRequest request, CancellationToken token);
+
+    /// <summary>
     /// Previews one published revision's visitor catalog for project approval.
     /// </summary>
     /// <param name="actor">

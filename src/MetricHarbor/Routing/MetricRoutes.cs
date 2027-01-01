@@ -63,6 +63,21 @@ internal static class MetricRoutes
     /// </param>
     internal static void Map(RouteGroupBuilder api)
     {
+        api.MapPost("/portfolio/read", async (PortfolioRequest input, HttpContext c, IMetrics metrics,
+            CancellationToken t) =>
+        {
+            var rows = await metrics.PortfolioAsync(c.Caller(), input, t);
+            return new
+            {
+                rows = rows.Select(r => new
+                {
+                    r.Selection, r.Revision, r.Total, r.Days,
+                    definition = Published(r.Definition),
+                    r.Definition.Schema.Grain
+                }),
+                mismatch = PortfolioEntry.Difference(rows)
+            };
+        });
         api.MapGet("/projects/{projectId:guid}/metric-discovery",
             (Guid projectId, string? search, HttpContext c, IMetrics metrics, CancellationToken t) =>
                 DiscoverAsync(c.Caller(), projectId, search, c, metrics, t));
