@@ -204,6 +204,21 @@ Stop running builds and tests. Preserve any required evidence before merging. Ru
 
 For a manually completed conflict resolution, an existing custom hook, or an installation without the hook, run that command directly after merging. Check that `./build/Clean.ps1` reports zero outputs and that `git status --short` has no unexpected changes. The next local build needs restore. Remove only the installed MetricHarbor hook from `.git/hooks/post-merge` to opt out.
 
+### Preview and remove local outputs
+
+The cleanup script only handles direct `bin` and `obj` directories under solution projects.
+This includes local publish outputs, generated galleries, test runs and synthetic dumps under
+`bin/TestRuns`. Save any evidence or archives elsewhere first. The script refuses links,
+nested repositories and tracked outputs. It leaves `node_modules`, caches and Docker volumes alone.
+
+| Task | Command from the repository root |
+| --- | --- |
+| Preview the size | `./build/Clean.ps1` |
+| Inspect planned removals | `./build/Clean.ps1 -Apply -WhatIf` |
+| Remove outputs after stopping builds, tests and local hosts | `./build/Clean.ps1 -Apply` |
+| Restore before the next build | `dotnet restore src/MetricHarbor.slnx` |
+| Test cleanup in a temporary Git repository | `./build/Test-Clean.ps1` |
+
 ## Repeated verification
 
 Run `./build/Test-Candidate.ps1` from committed source to execute three verification cycles in a new disposable clone. The script previews cleanup and removes only generated project outputs between runs in that clone. It checks for unexpected changes and reports file counts and bytes. Use `./build/Test-Standards.ps1` separately to test intentional failures on CLI and, where installed, Visual Studio MSBuild. Never point verification scripts at a production workspace.

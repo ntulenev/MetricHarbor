@@ -16,7 +16,7 @@ Browse [/openapi/v1.json](http://localhost:5080/openapi/v1.json) on the developm
 
 ## Project access
 
-Start with the [illustrated access guide](../README.md#users-and-roles). A signed-in person registers through `GET /api/v1/me`. A portal administrator can list accounts with `GET /api/v1/users` and block or unblock a non-portal account with `PATCH /api/v1/users/{id}`, using the account revision and a body such as `{"blocked":true}`.
+Start with the [illustrated access guide](access.md#users-and-roles). A signed-in person registers through `GET /api/v1/me`. A portal administrator can list accounts with `GET /api/v1/users` and block or unblock a non-portal account with `PATCH /api/v1/users/{id}`, using the account revision and a body such as `{"blocked":true}`.
 
 Use a Project Admin identity for member edits and enabling sharing. A Portal Admin may review the roster, disable sharing or hand over administration with `POST /administrators/{outgoing}/transfer/{replacement}` and an empty JSON object. The replacement must be active and cannot be the caller. Read the current project with `GET /api/v1/projects/{projectId}` before a change. Use its ETag as `If-Match` on each write and refresh it before another change.
 
@@ -100,7 +100,7 @@ Review refreshes the preview and advances that revision. Decisions use
 `{"action":"reject"}` or `{"action":"adopt","audienceRevision":4}` with the
 current reviewed audience. Publication follows the ordinary dashboard route.
 
-Choose `monitor` for [dataset-scoped quality events](quality.md#connect-an-external-notifier). The monitor profile reads only delivery changes through REST. Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](../README.md#rest-and-mcp-access) for the corresponding service tokens.
+Choose `monitor` for [dataset-scoped quality events](quality.md#connect-an-external-notifier). The monitor profile reads only delivery changes through REST. Choose `writer` for ingestion. Use `GET /integrations` to find the grant ID and revision. Send `POST /integrations/{id}/revoke` with that grant's quoted revision in `If-Match`. See [the working REST and MCP example](../examples/local-access.mjs) and [setup instructions](access.md#rest-and-mcp-access) for the corresponding service tokens.
 
 To rotate access, issue a separate subject with the same minimum datasets and a short expiry. Verify its audience, schema and read or validation call. Switch the client, revoke the prior grant, check that its established connection is refused and disable the old provider credentials. Inspect the author, last use, expiry and revision at `GET /integrations/{id}`.
 

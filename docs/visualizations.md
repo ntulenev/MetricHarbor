@@ -16,7 +16,7 @@ Use a KPI or a conventional line or bar chart for a single target.
 
 ## Try it with the SQL demo
 
-1. Load the [synthetic projects](../README.md#load-the-demo-with-sql).
+1. Load the [synthetic projects](getting-started.md#load-the-demo-with-sql).
    Open **Online Store** with editing access. Create a dashboard or edit a
    draft. Set the period from 23 February 2028 until 1 March 2028, exclusive.
 2. Select an Orders widget. In **Data**, choose **Stacked bars**, day and

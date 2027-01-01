@@ -7,7 +7,7 @@ remain separate.
 
 ## Try it with the SQL demo
 
-1. Load the [sample workspace](../README.md#load-the-demo-with-sql) in a
+1. Load the [sample workspace](getting-started.md#load-the-demo-with-sql) in a
    disposable installation. Open **Engineering → Dashboards** and edit
    **Delivery overview**.
 2. Select the daily line chart and choose **Add event**. Select **release**,
@@ -91,7 +91,7 @@ entry, which identifies the actor, action, dashboard and revision.
 
 ## REST and MCP
 
-Use the [normal identity setup](../README.md#rest-and-mcp-access). To read
+Use the [normal identity setup](access.md#rest-and-mcp-access). To read
 context only, supply the published revision from the dashboard response.
 
 - REST accepts `GET /api/v1/projects/{projectId}/dashboards/{id}/context?publication=4`.
