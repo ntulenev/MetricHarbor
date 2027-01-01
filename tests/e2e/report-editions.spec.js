@@ -70,6 +70,9 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await button(dialog,"Close").click();
       await restart(false);
       await login(viewer,"reader");
+      await viewer.setViewportSize({width:1280,height:960});
+      await button(viewer,"Toggle theme").click();
+      await viewer.setViewportSize({width:375,height:844});
       await button(viewer,"Report updates").click();
       await viewer.getByRole("button",{name:/Open report · Sales overview .*Correction/}).click();
       const report=viewer.getByRole("dialog",{name:"Report editions"});
@@ -96,7 +99,9 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await baseline.selectOption(original);
       await expect(report.locator(".edition-measure .after").first()).toBeVisible();
       await expect(report).toContainText("Baseline ·");
+      await expect(baseline).toHaveValue(original);
       await expect(report).toContainText("0 of");
+      await viewer.screenshot({path:"src/Host.Tests/bin/TestRuns/edition-mobile.png"});
       await viewer.evaluate(()=>{window.print=()=>window.dispatchEvent(new Event("beforeprint"));});
       await button(report,"Print / Save PDF").click();
       const sheet=viewer.locator(".edition-paper");
@@ -117,7 +122,25 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       for(const field of ["Previous edition","Group state","Capture explanation","Calculation","Selection labels","north",original,"Sales overview"])
         expect(csv).toContain(field);
       await button(report,"Open original edition").click();
+      await report.getByText("Published corrections (1)").click();
+      await expect(button(report,"Open correction")).toBeVisible();
       await button(report,"Back to correction").click();
+      await button(report,"All editions").click();
+      const find=report.getByRole("searchbox");
+      await find.fill("unmatched phrase");
+      await expect(report).toContainText("No editions match");
+      await button(report,"Reset filters").click();
+      await report.getByRole("combobox",{name:"Show",exact:true}).selectOption("Corrections");
+      await expect(report).toContainText("1 of 2 editions");
+      await report.getByRole("button",{name:/^Open report/}).click();
+      await button(report,"Older edition").click();
+      await button(report,"Newer edition").click();
+      await button(report,"All editions").click();
+      await expect(report).toContainText("1 of 2 editions");
+      await button(report,"Reset filters").click();
+      await find.fill(original);
+      await expect(report).toContainText("2 of 2 editions");
+      await report.getByRole("button",{name:/^Open report .*Correction/}).click();
       await expect(button(report,"Compare with original")).toBeEnabled();
       sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+original+"'");
       await button(report,"Open original edition").click();

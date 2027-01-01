@@ -27,6 +27,19 @@ conditions on each read and before downloading values. Anonymous visitors, the d
 profile and service credentials cannot use editions. Withdrawal stops future reads.
 Copies already downloaded remain with their recipients.
 
+## Find a report
+
+Open **Report editions** from a published page. Search by date, name, filter value
+or edition ID. Searching for an original ID includes its direct corrections.
+Use **Show** to find corrections or incomplete captures. Editors can also select
+drafts, published or withdrawn editions. **All editions** keeps the search while
+the dialog stays open. **Reset filters** restores the whole list.
+
+**Older edition** and **Newer edition** move through accessible captures for
+the page in capture order, independently of the list filter. **Edition details**
+shows the full identifier, revision of the published dashboard and expiry date.
+Expand **Published corrections** to follow a correction from its original.
+
 ## Revisit a dashboard
 
 **Charts** shows the captured sections, chart tabs and colors. Expand a section, hover
