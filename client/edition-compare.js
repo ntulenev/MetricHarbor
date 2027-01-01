@@ -144,7 +144,7 @@ export function evidence(before,after){
   const kpi=after.presentation?.type==="kpi"&&rows.length===1&&first.state==="Changed"&&
     first.difference!=null?{
       before:first.before,after:first.after,unit:after.data.unit,
-      delta:differenceText(after,first.difference),crossing:crossing(before,after,first),
+      delta:differenceText(after,first.difference),crossing:crossing(before,after,first),goal:after.data.goal,
       relative:percentage(after)||!new Amount(first.before).gt(0)?null:
         new Amount(first.difference).div(new Amount(first.before).abs()).times(100).toFixed(2)
     }:null;

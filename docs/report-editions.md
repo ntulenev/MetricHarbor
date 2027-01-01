@@ -29,6 +29,21 @@ Copies already downloaded remain with their recipients.
 
 ## Find a report
 
+Open **Reports** in a project to search all retained reports available to you.
+**Report updates** is a separate opt-in feed. Search for a dashboard, page,
+team view or edition ID. Dates match reports that overlap the selected range.
+The start is inclusive and **Until** is exclusive. For March, use March 1 to April 1.
+Choose **More filters** to narrow results by dashboard and page, team view,
+completeness or correction status. Editors also have a status filter.
+Select **Apply filters**. The default order puts the most recently captured report first.
+
+Open the page title to see the edition. Copy its address to share with another
+signed-in project member. Closing a report returns you to the search, page,
+scroll position and focused link. Use **Back to reports** if a saved address
+has expired or become unavailable. A shared link grants no access.
+
+### History on one dashboard page
+
 Open **Report editions** from a published page. Search by date, name, filter value
 or edition ID. Searching for an original ID includes its direct corrections.
 Use **Show** to find corrections or incomplete captures. Editors can also select
@@ -74,8 +89,16 @@ edition. **Live now** recalculates the same selection. **Compare with live** ali
 each widget by period and group. The table marks changed, added, missing and unchanged
 values before rounding. Choose **Changes only** to hide unchanged rows in a mixed table.
 
-Choose **Compare editions** and a published **Baseline edition** to compare reporting
-periods. Both editions must belong to this page and publication with matching filters,
+Choose **Compare editions**. **Use previous period** appears for a single complete
+published match immediately before the selected period. Whole calendar months
+align to the preceding months, including leap February. Other periods look back
+the same number of days. If several editions fit, check the capture time and
+original or correction label before selecting a **Baseline edition**.
+You can also select an incomplete edition manually and read its explanation.
+Check dates on each widget. Fixed-date widgets can compare the same range twice.
+The picker never fills gaps with live readings.
+
+Both editions must be published on the same page and publication with matching filters,
 widgets, versions, units, groupings, calendars and calculations. The picker shows only
 eligible summaries. The portal checks both full readings before displaying a comparison.
 It subtracts the baseline from the selected edition before rounding. Each widget shares
@@ -86,6 +109,24 @@ counterpart. These rows have no delta and are excluded from **Changes only** and
 from the number of comparable rows. A gap within a shared period still counts
 as a change if the other edition contains an observation. Compare totals with care
 when periods have different lengths. They are never normalized to a daily rate.
+
+### Read the change summary
+
+Counts cover every widget and every comparison row, including later pages.
+Each observation counts once per widget. A zero is a measurement. A missing
+observation, an added observation and an unpaired date have separate counts.
+Select a KPI or an underlined count to reveal the first matching row. This
+clears **Changes only** for that widget and moves to the correct page.
+The printed summary and exact rows use the same calculation.
+
+A changed KPI shows its two values and exact difference. For percentages and
+rates, the difference uses percentage points. Other units also show relative
+change rounded to two decimal places when the baseline is positive.
+A target crossing requires a visible, identical threshold and direction in both
+captures. Reports without saved chart metadata retain their exact tables.
+Metrics with different units stay in report order.
+
+### Export or correct a report
 
 Download a CSV in either single-report view. Each row includes the exact decimal string,
 group state, effective and original filters, capture explanation and correction reference.

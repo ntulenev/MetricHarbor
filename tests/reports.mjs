@@ -94,6 +94,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.deepEqual(hidden.sources,[]);
   assert.deepEqual(hidden.views,[]);
   const pending=await send(catalog+scope+"&status=draft");
+  const catalogReader=responseReader(spec,"/api/v1/projects/{projectId}/editions/catalog");
+  catalogReader(JSON.stringify(pending));
   assert.equal(pending.total,1);
   assert.equal(pending.items[0].id,draft.id);
   for(const key of ["readings","selection","definition","reason"]) assert.ok(!(key in pending.items[0]));
@@ -152,6 +154,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(found.items[0].previous,draft.id);
   assert.equal((await list("?q="+corrected.id)).total,1);
   const firstPage=await list("?limit=2");
+  catalogReader(JSON.stringify(firstPage));
   assert.equal(firstPage.total,3);
   assert.equal(firstPage.nextCursor,2);
   assert.equal(new Set([...firstPage.items,...(await list("?cursor=2")).items].map(row=>row.id)).size,3);
@@ -192,6 +195,14 @@ await isolated(async ({origin,token,sql,restart})=>{
     datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()},201);
   assert.ok(grant.id);
   await send(updated,"GET",undefined,403,await token("sample-reader"));
+  await send(catalog,"GET",undefined,403,await token("sample-reader"));
+  assert.equal((await send(other+"/editions/catalog?q="+corrected.id,"GET",undefined,200,reader)).total,0);
+  // A capture from before presentation metadata still opens from the catalog.
+  sql("update report_editions set definition=(definition-'DashboardName') #- '{Readings,0,Presentation}' "+
+      "where id='"+linked.id+"'");
+  const older=(await list("?q="+linked.id)).items.find(item=>item.id===linked.id);
+  assert.equal(older.dashboardName,design.name);
+  assert.equal(exact(await send(linkedPath,"GET",undefined,200,reader)),"22");
   // Distinguish current signals from capture-time coverage and other pages on the same board.
   const health=base+"/quality";
   const rule=await send(health+"/rules/"+source.id,"PUT",{period:"daily",graceHours:0,
