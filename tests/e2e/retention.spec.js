@@ -30,6 +30,10 @@ test("private capacity preview and backup coverage remain readable on mobile",as
         period:"fixed",filters:[{field:source.sections[0].widgets[0].filterField,values:["north"]}]}});
     await send("/reviews/"+view.id,"PUT",{enabled:true,frequency:"monthly",viewRevision:view.revision,
       publication:view.publication},1);
+    const second=await send("/views","POST",{dashboard:board.id,page:source.id,publication:board.revision,
+      name:view.name,team:true,default:false,selection:{...view.selection,filters:[]}});
+    await send("/reviews/"+second.id,"PUT",{enabled:true,frequency:"monthly",viewRevision:second.revision,
+      publication:second.publication},1);
     const link=name=>page.getByRole("link",{name,exact:true});
     const fits=async locator=>expect(await locator.evaluate(el=>el.scrollWidth<=el.clientWidth&&
       document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -38,6 +42,13 @@ test("private capacity preview and backup coverage remain readable on mobile",as
     const forecast=page.getByRole("region",{name:"Edition forecast"});
     await forecast.locator("summary").press("Enter");
     await expect(forecast).toContainText("Order review");
+    for(const id of [view.id,second.id]){
+      await expect(forecast).toContainText(id.slice(0,8));
+      await expect(page.getByRole("button",{name:"Pause Order review · "+id.slice(0,8)})).toHaveCount(1);
+    }
+    await page.locator(".schedule-form select").nth(0).selectOption(board.id);
+    await page.locator(".schedule-form select").nth(1).selectOption(view.id);
+    await expect(page.getByText(/proposed schedule fits/)).toBeVisible();
     await expect(forecast).toContainText("No projected conflict");
     await page.setViewportSize({width:360,height:800});
     await fits(forecast);

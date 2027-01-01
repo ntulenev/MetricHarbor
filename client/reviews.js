@@ -1,4 +1,4 @@
-import {nextRuns,completedPeriod,projectedRuns,reviewedSource,approval} from "./review-calendar.js";
+import {nextRuns,completedPeriod,reviewedSource,approval} from "./review-calendar.js";
 import {html,heading,all,date,table} from "./ui.js";
 import {captureProblems,editionReferences,reviewLabel} from "./edition-data.js";
 import {captureHelp,reportContext,usage} from "./edition-context.js";
@@ -78,7 +78,37 @@ export async function reviews(ctx){
   let publication;
   /** @type {Map<string,string>} */
   let names=new Map();
-  let saving=false;
+  let saving=false,checking=false,generation=0;
+  /** @type {Item|undefined} */
+  let proposal;
+  const labels=new Map();
+  function identify(){
+    labels.clear();
+    const available=new Map([...schedules.map((/** @type {Item} */ s)=>[s.view,s.name]),...views.map(v=>[v.id,v.name])]);
+    for(const [id,name] of available){
+      const ids=[...available.keys()].filter(key=>available.get(key)===name);
+      const ref=ids.some(key=>id!==key&&id.slice(0,8)===key.slice(0,8))?id:id.slice(0,8);
+      labels.set(id,ids.length>1?name+" · "+ref:name);
+    }
+  }
+  async function preview(){
+    const index=++generation;
+    proposal=undefined;
+    warning="";
+    checking=!!selected;
+    draw();
+    if(!selected)return;
+    const source=views.find(v=>v.id===selected);
+    try{
+      if(!source||publication?.revision!==source.publication)return;
+      const result=await ctx.api("/reviews/"+selected+"/preview","POST",approval(frequency,source),existing(selected)?.revision||1);
+      if(index===generation)proposal=result;
+    }catch{
+      if(index===generation)warning="Preview unavailable. Refresh the dashboard and check the team view.";
+    }finally{
+      if(index===generation){checking=false;draw()}
+    }
+  }
   /** @param {number} cursor */
   async function move(cursor){
     queue=await ctx.api("/reviews/inbox?limit="+PAGE_SIZE+"&cursor="+cursor);
@@ -102,6 +132,7 @@ export async function reviews(ctx){
     if(saving||enabled&&!selectedView)return;
     const before=enabled&&selectedView?reviewedSource(selectedView,publication,names):"";
     const previous=existing(id)?.revision||1;
+    generation++;checking=false;
     saving=true;
     draw();
     try{
@@ -109,6 +140,7 @@ export async function reviews(ctx){
       await ctx.api("/reviews/"+id,"PUT",body,previous);
       ctx.refresh();
     }catch(error){
+      proposal=undefined;
       const code=/** @type {Item} */(error).code;
       if(code==="stale_revision"||code==="not_found"){
         [schedules,capacity]=await Promise.all([ctx.api("/reviews"),ctx.api("/reviews/capacity"),
@@ -132,6 +164,7 @@ export async function reviews(ctx){
   }
   /** @param {string} board */
   async function selectBoard(board){
+    generation++;checking=false;proposal=undefined;
     dashboard=board;
     selected="";
     views=[];
@@ -157,8 +190,8 @@ export async function reviews(ctx){
     const page=publication?.design.pages.find((/** @type {Item} */ p)=>p.id===chosen?.page);
     const stale=chosen&&(!page||publication?.revision!==chosen.publication);
     const problems=page?captureProblems(page):[];
-    const projected=projectedRuns(capacity,frequency,existing(selected)?.cadence);
-    const excess=projected>capacity.limit;
+    identify();
+    const excess=proposal&&proposal.annual>capacity.limit;
     ctx.show(html`${heading("Report reviews",html`<button @click=${()=>ctx.go("health")}>Project health</button>`)}
       <section class="panel work-form report-list"><h2>Awaiting approval</h2>
       <p>Coverage reflects the original capture. Current alerts and delivery issues can change after capture.</p>
@@ -166,7 +199,7 @@ export async function reviews(ctx){
       ${rows(ctx,queue.items,true)}</section>
       <section class="panel work-form report-list"><h2>Schedules</h2>
       ${usage(capacity)}
-      ${capacityPlan(capacity,schedules)}
+      ${capacityPlan(capacity,labels)}
       ${admin?html`<p>A schedule uses the team filters and replaces the view dates with the last completed week or month.
         The first draft is due immediately unless this period was already captured. Readers see editions only after approval.</p>
         <div class="schedule-form"><label>Dashboard<select .value=${dashboard} ?disabled=${saving}
@@ -175,35 +208,37 @@ export async function reviews(ctx){
         </select></label>
         <label>Team view<select .value=${selected} ?disabled=${saving||!views.length}
           @change=${(/** @type {Event} */e)=>{selected=/** @type {HTMLSelectElement} */(e.target).value;
-            warning="";frequency=existing(selected)?.cadence.frequency||"monthly";draw();}}>
+            warning="";frequency=existing(selected)?.cadence.frequency||"monthly";ctx.run(preview);}}>
           <option value="">${loading?"Loading…":"Choose view"}</option>
-          ${views.map(v=>html`<option value=${v.id} ?selected=${selected===v.id}>${v.name}</option>`)}</select></label>
+          ${views.map(v=>html`<option value=${v.id} ?selected=${selected===v.id}>${labels.get(v.id)}</option>`)}</select></label>
         <label>Frequency<select .value=${frequency} ?disabled=${saving}
-          @change=${(/** @type {Event} */e)=>{frequency=/** @type {HTMLSelectElement} */(e.target).value;warning="";draw();}}>
+          @change=${(/** @type {Event} */e)=>{frequency=/** @type {HTMLSelectElement} */(e.target).value;ctx.run(preview);}}>
           <option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></label>
-        <button class="primary" ?disabled=${saving||!chosen||stale||problems.length||excess||capacity.used>=capacity.limit}
+        <button class="primary" ?disabled=${saving||!chosen||stale||problems.length||excess||!proposal||!!proposal.plan.constraint}
           @click=${()=>ctx.run(()=>change(selected,frequency,true))}>
           ${existing(selected)?"Update and enable":"Schedule drafts"}</button></div>
         ${chosen?html`<div role="status">
           <strong>${reviewedSource(chosen,publication,names)}</strong>
           <p>Latest complete period · ${from} to ${to} (exclusive) · ${zone}</p>
-          <strong>${projected} of ${capacity.limit} slots per year</strong>
-          <p>${excess?"This exceeds the edition limit. Reduce the frequency or pause another schedule.":
-            "This estimate covers scheduled drafts only. Existing editions may limit the available space."}</p>
+          ${checking?"Checking the proposed schedule…":proposal?html`
+          <strong>With this change · ${proposal.plan.runs} planned attempts · annual budget ${proposal.annual} / ${capacity.limit}</strong>
+          <p>${excess?"Annual budget exceeded. Reduce frequency or pause another schedule.":
+            proposal.plan.constraint?"First insufficient space · "+date(proposal.plan.constraint.at):
+            "The proposed schedule fits current capacity. Saving rechecks availability."}</p>`:""}
           ${stale?html`<p>Review the team view on the current publication (v${publication?.revision}) before enabling this schedule.</p>`:""}
           ${captureHelp(problems)}
           <small>Next two calendar boundaries · ${zone} · ${planned.join(" and ")}</small></div>`:""}
         ${warning?html`<p role="alert">${warning}</p>`:""}
         ${dashboard&&!loading&&!views.length?html`<p>Publish a team view for this dashboard to schedule it.</p>`:""}`:""}
         ${schedules.length?table(["Team view","Frequency","Status","Next cutoffs",""],
-          schedules.map((/** @type {Item} */ s)=>[s.name,s.cadence.frequency,
+          schedules.map((/** @type {Item} */ s)=>[labels.get(s.view),s.cadence.frequency,
             html`<span>${s.status==="review"?"Review source or permissions":s.status}
               ${s.skipped?` · ${s.skipped} periods skipped`:""}
               ${s.attempts?` · ${s.attempts} attempts`:""}
               ${!s.cadence.enabled&&admin?html`<small>${s.status==="view deleted"?
                 "Schedule a new team view to replace this one.":"Select the team view above to review and enable."}</small>`:""}</span>`,
             s.cadence.enabled?`${s.next} / ${s.following} · ${s.zone}`:"Paused",
-            admin&&s.cadence.enabled?html`<button ?disabled=${saving} aria-label=${"Pause "+s.name}
+            admin&&s.cadence.enabled?html`<button ?disabled=${saving} aria-label=${"Pause "+labels.get(s.view)}
               @click=${()=>ctx.run(()=>change(s.view,s.cadence.frequency,false))}>Pause</button>`:""
           ])):html`<p>No scheduled reports.</p>`}
         ${schedules.some((/** @type {Item} */ s)=>s.status==="view deleted")?
