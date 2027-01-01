@@ -1,4 +1,4 @@
--- MetricHarbor local sample, PostgreSQL 17, schema 031.
+-- MetricHarbor local sample, PostgreSQL 17, schema 032.
 -- Run with psql -X -v ON_ERROR_STOP=1 -f setup.sql after migrations.
 -- Creates a portal administrator. Use only in a disposable local workspace.
 -- The optional issuer override is for tests with an ephemeral loopback port.
@@ -32,8 +32,8 @@ declare
 begin
     -- Serialize with the migrator and keep other writers out during the empty-state check.
     perform pg_advisory_xact_lock(790432);
-    if (select array_agg(version order by version) from schema_history) is distinct from array(select generate_series(1,31)) then
-        raise exception 'Demo setup requires MetricHarbor schema 031';
+    if (select array_agg(version order by version) from schema_history) is distinct from array(select generate_series(1,32)) then
+        raise exception 'Demo setup requires MetricHarbor schema 032';
     end if;
     if demo_issuer !~ '^http://(localhost|127[.]0[.]0[.]1):[0-9]+$' then
         raise exception 'Demo setup requires a loopback issuer';
