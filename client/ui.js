@@ -109,15 +109,22 @@ export const submit = (ctx, fn) => (/** @type {SubmitEvent} */ e) => {
     ),
   );
 };
+/** @param {string} timeZone */
+const clock=timeZone=>new Intl.DateTimeFormat(undefined,{
+  timeZone,timeZoneName:"short",year:"numeric",month:"numeric",day:"numeric",
+  hour:"numeric",minute:"numeric",second:"numeric"
+});
+let projectClock=clock("UTC");
 /** @param {string} iso */
-export const date = (iso) => iso ? new Date(iso).toLocaleString(undefined,{
-  timeZone:zone,timeZoneName:"short"
-}) : "—";
-let zone="UTC";
+export function date(iso){
+  if(!iso)return "—";
+  const instant=new Date(iso);
+  return Number.isNaN(instant.getTime())?instant.toString():projectClock.format(instant);
+}
 /** @param {string} [value] */
 export function projectZone(value="UTC"){
-  try {zone=new Intl.DateTimeFormat("en",{timeZone:value}).resolvedOptions().timeZone;}
-  catch {zone="UTC";}
+  try {projectClock=clock(value);}
+  catch {projectClock=clock("UTC");}
 }
 /** @param {Api} api @param {string} path @returns {Promise<Item[]>} */
 export async function all(api, path) {

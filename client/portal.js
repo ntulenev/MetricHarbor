@@ -1,6 +1,7 @@
 import {sharing} from "./public-sharing.js";
 import {rememberLink,consumeLink} from "./explore.js";
-import {parseRoute,projectPath,routeNames,resolveName} from "./routes.js";
+import {parseRoute,projectPath} from "./routes.js";
+import {publicationDirectory} from "./publication-directory.js";
 import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
 import { boards } from "./boards.js";
@@ -26,7 +27,6 @@ import {
 export async function start(doc, request) {
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
   const publicView = new URLSearchParams(location.search).get("view") === "public";
-  const version=request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
   doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
   const toggle = html`<button
     class="theme-switch"
@@ -90,13 +90,9 @@ export async function start(doc, request) {
     navigation instanceof PerformanceNavigationTiming&&navigation.type==="reload")
     history.replaceState(null,"",location.href);
   let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod,false,!publicView);
-  /** @param {boolean} publication */
-  function projectsForRoute(publication){
-    const pid=location.hash.slice(1).split("/")[0];
-    return publicView||publication?api("/projects/"+pid).then(project=>[project]):all(api,"/projects");
-  }
-  const initialProjects=opening.size?projectsForRoute(true):null;
-  initialProjects?.catch(()=>{});
+  let directory=publicView?null:publicationDirectory(api,parseRoute(location.pathname,location.hash,false),controller.signal);
+  directory?.catch(()=>{}); // Refresh owns the error if the session and address remain current.
+  const version=request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
   const tag=until(version,"");
   try {
     if (publicView) {
@@ -111,6 +107,7 @@ export async function start(doc, request) {
       }catch{ /* Sign-in still works when storage is disabled. */ }
     }
   } catch (e) {
+    controller.abort();
     render(
       html`<section class="signin">
         ${harbour()}
@@ -162,7 +159,11 @@ export async function start(doc, request) {
     }
     mayLeave = () => true;
     lastRoute = address();
-    const first=opening.size>0&&initialRoute===lastRoute;
+    const first=!!(opening.size||directory)&&initialRoute===lastRoute;
+    const lookup=first?directory:null;
+    directory=null;
+    const pending=opening;
+    opening=new Map();
     if(!first)controller.abort();
     const previous=doc.getElementById("content");
     if(previous)render(html`<p role="status">Loading…</p>`,previous);
@@ -212,22 +213,23 @@ export async function start(doc, request) {
       if(!route)return unavailable();
       const {page,sub,slug,alias}=route;
       let id=route.id;
-      let early=first?opening:preload(api,location.hash,signal,history.state?.reloadPeriod,false,!publicView&&!account.demo);
-      opening=new Map();
+      let early=first?pending:preload(api,location.hash,signal,history.state?.reloadPeriod,false,!publicView&&!account.demo);
+      const current=lookup||(!publicView&&publicationDirectory(api,route,signal));
+      const publication=current&&await current;
+      if(signal.aborted)return;
+      if(current&&!publication)return unavailable();
       /** @type {Item[]} */
-      const projects=await (slug?api("/projects?slug="+slug):first&&initialProjects||projectsForRoute(early.size>0));
+      const projects=publication?[publication.project]:publicView?[await api("/projects/"+route.pid)]:
+        await (slug?api("/projects?slug="+slug):all(api,"/projects"));
       if (signal.aborted) return;
       const project = projects.find((p) => slug?p.slug===slug:p.id===route.pid);
       if(!project&&(slug||route.pid&&route.pid!=="admin"))return unavailable();
       const pid=project?.id||route.pid;
       let boardName="";
       if(project&&!publicView){
-        if(page==="overview"&&(alias||id&&id!=="templates"&&id!=="proposals"&&id!=="report-updates")){
-          const names=routeNames(await all(api,"/projects/"+pid+"/dashboards/names"),project.slug);
-          if(signal.aborted)return;
-          if(alias)id=resolveName(names,alias);
-          boardName=names.get(id)||"";
-          if(!boardName)return unavailable();
+        if(publication){
+          id=publication.id;
+          boardName=publication.boardName;
           if(!early.size)early=preload(api,"#"+pid+"/overview/"+id+"/"+sub,signal,history.state?.reloadPeriod,!!alias,!account.demo&&!project.archived);
         }else{
           replace(projectPath(project.slug,[page,id,sub].filter(Boolean).join("/")));

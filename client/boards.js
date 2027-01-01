@@ -50,7 +50,9 @@ export async function boards(ctx) {
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
   const draft = edit && page === "design";
   if(!draft&&mine.enabled&&!project.archived&&id==="report-updates"){
-    return (await import("./reviews.js")).notices(ctx);
+    const {notices}=await import("./workspace.js");
+    if(!signal.aborted)await notices(ctx);
+    return;
   }
   if(edit&&id==="proposals"){
     const {proposals}=await import("./proposals.js");
@@ -1099,7 +1101,7 @@ export async function boards(ctx) {
             >
             ${!draft&&tab&&!ctx.me.demo&&!ctx.me.publicView&&!project.archived
               ?html`<button @click=${()=>run(async()=>{
-                const {openReports,unapplied}=await import("./reports.js");
+                const {openReports,unapplied}=await import("./workspace.js");
                 const form=/** @type {HTMLFormElement|null} */(document.getElementById("board-period"));
                 if(!form||view.signal.aborted)return;
                 const widgets=allSections.flatMap(s=>s.widgets);

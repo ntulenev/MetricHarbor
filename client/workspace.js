@@ -1,4 +1,6 @@
-// Load management tools only when navigating to their screens.
+// Load management and reporting tools only when opening their screens.
+export { notices } from "./reviews.js";
+export { openReports, unapplied } from "./reports.js";
 export { health } from "./health.js";
 export { deliveries } from "./deliveries.js";
 export { backups } from "./backups.js";
