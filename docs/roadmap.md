@@ -1,8 +1,8 @@
 # MetricHarbor feature roadmap
 
-**[Roadmap to 3.0.0](roadmap-3.0.md)** — Stabilize alerts, save and share live views, preserve dated reports, schedule reviews and let administrators approve individual dashboards for public access.
+**[Roadmap to 4.0](roadmap-4.0.md)** — Guide teams through their first dashboard, track report decisions, rehearse recovery and compare projects with compatible metrics.
 
-The latest stable release is [3.1.0](release-3.1.md). The latest candidate is [3.2.0-rc.4](release-3.2.md). [Release history](release-history.md) records the changes and verification scope.
+See [3.2.0](release-3.2.md) for the current release scope and [release history](release-history.md) for earlier releases and verification results.
 
 ## 3.2 · Project reports
 
@@ -13,6 +13,8 @@ connects KPI changes, target crossings and missing values to the exact rows.
 See the [five phases and release checks](release-3.2.md) for scope and compatibility.
 
 ## Earlier milestones
+
+The [3.0 roadmap](roadmap-3.0.md) covers alerts, saved views, dated reports, scheduled reviews and approval of individual dashboards for public access.
 
 For 2.11 see [report layouts](report-layouts.md) and the [2.11 verification record](release-2.11.md).
 
@@ -133,7 +135,7 @@ For example, one fictional project can have **Stability**, **Code Quality** and 
 
 | Idea | Evidence to collect before scheduling |
 | --- | --- |
-| Shared saved views and scheduled reviews | The [3.0 roadmap](roadmap-3.0.md) proposes access checks, retention rules and acceptance scenarios for 2.14 through 2.16. |
+| Guided setup | Show that a second person can resume a project, publish two pages and verify the same filtered total through the portal, REST and MCP. |
 | Cross-project portfolio views | A clear cross-project role model and evidence that units, definitions and calendars can be reconciled without disclosing inaccessible projects. |
 
 ## Delivery and release checks

@@ -4,7 +4,7 @@
 
 ## 3.x
 
-**[MetricHarbor 3.2.0-rc.4](release-3.2.md)** includes the project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings. RC.4 adds [Nerpa’s in-app guide](nerpa.md) and reorganizes the documentation.
+**[MetricHarbor 3.2.0](release-3.2.md)** includes the project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings. [Nerpa’s in-app guide](nerpa.md) explains metrics, charts and saved reports. Schema 030 is unchanged from 3.1.0.
 
 **[MetricHarbor 3.1.0](release-3.1.md)** adds [interactive report history](report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
 
