@@ -133,9 +133,18 @@ The timeline test checks the first and last readings, label bounds, request coun
 
 The upgrade test pauses an isolated schema 020 transaction after its backfill, cancels
 it before commit and checks that schema 019 and its original inventory remain intact.
-It then retries with two migrators. The installation recovery test restores the dump
-into a second PostgreSQL container and starts the portal against that copy after
-quarantining old credentials and public links.
+It then retries with two migrators. For the interrupted 030 cutover, run the
+[populated predecessor rehearsal](predecessor.md) from v2.16.0-rc.1.
+
+The installation recovery test requires Playwright Chromium. It stops the host,
+makes the original database unavailable and provisions a separate PostgreSQL
+container. It compares all tables and sequences before quarantine. It recovers a
+synthetic key ring and issuer settings, starts with the restricted runtime role,
+reconciles post-backup changes and verifies reader sign-in in Chromium. A local
+listener counts attempted deliveries. The final JSON records the cutoff, last
+recoverable audit entry, outage, reader-ready time and database size. These
+measurements cover a small synthetic installation. Verify the deployed image,
+identity provider, backup retention and recovery objectives separately.
 
 The public viewer test opens an isolated visitor session, checks dashboard filters and metric previews, and verifies that the public route rejects private projects, drafts, raw data, administration and writes. It also checks stale settings, revocation after a restart and private restoration after archiving.
 

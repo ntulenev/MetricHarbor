@@ -41,8 +41,9 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
           env,
           windowsHide: true,
         });
+      // Match the migrator transaction. Migration 020 takes a table lock for its backfill.
       sql(
-        "create table schema_history(version int primary key);\n" +
+        "begin; create table schema_history(version int primary key);\n" +
           scripts
             .slice(0, version)
             .map(
@@ -52,7 +53,7 @@ for (const version of Array.from({length:scripts.length-start},(_,i)=>i+start)) 
                 (i + 1) +
                 ");",
             )
-            .join("\n"),
+            .join("\n") + "\ncommit;",
       );
       // The demo uses explicit columns common to all these ledgers. Keep its guard specific to this fixture.
       const versions = Array.from({length:version},(_,i)=>i+1).join(",");
