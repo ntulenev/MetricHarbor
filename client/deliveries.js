@@ -1,5 +1,6 @@
 import {html,field,heading,select,submit,table,all,date} from "./ui.js";
 import {download,identity,parseCsvAsync,planDelivery} from "./csv.js";
+import {suggestSchema} from "./csv-sample.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -75,8 +76,15 @@ export async function deliveries(ctx) {
   /** @param {Item} schema @param {string} source @param {{headers:string[],rows:string[][],lines:(string|number)[]}} file */
   function mapping(schema,source,file,previous=/** @type {Item|undefined} */(undefined)){
     const saved=previous??panel.templates.find((/** @type {Item} */ t)=>t.dataset_id===schema.id&&t.schema_version===schema.version)?.settings;
+    const sample=!saved&&ctx.id===schema.id&&file.headers.length<=65
+      ?suggestSchema({headers:file.headers,rows:file.rows.slice(0,100)}):null;
     const columns=file.headers.map((v,i)=>[String(i),v]);
     const choice=(/** @type {string} */ name,/** @type {string} */ code)=>{
+      if(sample){
+        if(name==="time")return sample.time ? String(sample.time.index) : "";
+        const field=sample.fields.find(item=>item.key===code);
+        if(field)return String(field.index);
+      }
       const index=file.headers.indexOf(saved?.[name]??code);return index>=0?String(index):"";
     };
     ctx.guard(()=>confirm("Leave the delivery preview? Saved checkpoints are retained."));
@@ -95,7 +103,7 @@ export async function deliveries(ctx) {
       })}>
         <div class="work-fields">
         ${select("Observation timestamp","time",[["","Choose timestamp"],...columns],choice("time","observedAt"))}
-        ${select("Timestamp format","format",schema.grain==="day"&&schema.timeZone!=="UTC"?[["iso","Local midnight with explicit offset"]]:[["iso","ISO with Z or UTC offset"],["date","YYYY-MM-DD at UTC midnight"]],saved?.format)}
+        ${select("Timestamp format","format",schema.grain==="day"&&schema.timeZone!=="UTC"?[["iso","Local midnight with explicit offset"]]:[["iso","ISO with Z or UTC offset"],["date","YYYY-MM-DD at UTC midnight"]],saved?.format??sample?.time?.format)}
         ${select("Decimal separator","decimal",[[".","Point"],[",","Comma"]],saved?.decimal)}
         ${field("Missing value marker","nullText",saved?.nullText??"NULL","text",false)}
         ${schema.fields.map((/** @type {Item} */ f)=>select(f.name+" · "+f.type+(f.keyPart?" · key":f.required?" · required":""),
@@ -284,7 +292,7 @@ export async function deliveries(ctx) {
         });
       }}>
         ${admin?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
-    ${select("Destination dataset","target",choices)}
+    ${select("Destination dataset","target",choices,ctx.id)}
     ${select("Delimiter","delimiter",[[",","Comma"],[";","Semicolon"],["\t","Tab"]])}
     <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" multiple required></label></div>
       <output id="source-size" aria-live="polite"></output>

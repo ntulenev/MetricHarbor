@@ -1,4 +1,5 @@
 import { measurement } from "./measurement.js";
+import {schemaSuggestions} from "./schema-suggestions.js";
 import {
   html,
   field,
@@ -76,9 +77,39 @@ export async function datasets(ctx) {
   }
   if (id === "new" && admin) {
     let count = 1;
+    let suggested = false;
+    const suggestions=schemaSuggestions(ctx.signal,plan=>{
+      if(!plan.time)return;
+      const current=document.getElementById("dataset-definition");
+      if(current?.querySelector("input[name^=label]") &&
+        Array.from(current.querySelectorAll("input[name^=label],input[name^=key]")).some(input=>
+          /** @type {HTMLInputElement} */(input).value) && !confirm("Replace the fields in this draft?"))return;
+      count=plan.fields.length;
+      suggested=true;
+      draw();
+      const form=/** @type {HTMLFormElement} */ (document.getElementById("dataset-definition"));
+      /** @param {string} name */
+      const control=name=>/** @type {HTMLInputElement} */ (form.elements.namedItem(name));
+      plan.fields.forEach((f,i)=>{
+        control("label"+i).value=f.name.trim();
+        control("key"+i).value=f.key;
+        control("type"+i).value=f.type;
+        control("usage"+i).value=f.keyPart?"Row key":f.required?"Required":"Optional";
+        control("allowed"+i).value="";
+        control("prepared"+i).checked=false;
+      });
+      control("grain").value=plan.time.format==="date"?"day":"instant";
+      if(plan.time.format==="date")control("zone").value="UTC";
+      control("confirmed").checked=false;
+      suggestions.open=false;
+      form.dispatchEvent(new Event("input"));
+      control("name").focus();
+    });
     /** @param {Event} e */
     function example(e) {
       const f = /** @type {HTMLFormElement} */ (e.currentTarget);
+      const approval=/** @type {HTMLInputElement|null} */(f.elements.namedItem("confirmed"));
+      if(approval && e.target!==approval)approval.checked=false;
       const d = /** @type {Record<string,string>} */ (
         Object.fromEntries(new FormData(f))
       );
@@ -102,8 +133,8 @@ export async function datasets(ctx) {
     }
     const draw = () =>
       show(
-        html`${heading("Define dataset")}
-          <form
+        html`${heading("Define dataset")}${suggestions}
+          <form id="dataset-definition"
             @input=${example}
             @submit=${submit(ctx, async (d) => {
               const s = await api("/datasets", "POST", {
@@ -113,7 +144,7 @@ export async function datasets(ctx) {
                 timeZone: d.zone,
                 fields: Array.from({ length: count }, (_, i) => column(d, i)),
               });
-              go("datasets/" + s.id);
+              go((suggested?"deliveries/":"datasets/") + s.id);
             })}
           >
             <div class="row">
@@ -151,8 +182,10 @@ export async function datasets(ctx) {
             >
               Remove last
             </button>
-            <output class="panel">Enter a field to preview the row key.</output
-            ><button class="primary">Create dataset</button>
+            <output class="panel">Enter a field to preview the row key.</output>
+            ${suggested?html`<label class="row"><input type="checkbox" required name="confirmed">
+              I checked the observation time, field types and row keys. Select the CSV again on the import screen to validate every row.</label>`:""}
+            <button class="primary">Create dataset</button>
           </form>`,
       );
     draw();

@@ -1,5 +1,22 @@
 # Imports and migration
 
+## Propose a dataset from a file
+
+As a project administrator, open **Datasets → New dataset → Suggest fields from CSV**.
+Choose the delimiter and a UTF-8 file. The browser inspects up to 100 complete
+records in the first 128 KiB. It keeps leading zeroes in identifiers and asks
+you to choose the observation column when several dates qualify. Use ISO dates
+or timestamps with an explicit offset. Convert ambiguous dates before importing.
+
+Select **Use suggested fields**, then review the editable fields, decimal types,
+row keys and time zone. Dates start at UTC midnight. A unique sample key can
+still repeat later in the file. Check the confirmation box after the last edit.
+Creating the dataset opens the import workflow. Select the CSV again, verify
+the column mapping and run validation on the complete file before committing it.
+Only the approved schema is sent when you create the dataset.
+
+## Validate and import
+
 Open **Imports and migration** as an editor or administrator. Use a UTF-8 CSV with a single header row.
 Choose comma, tab or semicolon and explicitly map the headers, number format and null marker. The date
 format is ISO. Time instants require an offset. An ISO calendar date represents midnight UTC. Convert
