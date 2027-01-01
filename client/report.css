@@ -85,7 +85,7 @@
 .review-signals li+li { margin-top:.5rem; }
 .review-signals a { display:inline-block; padding-block:.3rem; }
 .edition-dialog {
-  width:min(94vw,60rem);
+  width:min(96vw,80rem);
   padding:0 clamp(14px,3vw,26px) 1rem;
   overflow-wrap:anywhere;
   scroll-padding-top:min(9rem,35dvh);
@@ -116,6 +116,18 @@
 @media (max-height:480px) {
   .edition-head { padding:.15rem 0; }
   .edition-head .edition-mode { min-height:1.6rem; }
+}
+.edition-display { margin-block:1rem; }
+.edition-grid { margin-inline:-.375rem; }
+.edition-grid > details > summary { cursor:pointer; padding:1rem .375rem .5rem; font-weight:700; }
+.edition-grid .widget-body { flex-basis:auto; }
+.edition-grid .plot { min-height:14rem; }
+.edition-grid .widget-title { font-size:1rem; }
+.edition-grid .grid-stack-item-content > small { color:var(--muted); line-height:1.45; }
+.edition-grid .grid-stack-item-content .row { gap:.375rem; }
+.edition-grid .row button { padding:.375rem .75rem; }
+@media(max-width:850px) {
+  .edition-grid .published-grid { display:block; }
 }
 .edition-muted { color:var(--muted); }
 .edition-summary { margin-top:.75rem; }
