@@ -151,14 +151,14 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
   const notes=new Map();
   /** @type {Map<string,Map<string,number>>} */
   const positions=new Map();
-  /** @param {string} id @param {string} [mode] @param {string[]} [trail] @param {Item} [retained] @param {string} [reference] */
-  async function detail(id,mode="captured",trail=[],retained,reference){
+  // A legacy calculation can only be checked after the reader opens it.
+  /** @type {Set<string>} */
+  const incompatible=new Set();
+  /** @param {string} id @param {string} [mode] @param {string[]} [trail] @param {Item} [retained]
+   * @param {string} [reference] @param {boolean} [automatic] */
+  async function detail(id,mode="captured",trail=[],retained,reference,automatic=false){
     const path="/"+id;
-    const [captured,history]=await Promise.all([
-      retained??api(path),/** @type {Promise<Item[]>} */(api(scope))
-    ]);
-    const index=history.findIndex(item=>item.id===id);
-    const corrections=history.filter(item=>item.previous===id&&item.status==="published");
+    const captured=retained??await api(path);
     const changed=captured.currentPublication!==captured.publication;
     const compare=mode==="compare",prior=mode==="original",live=mode==="live";
     if(changed&&(live||compare))mode="captured";
@@ -168,19 +168,50 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     const previous=prior?await original(captured):null;
     if(prior&&!previous||controller.signal.aborted)return;
     const selecting=mode==="editions"&&captured.status==="published";
-    const choices=selecting?history.filter(item=>eligible(captured,item)):[];
-    const hint=selecting?suggestion(captured,history):null;
-    const candidate=choices.find(item=>item.id===reference);
-    const baseline=candidate?await api("/"+candidate.id):null;
-    if(reference&&(!baseline||!compatible(captured,baseline))){
-      await detail(id,"editions",trail,captured);
-      throw Error("This baseline is unavailable or uses different calculations. Choose another edition.");
+    let baseline=null;
+    if(selecting&&reference){
+      try{baseline=await api("/"+reference);}
+      catch(problem){if(/** @type {Item} */(problem).status!==404)throw problem;}
     }
+    // Read membership and lifecycle metadata last, including on deep links.
+    const history=/** @type {Item[]} */(await api(scope));
+    const index=history.findIndex(item=>item.id===id);
+    /** @param {Item} item */
+    const visible=item=>history.some(row=>row.id===item.id&&row.revision===item.revision&&
+      row.status===item.status&&row.publication===item.publication&&
+      Date.parse(row.capturedAt)===Date.parse(item.capturedAt));
+    if(index<0||!visible(captured))throw {status:404};
+    if(previous&&!visible(previous)){
+      await detail(id,"captured",trail);
+      return;
+    }
+    const corrections=history.filter(item=>item.previous===id&&item.status==="published");
+    /** @param {Item} item */
+    const key=item=>[id,captured.capturedAt,item.id,Date.parse(item.capturedAt)].join("/");
+    const available=history.filter(item=>!incompatible.has(key(item)));
+    const proposed=selecting?suggestion(captured,available):null;
+    let notice="";
+    if(reference){
+      if(automatic&&proposed?.item?.id!==reference){
+        notice="The previous period changed. Review the current options and choose a baseline.";
+        baseline=null;
+      }else if(!baseline||!visible(baseline)){
+        notice="This baseline is no longer available. Choose another edition.";
+        baseline=null;
+      }else if(!compatible(captured,baseline)){
+        incompatible.add(key(baseline));
+        notice="This baseline uses different calculations. Choose another edition.";
+        baseline=null;
+      }
+    }
+    const choices=selecting?available.filter(item=>eligible(captured,item)&&!incompatible.has(key(item))):[];
+    const hint=proposed?.item&&incompatible.has(key(proposed.item))?null:proposed;
     if(controller.signal.aborted)return;
     const fixed=baseline?fixedDates(captured,baseline):[];
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
-    const unavailable=captured.previous&&captured.originalAvailable!==true;
+    const unavailable=captured.previous&&(captured.originalAvailable!==true||
+      !history.some(item=>item.id===captured.previous&&item.status==="published"));
     const state=captureState(captured);
     const capturedLabel=draft?"Preview draft":state.label;
     const csvKind=current?"live":state.file;
@@ -243,15 +274,16 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         </div>`)}
       </details>`:""}
       ${selecting?html`<div class="edition-picker">
+        ${notice?html`<p role="status">${notice}</p>`:""}
         ${hint&&!baseline?html`<div class="edition-suggestion">
           <div><strong>Previous period</strong><br>${hint.message}</div>
-          ${hint.item?html`<button class="primary" @click=${()=>load(()=>detail(id,"editions",trail,undefined,hint.item?.id))}>
+          ${hint.item?html`<button class="primary" @click=${()=>load(()=>detail(id,"editions",trail,undefined,hint.item?.id,true))}>
             Use previous period</button>`:""}</div>`:""}
         ${choices.length?html`<label>Baseline edition
           <select @change=${(/** @type {Event} */ event)=>{
             const target=/** @type {HTMLSelectElement} */(event.currentTarget);
             const next=target.value;
-            target.value=reference||"";
+            target.value=baseline?.id||"";
             load(()=>detail(id,"editions",trail,undefined,next));
           }}>
             <option value="">Choose a published edition…</option>
@@ -259,7 +291,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
               ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)} · ${item.id.slice(0,8)}
             </option>`)}
           </select>
-        </label>`:html`<p role="status">No other published edition uses this publication and selection of filters.</p>`}
+        </label>`:html`<p role="status">No compatible published editions are available for this selection.</p>`}
         ${baseline?html`<p>Baseline · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
           ${baseline.previous?"Correction":"Original"} captured ${date(baseline.capturedAt)}.
           Matching filters · ${selectionText(captured)}.
