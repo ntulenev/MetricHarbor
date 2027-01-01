@@ -30,26 +30,33 @@ before upgrade and use an isolated pre-upgrade restore to roll back. Weekday gra
 
 ## Agent deliveries
 
-In 3.7.0-rc.1 each team lead grants one dedicated **Data writer** access to only the
+Each team lead grants one dedicated **Data writer** access to only the
 intended datasets. Download **Writer instructions** from Integrations. The JSON file
 contains the project and subject, allowed field definitions, endpoint URLs and MCP tool
 names. Treat it as internal configuration. Supply the short-lived token separately.
-Check the live schema at run time. Keep a run manifest with the source count and unique
-batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
+Check the live schema at run time. Keep the run ID, source row count, distinct source key count
+and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
 
 1. Validate each batch of up to 1,000 records. A successful preview forecasts inserts
-   and replacements at read time. It reserves neither an ID nor a write. Row validation
+   and actual changes at read time. Unchanged rows count as accepted inputs. It reserves neither an ID nor a write. Row validation
    reports the first error per bad row in `issues`. Structure and append conflicts may
-   stop at the first error.
+   stop at the first error. Validation alone produces no failure receipt. Configure
+   the agent to notify the lead separately on a failed run, including project,
+   dataset, run ID, batch ID and error code. Omit row values and credentials.
 2. Submit the same content and ID. Check the receipt after a timeout. Retry the
    **identical** payload and ID for a transient failure. For different content use a
-   fresh ID. A run with multiple batches can have partial success.
+   fresh ID. A run with multiple batches can have partial success. Resolve uncertain
+   batches before planned rotation. After emergency revocation, ask the lead to check
+   older receipts. Replacement grants cannot read the previous grant's receipts.
 3. In **Datasets → Import history → Reconcile a delivery**, paste up to 50 IDs at a
-   time and compare the accepted input rows to the relevant source count. Inspect the
+   time and enter source rows and distinct keys. Check repeated rows across batches.
+   Older and manual receipts can lack key evidence. Inspect the
    observation range and actor on each receipt. Confirm period and group coverage
    separately in Project health. Matching counts alone cannot prove unique coverage.
-4. More than 25 existing keys in one service upsert returns `review_required`.
-   The lead inspects the source and uses the manual import preview and explicit apply
-   action or row corrections. Review quality again after repair. No automatic exception
+4. Changing more than 25 stored rows in one service upsert returns `review_required`.
+   Keep the batch intact. The lead reviews the source and opens **Review manual import
+   options** on the failed receipt. Confirm the dataset and batch at preview and apply.
+   The repair checkpoint links back to the refusal. Project administrators and editors
+   can apply the file. Lead review is an operating procedure. Check quality after repair. No automatic exception
    approval is issued. This guard applies per request. It does not impose a cumulative
    daily quota. Revoke a suspected misbehaving service immediately.

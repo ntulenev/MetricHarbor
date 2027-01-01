@@ -6,6 +6,7 @@ import {repeat} from "lit-html/directives/repeat.js";
 /** @param {Context} ctx */
 export async function inbox(ctx){
   const closed=ctx.sub==="closed",active=!ctx.project.archived;
+  const focused=!closed&&ctx.sub;
   const path="#"+ctx.project.id+"/";
   const [sets,report]=await Promise.all([all(ctx.api,"/datasets"),ctx.api("/workspace/health")]);
   const members=/** @type {Item[]} */(report.owners);
@@ -62,7 +63,7 @@ export async function inbox(ctx){
     };
     return html`<article class="panel work-form quality-card" data-state=${i.state}>
       <div class="row"><strong class="quality-state">${i.state}</strong>
-        <span>${i.rule.period==="daily"?"Day":"Week"} starting ${e.window.start} · ${data?.timeZone}</span></div>
+        <span>${i.rule.period==="daily"?"Day":i.rule.period==="monthly"?"Month":"Week"} starting ${e.window.start} · ${data?.timeZone}</span></div>
       <h2>${data?.name} · ${finding(e.status)}</h2>
       <p>${e.rows} observations · minimum ${i.rule.minimumRows} · due ${date(e.window.due)}</p>
       ${e.missing.length?html`<p><b>Missing ${i.rule.groupField}</b> · ${e.missing.join(", ")}</p>`:""}
@@ -77,7 +78,7 @@ export async function inbox(ctx){
         ${active&&i.state==="open"?html`<button @click=${()=>ctx.run(()=>change(i,{action:"acknowledge"}))}>
           Acknowledge</button>`:""}
       </div>
-      ${active&&!closed?html`<details><summary>Assign or add a private note</summary>
+      ${active&&["open","acknowledged"].includes(i.state)?html`<details><summary>Assign or add a private note</summary>
         <form class="row" @submit=${submit(ctx,async d=>{
           const assignee=d.assignee||null;
           if(assignee===(i.assignee||null))throw Error("Select a different assignee.");
@@ -101,17 +102,19 @@ export async function inbox(ctx){
   /** @param {number} offset */
   async function list(offset){
     const ticket=++generation;
-    const items=/** @type {Item[]} */(await ctx.api("/quality/issues?closed="+closed+"&cursor="+offset+"&limit="+(size+1)));
+    const items=/** @type {Item[]} */(focused?[await ctx.api("/quality/issues/"+focused)]:
+      await ctx.api("/quality/issues?closed="+closed+"&cursor="+offset+"&limit="+(size+1)));
     if(ctx.signal.aborted||ticket!==generation)return;
     ctx.show(html`${heading("Quality inbox",html`<a href=${path+"health"}>Project health</a>`)}
       <nav class="row quality-switch" aria-label="Issue status">
-        <a href=${path+"health/inbox"} aria-current=${closed?"false":"page"}>Active</a>
+        <a href=${path+"health/inbox"} aria-current=${closed||focused?"false":"page"}>Active</a>
         <a href=${path+"health/inbox/closed"} aria-current=${closed?"page":"false"}>History</a>
         ${active?html`<button class="primary" @click=${()=>ctx.run(async()=>{
           await ctx.api("/quality/check","POST",{});
           ctx.refresh();
         })}>Check now</button>`:""}
       </nav>
+      ${focused?html`<p>Selected issue · <a href=${path+"health/inbox"}>Show all active issues</a></p>`:""}
       ${items.length?repeat(items.slice(0,size),i=>i.id+"-"+i.revision,card):html`<p class="panel">${closed?"No closed issues.":
         "No active issues. Manage reporting windows in Project health."}</p>`}
       ${offset||items.length>size?html`<div class="row">

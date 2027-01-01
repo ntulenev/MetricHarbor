@@ -83,6 +83,10 @@ internal static class DataRoutes
             item.MapPost(validate ? "/imports/validate" : "/imports", (Guid projectId, Guid id,
                 BatchInput input, HttpContext c, IDataService d, CancellationToken t) =>
                 d.ImportAsync(c.Caller(), new(projectId), new(id), input.Parse(), validate, t));
+        item.MapPost("/imports/reconcile", (Guid projectId, Guid id, Guid[] batches, HttpContext c,
+            IDataService d, CancellationToken t) =>
+            d.ReconcileAsync(c.Caller(), new(projectId), new(id),
+                batches.Select(value => new BatchId(value)).ToArray(), t));
         item.MapGet("/imports/{batchId:guid}", async (Guid projectId, Guid id, Guid batchId, HttpContext c,
             IDataService d, CancellationToken t) =>
             (await d.HistoryAsync(c.Caller(), new(projectId), new(id), new(batchId), 0, 1, t)).Single());

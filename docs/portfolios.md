@@ -26,6 +26,15 @@ pass its freshness check and have a nonmissing value for each local day.
 A weekly or monthly feed with only one observation per period can still be
 compared side by side. Missing dates do not contribute zeros.
 
+For datasets with reporting rules, each overlapping due period under the current
+rule must have completed its checks. An open or acknowledged issue, a pending
+recheck or a missed check leaves the reading provisional. The API sets
+`qualityVerified` to false on affected rows and withholds a compatible combined
+reading with reason `quality`. A lead can inspect the issue, repair the delivery and
+run **Check now** in the Quality inbox. Readers can compare the results again after
+the check completes. Periods outside the comparison and future deadlines do not
+block a combined reading.
+
 Only additive totals are summed. Rates use the sum of paired numerators divided
 by the sum of paired denominators, multiplied by 100. Incomplete pairs and zero
 denominators suppress the result. Plain percentages, prepared readings and

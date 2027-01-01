@@ -145,6 +145,14 @@ public sealed class Quality : IQuality
     }, false, token);
 
     /// <inheritdoc/>
+    public Task<QualityIssue> FindAsync(Actor actor, ProjectId project, QualityIssueId id,
+        CancellationToken token) => _work.RunAsync(async () =>
+    {
+        await AuthorizeAsync(actor, project, false);
+        return await _store.FindAsync(project, id);
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<QualityHistory[]> HistoryAsync(Actor actor, ProjectId project, QualityIssueId id,
         int offset, int limit, CancellationToken token) => _work.RunAsync(async () =>
     {

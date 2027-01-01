@@ -8,6 +8,26 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IQuality
 {
     /// <summary>
+    /// Opens a specific inbox finding after checking operator access.
+    /// </summary>
+    /// <param name="actor">
+    /// Current operator.
+    /// </param>
+    /// <param name="project">
+    /// Project owning the inbox.
+    /// </param>
+    /// <param name="id">
+    /// Requested finding.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Current state, including subsequent resolution.
+    /// </returns>
+    Task<QualityIssue> FindAsync(Actor actor, ProjectId project, QualityIssueId id, CancellationToken token);
+
+    /// <summary>
     /// Reads the monitoring feed without exposing internal triage.
     /// </summary>
     /// <param name="actor">

@@ -188,6 +188,30 @@ public interface IDataService
         bool validateOnly, CancellationToken token);
 
     /// <summary>
+    /// Counts accepted inputs and distinct observation keys within one dataset.
+    /// </summary>
+    /// <param name="actor">
+    /// Project operator requesting reconciliation.
+    /// </param>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="batches">
+    /// Bounded batch identities from the run manifest.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Receipt evidence without observation values.
+    /// </returns>
+    Task<Reconciliation> ReconcileAsync(Actor actor, ProjectId project, DatasetId dataset,
+        IReadOnlyList<BatchId> batches, CancellationToken token);
+
+    /// <summary>
     /// Reads import outcomes subject to ownership.
     /// </summary>
     /// <param name="actor">

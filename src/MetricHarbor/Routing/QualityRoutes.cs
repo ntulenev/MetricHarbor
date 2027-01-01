@@ -29,6 +29,8 @@ internal static class QualityRoutes
             var (offset, limit) = c.Window();
             return quality.IssuesAsync(c.Caller(), new(projectId), closed ?? false, offset, limit, t);
         });
+        group.MapGet("/issues/{id:guid}", (Guid projectId, Guid id, HttpContext c, IQuality quality,
+            CancellationToken t) => quality.FindAsync(c.Caller(), new(projectId), new(id), t));
         group.MapGet("/issues/{id:guid}/history", (Guid projectId, Guid id, HttpContext c, IQuality quality,
             CancellationToken t) =>
         {

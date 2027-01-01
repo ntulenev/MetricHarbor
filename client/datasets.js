@@ -196,6 +196,10 @@ export async function datasets(ctx) {
   const schema = await api(path);
   /** @type {Item[]} */
   const fields = schema.fields;
+  const writers=new Map((admin?await all(api,"/integrations"):[])
+    .filter(g=>g.profile==="writer").map(g=>[g.id,g.subject]));
+  /** @param {string} actor */
+  const actorLabel=actor=>writers.has(actor)?writers.get(actor)+" · "+actor:actor;
   const dependencies = admin ? await all(api,"/metrics?dataset="+schema.id) : [];
   let imports = 0;
   let batch = /^[0-9a-f-]{36}$/i.test(ctx.sub) ? ctx.sub : "";
@@ -390,7 +394,7 @@ export async function datasets(ctx) {
           Next
         </button>
         <h2>Import history</h2>
-        ${reconcile(ctx,schema)}
+        ${reconcile(ctx,schema,actorLabel)}
         <form class="row" @submit=${submit(ctx, async (d) => {
           const key = d.batch.trim();
           if (key && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key))
@@ -416,14 +420,14 @@ export async function datasets(ctx) {
             html`<details class="receipt">
               <summary>Batch ${r.batchId.slice(0, 8)}</summary>
               <p>Batch ID · ${r.batchId}</p>
-              <p>Actor · ${r.actor}</p>
+              <p>Actor · ${actorLabel(r.actor)}</p>
               ${r.start ? html`<p>Observation range · ${date(r.start)} – ${date(r.end)}</p>` : ""}
               ${r.code ? html`<p>${r.code}${r.row ? " · Row " + r.row : ""}${r.field ? " · " + r.field : ""}</p>` : ""}
               ${r.status==="rejected"?html`<div class="work-form">
                 ${r.issues?.length?html`<ul>${r.issues.map((/** @type {Item} */ i)=>
                   html`<li>Row ${i.row} · ${i.field||"Record"} · ${i.code.replaceAll("_"," ")}</li>`)}</ul>`:""}
                 <p>${r.code==="review_required"?
-                  "Bulk replacement blocked. A team lead must review the source and apply corrections manually.":
+                  "Bulk replacement blocked. Ask the team lead to review the source. A project admin or editor can apply corrections manually.":
                   "Nothing was written. Fix the source, validate again and use a new batch ID."}</p>
                 <button @click=${()=>go("deliveries/"+schema.id+"/"+r.batchId+"_"+schema.version)}>Review manual import options</button>
                 <button @click=${()=>go("health/inbox")}>Check quality after repair</button>

@@ -12,8 +12,11 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
     workflow:["Confirm the project and read the current schema before every run.",
       "Use UTC observedAt. Keep row keys unique. Split into batches of at most 1000 rows.",
       "Validate each batch first. Stop and report rejected rows or review requests to the team lead.",
-      "More than 25 replacements require human review. Route the source to the operator for manual correction.",
+      "More than 25 changed rows require human review. Unchanged rows do not count.",
       "Record a UUID per batch. Submit the same payload. Reconcile status, counts and coverage.",
+      "Keep the source row and distinct key counts alongside batch IDs. Count unchanged inputs as accepted.",
+      "Report failed validation separately to the lead with project, dataset, run, batch and error code. Omit row values.",
+      "Resolve outstanding receipts before grant rotation. Ask a lead to check earlier grants.",
       "For an uncertain result check status and retry the identical batch with its original UUID.",
       "After correcting rejected data assign a new UUID. Never split batches to bypass review."],
     datasets:sets.map(d=>{
