@@ -4,7 +4,7 @@ This candidate introduces a breaking change to anonymous access. The latest stab
 
 ## Local RC.4 validation
 
-RC.4 is a local performance candidate. RC.3 remains the most recent published tag.
+RC.4 sets the [accepted local baseline](capacity-diagnostics.md#accepted-local-baseline).
 There is no new migration. Use the same [capacity workloads and limits](capacity-diagnostics.md)
 as RC.3. Keep the 2-second quarter and 5-second history targets for both data and plots.
 
@@ -81,6 +81,12 @@ CSV downloads use returned chart values. Data already downloaded cannot be revok
 
 ## Verification scope
 
+**Local results for RC.4** · Type checking, 185 .NET tests, 188 client tests and the demo,
+quality, report and proposal regressions passed. The full matrix recorded 2,620 timed opens. Of 28 populations,
+23 met both goals, four missed at least one and one lacked sufficient overlap. The local
+baseline is accepted with these qualifications. The release decision excludes human
+acceptance. No second machine or independent site was tested.
+
 **Local results for RC.3** · All 167 .NET tests, 173 client tests and 32 Chromium
 regressions passed. The demo, quality, report, proposal, access and data workflows
 passed against disposable databases. Client type checking and solution formatting
@@ -88,7 +94,7 @@ also passed. An initial browser run encountered a loopback port collision. After
 fixture began reserving its ports during database startup, the two affected workflows
 passed together and the complete Chromium suite passed on rerun.
 
-Use the Git tree at `v3.0.0-rc.3` for repeatable local checks. The [quick suite](../build/quick.mjs)
+Use the Git tree at `v3.0.0-rc.4` for repeatable local checks. The [quick suite](../build/quick.mjs)
 combines the .NET and browser-independent client tests with demo, quality, report and
 proposal regressions. Run the [access](../tests/access.mjs) and [data](../tests/data.mjs)
 suites and the [Chromium regressions](../tests/e2e) against the same build.
@@ -102,7 +108,6 @@ catalogs and check live responses against the API schema. The [browser workflow]
 compares the CSV sample with a signed-out user's download.
 
 Report creation retains the project write lock for consistent readings and quota enforcement.
-[Operational measurements](operations.md) now separate render time from waiting. The impact
-under load remains unmeasured.
+[Operational measurements](operations.md) now separate render time from waiting. The scheduled-work diagnostic measures interference with readers. It does not establish a sustained report throughput limit.
 
-**Stable promotion remains open.** Follow the [acceptance checklist](acceptance-3.0.md) for three clean release cycles, the [populated upgrade matrix](predecessor.md), isolated recovery, capacity measurements and independent site review on desktop and mobile. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).
+**Stable promotion remains open.** Follow the [acceptance checklist](acceptance-3.0.md) for three clean release cycles, the [populated upgrade matrix](predecessor.md), isolated recovery and packaging. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).

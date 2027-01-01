@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-**[3.0.0-rc.3](docs/release-3.0.md)** preserves report calculations, pins scheduled reviews to approved views and previews visitor exports. Inspect thin chart segments from the period key. Read the [public sharing migration guide](docs/public-sharing.md) and [acceptance checklist](docs/acceptance-3.0.md) before upgrading.
+**[3.0.0-rc.4](docs/release-3.0.md)** starts dashboard reads earlier, reduces waits during imports and bounds the default database pool. Check the [local performance baseline](docs/capacity-diagnostics.md#accepted-local-baseline) for the measured limits. Read the [public sharing migration guide](docs/public-sharing.md) and [acceptance checklist](docs/acceptance-3.0.md) before upgrading.
 
 **[2.16.0-rc.1](docs/release-2.16.md)** adds the recurring review inbox, report subscriptions and a public sharing inventory.
 
