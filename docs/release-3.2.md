@@ -1,4 +1,4 @@
-# MetricHarbor 3.2.0-rc.1
+# MetricHarbor 3.2.0-rc.2
 
 This candidate adds a [project report library](report-editions.md#find-a-report)
 and a [change summary](report-editions.md#read-the-change-summary). The portal
@@ -13,6 +13,16 @@ footer, application and Helm chart identify the same release candidate.
 | 3. Baselines | Suggest a complete adjacent period. Resolve ambiguity manually and verify the full calculation before comparing. | [Leap months, filters, corrections and fixed dates](../tests/client/edition-compare.test.js) |
 | 4. Summary | Track exact differences, target crossings and missing observations in report order. Select a change to focus its source row. | [Row navigation](../tests/e2e/report-charts.spec.js) and [printing](../tests/e2e/report-print.spec.js) |
 | 5. Release checks | Verify access, older captures, responsive layout, exports and recovery from expired links. | [Mobile correction flow](../tests/e2e/report-editions.spec.js) and [synthetic screenshots](../README.md#portal-screenshots) |
+
+## Corrections since RC.1
+
+| Area | Reader experience | Verification |
+| --- | --- | --- |
+| Access and selection | A withdrawn edition disappears when history invalidates it. A newly published correction requires a choice. Incompatible selections leave the picker. | [Two-session report checks](../tests/e2e/report-consistency.spec.js) |
+| Comparisons | An excluded working day or holiday has no counterpart. A missing measurement on a shared day remains a change. Print keeps every count separate. | [Calendar cases](../tests/client/edition-compare.test.js) and [print preview](../tests/e2e/report-print.spec.js) |
+| Navigation and layout | Search by filter value, check the short edition reference and reopen page history after reload. The dashboard filter uses the newest visible name. Narrow cards follow the saved grid and keep tab order. | [Catalog rules](../src/Models.Tests/ReportTests.cs), [navigation](../tests/e2e/report-library.spec.js) and [keyboard order](../tests/e2e/report-charts.spec.js) |
+| Requests | Catalog dates require ISO calendar dates. Opening, comparing and choosing the previous period fetches two full editions instead of four. The three authorized history reads remain. A publication change triggers a fresh read. | [REST examples](report-editions.md#search-the-catalog) and [request counts](../tests/e2e/report-library.spec.js) |
+| Upgrade | The populated rehearsal accepts the previous stable tag. | [Predecessor verification](predecessor.md) |
 
 ## Contract and compatibility
 
@@ -45,19 +55,39 @@ Follow the [installation backup and rollback procedure](release-3.0.md#upgrade-a
 A 3.1 host can read the stored editions. The catalog route and project library
 require 3.2. The regression checks covered reopening persisted editions after
 restart and reading older captures without dashboard names or chart metadata.
-A separate populated upgrade and rollback rehearsal remains open.
+The [populated upgrade and rollback rehearsal](predecessor.md) passed from
+stable v3.1.0 (880dfa6) to the RC.2 Debug host and back to the original binary
+using a quarantined restore in disposable PostgreSQL 17. All three stages
+reported schema 030 with no migrations applied. Both filtered reports
+(the original and its correction) retained their exact value of 20 and their
+chart settings. The unfiltered control remained 32. The upgraded reader found
+both reports by filter and the service grant was refused. After restoration,
+the two reports required fresh approval, schedules were paused, grants were
+revoked and the old public link was unavailable.
 
-Local checks passed for 187 .NET tests, 195 client tests, four integration
-workflows and 12 Chromium report regressions. Type checking and solution
-formatting also passed. All fixtures and screenshots use synthetic data.
+Local checks passed for 188 .NET tests, 197 client tests, four default
+integration workflows and three additional access, data and workspace regressions.
+All 39 Chromium scenarios passed in the full browser run.
+Type checking and solution formatting passed. All fixtures and screenshots use synthetic data.
 The library regression uses eight pages and 24 editions, verifies a single
 list request on entry, and checks keyboard focus, both themes, mobile layout,
 deep links and expiry. A separate regression follows a change to row 105.
 
+Additional local checks covered widths of 320, 375 and 720 pixels and two
+corrections of the same original. Extracted text from a four-page A5 PDF kept
+the long widget title and the four separate counts of one changed, one added,
+one missing and ten unpaired rows. A complete weekday series for leap February
+and March 2028 produced 17 unchanged pairs and ten unpaired dates. Expiry,
+membership removal and page retirement during opening cleared the report.
+
 ```powershell
 npm run typecheck
 npm test
-npx playwright test report-library.spec.js report-editions.spec.js report-print.spec.js report-charts.spec.js
+node tests/access.mjs
+node tests/data.mjs
+node tests/workspace.mjs
+node tests/predecessor.mjs v3.1.0
+npx playwright test
 dotnet format src/MetricHarbor.slnx --no-restore --verify-no-changes
 ```
 

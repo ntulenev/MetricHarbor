@@ -88,6 +88,8 @@ node tests/predecessor.mjs v2.9.0-rc.1
 node tests/predecessor.mjs v2.10.0-rc.1
 # Six populated 3.0 upgrade scenarios. Requires the tags listed in docs/predecessor.md.
 node tests/predecessor.mjs --matrix
+# Populated upgrade from the previous stable release and independent rollback.
+node tests/predecessor.mjs v3.1.0
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
 $env:HARBOR_DLL = 'src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll'

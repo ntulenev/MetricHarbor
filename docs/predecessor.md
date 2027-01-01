@@ -15,13 +15,16 @@ node tests/predecessor.mjs --matrix
 node tests/predecessor.mjs v3.0.0
 node tests/predecessor.mjs v3.0.1
 node tests/predecessor.mjs v3.1.0-rc.1
+node tests/predecessor.mjs v3.1.0
 ```
 
 The standalone 3.x checks start on schema 030. They verify an approved v2 link,
 the original report, its correction, personal and team views, a schedule and a pending
 upload across a same-schema update. A 3.0 capture keeps its original table. The
-3.1 candidate check compares the stored presentation of every widget before and after
-the update, including the linked correction. An independent restore still requires quarantine.
+3.1 checks compare the stored presentation of every widget before and after
+the update, including the linked correction. For 3.2 qualification, use the stable
+v3.1.0 tag. The upgraded reader must find both editions by their saved filter value.
+A service grant must still be refused. An independent restore requires quarantine.
 
 The matrix tests each direct transition independently. To repeat one, pass its
 exact tag in place of `--matrix`. The harness resolves each tag to a commit,

@@ -21,7 +21,7 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const visual=tag==="v3.1.0-rc.1";
+  const visual=["v3.1.0-rc.1","v3.1.0"].includes(tag);
   const schema=visual||["v3.0.0","v3.0.1"].includes(tag)?targetSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
   return {tag,schema,visual,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
