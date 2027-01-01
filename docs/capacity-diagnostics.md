@@ -76,8 +76,11 @@ ten-reader protocol below for comparisons to older candidates.
 ### Workload isolation and recovery
 
 Append `--workload-review` to the standalone `--reuse --usage-matrix` command for a
-shorter diagnostic. It runs only the five synchronized 25-viewer quarter workloads
-with caching enabled. It cannot replace the full two-mode run. Both standalone
+shorter diagnostic. By default it runs the five synchronized 25-viewer quarter workloads
+with caching enabled. For an inconclusive overlap check, add one existing staggered
+workload by name, for example `--workload-review --also=staggered-both`. This repeats
+the same three waves and overlap requirement after the five bursts. Keep both
+results. The diagnostic cannot replace the full two-mode run. Both standalone
 profiles verify the final completed backup and restore a private copy after timing.
 The drill checks the captured batch count, row count, exact sum, daily totals,
 missing post-cutoff marker, single administrator and absence of public access and grants.
