@@ -44,6 +44,9 @@ await isolated(async({env,origin,container,sql,token,stop,restart})=>{
   await publicResult(200);
   const correction=await api("/editions/"+fixture.correction);
   assert.equal(correction.previous,before.id);
+  const operator=sql("select id from users where portal");
+  await api("/workspace/grant-backup/"+randomUUID(),{body:{id:operator}});
+  await api("/workspace/schedule/"+randomUUID(),{body:{days:1}});
   await stop();
 
   // Capture a recovery point with writes stopped. Never issue a restore or quarantine command on the source.
@@ -55,6 +58,12 @@ await isolated(async({env,origin,container,sql,token,stop,restart})=>{
     "(select count(*) from public_approvals) as approvals,"+
     "(select count(*) from integration_grants where not revoked) as grants,"+
     "(select count(*) from review_schedules where due_at is not null) as schedules) s");
+  const protectedTables=["backup_operators","backup_schedules","review_preferences","review_schedules",
+    "integration_grants","report_decisions","report_editions","observations","public_approvals","memberships"];
+  const snapshot=()=>sql("select json_build_array("+protectedTables.map(table=>
+    "(select encode(sha256(convert_to(string_agg(to_jsonb(t)::text,chr(10) order by to_jsonb(t)::text),"+
+    "'UTF8')),'hex') from "+table+" t)").join(",")+")");
+  const protectedBefore=snapshot();
   const baseline=sourceState();
   const inventory=JSON.parse(baseline);
   assert.equal(inventory.editions,2);
@@ -81,6 +90,7 @@ await isolated(async({env,origin,container,sql,token,stop,restart})=>{
       assert.equal(count("public_approvals"),inventory.approvals);
       assert.equal(count("review_schedules","due_at is not null"),inventory.schedules);
       assert.equal(count("integration_grants","not revoked"),inventory.grants);
+      for(const table of ["backup_operators","backup_schedules","review_preferences"])assert.ok(count(table)>0);
       const quarantine=readFileSync("src/Persistence/Recovery/quarantine.sql","utf8");
       assert.throws(()=>restored("\\set restored_database other_copy\n"+quarantine));
       assert.equal(count("report_editions","status='published'"),inventory.editions);
@@ -99,6 +109,7 @@ await isolated(async({env,origin,container,sql,token,stop,restart})=>{
       env.Database__Connection=isolatedConnection;
       try{
         await restart(false);
+        for(const table of ["backup_operators","backup_schedules","review_preferences"])assert.equal(count(table),0);
         // Keep the host capable of serving approved links to test actual revocation.
         await publicResult(404);
         await verifyModern(api,fixture,true);
@@ -128,6 +139,7 @@ await isolated(async({env,origin,container,sql,token,stop,restart})=>{
   }finally{
     env.Database__Connection=original;
     archive.fill(0);
+    assert.ok(snapshot()===protectedBefore,"Protected source content changed");
     assert.equal(sourceState(),baseline,"Source changed during recovery checks");
   }
   console.log(JSON.stringify({version:versionTag,schema:targetSchema,recoveryPoint,
