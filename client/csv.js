@@ -92,7 +92,7 @@ function* parseSteps(text,delimiter,remaining){
 }
 
 /** @param {string} text @param {string} format */
-function instant(text,format){
+export function instant(text,format){
   if(format==="date")text+="T00:00:00Z";
   const match=/^(\d{4}-\d\d-\d\d)T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?(?:Z|[+-]\d\d:\d\d)$/.exec(text);
   if(!match||!Number.isFinite(Date.parse(text))||new Date(match[1]).toISOString().slice(0,10)!==match[1])
