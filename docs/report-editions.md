@@ -273,11 +273,15 @@ An example response excerpt with one matching report follows. The
 - `order` accepts `newest` (default), `oldest` or `period` (latest end first).
   `cursor` defaults to zero. `limit` accepts 1–200 and defaults to 50.
   Use `nextCursor` for the next page until it is null. Each request uses a fresh
-  snapshot. Restart from zero after a change to the inventory.
+  snapshot. Restart from zero after a change to the inventory. For example, a reader
+  requesting `GET /catalog?status=draft` receives `"items": []`, `"total": 0`
+  and `"nextCursor": null`. Visible sources and views can still be present.
 
 The library opens `/{slug}/overview/reports/{editionId}`. Page history uses
 `/{slug}/overview/reports/history~{dashboardId}~{pageId}`. Reserved slugs
-use `/projects/{slug}` as the project prefix. These addresses require membership.
+use `/projects/{slug}` as the project prefix, for example
+`/projects/admin/overview/reports/8515a122-1b9f-420f-815d-99d1ca10109e`.
+These addresses require membership.
 
 Use [the regression checks](implementation.md#current-default) with disposable databases.
 The [report scenario](../tests/reports.mjs) covers corrections, role isolation, restart,

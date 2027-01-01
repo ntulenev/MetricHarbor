@@ -140,6 +140,21 @@ async function rehearse(profile){
       const {env,sql,container,stop,dll}=context;
       const ledger=verifyLedger(sql,targetSchema);
       const api=await verify(env,profile,versionTag,fixture);
+      if(profile.visual){
+        const scope=new URLSearchParams({dashboard:fixture.dashboard,page:fixture.page,q:"north"});
+        const catalog=await api("/editions/catalog?"+scope,{subject:"reader"});
+        assert.equal(catalog.total,2);
+        assert.equal(catalog.nextCursor,null);
+        const entries=new Map(catalog.items.map(item=>[item.id,item]));
+        assert.equal(entries.get(fixture.correction).previous,fixture.edition);
+        const first=entries.get(fixture.edition);
+        assert.equal(first.status,"published");
+        assert.deepEqual(Object.values(first.filters),[["north"]]);
+        assert.equal(first.from,"2028-02-29");
+        assert.equal(first.to,"2028-03-01");
+        assert.ok(!("readings" in first));
+        await api("/editions/catalog",{subject:"review-reader",status:403});
+      }
       if(schema===targetSchema){
         await verifyPreserved(env,api,fixture,sql);
       }else{
