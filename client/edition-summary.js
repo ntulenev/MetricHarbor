@@ -9,7 +9,7 @@ export function changeSummary(items,jump){
   const links=items.filter(item=>!item.kpi&&categories.slice(0,-1).some(key=>item.counts.has(key)));
   /** @param {Evidence} item @param {number} index @param {unknown} content */
   const action=(item,index,content)=>jump?
-    html`<button @click=${()=>jump(item.widget,index)}>${content}</button>`:content;
+    html`<button @click=${()=>jump(item.widget,index)}>${content}</button>`:html`<span>${content} </span>`;
   return html`<section class="change-summary" aria-label="Change summary">
     <h3>Change summary</h3>
     <div class="change-counts">${categories.map(key=>html`<span>

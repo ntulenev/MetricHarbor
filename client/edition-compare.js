@@ -1,3 +1,4 @@
+import {readingCalendar} from "./series.js";
 import {changes} from "./edition-data.js";
 import {Decimal} from "decimal.js";
 
@@ -93,8 +94,8 @@ function bucket(date,interval){
   return interval==="week"?Math.floor((day+3)/7):day;
 }
 
-/** @param {Item} data */
-function relative(data){
+/** @param {Item} data @param {Item} [analysis] */
+function relative(data,analysis){
   const base=bucket(data.from,data.interval);
   /** @type {Map<string,string>} */
   const dates=new Map();
@@ -105,7 +106,11 @@ function relative(data){
     return {...p,date};
   });
   const last=data.to?bucket(new Date(Date.parse(data.to)-dayMs).toISOString().slice(0,10),data.interval)-base:null;
-  return {dates,points,last};
+  // Match by calendar position, never by ordinal working day. Use the same
+  // included buckets as charts, including partially covered weeks and months.
+  const expected=data.to&&(analysis?.weekdays?.length||analysis?.holidays?.length)?
+    new Set(readingCalendar(data,analysis).map(date=>bucket(date,data.interval)-base)):null;
+  return {dates,points,last,expected};
 }
 
 /** @param {Item} item */
@@ -132,7 +137,7 @@ function crossing(before,after,row){
 /** Compute once for the summary, row navigation and exact comparison.
  * @param {Item} before @param {Item} after */
 export function evidence(before,after){
-  const rows=aligned(before.data,after.data);
+  const rows=aligned(before.data,after.data,before.calculation?.analysis,after.calculation?.analysis);
   /** @type {Map<string,{count:number,index:number}>} */
   const counts=new Map();
   rows.forEach((row,index)=>{
@@ -151,17 +156,18 @@ export function evidence(before,after){
   return {rows,counts,kpi,title:after.title,widget:after.widget};
 }
 
-/** @param {Item} before @param {Item} after */
-export function aligned(before,after){
-  const a=relative(before),b=relative(after);
+/** @param {Item} before @param {Item} after @param {Item} [beforeAnalysis] @param {Item} [afterAnalysis] */
+export function aligned(before,after,beforeAnalysis,afterAnalysis){
+  const a=relative(before,beforeAnalysis),b=relative(after,afterAnalysis);
   return changes(a.points,b.points).map(row=>{
     const key=row.point?.date;
     // A longer calendar has no counterpart for its extra periods. An explicit gap
     // inside a shared period is different, since an observation can fill that gap.
-    const extra=key&&(a.last!=null&&b.last!=null?Number(key)>Math.min(a.last,b.last):
+    const excluded=key&&(a.expected?.has(Number(key))===false||b.expected?.has(Number(key))===false);
+    const extra=excluded||key&&(a.last!=null&&b.last!=null?Number(key)>Math.min(a.last,b.last):
       a.dates.has(key)!==b.dates.has(key)&&(before.from!==after.from||before.to!==after.to));
     return {...row,state:extra?"Unpaired":row.state,earlier:a.dates.get(key),later:b.dates.get(key),
-      difference:row.before==null||row.after==null?null:
+      difference:extra||row.before==null||row.after==null?null:
         new Amount(row.after).minus(row.before).toFixed()};
   });
 }
