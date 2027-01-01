@@ -1,7 +1,8 @@
 import {html,render,date} from "./ui.js";
 import {reportTitle,selectionText,captureState,hasGroups,reportGroup} from "./edition-data.js";
-import {calculationText,filters} from "./edition-table.js";
+import {calculationText} from "./edition-table.js";
 import {changeSummary} from "./edition-summary.js";
+import {filters,reviewReadings} from "./edition-layout.js";
 import {evidence,differenceText} from "./edition-compare.js";
 import {goalSummary} from "./goals.js";
 import {rateLabel} from "./rates.js";
@@ -68,7 +69,7 @@ function section(item,baseline,delta){
   }
   return html`<section>
     <div class="paper-intro">
-      <h2>${[presentation?.sectionName,presentation?.panel?.title,presentation?.tab,item.title]
+      <h2>${item.reviewTitle||[presentation?.sectionName,presentation?.panel?.title,presentation?.tab,item.title]
         .filter((name,i,all)=>name&&all.indexOf(name)===i).join(" · ")}</h2>
       <div>${data.metricKey} v${data.version} · ${calculationText(item)} · ${data.interval} · ${data.unit}</div>
       ${baseline?source(baseline,"Baseline · "):""}${source(item,baseline?"Selected · ":"")}
@@ -106,7 +107,7 @@ export function printReport(edition,baseline,signal){
   const previous=new Map(baseline?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
   /** @type {ReturnType<typeof evidence>[]} */
   const comparisons=[];
-  const sections=edition.readings.map((/** @type {Item} */ item)=>{
+  const sections=reviewReadings(edition.readings).map(item=>{
     const earlier=/** @type {Item|undefined} */(previous.get(item.widget));
     if(!earlier)return section(item,undefined);
     const entry=evidence(earlier,item);

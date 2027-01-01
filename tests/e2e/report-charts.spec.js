@@ -48,6 +48,12 @@ test("summary actions reveal exact rows after the first page and clear Changes o
   await expect(page.locator("tbody tr")).toHaveCount(5);
   await expect(page.locator("tbody tr:focus")).toContainText("Area 104");
   await expect(page.locator("tbody tr:focus")).toContainText("+10 orders");
+  await page.setViewportSize({width:390,height:844});
+  await page.locator(".edition-reading").evaluate(el=>el.parentElement.classList.add("edition-dialog"));
+  const delta=page.locator("tbody tr:focus .edition-delta");
+  await expect(delta).toHaveCount(1);
+  expect(await delta.evaluate(el=>Math.abs(el.querySelector("strong").getBoundingClientRect().left-
+    el.querySelector("small").getBoundingClientRect().left))).toBeLessThan(1);
 });
 
 test("mobile cards and keyboard order follow the saved grid without reordering tabs",async({page})=>{
@@ -59,7 +65,7 @@ test("mobile cards and keyboard order follow the saved grid without reordering t
       widget:String(i),metric:"volume",grouped:false,calculation:{aggregation:"sum"},title,
       layout:{x:[8,4,0,4][i],y:i===1?5:0,width:4,height:5},
       presentation:{type:"labelBar",sectionIndex:0,sectionName:"Regions",...(i%2?{tab:title,panel}:{})},
-      data:{unit:"orders",version:1,precision:0,interval:"day",timeZone:"UTC",from:"2028-01-01",
+      data:{metricKey:"volume",unit:"orders",version:1,precision:0,interval:"day",timeZone:"UTC",from:"2028-01-01",
         to:"2028-01-02",points:[{date:"2028-01-01",value:i+1,exactValue:String(i+1)}]}
     }));
     window.chart.dashboard(document.getElementById("report"),items,{me:{}},new AbortController().signal,new Map());
@@ -72,6 +78,49 @@ test("mobile cards and keyboard order follow the saved grid without reordering t
   await expect(report.getByText("View values",{exact:true}).first()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(report.getByRole("button",{name:"North",exact:true})).toBeFocused();
+  await report.getByRole("button",{name:"Exact values"}).click();
+  await expect(report.locator("h3")).toHaveText(["Left volume v1","North volume v1","South volume v1","Right volume v1"]);
+});
+
+test("saved series keep distinct keys on the report surface at all review widths",async({page})=>{
+  await renderCharts(page,'<dialog open class="edition-dialog"><div class="edition-display" id="series"></div></dialog>');
+  for(const theme of ["light","dark"]){
+    await page.evaluate(theme=>{
+      document.documentElement.dataset.theme=theme;
+      window.seriesController?.abort();
+      window.seriesController=new AbortController();
+      const points=["Central","Coastal route with an extended name","Route 14","Route 15"].map((group,i)=>
+        ({group,date:"2028-02-01",value:i+1,exactValue:String(i+1)}));
+      const items=["line","bar"].map((type,i)=>({widget:type,metric:"volume",grouped:true,
+        calculation:{aggregation:"sum",groupBy:"region"},title:type,layout:{x:0,y:i*7,width:12,height:7},
+        presentation:{type,sectionIndex:0,sectionName:"Regions"},
+        data:{unit:"orders",version:1,precision:0,interval:"day",timeZone:"UTC",from:"2028-02-01",
+          to:"2028-02-02",points}}));
+      window.chart.dashboard(document.getElementById("series"),items,{me:{}},window.seriesController.signal,new Map());
+    },theme);
+    const keys=page.locator("#series .chart-key button[aria-pressed]");
+    await expect(keys).toHaveCount(8);
+    for(const width of [390,768,1440]){
+      await page.setViewportSize({width,height:900});
+      const contrast=()=>keys.evaluateAll(buttons=>{
+        const luminance=color=>color.match(/\d+/g).slice(0,3).reduce((sum,value,i)=>{
+          const c=value/255;
+          return sum+[0.2126,0.7152,0.0722][i]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+        },0);
+        return Math.min(...buttons.map(button=>{
+          const a=luminance(getComputedStyle(button).backgroundColor);
+          const b=luminance(getComputedStyle(button.firstElementChild).color);
+          return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+        }));
+      });
+      await expect.poll(contrast).toBeGreaterThanOrEqual(3);
+      // The grid extends into the dialog padding. Check actual scroll surfaces and each key row.
+      await expect.poll(()=>page.locator(".edition-dialog,.chart-key").evaluateAll(nodes=>
+        Math.max(...nodes.map(el=>el.scrollWidth-el.clientWidth)))).toBeLessThanOrEqual(1);
+    }
+    await keys.first().press("Enter");
+    await expect(keys.first()).toHaveAttribute("aria-pressed","false");
+  }
 });
 
 test("historical panels keep saved tabs, combined values, collapse and a legacy fallback",async({page})=>{

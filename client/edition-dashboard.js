@@ -1,5 +1,6 @@
 import {html,render} from "./ui.js";
-import {reading,filters} from "./edition-table.js";
+import {reading} from "./edition-table.js";
+import {filters,gridOrder,reviewReadings} from "./edition-layout.js";
 import {compatiblePanel} from "./report-data.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -93,7 +94,7 @@ function section(items,ctx,signal){
   grid.className="published-grid";
   const tabs=items.filter(item=>item.presentation.tab);
   // Keep the published series order. The shared card uses the first grid position.
-  const ordered=items.slice().sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x);
+  const ordered=items.slice().sort(gridOrder);
   const anchor=ordered.find(item=>item.presentation.tab);
   function open(){
     if(signal.aborted||grid.childElementCount)return;
@@ -132,7 +133,7 @@ export function dashboard(target,items,ctx,signal,offsets,preference={charts:tru
     </div>`:html`<p>Chart settings were unavailable for this capture. Showing exact values.</p>`}
     ${charts?html`<div class="edition-grid">
       ${[...groups.keys()].sort((a,b)=>a-b).map(key=>section(groups.get(key),ctx,view.signal))}
-    </div>`:items.map(item=>reading(item,offsets))}`,target);
+    </div>`:reviewReadings(items).map(item=>reading(item,offsets))}`,target);
   }
   draw(visual&&preference.charts);
 }

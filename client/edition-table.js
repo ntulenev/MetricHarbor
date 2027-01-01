@@ -5,14 +5,9 @@ import {rateLabel} from "./rates.js";
 import {analysisLabels} from "./time-analysis.js";
 import {format} from "./series.js";
 import {aligned,differenceText} from "./edition-compare.js";
+import {filters} from "./edition-layout.js";
 import {hasGroups,reportGroup} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
-
-/** @param {Item} data */
-export function filters(data){
-  return Object.entries({...data.filters,...data.anyOf})
-    .map(([key,value])=>key+" = "+(Array.isArray(value)?value.join(" or "):value)).join(" · ");
-}
 
 /** @param {any} exact @param {Item} data */
 function value(exact,data){
@@ -95,12 +90,12 @@ export function reading(item,offsets,other,original=false,editions=false,rows,ta
       comparisons.slice(offset,offset+limit).map(r=>[
         !r.earlier&&!r.later?"Total":r.earlier===r.later?r.earlier:html`${r.earlier||"—"} → ${r.later||"—"}`,
         reportGroup(grouped,r.point||{}),bar(r.before,false,r.beforeRate),bar(r.after,true,r.afterRate),
-        r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>
-          ${r.difference==null?"":html`<small>${differenceText(item,r.difference)}</small>`}`]):
+        r.state==="Unchanged"?r.state:html`<span class="edition-delta"><strong>${r.state}</strong>
+          ${r.difference==null?"":html`<small>${differenceText(item,r.difference)}</small>`}</span>`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>
         [p.date||"Total",reportGroup(grouped,p),p.rate?html`<div>${value(p.exactValue,data)}
           <small>${rateLabel(p.rate)}</small></div>`:value(p.exactValue,data)]);
-    render(html`<h3>${title} <small>${data.metricKey} v${data.version}</small></h3>
+    render(html`<h3>${item.reviewTitle||title} <small>${data.metricKey} v${data.version}</small></h3>
       <p>${editions?html`Baseline · ${left.data.from} to ${left.data.to} (exclusive)<br>Selected · `:""}${data.from} to ${data.to} (exclusive) · ${data.timeZone} · ${data.interval}
         ${effective?html`<br>${effective}`:""}</p>
       ${other?html`${context(left,names[0])}${context(right,names[1])}`:context(item,"")}
