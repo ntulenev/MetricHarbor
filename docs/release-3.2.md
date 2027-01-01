@@ -1,8 +1,21 @@
-# MetricHarbor 3.2.0-rc.4
+# MetricHarbor 3.2.0
 
-This candidate adds a [project report library](report-editions.md#find-a-report)
+This release adds a [project report library](report-editions.md#find-a-report)
 and a [change summary](report-editions.md#read-the-change-summary). The portal
-footer, application and Helm chart identify the same release candidate.
+footer, application and Helm chart identify the same version. The
+[Nerpa guide](nerpa.md) follows readers from a chart to its source metric and
+explains saved reports and comparisons.
+
+## 3.2.0 verification
+
+The 3.2.0 build retains the RC.4 application behavior and schema 030.
+Type checking, 189 .NET tests, 206 client tests and the four standard
+integration workflows passed. The host assembly and Helm chart identify
+3.2.0. Both guide images in the Debug publish output matched the source files.
+The [next milestones](roadmap-4.0.md) are proposals for later releases.
+
+The release candidate results below identify which build was exercised.
+The routine checks do not measure performance or verify a site deployment.
 
 ## Five phases
 
@@ -148,6 +161,5 @@ dotnet format src/MetricHarbor.slnx --no-restore --verify-no-changes
 [Desktop search](screenshots/report-library.png) ·
 [Target crossing](screenshots/report-summary.png)
 
-Performance and deployment tests were outside this pass. The
-[accepted local baseline](capacity-diagnostics.md#accepted-local-baseline) is unchanged.
-Audit this candidate before stable promotion.
+The [accepted local baseline](capacity-diagnostics.md#accepted-local-baseline)
+is unchanged. Performance testing requires a separate request.
