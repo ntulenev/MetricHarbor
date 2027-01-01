@@ -5,6 +5,7 @@ export {unapplied} from "./edition-data.js";
 import {captureState,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,reportContext,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
+import {eligible,compatible} from "./edition-compare.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -129,8 +130,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
   const notes=new Map();
   /** @type {Map<string,Map<string,number>>} */
   const positions=new Map();
-  /** @param {string} id @param {string} [mode] @param {string[]} [trail] @param {Item} [retained] */
-  async function detail(id,mode="captured",trail=[],retained){
+  /** @param {string} id @param {string} [mode] @param {string[]} [trail] @param {Item} [retained] @param {string} [reference] */
+  async function detail(id,mode="captured",trail=[],retained,reference){
     const path="/"+id;
     const captured=retained??await api(path);
     const changed=captured.currentPublication!==captured.publication;
@@ -141,13 +142,20 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       throw Error("The edition changed. Reopen it before comparing values.");
     const previous=prior?await original(captured):null;
     if(prior&&!previous||controller.signal.aborted)return;
+    const selecting=mode==="editions"&&captured.status==="published";
+    const choices=selecting?/** @type {Item[]} */(await api(scope)).filter(item=>eligible(captured,item)):[];
+    const candidate=choices.find(item=>item.id===reference);
+    const baseline=candidate?await api("/"+candidate.id):null;
+    if(reference&&(!baseline||!compatible(captured,baseline)))
+      throw Error("The comparison is unavailable. Reopen the editions and check the publication, metrics and filters.");
+    if(controller.signal.aborted)return;
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
     const unavailable=captured.previous&&captured.originalAvailable!==true;
     const state=captureState(captured);
     const capturedLabel=draft?"Preview draft":state.label;
     const csvKind=current?"live":state.file;
-    const label=current&&live?"Live now":prior?"Original and correction":
+    const label=selecting?"Compare editions":current&&live?"Live now":prior?"Original and correction":
       current&&compare?"Captured and live readings":capturedLabel;
     const offsets=positions.get(id)??new Map();
     positions.set(id,offsets);
@@ -156,7 +164,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     /** @param {string} choice @param {string} text @param {boolean} [disabled] */
     const tab=(choice,text,disabled=false)=>html`<button aria-pressed=${mode===choice} ?disabled=${disabled}
       @click=${()=>load(()=>detail(id,choice,trail))}>${text}</button>`;
-    const other=previous||(compare?current:null);
+    const other=baseline||previous||(compare?current:null);
     const otherReadings=new Map(other?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
     const child=trail.at(-1);
     const display=document.createElement("div");
@@ -169,6 +177,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         ${tab("captured",capturedLabel)}
         ${tab("live","Live now",changed)}
         ${tab("compare","Compare with live",changed)}
+        ${captured.status==="published"?tab("editions","Compare editions"):""}
         ${edition.previous?tab("original","Compare with original",!!unavailable):""}
       </div>
       <p><strong>${label}</strong> · ${edition.status} · Publication ${edition.publication}
@@ -177,6 +186,26 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       <p>Captured ${date(captured.capturedAt)} · Available until ${date(edition.expiresAt)}
         ${current?html`<br>Live readings retrieved ${date(current.capturedAt)}`:""}
         ${previous?html`<br>Original captured ${date(previous.capturedAt)}`:""}</p>
+      ${selecting?html`<div class="edition-picker">
+        ${choices.length?html`<label>Baseline edition
+          <select @change=${(/** @type {Event} */ event)=>{
+            const target=/** @type {HTMLSelectElement} */(event.currentTarget);
+            const next=target.value;
+            target.value=reference||"";
+            load(()=>detail(id,"editions",trail,undefined,next));
+          }}>
+            <option value="">Choose a published edition…</option>
+            ${choices.map(item=>html`<option value=${item.id} ?selected=${reference===item.id}>
+              ${item.from} to ${item.to} (exclusive) · ${date(item.capturedAt)} · ${item.id.slice(0,8)}
+            </option>`)}
+          </select>
+        </label>`:html`<p role="status">No other published edition uses this publication and selection of filters.</p>`}
+        ${baseline?html`<p>Baseline ${baseline.id.slice(0,8)} → Selected ${id.slice(0,8)}.
+          Changes use the selected value minus the baseline. Periods line up by calendar position
+          within each range. Extra periods stay unpaired.</p>
+          ${baseline.incomplete?html`<p><strong>Baseline incomplete.</strong> ${baseline.reason}</p>`:""}`:
+          html`<p>Compare the same page, publication and filters across different reporting dates.</p>`}
+      </div>`:""}
       ${changed?html`<p role="status">Publication changed. Live comparisons, approval and corrections are unavailable.
         Open the current page to prepare a new draft.</p>`:""}
       ${unavailable?html`<p role="status">The original edition expired or was withdrawn.
@@ -190,7 +219,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
           const item=await original(edition);
           if(item)await detail(item.id,"captured",[...trail,id],item);
         })}>Open original edition</button>`:""}
-        ${other?"":html`<button @click=${()=>load(async()=>{
+        ${other||selecting?"":html`<button @click=${()=>load(async()=>{
           // Recheck the grant and publication before downloading the exact displayed data.
           const check=await api(path+(current?"?live=true":""));
           if(check.revision!==edition.revision)throw Error("The edition changed. Reopen it before downloading.");
@@ -199,7 +228,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         })}>Download ${csvKind.replace("-"," ")} CSV</button>`}
       </div>
       ${other?edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
-        /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior)):display}
+        /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior,selecting)):display}
       ${editor&&mode==="captured"&&!changed&&!unavailable&&edition.status==="draft"?html`<form class="panel work-form"
         @submit=${(/** @type {SubmitEvent} */ event)=>{
           event.preventDefault();
@@ -238,7 +267,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         })}>Withdraw edition</button>
       </div>`:""}`,label);
     dialog.dataset.edition=id;
-    if(!other)drawDashboard(display,edition.readings,ctx,view.signal,offsets);
+    if(!other&&!selecting)drawDashboard(display,edition.readings,ctx,view.signal,offsets);
     if(retainPosition){
       dialog.scrollTop=scroll;
       /** @type {HTMLButtonElement|null} */(dialog.querySelector(scroll?".edition-mode":"button[aria-pressed=true]"))?.focus({preventScroll:true});

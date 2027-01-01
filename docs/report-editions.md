@@ -47,6 +47,16 @@ edition. **Live now** recalculates the same selection. **Compare with live** ali
 each widget by period and group. The table marks changed, added, missing and unchanged
 values before rounding. Choose **Changes only** to hide unchanged rows in a mixed table.
 
+Choose **Compare editions** and a published **Baseline edition** to compare reporting
+periods. Both editions must belong to this page and publication with matching filters,
+widgets, versions, units, groupings, calendars and calculations. The picker shows only
+eligible summaries. The portal checks both full readings before displaying a comparison.
+It subtracts the baseline from the selected edition before rounding. Each widget shares
+one scale across its paired bars, including negative values. Dates align by day, Monday
+week or calendar month from the start of each effective range. A missing day never
+shifts the following values. Unpaired periods have no delta. Compare totals with care
+when periods have different lengths. They are never normalized to a daily rate.
+
 Download a CSV in either single-report view. Each row includes the exact decimal string,
 group state, effective and original filters, capture explanation and correction reference.
 The report and CSV identify the aggregation, grouping, running total or moving average,

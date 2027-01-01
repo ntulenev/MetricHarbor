@@ -4,7 +4,8 @@ import {goalSummary} from "./goals.js";
 import {rateLabel} from "./rates.js";
 import {analysisLabels} from "./time-analysis.js";
 import {format} from "./series.js";
-import {changes,hasGroups,reportGroup} from "./edition-data.js";
+import {aligned} from "./edition-compare.js";
+import {hasGroups,reportGroup} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {Item} data */
@@ -50,19 +51,35 @@ function context(item,label){
 }
 
 /** @param {Item} item @param {Map<string,number>} offsets @param {Item} [other]
- * @param {boolean} [original] */
-export function reading(item,offsets,other,original=false){
+ * @param {boolean} [original] @param {boolean} [editions] */
+export function reading(item,offsets,other,original=false,editions=false){
   const {title,data,widget}=item;
   const limit=100;
   const target=document.createElement("section");
   target.className="edition-reading";
   target.dataset.widget=widget;
   const grouped=hasGroups(item)??(other?hasGroups(other):null);
-  const delta=other?changes(original?other.data.points:data.points,original?data.points:other.data.points):null;
+  const reverse=original||editions;
+  const left=other&&reverse?other:item,right=other&&!reverse?other:item;
+  const delta=other?aligned(left.data,right.data):null;
+  let min=0,max=0;
+  for(const row of delta||[]){
+    min=Math.min(min,Number(row.before??0),Number(row.after??0));
+    max=Math.max(max,Number(row.before??0),Number(row.after??0));
+  }
+  /** @param {any} exact @param {boolean} second */
+  function bar(exact,second){
+    const range=max-min||1;
+    const start=(Math.min(0,Number(exact))-min)*100/range;
+    const width=Math.abs(Number(exact))*100/range;
+    return html`<div class="edition-measure">${value(exact,data)}
+      ${exact==null?"":html`<div aria-hidden="true" class=${second?"after":"before"}
+        style=${"--begin:"+start+"%;--length:"+width+"%;--zero:"+(-min*100/range)+"%"}></div>`}</div>`;
+  }
   const changed=delta?.filter(r=>r.state!=="Unchanged");
   const count=delta?.length??data.points.length;
   const effective=filters(data);
-  const names=original?["Original","Correction"]:["Captured","Live now"];
+  const names=editions?["Baseline","Selected"]:original?["Original","Correction"]:["Captured","Live now"];
   let differencesOnly=false;
   /** @param {number} start */
   function show(start){
@@ -71,15 +88,18 @@ export function reading(item,offsets,other,original=false){
     const offset=Math.min(start,Math.max(0,Math.floor((length-1)/limit)*limit));
     if(!differencesOnly)offsets.set(widget,offset);
     const rows=comparisons?
-      comparisons.slice(offset,offset+limit).map(r=>[r.point?.date||"Total",reportGroup(grouped,r.point||{}),
-        value(r.before,data),value(r.after,data),r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>`]):
+      comparisons.slice(offset,offset+limit).map(r=>[
+        !r.earlier&&!r.later?"Total":r.earlier===r.later?r.earlier:html`${r.earlier||"—"} → ${r.later||"—"}`,
+        reportGroup(grouped,r.point||{}),bar(r.before,false),bar(r.after,true),
+        r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>
+          ${r.difference==null?"":html`<small>${r.difference.startsWith("-")?"":"+"}${r.difference} ${data.unit}</small>`}`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>
         [p.date||"Total",reportGroup(grouped,p),p.rate?html`<div>${value(p.exactValue,data)}
           <small>${rateLabel(p.rate)}</small></div>`:value(p.exactValue,data)]);
     render(html`<h3>${title} <small>${data.metricKey} v${data.version}</small></h3>
-      <p>${data.from} to ${data.to} (exclusive) · ${data.timeZone} · ${data.interval}
+      <p>${editions?html`Baseline · ${left.data.from} to ${left.data.to} (exclusive)<br>Selected · `:""}${data.from} to ${data.to} (exclusive) · ${data.timeZone} · ${data.interval}
         ${effective?html`<br>${effective}`:""}</p>
-      ${other?html`${context(original?other:item,names[0])}${context(original?item:other,names[1])}`:context(item,"")}
+      ${other?html`${context(left,names[0])}${context(right,names[1])}`:context(item,"")}
       ${changed?html`<div class="row edition-summary">
         <strong>${changed.length} of ${count} rows differ</strong>
         ${changed.length&&changed.length<count?html`<button aria-pressed=${differencesOnly}
