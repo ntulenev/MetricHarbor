@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-**[3.1.0-rc.1](docs/release-3.1.md)** adds [interactive report history](docs/report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
+**[MetricHarbor 3.1.0](docs/release-3.1.md)** adds [interactive report history](docs/report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
 
 **[MetricHarbor 3.0.1](docs/release-3.0.md)** clarifies favorite sync and empty dashboards, improves report recovery and protects active test runs during cleanup. It uses the same database schema as 3.0.0.
 
