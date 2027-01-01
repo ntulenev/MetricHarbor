@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {aligned,compatible,eligible} from "../../client/edition-compare.js";
+import {aligned,compatible,eligible,suggestion,fixedDates} from "../../client/edition-compare.js";
+
+test("only one complete adjacent edition can be suggested, even across a leap month",()=>{
+  const common={dashboard:"a",page:"b",publication:1,status:"published"};
+  const current={...common,id:"current",selection:{from:"2028-03-01",to:"2028-04-01"}};
+  const prior={...common,id:"first",from:"2028-02-01",to:"2028-03-01",selection:{}};
+  const corrected={...prior,id:"revision",previous:"first"};
+  assert.equal(suggestion(current,[corrected]).item,corrected);
+  assert.match(suggestion(current,[prior,corrected]).message,/Multiple/);
+  assert.match(suggestion(current,[{...prior,incomplete:true}]).message,/incomplete/);
+  assert.match(suggestion(current,[{...prior,publication:2}]).message,/publication or filters/);
+  assert.equal(suggestion(current,[{...prior,status:"draft"}]).item,undefined);
+  assert.match(suggestion(current,[]).message,/2028-02-01/);
+  assert.match(suggestion({...current,selection:{from:"2028-01-03",to:"2028-01-10"}},[]).message,/2027-12-27/);
+  const fixed={widget:"a",title:"Fixed",data:{from:"2027-01-01",to:"2028-01-01"}};
+  const selected={...current,readings:[fixed]};
+  assert.equal(suggestion(selected,[prior]).item,undefined);
+  assert.deepEqual(fixedDates(selected,{...prior,readings:[fixed]}),["Fixed"]);
+});
 
 const series=(from,interval,points)=>({from,interval,points});
 const point=(date,exactValue,group=null)=>({date,exactValue,group});
