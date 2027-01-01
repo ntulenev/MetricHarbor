@@ -41,10 +41,13 @@ public sealed class ReportStore : IReportStore
         await _db.ExecuteAsync("""
             delete from report_editions where project_id=$1 and expires_at<=$2
             """, project.Value, edition.CapturedAt);
-        // The project write lock serializes expiry, retained references and quota checks.
+        // Successful captures leave an append-only reservation in the same project transaction.
+        // This also covers IDs purged before the current version was installed.
         var capacity = (await _db.QueryAsync("""
             select count(*)::int, coalesce(bool_or(previous_id=$2),false) or
-                exists(select 1 from review_runs where project_id=$1 and edition_id=$2)
+                exists(select 1 from review_runs where project_id=$1 and edition_id=$2) or
+                exists(select 1 from audit_entries where project_id=$1 and action='report.capture'
+                    and resource=$2::text and result='ok')
             from report_editions where project_id=$1
             """, r => (Count: r.GetInt32(0), Reserved: r.GetBoolean(1)),
             project.Value, edition.Id.Value)).Single();

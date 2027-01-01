@@ -108,6 +108,11 @@ await isolated(async ({origin,token,sql,restart})=>{
     await send(catalog+query,"GET",undefined,400);
   await send(path,"GET",undefined,404,reader);
   await send(path+"?live=true","GET",undefined,404,reader);
+  // An unreferenced capture ID remains reserved beyond expiry, physical purge and restart.
+  const retired=root+"/"+randomUUID();
+  const abandoned=await send(retired+selected,"POST",{},201);
+  sql("update report_editions set expires_at=now() where id='"+abandoned.id+"'");
+  await send(retired+range,"POST",{},409);
   await record(10);
   await restart(false);
   assert.equal(exact(await send(path)),"20");
@@ -118,6 +123,19 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+"/publish","POST",{},428);
   await send(path+"/publish","POST",{},403,reader,draft.revision);
   const approved=await send(path+"/publish","POST",{},200,editor,draft.revision);
+  const retiredReport=root+"/"+randomUUID();
+  const retiring=await send(retiredReport+selected,"POST",{},201);
+  const publishedOnce=await send(retiredReport+"/publish","POST",{},200,editor,retiring.revision);
+  sql("update report_editions set expires_at=now() where id='"+retiring.id+"'");
+  await send(root+"/"+randomUUID()+range,"POST",{},201);
+  for(const previous of [retired,retiredReport]){
+    assert.equal(sql("select count(*) from report_editions where id='"+previous.split("/").at(-1)+"'"),"0");
+    await send(previous+selected,"POST",{},409);
+    await send(previous+range,"POST",{},409);
+    await send(previous,"GET",undefined,404,reader);
+  }
+  await send(retired+"/publish","POST",{},404,editor,abandoned.revision);
+  await send(retiredReport+"/withdraw","POST",{},404,editor,publishedOnce.revision);
   await send(path+"/publish","POST",{},412,editor,draft.revision);
   assert.equal(approved.status,"published");
   assert.equal(exact(await send(path,"GET",undefined,200,reader)),"20");
