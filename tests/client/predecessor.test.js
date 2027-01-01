@@ -20,6 +20,8 @@ test("the upgrade matrix enables only features present in the tagged binary",()=
   assert.equal(profileFor("v3.0.0").schema,targetSchema);
   assert.equal(profileFor("v3.0.0").modern,true);
   assert.equal(profileFor("v3.0.1").schema,targetSchema);
+  assert.equal(profileFor("v3.0.1").visual,false);
+  assert.equal(profileFor("v3.1.0-rc.1").visual,true);
   for(const tag of ["main","v2.12.1~1","--help","v2.16.0","v3.0.0-rc.1"])assert.throws(()=>profileFor(tag));
 });
 
@@ -32,7 +34,7 @@ test("ledger verification rejects missing, additional and repeated migrations",(
 
 test("rollback checks require a revoked grant, a held edition and a paused schedule",async()=>{
   const fixture={members:[{userId:"one",role:"viewer"}],grant:"sample",revoked:"former",source:{id:"dataset"},edition:"report",correction:"replacement",publication:3,
-    scheduled:true,team:{id:"shared",team:true,default:false,revision:1,selection:{}},
+    presentations:[null],scheduled:true,team:{id:"shared",team:true,default:false,revision:1,selection:{}},
     personal:{id:"mine",team:false,default:true,revision:1,selection:{}}};
   const responses={
     "/members":structuredClone(fixture.members),
@@ -53,6 +55,8 @@ test("rollback checks require a revoked grant, a held edition and a paused sched
     [responses["/integrations"][0],"revoked",false],
     [responses["/editions/report"],"status","published"],
     [responses["/editions/replacement"],"previous","another"],
+    [responses["/editions/report"].readings[0],"presentation",{type:"line"}],
+    [responses["/editions/replacement"].readings[0],"presentation",{type:"kpi"}],
     [responses["/reviews"][0].cadence,"enabled",true],
     [responses["/reviews/notifications"],"subscribed",true]
   ]){

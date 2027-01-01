@@ -21,9 +21,10 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const schema=["v3.0.0","v3.0.1"].includes(tag)?targetSchema:supported.get(tag);
+  const visual=tag==="v3.1.0-rc.1";
+  const schema=visual||["v3.0.0","v3.0.1"].includes(tag)?targetSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
-  return {tag,schema,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
+  return {tag,schema,visual,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};
 }
 
@@ -98,6 +99,11 @@ export async function seedModern(env,api,profile,source,board){
       revision:draft.revision});
     assert.equal(approved.status,"published");
     fixture.edition=id;
+    fixture.presentations=approved.readings.map(row=>row.presentation??null);
+    if(profile.visual){
+      assert.ok(fixture.presentations.every(item=>item?.type&&item.sectionName));
+      assert.equal(fixture.presentations[0].type,widget.type);
+    }else assert.ok(fixture.presentations.every(item=>item===null));
     // Keep a linked replacement without altering the independent live-data control.
     const correction=randomUUID();
     const next=await api("/editions/"+correction+"?"+range+"&previous="+id,{body:{},status});
@@ -166,12 +172,13 @@ export async function verifyModern(api,fixture,restored=false){
     assert.equal(edition.status,restored?"draft":"published");
     assert.equal(edition.publication,fixture.publication);
     assert.equal(edition.readings[0].data.points[0].exactValue,"20");
-    assert.equal(edition.readings[0].presentation??null,null);
+    assert.deepEqual(edition.readings.map(row=>row.presentation??null),fixture.presentations);
     await api(path,{subject:"reader",status:restored?404:200});
     const correction="/editions/"+fixture.correction;
     const replacement=await api(correction);
     assert.equal(replacement.status,edition.status);
     assert.equal(replacement.previous,fixture.edition);
+    assert.deepEqual(replacement.readings.map(row=>row.presentation??null),fixture.presentations);
     assert.equal(replacement.publication,fixture.publication);
     assert.equal(replacement.readings[0].data.points[0].exactValue,"20");
     await api(correction,{subject:"reader",status:restored?404:200});

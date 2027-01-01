@@ -14,11 +14,14 @@ no outbound delivery destinations and the trusted local tags below.
 node tests/predecessor.mjs --matrix
 node tests/predecessor.mjs v3.0.0
 node tests/predecessor.mjs v3.0.1
+node tests/predecessor.mjs v3.1.0-rc.1
 ```
 
-Both standalone 3.0 checks start on schema 030. They verify an approved v2 link,
+The standalone 3.x checks start on schema 030. They verify an approved v2 link,
 the original report, its correction, personal and team views, a schedule and a pending
-upload across a same-schema update. An independent restore still requires quarantine.
+upload across a same-schema update. A 3.0 capture keeps its original table. The
+3.1 candidate check compares the stored presentation of every widget before and after
+the update, including the linked correction. An independent restore still requires quarantine.
 
 The matrix tests each direct transition independently. To repeat one, pass its
 exact tag in place of `--matrix`. The harness resolves each tag to a commit,

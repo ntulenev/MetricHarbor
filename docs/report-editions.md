@@ -47,7 +47,8 @@ over a point or focus a line chart and use the arrow keys to inspect it. The dis
 uses only the edition response. Chart tabs never refresh the selection, fetch records
 or open a live metric. **Exact values** shows all widgets including inactive tabs,
 calculation settings, calendar gaps and unrounded decimals. Older editions open in
-this view automatically. **Live now** is a separate, explicit request.
+this view automatically. The portal remembers your chart or table choice while the
+report dialog stays open. **Live now** is a separate, explicit request.
 
 ## Print and save a PDF
 
@@ -56,7 +57,8 @@ Choose a printer or **Save as PDF** in the browser print dialog. Disable browser
 headers and footers to omit the local portal address. The portal checks access and
 revision again before preparing the document locally. It includes every widget,
 inactive tabs, all result rows, exact values, units, effective filters, capture dates,
-approval status and correction references. Comparisons print every change and
+approval status, daily trend readings, rate inputs and correction references when
+available. Comparisons print every change and
 unchanged row, even with **Changes only** enabled. A shared scale per widget
 shows negative and positive values around zero. Live readings remain available
 as a CSV. Store downloaded files according to your project's access policy.
@@ -79,7 +81,10 @@ eligible summaries. The portal checks both full readings before displaying a com
 It subtracts the baseline from the selected edition before rounding. Each widget shares
 one scale across its paired bars, including negative values. Dates align by day, Monday
 week or calendar month from the start of each effective range. A missing day never
-shifts the following values. Unpaired periods have no delta. Compare totals with care
+shifts the following values. **Unpaired** identifies a period without a calendar
+counterpart. These rows have no delta and are excluded from **Changes only** and
+from the number of comparable rows. A gap within a shared period still counts
+as a change if the other edition contains an observation. Compare totals with care
 when periods have different lengths. They are never normalized to a daily rate.
 
 Download a CSV in either single-report view. Each row includes the exact decimal string,
@@ -96,6 +101,8 @@ Publishing the correction keeps the original unchanged. Choose **Compare with or
 to see the differences or **Open original edition** to inspect the earlier report.
 **Back to correction** returns to the newer edition. If the original expires or is
 withdrawn, the correction remains readable under its own access and retention rules.
+If **Open original edition** detects that the original has expired, the portal
+clears the comparison and reopens the correction after checking your access.
 
 For example, morning and afternoon readings of 12 and 8 give a reviewed total of 20.
 Correcting 8 to 10 makes the live reading 22. Publishing a corrected edition makes both
