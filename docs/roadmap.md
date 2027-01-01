@@ -4,6 +4,11 @@
 
 The stable release is [3.4.0](release-3.4.md). See the [release history](release-history.md) for verification results.
 
+## 4.0 · Member portfolios
+
+[4.0.0-rc.1](portfolios.md) compares live published versions across up to five member projects.
+[Release qualification](release-4.0.md) covers the candidate and the remaining work before stable.
+
 ## 3.8 · Project standards
 
 Use [portable project standards](templates.md#project-standards) for reviewed rollout to individual projects.

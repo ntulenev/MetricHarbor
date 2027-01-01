@@ -20,6 +20,8 @@ Open **Guide** in the top bar. Nerpa follows you from a dashboard to the metric 
 
 | What you want to do | Where to start |
 | --- | --- |
+| Compare projects | [Portfolio access, trends and combined readings](docs/portfolios.md) |
+| Operate several teams | [Lead checklist and inbox](docs/team-operations.md) · [Agent deliveries](docs/team-operations.md#agent-deliveries) · [Project standards](docs/templates.md#project-standards) |
 | Try a sample workspace | [Local setup](docs/getting-started.md) · [Demo accounts](docs/getting-started.md#load-the-demo-through-rest) · [Illustrated tour](docs/portal-tour.md) |
 | Explore a dashboard | [Reader controls](docs/daily.md) · [Charts](docs/visualizations.md) · [Saved views](docs/live-views.md) · [Report editions](docs/report-editions.md) |
 | Follow up on a report | [Record a decision, assign an owner and review the saved reading](docs/report-editions.md#follow-up-on-a-reading) |

@@ -1,0 +1,112 @@
+import {test,expect} from "@playwright/test";
+import {isolated} from "../../build/isolated.mjs";
+import {readFileSync} from "node:fs";
+import {randomUUID} from "node:crypto";
+import {metricSpec,schemaSpec} from "../../client/project-standard.js";
+import {starterPlan} from "../../client/starter-design.js";
+
+test("portfolio reads pins, protects membership and clears revoked results",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const root=origin+"/api/v1";
+    const reader=await token("reader"),owner=await token("owner"),service=await token("test-collector");
+    const headers=jwt=>({authorization:"Bearer "+jwt,"content-type":"application/json"});
+    const get=async(path,jwt=reader)=>{
+      const response=await fetch(root+path,{headers:headers(jwt)});
+      expect(response.status,path).toBe(200);
+      return response.json();
+    };
+    const admin=sql("select id from users where subject='owner'");
+    const create=await fetch(root+"/projects",{method:"POST",headers:headers(owner),
+      body:JSON.stringify({name:"Private third",slug:"private-third",admin})});
+    expect(create.status).toBe(201);
+    const hidden=await create.json();
+    const list=await get("/portfolio");
+    expect(list.map(p=>p.name)).toEqual(["Engineering","Online Store"]);
+    expect(JSON.stringify(list)).not.toContain(hidden.id);
+    expect((await fetch(root+"/portfolio",{headers:headers(service)})).status).toBe(403);
+    const selections=[];
+    for(const p of list){
+      const metric=(await get("/projects/"+p.id+"/metric-discovery")).find(m=>m.key==="volume");
+      selections.push({project:p.id,key:metric.key,version:metric.version,dashboard:metric.publications[0].dashboard});
+    }
+    const query=async(pins,status=200,jwt=reader)=>{
+      const r=await fetch(root+"/portfolio/read",{method:"POST",headers:headers(jwt),
+        body:JSON.stringify({selections:pins,from:"2028-02-29",to:"2028-03-01",disjoint:true})});
+      const result=await r.json();
+      expect(r.status,JSON.stringify(result).slice(0,160)).toBe(status);
+      return result;
+    };
+    const results=await query(selections);
+    expect(results.combined.reason).toBe("unit");
+    expect(results.rows[1].total.points[0].exactValue).toBe("25");
+    await query([selections[0],selections[0]],400);
+    await query([{...selections[0],version:99}],404);
+    await query([{...selections[1],project:hidden.id}],404);
+    await query(selections,403,service);
+    // Apply the same standard to a third project with a different event population.
+    const example=await get("/projects/"+list[1].id+"/metrics/volume?version=1",owner);
+    const post=async(path,data,revision)=>{
+      const r=await fetch(root+"/projects/"+hidden.id+path,{method:"POST",
+        headers:{...headers(owner),...(revision?{"If-Match":String(revision)}:{})},body:JSON.stringify(data)});
+      const result=await r.json();
+      expect(r.ok,path+" "+result.code).toBe(true);
+      return result;
+    };
+    const source=await post("/datasets",schemaSpec(example.schema));
+    await post("/datasets/"+source.id+"/imports",{batchId:randomUUID(),schemaVersion:source.version,
+      mode:"append",rows:[{observedAt:"2028-02-29T08:00:00Z",store:"west",region:"Hills",count:7,revenue:210}]});
+    const metric=await post("/metrics",{...metricSpec(example),datasetId:source.id,owner:"Lead"});
+    const plan=starterPlan(metric,{name:"Regional volumes",dimension:source.fields.find(f=>f.key==="store").id,
+      from:"2028-02-29",to:"2028-03-01"},randomUUID());
+    const {audienceRevision}=await post("/dashboards/templates/preview",plan);
+    const {dashboard}=await post("/dashboards/templates/apply",plan,audienceRevision);
+    await post("/dashboards/"+dashboard.id+"/publish?audienceRevision="+audienceRevision,{},dashboard.revision);
+    const pair=[selections[1],{...selections[1],project:hidden.id,dashboard:dashboard.id}];
+    const joined=await query(pair,200,owner);
+    expect(joined.combined.reason).toBeFalsy();
+    expect(joined.combined.reading.exactValue).toBe("32");
+    await query(pair,404,reader);
+    const revoke=(subject,project)=>sql("delete from memberships where project_id='"+project+
+      "' and user_id=(select id from users where subject='"+subject+"')");
+    revoke("owner",list[0].id);
+    expect((await get("/portfolio",owner)).map(p=>p.name)).not.toContain("Engineering");
+    await query(selections,404,owner);
+
+    await page.setViewportSize({width:360,height:800});
+    await page.goto(origin);
+    for(const name of ["Sign in","reader"])await page.getByRole("link",{name,exact:true}).click();
+    const button=name=>page.getByRole("button",{name,exact:true});
+    await button("Project portfolio").press("Enter");
+    for(const p of list){
+      await page.getByRole("checkbox",{name:p.name,exact:true}).press("Space");
+      const select=page.getByLabel("Metric for "+p.name);
+      await expect(select).toBeEnabled();
+      const option=await select.locator("option").filter({hasText:"volume v1"}).first().getAttribute("value");
+      await select.selectOption(option);
+    }
+    await page.getByLabel("From",{exact:true}).fill("2028-02-29");
+    await page.getByLabel("Until (exclusive)").fill("2028-03-01");
+    await button("Refresh membership").press("Enter");
+    await expect(button("Compare readings")).toBeEnabled();
+    await button("Compare readings").press("Enter");
+    await expect(page.locator("#portfolio-readings")).toBeFocused();
+    await expect(page.getByText("25 orders",{exact:true})).toBeVisible();
+    await expect(page.getByText(/Units differ/)).toBeVisible();
+    await page.getByText("Daily trend · orders").press("Enter");
+    await expect(page.getByRole("region",{name:"Online Store daily values"})).toContainText("2028-02-29");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    revoke("reader",list[1].id);
+    await button("Compare readings").press("Enter");
+    await expect(button("Recheck membership")).toBeVisible();
+    await expect(page.locator("#content")).not.toContainText("Online Store");
+    const visible=await get("/portfolio");
+    expect(visible.map(p=>p.id)).toEqual([list[0].id]);
+    const refusal=await query(selections,404);
+    expect(JSON.stringify(refusal)).not.toContain(list[1].id);
+    revoke("reader",list[0].id);
+    expect(await get("/portfolio")).toEqual([]);
+    await button("Recheck membership").press("Enter");
+    await expect(page.getByText("No active project memberships.")).toBeVisible();
+  });
+});

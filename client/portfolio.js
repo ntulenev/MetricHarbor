@@ -45,6 +45,21 @@ export async function portfolio(ctx){
     waiting=false;
     disjoint=false;
   }
+  /** @param {string} id */
+  async function optionsFor(id){
+    const metrics=await all(api,"/projects/"+id+"/metric-discovery");
+    return metrics.filter(m=>m.aggregation!=="percentOfTotal")
+      .flatMap(m=>m.publications.map((/** @type {Item} */ b)=>({m,b})));
+  }
+  /** @type {Map<string,Item>} */
+  const resume=new Map();
+  function remember(){
+    resume.clear();
+    for(const [id,x] of selected)if(x.choice!==""){
+      const {m,b}=x.options[Number(x.choice)];
+      resume.set(id,{key:m.key,version:m.version,dashboard:b.dashboard});
+    }
+  }
   async function load(){
     reset();
     const ticket=generation;
@@ -53,10 +68,20 @@ export async function portfolio(ctx){
       const list=await all(api,"/portfolio");
       if(signal.aborted||ticket!==generation)return;
       projects=list.filter(p=>!p.archived);
+      for(const p of projects){
+        const pin=resume.get(p.id);
+        if(!pin)continue;
+        const options=await optionsFor(p.id);
+        if(signal.aborted||ticket!==generation)return;
+        const index=options.findIndex(x=>x.m.key===pin.key&&x.m.version===pin.version&&x.b.dashboard===pin.dashboard);
+        if(index!==-1)selected.set(p.id,{p,options,choice:String(index)});
+      }
+      resume.clear();
       draw();
     }catch{if(ticket===generation)unavailable();}
   }
   function unavailable(){
+    resume.clear();
     reset();
     show(html`${title}<p role="alert">Access or a publication changed, or the request failed.
       Recheck membership to choose current sources.</p>
@@ -73,10 +98,8 @@ export async function portfolio(ctx){
     waiting=true;
     draw();
     try{
-      const metrics=await all(api,"/projects/"+p.id+"/metric-discovery");
+      const options=await optionsFor(p.id);
       if(ticket!==generation||signal.aborted)return;
-      const options=metrics.filter(m=>m.aggregation!=="percentOfTotal")
-        .flatMap(m=>m.publications.map((/** @type {Item} */ b)=>({m,b})));
       selected.set(p.id,{p,options,choice:""});
       waiting=false;
       draw();
@@ -150,7 +173,7 @@ export async function portfolio(ctx){
     show(html`${title}
       <section class="panel work-form portfolio">
         <div class="row"><strong>Choose up to five projects</strong>
-          <button @click=${()=>ctx.run(load)}>Refresh membership</button></div>
+          <button @click=${()=>{remember();ctx.run(load);}}>Refresh membership</button></div>
         <p>Compare published metric versions over the same local dates. Dashboard filters do not apply.</p>
         ${projects.length?html`<div class="row">${projects.map(p=>html`<label>
           <input type="checkbox" .checked=${selected.has(p.id)}
@@ -187,7 +210,7 @@ export async function portfolio(ctx){
       </section>`:""}`);
   }
   document.addEventListener("visibilitychange",()=>{
-    if(document.hidden){reset();show(html`<p>Rechecking membership…</p>`);}
+    if(document.hidden){remember();reset();show(html`<p>Rechecking membership…</p>`);}
     else ctx.run(load);
   },{signal});
   await load();
