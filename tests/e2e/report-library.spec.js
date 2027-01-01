@@ -89,6 +89,12 @@ test("a reader finds reports across eight pages and returns from signed-in links
     const dialog=page.getByRole("dialog",{name:"Report editions"});
     await expect(dialog).toContainText("Handled shipments");
     const url=page.url();
+    await button("Compare editions").click();
+    await expect(dialog.locator(".edition-suggestion")).toContainText("2028-02-01 to 2028-03-01");
+    await button("Use previous period").press("Enter");
+    await expect(dialog).toContainText("Matching filters");
+    await expect(dialog.locator(".edition-reading")).toContainText("1 of 1 rows differ");
+    expect(calls.every(path=>!path.includes("live=true"))).toBe(true);
     expect(url).toMatch(/overview\/reports\/[0-9a-f-]{36}$/);
     await button("Close").click();
     await expect(results).toHaveCount(8);

@@ -6,7 +6,7 @@ export {unapplied} from "./edition-data.js";
 import {captureState,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
-import {eligible,compatible} from "./edition-compare.js";
+import {eligible,compatible,suggestion,fixedDates} from "./edition-compare.js";
 import {printReport} from "./edition-print.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -42,11 +42,20 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
   const api=(path,method="GET",input,revision)=>
     ctx.api("/editions"+path,method,input,revision,controller.signal);
   let busy=false;
+  /** @type {Element[]} */
+  let locked=[];
+  function unlock(){
+    for(const element of locked)element.removeAttribute("disabled");
+    locked=[];
+  }
   /** @param {()=>Promise<void>} fn */
   async function load(fn){
     if(busy||controller.signal.aborted)return;
     busy=true;
     dialog.setAttribute("aria-busy","true");
+    locked=Array.from(dialog.querySelectorAll("button:enabled, select:enabled, textarea:enabled"))
+      .filter(el=>!el.closest(".edition-head"));
+    for(const element of locked)element.setAttribute("disabled","");
     const error=dialog.querySelector('[role="alert"]');
     if(error)error.textContent="";
     try{await fn();}
@@ -69,11 +78,12 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         const warning=dialog.querySelector('[role="alert"]');
         if(warning){warning.textContent=message;warning.scrollIntoView({block:"nearest"});}
       }
-    }finally{busy=false;dialog.removeAttribute("aria-busy");}
+    }finally{unlock();busy=false;dialog.removeAttribute("aria-busy");}
   }
   /** @param {string} title @param {unknown} content @param {string} [mode] */
   function frame(title,content,mode=""){
     if(controller.signal.aborted)return;
+    unlock();
     view.abort();
     view=new AbortController();
     render(html`<div class="edition-head">
@@ -158,6 +168,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     if(prior&&!previous||controller.signal.aborted)return;
     const selecting=mode==="editions"&&captured.status==="published";
     const choices=selecting?history.filter(item=>eligible(captured,item)):[];
+    const hint=selecting?suggestion(captured,history):null;
     const candidate=choices.find(item=>item.id===reference);
     const baseline=candidate?await api("/"+candidate.id):null;
     if(reference&&(!baseline||!compatible(captured,baseline))){
@@ -165,6 +176,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
       throw Error("This baseline is unavailable or uses different calculations. Choose another edition.");
     }
     if(controller.signal.aborted)return;
+    const fixed=baseline?fixedDates(captured,baseline):[];
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
     const unavailable=captured.previous&&captured.originalAvailable!==true;
@@ -219,6 +231,10 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         </div>`)}
       </details>`:""}
       ${selecting?html`<div class="edition-picker">
+        ${hint&&!baseline?html`<div class="edition-suggestion">
+          <div><strong>Previous period</strong><br>${hint.message}</div>
+          ${hint.item?html`<button class="primary" @click=${()=>load(()=>detail(id,"editions",trail,undefined,hint.item?.id))}>
+            Use previous period</button>`:""}</div>`:""}
         ${choices.length?html`<label>Baseline edition
           <select @change=${(/** @type {Event} */ event)=>{
             const target=/** @type {HTMLSelectElement} */(event.currentTarget);
@@ -228,15 +244,19 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
           }}>
             <option value="">Choose a published edition…</option>
             ${choices.map(item=>html`<option value=${item.id}>
-              ${item.from} → ${item.to} · ${item.id.slice(0,8)}
+              ${item.from} → ${item.to} · ${item.previous?"Correction":"Original"} · ${item.incomplete?"Incomplete":"Complete"} · ${date(item.capturedAt)} · ${item.id.slice(0,8)}
             </option>`)}
           </select>
         </label>`:html`<p role="status">No other published edition uses this publication and selection of filters.</p>`}
-        ${baseline?html`<p>Baseline captured ${date(baseline.capturedAt)}.
+        ${baseline?html`<p>Baseline · ${baseline.selection.from} to ${baseline.selection.to} (exclusive) ·
+          ${baseline.previous?"Correction":"Original"} captured ${date(baseline.capturedAt)}.
+          Matching filters · ${selectionText(captured)}.
           Changes show selected minus baseline. Periods align by calendar position.
           End dates are exclusive.</p>
+          ${fixed.length?html`<p><strong>Same dates in both reports</strong> · ${fixed.join(", ")}.
+            These widgets compare the same time range.</p>`:""}
           ${baseline.incomplete?html`<p><strong>Baseline incomplete.</strong> ${baseline.reason}</p>`:""}`:
-          html`<p>Compare reporting dates for the same publication and filters. End dates are exclusive.</p>`}
+          html`<p>Same publication and matching filters only. End dates are exclusive. Widget definitions are checked when you choose a baseline.</p>`}
       </div>`:""}
       ${changed?html`<p role="status">Publication changed. Live comparisons, approval and corrections are unavailable.
         Open the current page to prepare a new draft.</p>`:""}
@@ -311,8 +331,9 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     if(picker)picker.value=baseline?.id||"";
     if(!other&&!selecting)drawDashboard(display,edition.readings,ctx,view.signal,offsets,preference);
     if(selecting&&picker){
-      picker.focus({preventScroll:true});
-      picker.scrollIntoView({block:"nearest"});
+      const action=/** @type {HTMLElement|null} */(dialog.querySelector(".edition-suggestion button"))||picker;
+      action.focus({preventScroll:true});
+      action.scrollIntoView({block:"nearest"});
     }
     if(retainPosition){
       dialog.scrollTop=scroll;

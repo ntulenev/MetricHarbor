@@ -136,6 +136,19 @@
 .edition-dialog :is(.edition-tabs,.edition-display) button[aria-pressed=true] {
   background:var(--primary); color:var(--on-primary); border-color:var(--primary);
 }
+.edition-picker { min-width:0; margin-top:1rem; overflow-wrap:anywhere; }
+.edition-picker select { width:100%; text-overflow:ellipsis; }
+.edition-suggestion {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.75rem;
+  padding:.9rem 1rem;
+  background:var(--tint);
+  border-radius:8px;
+  margin-bottom:.75rem;
+}
 .edition-export { margin-top:.75rem; }
 .edition-export:empty { display:none; }
 .edition-filters { align-items:end; margin:1rem 0; gap:1rem; }

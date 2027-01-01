@@ -18,6 +18,48 @@ export function eligible(current,baseline){
     current.publication===baseline.publication&&filters(current.selection)===filters(baseline.selection);
 }
 
+/** Use half-open calendar months when aligned, otherwise the same number of days.
+ * @param {Item} period */
+function preceding({from,to}){
+  const first=new Date(from),end=new Date(to);
+  if(!(end>first))return null;
+  if(first.getUTCDate()===1&&end.getUTCDate()===1){
+    const months=(end.getUTCFullYear()-first.getUTCFullYear())*12+end.getUTCMonth()-first.getUTCMonth();
+    first.setUTCMonth(first.getUTCMonth()-months);
+  }else first.setTime(2*first.getTime()-end.getTime());
+  return first.getUTCFullYear()<1?null:{from:first.toISOString().slice(0,10),to:from};
+}
+
+/** @param {Item} current @param {Item[]} history
+ * @returns {{item?:Item,message:string}} */
+export function suggestion(current,history){
+  const range=preceding(current.selection);
+  if(!range)return {message:"Choose a baseline manually for this reporting period."};
+  const label=range.from+" to "+range.to+" (exclusive)";
+  const matches=history.filter(item=>item.status==="published"&&item.from===range.from&&item.to===range.to);
+  const candidates=matches.filter(item=>eligible(current,item));
+  if(!candidates.length)return {message:matches.length?
+    "The publication or filters changed for "+label+". Choose another matching edition.":
+    "No published edition covers "+label+". Choose another period manually."};
+  if(candidates.length>1)return {message:"Multiple editions cover "+label+". Choose the intended original or correction."};
+  const item=candidates[0];
+  if(item.incomplete)return {message:"The edition for "+label+" is incomplete. Review it before using it manually."};
+  if(current.readings?.length&&current.readings.every((/** @type {Item} */ r)=>
+    r.data.from!==current.selection.from||r.data.to!==current.selection.to))
+    return {message:"All widgets use custom dates. Choose a baseline and check each widget’s dates."};
+  return {item,message:label+" · "+(item.previous?"Correction":"Original")+" · Complete"};
+}
+
+/** @param {Item} current @param {Item} baseline */
+export function fixedDates(current,baseline){
+  if(current.selection.from===baseline.selection.from&&current.selection.to===baseline.selection.to)return [];
+  const previous=new Map(baseline.readings.map((/** @type {Item} */ r)=>[r.widget,r.data]));
+  return current.readings.filter((/** @type {Item} */ r)=>{
+    const data=/** @type {Item|undefined} */(previous.get(r.widget));
+    return data&&r.data.from===data.from&&r.data.to===data.to;
+  }).map((/** @type {Item} */ r)=>r.title);
+}
+
 /** @param {Item} calculation */
 function definition(calculation){
   const analysis=calculation.analysis;
