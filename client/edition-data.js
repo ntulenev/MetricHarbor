@@ -84,6 +84,13 @@ export function unapplied(period,form,pending){
     [...pending].some(([key,values])=>JSON.stringify([...values].sort())!==JSON.stringify([...asList(period[key])].sort()));
 }
 
+/** Compare two full capture responses before exporting the displayed snapshot.
+ * @param {Item} shown @param {Item} fresh */
+export function sameCapture(shown,fresh){
+  return ["id","dashboard","page","publication","revision","capturedAt","status","previous"]
+    .every(key=>shown[key]===fresh[key]);
+}
+
 /** @param {Item} current @param {Item} original */
 export function sameSource(current,original){
   /** @param {Item} s */

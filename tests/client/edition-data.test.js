@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {captureState,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+import {captureState,sameCapture,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+
+test("export checks the capture even when a replacement has the same revision",()=>{
+  const saved={id:"a",dashboard:"d",page:"p",publication:3,revision:2,status:"published",
+    capturedAt:"2028-03-01T10:00:00.000001Z"};
+  assert.ok(sameCapture(saved,{...saved}));
+  for(const change of [{capturedAt:"2028-03-01T10:00:00.000002Z"},{id:"b"},{revision:3},
+    {status:"withdrawn"},{dashboard:"other"},{page:"q"},{publication:4},{previous:"c"}])
+    assert.equal(sameCapture(saved,{...saved,...change}),false);
+});
 
 test("report selection preserves dates and repeated linked restrictions only",()=>{
   const q=new URLSearchParams(captureQuery("board","page",7,{from:"2028-02-29",to:"2028-03-01",

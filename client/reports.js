@@ -3,7 +3,7 @@ import {html,render,date} from "./ui.js";
 import {download} from "./csv.js";
 import {captureProblems,captureQuery,reportRows,reportTitle,revisionQuery} from "./edition-data.js";
 export {unapplied} from "./edition-data.js";
-import {captureState,sameSource,selectionText} from "./edition-data.js";
+import {captureState,sameCapture,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {changeSummary} from "./edition-summary.js";
@@ -328,15 +328,17 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         })}>Open original edition</button>`:""}
         ${other||selecting?"":html`<button @click=${()=>load(async()=>{
           // Recheck the grant and publication before downloading the exact displayed data.
-          const check=await api(path+(current?"?live=true":""));
-          if(check.revision!==edition.revision)throw Error("The edition changed. Reopen it before downloading.");
+          // A live render has its own timestamp. Check its original capture and publication.
+          const check=await api(path);
+          if(!sameCapture(captured,check))throw {status:404};
+          if(current&&check.currentPublication!==check.publication)throw {status:412};
           const kind=csvKind;
           if(!controller.signal.aborted)download("report-"+id+"-"+kind+".csv",reportRows(edition,!!current,captured));
         })}>Download ${csvKind.replace("-"," ")} CSV</button>`}
         ${!current&&(!selecting||baseline)?html`<button @click=${()=>load(async()=>{
           const [check,reference]=await Promise.all([api(path),other?api("/"+other.id):null]);
-          if(check.revision!==edition.revision||reference?.revision!==other?.revision||
-            (prior&&!sameSource(check,reference))||(baseline&&!compatible(check,reference)))
+          if(!sameCapture(edition,check)||(other&&!sameCapture(other,reference)))throw {status:404};
+          if((prior&&!sameSource(check,reference))||(baseline&&!compatible(check,reference)))
             throw Error("The edition changed. Reopen it before printing.");
           printReport(check,reference,view.signal);
         })}>Print / Save PDF</button>`:""}

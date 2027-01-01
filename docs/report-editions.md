@@ -223,7 +223,10 @@ Use the prefix `/api/v1/projects/{projectId}/editions`. Each ID is a UUID.
 Use a fresh edition ID for a capture. Retrying an identical capture with the same ID
 while retained returns the existing result. A new edition returns 201 with its Location.
 An identical retry returns 200. Both include the edition ETag. Equivalent repeated field values are deduplicated and sorted.
-Reusing the ID for a changed selection returns 409. An invalid period or grouping
+Reusing the ID for a changed selection or after expiry returns 409. Successful
+capture IDs stay reserved within the project through the append-only audit history,
+including after the expired readings are purged. Keep that history intact on restore.
+An expired link remains unavailable. An invalid period or grouping
 returns 422, including during replay. Corrections follow the same rules.
 
 | Method and suffix | Purpose |
