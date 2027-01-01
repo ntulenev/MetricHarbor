@@ -59,6 +59,10 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
       if([401,403,404].includes(e.status))frame("Report unavailable",html`
         <p>This edition may have expired, been withdrawn or become unavailable to your account.</p>
         <button @click=${()=>load(list)}>Back to editions</button>`);
+      else if(dialog.querySelector(".edition-loading,.edition-retry")){
+        frame("Unable to load reports",html`<p role="status">${message}</p>
+          <button class="edition-retry" @click=${()=>load(list)}>Retry loading editions</button>`);
+      }
       else {
         const warning=dialog.querySelector('[role="alert"]');
         if(warning){warning.textContent=message;warning.scrollIntoView({block:"nearest"});}
@@ -81,6 +85,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     dialog.querySelector("h2")?.focus({preventScroll:true});
   }
   const search={term:"",kind:""};
+  const preference={charts:true};
   async function list(){
     const [items,capacity]=await Promise.all([
       /** @type {Promise<Item[]>} */(api(scope)),
@@ -119,6 +124,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     catch(problem){
       if(/** @type {Item} */(problem).status!==404)throw problem;
     }
+    // Never leave an unavailable original visible alongside its correction.
+    await detail(correction.id);
     const warning=dialog.querySelector('[role="alert"]');
     if(warning){
       warning.textContent="The original edition expired or is no longer available. You can still read this correction.";
@@ -150,8 +157,10 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     const choices=selecting?history.filter(item=>eligible(captured,item)):[];
     const candidate=choices.find(item=>item.id===reference);
     const baseline=candidate?await api("/"+candidate.id):null;
-    if(reference&&(!baseline||!compatible(captured,baseline)))
-      throw Error("The comparison is unavailable. Reopen the editions and check the publication, metrics and filters.");
+    if(reference&&(!baseline||!compatible(captured,baseline))){
+      await detail(id,"editions",trail,captured);
+      throw Error("This baseline is unavailable or uses different calculations. Choose another edition.");
+    }
     if(controller.signal.aborted)return;
     const edition=live&&current?current:captured;
     const draft=edition.status==="draft";
@@ -296,13 +305,17 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     dialog.dataset.edition=id;
     const picker=/** @type {HTMLSelectElement|null} */(dialog.querySelector(".edition-picker select"));
     if(picker)picker.value=baseline?.id||"";
-    if(!other&&!selecting)drawDashboard(display,edition.readings,ctx,view.signal,offsets);
+    if(!other&&!selecting)drawDashboard(display,edition.readings,ctx,view.signal,offsets,preference);
+    if(selecting&&picker){
+      picker.focus({preventScroll:true});
+      picker.scrollIntoView({block:"nearest"});
+    }
     if(retainPosition){
       dialog.scrollTop=scroll;
       /** @type {HTMLButtonElement|null} */(dialog.querySelector(scroll?".edition-mode":"button[aria-pressed=true]"))?.focus({preventScroll:true});
     }
   }
-  frame("Report editions",html`<p role="status">Loading editions…</p>`);
+  frame("Report editions",html`<p class="edition-loading" role="status">Loading editions…</p>`);
   dialog.showModal();
   await load(editionId?()=>detail(editionId):list);
 }

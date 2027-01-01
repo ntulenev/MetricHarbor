@@ -36,8 +36,9 @@ test("historical panels keep saved tabs, combined values, collapse and a legacy 
         to:"2028-01-02",points:[{date:"2028-01-01",value:i+1,exactValue:String(i+1)}]}
     }));
     const matrix=items.map((item,i)=>({...item,widget:"matrix"+i,
+      data:{...item.data,filters:{region:i?"south":"north"},stale:!!i},
       presentation:{...item.presentation,sectionIndex:1,sectionName:"All regions",collapsed:false,
-        panel:{...panel,mode:"matrix",totals:true}}}));
+        panel:{...panel,help:"Review each region.",mode:"matrix",totals:true}}}));
     const draw=(name,rows)=>window.chart.dashboard(document.getElementById(name),rows,{me:{}},
       new AbortController().signal,new Map());
     draw("report",[...items,...matrix]);
@@ -45,6 +46,8 @@ test("historical panels keep saved tabs, combined values, collapse and a legacy 
   });
   const report=page.locator("#report");
   await expect(report.locator(".combined-report table")).toContainText("Total");
+  await expect(report.getByText("Review each region.",{exact:true})).toHaveCount(1);
+  await expect(report).toContainText("South · region = south · Stale");
   await expect(report.getByRole("button",{name:"South",exact:true})).toHaveCount(0);
   await report.getByText("Regions",{exact:true}).click();
   const tabs=report.getByRole("group",{name:"Breakdown",exact:true});
