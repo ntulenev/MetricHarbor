@@ -223,9 +223,19 @@ A retired page, project archive, access removal or expiration prevents reading.
 Editors and administrators can check `GET /api/v1/projects/{projectId}/reviews/capacity`.
 `used` counts all unexpired editions. `firstExpiry` gives the earliest UTC release
 time. `annual` estimates demand from enabled schedules over the 365-day window.
-Plan for up to 53 weekly or 13 monthly runs per schedule. For example, three
-weekly reviews and two monthly reviews budget 185 slots. Allow headroom for
+Plan for up to 54 weekly (including an immediate catch-up) or 13 monthly runs per schedule. For example, three
+weekly reviews and two monthly reviews budget 188 slots. Allow headroom for
 manual captures and corrections. Four weekly schedules cannot fit.
+
+Open **Project health → Report reviews → Schedules** to check the first run
+that would run out of space. The forecast groups simultaneous cutoffs, releases
+slots expiring at or before each cutoff and lists the team views competing for
+the remaining space. Corrections count once under their current status.
+**What if I pause a schedule?** shows each pause independently, the drafts
+avoided and the first conflict left after that pause. It never changes a schedule.
+The estimated annual maximum can exceed the exact number of calendar cutoffs.
+The API returns the same status counts, run count, conflict and pause projections
+in `plan`. A null `constraint` means the current calendar fits the next 365 days.
 
 Before enabling a schedule, the server checks the annual budget and projects
 each run against actual expirations in the reporting zone. This forecast

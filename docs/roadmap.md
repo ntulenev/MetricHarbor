@@ -4,6 +4,10 @@
 
 The stable release is [3.4.0](release-3.4.md). See the [release history](release-history.md) for verification results.
 
+## 3.5 · Retention and recovery · 3.5.0-rc.1
+
+Review the [schedule forecast, backup coverage, restore rehearsal and catalog decision](retention-3.5.md).
+
 ## 3.4 · Report follow-up
 
 [3.4.0](release-3.4.md) adds private decisions, assignments and a queue for reviewing exact captured readings. [Try the workflow](report-editions.md#follow-up-on-a-reading).

@@ -5,6 +5,24 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ReviewScheduleTests
 {
     [Fact]
+    public void SundayCatchUpAndRetryShareTheDispatchCalendar()
+    {
+        var now = new DateTime(2028, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+        var weekly = Schedule(new("weekly", true)) with { Next = new(2027, 12, 27), Zone = "UTC" };
+        var forecast = ReportCapacity.Forecast(now, [], [weekly]);
+        Assert.Equal(54, forecast.Plan!.Runs);
+        Assert.Equal(forecast.Weekly, forecast.Plan.Runs);
+        var retry = weekly with { DispatchAt = now.AddMinutes(5), Status = "retrying" };
+        var slots = Enumerable.Repeat(new ReportSlot(now.AddSeconds(15), "draft", false), 200).ToArray();
+        Assert.Null(ReportCapacity.Forecast(now, slots, [retry]).Plan!.Constraint);
+        var midnight = now.Date.AddDays(1);
+        Assert.Equal(53, ReportCapacity.Forecast(now, slots,
+            [retry with { DispatchAt = midnight }]).Plan!.Runs);
+        var held = Enumerable.Repeat(new ReportSlot(now.AddMinutes(6), "draft", false), 200).ToArray();
+        Assert.Equal(retry.DispatchAt, ReportCapacity.Forecast(now, held, [retry]).Plan!.Constraint!.At);
+    }
+
+    [Fact]
     public void LeapMonthUsesCompleteCalendarAndSkipsMissedCutoffs()
     {
         var cadence = new ReviewCadence("monthly", true);
@@ -45,6 +63,50 @@ public sealed class ReviewScheduleTests
     }
 
     [Fact]
+    public void ForecastCountsCorrectionsOnceAndSimulatesCompetingRunsWithoutMutations()
+    {
+        var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
+        var first = Schedule(new("weekly", true)) with { Next = new(2028, 1, 3) };
+        var second = first with { View = new(Guid.NewGuid()) };
+        var retained = Enumerable.Repeat(new ReportSlot(now.AddDays(1), "draft", false), 197);
+        ReportSlot[] slots = [.. retained, new(now.AddDays(2), "published", true),
+            new(now.AddDays(3), "withdrawn", false), new(now, "draft", false)];
+        var forecast = ReportCapacity.Forecast(now, slots, [first, second, Schedule(new("monthly", false))]);
+        var plan = Assert.IsType<CapacityPlan>(forecast.Plan);
+        Assert.Equal(199, forecast.Used);
+        Assert.Equal(now.AddDays(1), forecast.FirstExpiry);
+        Assert.Equal((197, 1, 1, 1), (plan.Drafts, plan.Published, plan.Withdrawn, plan.Corrections));
+        var conflict = Assert.IsType<RunConstraint>(plan.Constraint);
+        Assert.Equal(now, conflict.At);
+        Assert.Equal(1, conflict.Available);
+        Assert.Contains(first.View, conflict.Views);
+        Assert.Contains(second.View, conflict.Views);
+        Assert.Equal(2, plan.Pauses.Length);
+        Assert.All(plan.Pauses, p => Assert.Null(p.Constraint));
+        Assert.Equal(plan.Runs, plan.Pauses.Sum(s => s.Avoided));
+        Assert.True(first.Cadence.Enabled);
+        var expires = slots.Select(s => s.Expires).ToArray();
+        Assert.Throws<Rejection>(() => ReportCapacity.RequireSchedule(now, expires, [first, second]));
+        ReportCapacity.RequireSchedule(now, expires, [first]);
+    }
+
+    [Fact]
+    public void PauseCanDelayAConflictAndExpiryAtTheCutoffFreesItsSlot()
+    {
+        var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
+        var first = Schedule(new("weekly", true)) with { Next = new(2028, 1, 10) };
+        var second = first with { View = new(Guid.NewGuid()) };
+        var retained = Enumerable.Repeat(new ReportSlot(now.AddDays(30), "draft", false), 199);
+        var capacity = ReportCapacity.Forecast(now, [.. retained, new(now.AddDays(7), "draft", false)],
+            [first, second]);
+        var plan = Assert.IsType<CapacityPlan>(capacity.Plan);
+        Assert.Equal(now.AddDays(7), plan.Constraint?.At);
+        Assert.Equal(1, plan.Constraint?.Available);
+        Assert.All(plan.Pauses, p => Assert.Equal(now.AddDays(14), p.Constraint?.At));
+        Assert.Null(ReportCapacity.Forecast(now, [], [first.Pause()]).Plan?.Constraint);
+    }
+
+    [Fact]
     public void AnnualDemandIncludesOccupiedSlotsAndReleasesExpiredCorrections()
     {
         var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
@@ -52,11 +114,11 @@ public sealed class ReviewScheduleTests
         var enabled = Enumerable.Range(0, 4)
             .Select(_ => Schedule(weekly) with { Next = new(2028, 1, 3) }).ToArray();
         var projected = ReportCapacity.Measure(0, enabled);
-        Assert.Equal(212, projected.Annual);
+        Assert.Equal(216, projected.Annual);
         Assert.Equal("report_capacity", Assert.Throws<Rejection>(() =>
             ReportCapacity.RequireSchedule(now, [], enabled)).Code);
         enabled[0] = enabled[0].Pause();
-        Assert.Equal(159, ReportCapacity.Measure(0, enabled).Annual);
+        Assert.Equal(162, ReportCapacity.Measure(0, enabled).Annual);
         var corrections = Enumerable.Repeat(now.AddDays(365), 41).ToArray();
         ReportCapacity.RequireSchedule(now, corrections, enabled);
         Assert.Throws<Rejection>(() => ReportCapacity.RequireSchedule(now,

@@ -30,7 +30,7 @@ Open **Guide** in the top bar. Nerpa follows you from a dashboard to the metric 
 ## Releases and maintenance
 
 - [Release history and upgrade notes](docs/release-history.md) · [Roadmap to 4.0](docs/roadmap-4.0.md) · [Earlier milestones](docs/roadmap.md) · [Public link migration](docs/public-sharing.md)
-- [Deployment and recovery](docs/deployment.md) · [Monitoring](docs/operations.md) · [Capacity baseline](docs/capacity-diagnostics.md#accepted-local-baseline)
+- [Deployment and recovery](docs/deployment.md) · [Company logo text](docs/deployment.md#company-name) · [Monitoring](docs/operations.md) · [Capacity baseline](docs/capacity-diagnostics.md#accepted-local-baseline)
 - [Architecture](docs/architecture.md) · [Tests](docs/implementation.md) · [Cleanup scripts](docs/implementation.md#after-each-merge)
 - [API reference](docs/api.md) · [OpenAPI](docs/openapi.json) · [MCP tools](docs/mcp.json)
 

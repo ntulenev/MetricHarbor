@@ -47,6 +47,12 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
     EditionId? Draft = null, int Skipped = 0, DateTime? RetiredAt = null)
 {
     /// <summary>
+    /// Earliest dispatch read with the active schedule, including any worker backoff.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime? DispatchAt { get; init; }
+
+    /// <summary>
     /// Calculates the boundary after the next run.
     /// </summary>
     public DateOnly Following => Cadence.Shift(Next, true);

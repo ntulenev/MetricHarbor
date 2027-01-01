@@ -40,7 +40,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstring"
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndstring"
                 }
               }
             }
@@ -156,7 +156,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring"
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndstringAndbooleanAndAccountAndbooleanAndstring"
                 }
               }
             }
@@ -2681,6 +2681,111 @@
               "application/json": {
                 "schema": {
                   "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/reviews/{view}/preview": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Draft queue and schedules for editors and administrators.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First included day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "First excluded day.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCapacity"
                 }
               }
             }
@@ -16093,9 +16198,10 @@
           }
         }
       },
-      "AnonymousTypeOfstring": {
+      "AnonymousTypeOfstringAndstring": {
         "required": [
-          "tag"
+          "tag",
+          "companyName"
         ],
         "type": "object",
         "properties": {
@@ -16104,12 +16210,19 @@
               "null",
               "string"
             ]
+          },
+          "companyName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
-      "AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring": {
+      "AnonymousTypeOfstringAndstringAndbooleanAndAccountAndbooleanAndstring": {
         "required": [
           "tag",
+          "companyName",
           "sharingAllowed",
           "account",
           "demo",
@@ -16118,6 +16231,12 @@
         "type": "object",
         "properties": {
           "tag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyName": {
             "type": [
               "null",
               "string"
@@ -16423,6 +16542,84 @@
           }
         },
         "description": "Proposed catalog settings before binding to an authorized schema."
+      },
+      "CapacityPlan": {
+        "required": [
+          "drafts",
+          "published",
+          "withdrawn",
+          "corrections",
+          "runs",
+          "constraint",
+          "pauses"
+        ],
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained drafts awaiting a decision.",
+            "format": "int32"
+          },
+          "published": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained published editions.",
+            "format": "int32"
+          },
+          "withdrawn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Retained withdrawn editions.",
+            "format": "int32"
+          },
+          "corrections": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Corrections already included in the three status counts.",
+            "format": "int32"
+          },
+          "runs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Projected draft attempts before the end of the window.",
+            "format": "int32"
+          },
+          "constraint": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "First run with insufficient space.",
+                "$ref": "#/components/schemas/RunConstraint"
+              }
+            ]
+          },
+          "pauses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PauseImpact"
+            },
+            "description": "Independent projections for each eligible schedule."
+          }
+        },
+        "description": "Retention breakdown and calendar projection for active team schedules."
       },
       "ChangeInput": {
         "type": "object",
@@ -18034,6 +18231,41 @@
         "type": "string",
         "description": "Stable page identity independent of its display label.",
         "format": "uuid"
+      },
+      "PauseImpact": {
+        "required": [
+          "view",
+          "avoided",
+          "constraint"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "description": "Team view whose future runs are excluded.",
+            "$ref": "#/components/schemas/ViewId"
+          },
+          "avoided": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Projected drafts avoided within this retention window.",
+            "format": "int32"
+          },
+          "constraint": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "First remaining conflict with this view paused, if any.",
+                "$ref": "#/components/schemas/RunConstraint"
+              }
+            ]
+          }
+        },
+        "description": "Forecast for a single proposed pause without changing the schedule."
       },
       "PeriodComparison": {
         "required": [
@@ -19777,6 +20009,17 @@
             "description": "UTC time of the earliest slot release, if any.",
             "format": "date-time"
           },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Detailed forecast when the complete inventory is available.",
+                "$ref": "#/components/schemas/CapacityPlan"
+              }
+            ]
+          },
           "limit": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -21012,6 +21255,35 @@
         "type": "string",
         "description": "Stable row identity independent of its display label.",
         "format": "uuid"
+      },
+      "RunConstraint": {
+        "required": [
+          "at",
+          "available",
+          "views"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "UTC instant of the constrained run.",
+            "format": "date-time"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Free slots after expirations and earlier runs.",
+            "format": "int32"
+          },
+          "views": {
+            "type": "array",
+            "description": "Team views competing for the available slots at this instant."
+          }
+        },
+        "description": "The first set of simultaneous drafts that exceeds available slots."
       },
       "SchemaChange": {
         "required": [

@@ -30,6 +30,10 @@ internal static class ReviewRoutes
         group.MapPost("/notifications", (Guid projectId, bool enabled, HttpContext c,
             IReviews reviews, CancellationToken t) =>
             reviews.SubscribeAsync(c.Caller(), new(projectId), enabled, t));
+        group.MapPost("/{view:guid}/preview", (Guid projectId, Guid view, HttpContext c,
+            ReviewScheduleInput input, IReviews reviews, CancellationToken t) =>
+            reviews.PreviewAsync(c.Caller(), new(projectId), new(view), new(input.Frequency, true),
+                input.ViewRevision, input.Publication, c.Expected(), t));
         group.MapPut("/{view:guid}", async (Guid projectId, Guid view, HttpContext c,
             ReviewScheduleInput input, IReviews reviews, CancellationToken t) =>
         {

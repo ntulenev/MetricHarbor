@@ -16,10 +16,33 @@ The runtime command timeout stays independent.
 
 Use the Compose stacks only for synthetic local work. For a single-replica installation use the [Helm chart](../deploy/helm/metricharbor/values.yaml) and [operating guide](operations.md).
 
+## Company name
+
+Set `CompanyName` in the `Branding` section of [appsettings.json](../src/MetricHarbor/appsettings.json)
+and restart the portal. For a container, set `Branding__CompanyName` instead.
+
+```json
+{
+  "Branding": {
+    "CompanyName": "My Company"
+  }
+}
+```
+
+The default is empty. A missing, empty or whitespace-only name keeps the original
+**MetricHarbor** logo. A configured name appears above **Metric Harbour** beside
+the lighthouse on the sign-in screen and in the navigation menu. Choose a short,
+single-line public name. Long names are shortened visually to fit the available
+width. Hover over the name to read it in full. Both `/version` and `/api/v1/me`
+return `companyName`, so use a name suitable for public display.
+
+## Environment settings
+
 The published application image accepts these environment settings.
 
 | Setting | Purpose |
 | --- | --- |
+| Branding__CompanyName | Optional public company name for the two-line logo |
 | Database__Connection | Npgsql connection for the current process |
 | Identity__Issuer | Exact HTTPS issuer URL including path |
 | Identity__Origin | Public HTTPS origin without trailing slash |
@@ -74,6 +97,9 @@ Use this offline procedure only with independent authorization and a verified ba
 
 
 ## Recovery and rollback
+
+The [restore rehearsal](restore-rehearsal.md) records the recovery point, checks
+exact values and verifies quarantine on an independent PostgreSQL instance.
 
 Version 3.4 requires ledger 031. Migration 031 adds private decision history to 3.3 installations. Before upgrading from 2.x, follow the [visitor migration guide](public-sharing.md). The migration retires all existing visitor addresses. Stop writers and scheduled work, including any schema 020 daily totals backfill. Restore a matching image and database together if you roll back.
 

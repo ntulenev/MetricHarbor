@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -12,7 +14,11 @@ namespace MetricHarbor.Models;
 /// <param name="FirstExpiry">
 /// UTC time of the earliest slot release, if any.
 /// </param>
-public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry = null)
+/// <param name="Plan">
+/// Detailed forecast when the complete inventory is available.
+/// </param>
+public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry = null,
+    CapacityPlan? Plan = null)
 {
     /// <summary>
     /// Checks the project limit after expired editions have been excluded.
@@ -47,6 +53,38 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
         }));
 
     /// <summary>
+    /// Projects eligible runs and simulates each pause independently using the admission calendar.
+    /// </summary>
+    /// <param name="now">
+    /// UTC planning instant.
+    /// </param>
+    /// <param name="slots">
+    /// Retained slots in this project, including editions no longer listed on a page.
+    /// </param>
+    /// <param name="schedules">
+    /// Eligible schedules of this project.
+    /// </param>
+    /// <returns>
+    /// Current occupancy and the first competing run in the next retention window.
+    /// </returns>
+    public static ReportCapacity Forecast(DateTime now, ReportSlot[] slots, ReviewSchedule[] schedules)
+    {
+        var retained = slots.Where(slot => slot.Expires > now).ToArray();
+        var expires = retained.Select(slot => slot.Expires).ToArray();
+        var runs = Calendar(now, schedules);
+        var pauses = runs.GroupBy(r => r.View).Select(group =>
+            new PauseImpact(group.Key, group.Count(), FirstConflict(expires, runs, group.Key)))
+            .ToImmutableArray();
+        return Measure(retained.Length, schedules) with
+        {
+            FirstExpiry = expires.Length > 0 ? expires.Min() : null,
+            Plan = new(retained.Count(s => s.Status == "draft"), retained.Count(s => s.Status == "published"),
+                retained.Count(s => s.Status == "withdrawn"), retained.Count(s => s.Correction),
+                runs.Length, FirstConflict(expires, runs), pauses)
+        };
+    }
+
+    /// <summary>
     /// Rejects a schedule if any projected run would exceed retained capacity within a year.
     /// </summary>
     /// <param name="now">
@@ -60,14 +98,22 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
     /// </param>
     public static void RequireSchedule(DateTime now, DateTime[] expires, ReviewSchedule[] schedules)
     {
-        if (Measure(expires.Length, schedules).Annual > PROJECT_LIMIT)
+        if (Measure(expires.Length, schedules).Annual > PROJECT_LIMIT ||
+            FirstConflict(expires, Calendar(now, schedules)) != null)
             throw new Rejection("report_capacity");
-        var runs = new List<DateTime>();
+    }
+
+    private static (ViewId View, DateTime Due)[] Calendar(DateTime now, ReviewSchedule[] schedules)
+    {
+        var runs = new List<(ViewId View, DateTime Due)>();
         var horizon = now.AddDays(RETENTION_DAYS);
         foreach (var item in schedules.Where(s => s.Cadence.Enabled))
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById(item.Zone);
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, zone));
+            var first = item.DispatchAt is { } dispatch && dispatch > now ? dispatch : now;
+            if (first >= horizon)
+                continue;
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(first, zone));
             var latest = item.Cadence.Boundary(today);
             var end = latest > item.Next ? latest : item.Next;
             while (true)
@@ -75,16 +121,25 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
                 var due = ReviewCadence.Midnight(end, zone);
                 if (due >= horizon)
                     break;
-                runs.Add(due < now ? now : due);
+                runs.Add((item.View, due < first ? first : due));
                 end = item.Cadence.Shift(end, true);
             }
         }
+        return runs.OrderBy(r => r.Due).ThenBy(r => r.View.Value).ToArray();
+    }
+
+    private static RunConstraint? FirstConflict(DateTime[] expires, (ViewId View, DateTime Due)[] runs,
+        ViewId? paused = null)
+    {
         var pending = 0;
-        foreach (var due in runs.Order())
+        foreach (var group in runs.Where(r => r.View != paused).GroupBy(r => r.Due))
         {
-            RequireSlot(expires.Count(expiry => expiry > due) + pending);
-            pending++;
+            var available = PROJECT_LIMIT - expires.Count(expiry => expiry > group.Key) - pending;
+            if (group.Count() > available)
+                return new(group.Key, Math.Max(0, available), group.Select(r => r.View).ToImmutableArray());
+            pending += group.Count();
         }
+        return null;
     }
 
     /// <summary>
@@ -112,6 +167,7 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
     /// </summary>
     public const int RETENTION_DAYS = 365;
     private const int PROJECT_LIMIT = 200;
-    private const int WEEKLY_MAXIMUM = 53;
+    // A catch-up on Sunday can precede 53 Monday cutoffs in the same window.
+    private const int WEEKLY_MAXIMUM = 54;
     private const int MONTHLY_MAXIMUM = 13;
 }

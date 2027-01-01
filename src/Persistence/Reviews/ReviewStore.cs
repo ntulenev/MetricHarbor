@@ -23,10 +23,12 @@ public sealed class ReviewStore : IReviewStore
     }
 
     /// <inheritdoc/>
-    public Task<DateTime[]> ExpirationsAsync(ProjectId project, DateTime now) =>
+    public Task<ReportSlot[]> SlotsAsync(ProjectId project, DateTime now) =>
         _db.QueryAsync("""
-            select expires_at from report_editions where project_id=$1 and expires_at>$2
-            """, r => r.GetDateTime(0), project.Value, now);
+            select expires_at,status,previous_id is not null from report_editions
+            where project_id=$1 and expires_at>$2
+            """, r => new ReportSlot(r.GetDateTime(0), r.GetString(1), r.GetBoolean(2)),
+            project.Value, now);
 
     /// <inheritdoc/>
     public async Task SuspendAsync(ProjectId project, ReviewSchedule state)
@@ -51,7 +53,7 @@ public sealed class ReviewStore : IReviewStore
     /// <inheritdoc/>
     public Task<(ReviewSchedule Schedule, bool Eligible)[]> EnabledAsync(ProjectId project) =>
         _db.QueryAsync("""
-            select s.definition,exists(
+            select s.definition,s.due_at,exists(
                 select from live_views v
                 join dashboards d on d.project_id=v.project_id and d.id=v.dashboard_id
                     and d.published=v.publication
@@ -62,7 +64,10 @@ public sealed class ReviewStore : IReviewStore
                     and v.revision=(s.definition->>'ViewRevision')::bigint
                     and coalesce(p.preferences->>'zone','UTC')=s.definition->>'Zone')
             from review_schedules s where s.project_id=$1 and s.due_at is not null order by s.view_id
-            """, r => (JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))!, r.GetBoolean(1)),
+            """, r => (JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))! with
+            {
+                DispatchAt = r.GetDateTime(1)
+            }, r.GetBoolean(2)),
             project.Value);
 
     /// <inheritdoc/>

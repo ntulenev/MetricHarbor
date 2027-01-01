@@ -7,6 +7,40 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ReportTests
 {
     [Fact]
+    public void FullCatalogKeepsTiedEntriesStableAcrossPagesAndFiltersBeforePaging()
+    {
+        const int Capacity = 200;
+        const int PageSize = 20;
+        var template = new ReportEntry(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),
+            "Volume", "Orders", "East", 1, DateTime.UtcNow, new(2028, 2, 1), new(2028, 3, 1),
+            "published", false, null, ImmutableDictionary<string, ImmutableArray<string>>.Empty, null);
+        var entries = Enumerable.Range(0, Capacity).Select(_ => template with
+        {
+            Id = new(Guid.NewGuid())
+        }).ToArray();
+        var search = new ReportSearch();
+        var full = search.Select(entries, (0, Capacity));
+        Assert.Equal(Capacity, full.Total);
+        Assert.Null(full.NextCursor);
+        var seen = new List<EditionId>();
+        for (var cursor = 0; cursor < Capacity; cursor += PageSize)
+        {
+            Array.Reverse(entries);
+            var page = search.Select(entries, (cursor, PageSize));
+            Assert.Equal(full.Inventory, page.Inventory);
+            Assert.Equal(PageSize, page.Items.Length);
+            Assert.Equal(cursor + PageSize < Capacity ? cursor + PageSize : (int?)null, page.NextCursor);
+            seen.AddRange(page.Items.Select(entry => entry.Id));
+        }
+        Assert.Equal(Capacity, seen.Distinct().Count());
+        Assert.Equal(full.Items.Select(entry => entry.Id), seen);
+        var exact = new ReportSearch(seen[^1].ToString()).Select(entries, (0, PageSize));
+        Assert.Equal(seen[^1], Assert.Single(exact.Items).Id);
+        Assert.Null(exact.NextCursor);
+        Assert.Empty(new ReportSearch("Missing report").Select(entries, (0, PageSize)).Items);
+    }
+
+    [Fact]
     public void CatalogUsesStablePagesAndOverlappingPeriods()
     {
         var item = new ReportEntry(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()),

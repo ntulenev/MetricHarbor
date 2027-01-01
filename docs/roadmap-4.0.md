@@ -37,6 +37,8 @@ The [stable 3.4 release](release-3.4.md) covers these four phases. [Follow a sav
 
 ## 3.5 · Retention and recovery
 
+The [development review and capacity decision](retention-3.5.md) detail the four branches, functional checks and outstanding measurements.
+
 1. **Capacity.** Extend the [existing forecast](report-editions.md#schedule-capacity-and-recovery) with the next constrained run, an explanation of what occupies slots and the effect of pausing a schedule. Keep the 200-edition limit during this work.
 2. **Recovery coverage.** Show the last successful verification time, scope and omissions for each [backup](backups.md). A project package excludes editions. A full installation restore requires the matching keys and quarantine.
 3. **Rehearsal.** Restore into an isolated destination, compare exact readings and confirm revoked access, paused schedules and disabled public links. Document the recovery point, elapsed time and operator steps. Never modify the source.

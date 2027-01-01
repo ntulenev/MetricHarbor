@@ -59,6 +59,40 @@ public interface IReviews
     Task<ReviewSchedule[]> ListAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
+    /// Previews the calendar after approving a recurring capture.
+    /// </summary>
+    /// <param name="actor">
+    /// Requesting member.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="view">
+    /// Saved team selection.
+    /// </param>
+    /// <param name="cadence">
+    /// Requested calendar.
+    /// </param>
+    /// <param name="viewRevision">
+    /// Reviewed team view revision when enabling the schedule.
+    /// </param>
+    /// <param name="publication">
+    /// Reviewed publication when enabling the schedule.
+    /// </param>
+    /// <param name="expected">
+    /// Current revision.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation request.
+    /// </param>
+    /// <returns>
+    /// Projected occupancy and first conflict without reserving any slots.
+    /// </returns>
+    Task<ReportCapacity> PreviewAsync(Actor actor, ProjectId project, ViewId view,
+        ReviewCadence cadence, long? viewRevision, long? publication, long expected,
+        CancellationToken token);
+
+    /// <summary>
     /// Approves or pauses recurring captures.
     /// </summary>
     /// <param name="actor">

@@ -2,7 +2,31 @@
 
 The portal queues work and records audit events. A separate operator process reads PostgreSQL using libpq and writes encrypted packages to a protected mount. Store the key separately from both the database and that mount. Keep an independent installation backup including issuer configuration, deployment secrets and keys. See [installation recovery](deployment.md). Project packages are for private copies and migration.
 
+## Check recovery coverage
+
+Open **Backups → Recent operations**. Each full project package and configuration
+copy shows its last successful verification. Expand **Coverage and exclusions**
+to check the recovery point, expiry, contents and omissions before restoring.
+The recovery point is the source cutoff. A newer verification time does not
+include later writes.
+
+| State | What to do |
+| --- | --- |
+| Verification needed | Verify the package before relying on it. |
+| Verified | Check the scope and cutoff. An eligible operator can restore a private copy. |
+| Verification failed | Check storage and the matching key. Reverify or choose another package. The prior success remains visible for reference. |
+| Recovery window closed | Use another verified package. An expired package cannot be restored from this panel. |
+
+Configuration copies contain definitions and published layouts. A full project
+package also contains observations, import receipts and dashboard revision history.
+Both omit report editions, follow-ups, schedules and active access. A full
+installation backup is a separate operator responsibility. Project verification
+does not validate installation keys, infrastructure or recovery of private reports.
+
 ## Private report decisions
+
+Use the [isolated restore rehearsal](restore-rehearsal.md) to check a synthetic
+copy and review the operator checklist before an installation recovery.
 
 Project packages omit report editions and all associated decisions, assignments and
 history. A full installation database backup contains the private revisions, including

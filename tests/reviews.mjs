@@ -32,7 +32,8 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql,origi
   await send(url,"PUT",{...enable,frequency:"daily"},422,1);
   await send(root+"/capacity","GET",undefined,403,null,reader);
   const empty=await get(root+"/capacity");
-  assert.deepEqual(empty,{used:0,limit:200,weekly:53,monthly:13,annual:0,retentionDays:365,firstExpiry:null});
+  assert.deepEqual(empty,{used:0,limit:200,weekly:54,monthly:13,annual:0,retentionDays:365,firstExpiry:null,
+    plan:{drafts:0,published:0,withdrawn:0,corrections:0,runs:0,constraint:null,pauses:[]}});
   await send(url,"PUT",cadence,428,1);
   await send(url,"PUT",{...cadence,viewRevision:team.revision},428,1);
   await send(url,"PUT",{...enable,viewRevision:initial.revision},412,1);
@@ -40,6 +41,11 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql,origi
   assert.deepEqual(await get(root),[]);
   assert.equal((await get(root+"/inbox")).total,0);
   assert.equal((await get(root+"/capacity")).annual,0);
+  await send(url+"/preview","POST",enable,403,1,editor);
+  const projected=await send(url+"/preview","POST",enable,200,1);
+  assert.equal(projected.plan.constraint,null);
+  assert.equal(projected.plan.pauses[0].view,team.id);
+  assert.deepEqual(await get(root),[]);
   const created=await send(url,"PUT",enable,200,1);
   assert.equal(sql("select due_at >= now()-interval '1 minute' from review_schedules where view_id='"+
     team.id+"'"),"t");
@@ -73,6 +79,11 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql,origi
   assert.equal(notice.to,draft.selection.to);
   const usage=await get(root+"/capacity");
   assert.equal(usage.used,1);
+  assert.equal(usage.plan.drafts,1);
+  assert.equal(usage.plan.pauses.length,1);
+  assert.equal(usage.plan.pauses[0].view,team.id);
+  assert.equal(usage.plan.pauses[0].avoided,usage.plan.runs);
+  assert.equal(usage.plan.pauses[0].constraint,null);
   assert.ok(usage.firstExpiry);
   assert.equal(draft.selection.to,current.lastPeriod);
   assert.deepEqual(draft.selection.anyOf[field],values);

@@ -60,12 +60,9 @@ public sealed class Reviews : IReviews, IReviewGuard
         _work.RunAsync(async () =>
         {
             await AuthorizeAsync(actor, project, false);
-            var expires = await _store.ExpirationsAsync(project, _clock.Now);
-            var capacity = ReportCapacity.Measure(expires.Length, await EnabledAsync(project));
-            return capacity with
-            {
-                FirstExpiry = expires.Length > 0 ? expires.Min() : null
-            };
+            var now = _clock.Now;
+            var slots = await _store.SlotsAsync(project, now);
+            return ReportCapacity.Forecast(now, slots, await EnabledAsync(project));
         }, false, token, snapshot: true);
 
     /// <inheritdoc/>
@@ -101,6 +98,45 @@ public sealed class Reviews : IReviews, IReviewGuard
         (await _store.EnabledAsync(project)).Where(s => s.Eligible).Select(s => s.Schedule).ToArray();
 
     /// <inheritdoc/>
+    public Task<ReportCapacity> PreviewAsync(Actor actor, ProjectId project, ViewId view,
+        ReviewCadence cadence, long? viewRevision, long? publication, long expected,
+        CancellationToken token) =>
+        _work.RunAsync(async () =>
+        {
+            var scope = await AuthorizeAsync(actor, project, false);
+            scope.Demand("admin");
+            var current = await _store.FindAsync(project, view);
+            Revision.Check(expected, current?.Revision ?? INITIAL_REVISION);
+            var proposed = await ProposedAsync(scope, view, cadence, viewRevision, publication,
+                expected, current);
+            var all = await EnabledAsync(project);
+            var now = _clock.Now;
+            return ReportCapacity.Forecast(now, await _store.SlotsAsync(project, now),
+                [.. all.Where(item => item.View != view), proposed]);
+        }, false, token, snapshot: true);
+
+    private async Task<ReviewSchedule> ProposedAsync(Scope scope, ViewId view, ReviewCadence cadence,
+        long? viewRevision, long? publication, long expected, ReviewSchedule? current)
+    {
+        var project = scope.Project.Id;
+        var selected = await ValidateViewAsync(project, view);
+        ReviewSchedule.RequireApproval(selected, viewRevision, publication);
+        var zone = (await _registry.SettingsAsync(scope.Project)).Preferences.Zone;
+        var cutoff = cadence.Boundary(LocalDay(zone));
+        var next = new ReviewSchedule(view, selected.Name, selected.Revision, cadence, zone, cutoff,
+            expected + 1, "scheduled", 0);
+        if (await _store.PriorAsync(project, next, cutoff) is { } existing)
+            next = next.Complete(cutoff, existing) with
+            {
+                Status = "already captured",
+                Revision = expected + 1,
+                Draft = current?.ViewRevision == selected.Revision && current.Draft == existing
+                    ? existing : null
+            };
+        return next;
+    }
+
+    /// <inheritdoc/>
     public Task<ReviewSchedule> ConfigureAsync(Actor actor, ProjectId project, ViewId view,
         ReviewCadence cadence, long? viewRevision, long? publication, long expected,
         CancellationToken token) =>
@@ -118,23 +154,12 @@ public sealed class Reviews : IReviews, IReviewGuard
             }
             else
             {
-                var selected = await ValidateViewAsync(project, view);
-                ReviewSchedule.RequireApproval(selected, viewRevision, publication);
-                var zone = (await _registry.SettingsAsync(scope.Project)).Preferences.Zone;
-                var cutoff = cadence.Boundary(LocalDay(zone));
-                next = new(view, selected.Name, selected.Revision, cadence, zone, cutoff,
-                    expected + 1, "scheduled", 0);
-                if (await _store.PriorAsync(project, next, cutoff) is { } existing)
-                    next = next.Complete(cutoff, existing) with
-                    {
-                        Status = "already captured",
-                        Revision = expected + 1,
-                        Draft = current?.ViewRevision == selected.Revision && current.Draft == existing
-                            ? existing : null
-                    };
+                next = await ProposedAsync(scope, view, cadence, viewRevision, publication,
+                    expected, current);
                 var now = _clock.Now;
                 var all = await EnabledAsync(project);
-                ReportCapacity.RequireSchedule(now, await _store.ExpirationsAsync(project, now),
+                var expires = (await _store.SlotsAsync(project, now)).Select(slot => slot.Expires);
+                ReportCapacity.RequireSchedule(now, [.. expires],
                     [.. all.Where(item => item.View != view), next]);
             }
             var owner = (await _access.AccountAsync(actor)).Id;

@@ -9,6 +9,7 @@ using MetricHarbor.Transport;
 
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 
 namespace MetricHarbor;
 
@@ -220,10 +221,11 @@ internal static class HttpApi
     internal static void Projects(RouteGroupBuilder api, bool sharingAllowed, string tag)
     {
         api.MapGet("/me", async (HttpContext c, IDirectoryService d, IAntiforgery csrf,
-            CancellationToken t) =>
+            IOptions<BrandingOptions> branding, CancellationToken t) =>
             new
             {
                 tag,
+                branding.Value.CompanyName,
                 sharingAllowed,
                 account = await d.MeAsync(c.Caller(), t),
                 demo = c.Caller().Channel == "demo",
