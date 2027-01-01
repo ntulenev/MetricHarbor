@@ -152,13 +152,20 @@ export async function portfolio(ctx){
     const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
     const signed=days.some(day=>day.value<0);
     const difference=mismatch(row.inputDifference);
+    const pending=row.qualityState==="pending";
+    const unchecked=row.qualityState==="unchecked";
     return html`<article class="panel work-form">
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
       <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
-      ${row.qualityVerified===false?html`<strong>Provisional · ${row.qualityState==="unchecked"?
-        "history outside monitoring":"delivery check incomplete"}</strong>
-        <small>${row.monitoredFrom?"Monitoring starts "+row.monitoredFrom+". ":""}Shorten the range or ask the lead to check earlier periods.</small>`:
+      ${row.qualityVerified===false?html`<strong>Provisional · ${unchecked?
+        "history outside monitoring":pending?"assessment pending":"delivery check incomplete"}</strong>
+        <small>${unchecked?"Monitoring starts "+(row.monitoredFrom||"on the first assessed date")+
+          ". Shorten the range or ask the lead to check earlier periods.":pending?
+          "Checks are in progress. Compare again after they finish.":
+          "A delivery needs attention. Ask the project lead to review the Quality inbox and correct the data."}</small>
+        ${source.p.canReviewQuality?html`<a href=${projectPath(source.p.slug,unchecked?"health":"health/inbox")}>
+          ${unchecked?"Review reporting windows":"Open Quality inbox"}</a>`:""}`:
         html`<small>${row.qualityState==="off"?"No reporting rule":row.qualityState==="not_due"?
           "Reporting period not yet due":"Due periods verified"}</small>`}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}

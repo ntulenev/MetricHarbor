@@ -17,7 +17,8 @@ export function changes(standard,datasets,metrics){
     const state=!source||source.state==="Conflict"||current&&source.current?.id!==current.schema.id?"Conflict":
       !source.current?"Needs dataset":!current?"Create":
       JSON.stringify(before)===JSON.stringify(spec)?"Matched":"New version";
-    return {spec,state,dataset,pin,before,current,source:source?.current};
+    const versionMismatch=state==="Matched"&&current?.version!==pin;
+    return {spec,state,dataset,pin,before,current,versionMismatch,source:source?.current};
   });
   return {schemas,calculations};
 }

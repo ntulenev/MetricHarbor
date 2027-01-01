@@ -22,8 +22,9 @@ test("move a standard to a private project and resume without duplicates",async(
     await page.locator("input[name=board]").first().check();
     const pending=page.waitForEvent("download");
     await button("Download standard").click();
-    const buffer=readFileSync(await (await pending).path());
-    const kit=JSON.parse(buffer);
+    const kit=JSON.parse(readFileSync(await (await pending).path()));
+    kit.metrics[0].pin=3;
+    const buffer=Buffer.from(JSON.stringify(kit));
     expect(kit.layouts.length).toBe(1);
     expect(kit.schemas.length).toBe(1);
     expect(kit.metrics.length).toBeGreaterThan(0);
@@ -56,6 +57,7 @@ test("move a standard to a private project and resume without duplicates",async(
       await button("Create · "+dataset).click();
       await button("Create · "+metric).click();
       await expect(page.getByText(/Applied here/)).toContainText(metric);
+      await expect(page.getByText(/Same definition, different local version/)).toBeVisible();
     }
     const local=destinations[4];
     const path=root+"/"+local.id+"/datasets";

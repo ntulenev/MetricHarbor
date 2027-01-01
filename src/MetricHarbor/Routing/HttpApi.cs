@@ -243,7 +243,11 @@ internal static class HttpApi
         {
             var (offset, limit) = c.Window();
             var items = await d.PortfolioAsync(c.Caller(), offset, limit, t);
-            return items.Select(p => new { p.Id, p.Slug, p.Name, p.Archived });
+            return items.Select(p => new
+            {
+                p.Id, p.Slug, p.Name, p.Archived,
+                CanReviewQuality = p.Role is "admin" or "editor"
+            });
         });
         api.MapGet("/projects", async (HttpContext c, IDirectoryService d, CancellationToken t) =>
         {

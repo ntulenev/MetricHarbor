@@ -9,11 +9,18 @@ export async function commissioning(ctx,datasets){
   const [grants,backups,rules]=await Promise.all([all(ctx.api,"/integrations"),
     ctx.api("/workspace/backups"),ctx.api("/quality/rules")]);
   const writers=grants.filter(g=>g.profile==="writer"&&!g.revoked&&Date.parse(g.expires)>Date.now());
+  /** @param {Item} d */
+  const windowFor=d=>rules.find((/** @type {Item} */ r)=>r.dataset===d.id)?.rule.period;
+  const connected=datasets.filter(d=>writers.some(w=>w.datasets.includes(d.id)));
+  const configured=connected.filter(d=>d.owner_id&&d.last_imported_at&&windowFor(d)&&windowFor(d)!=="off");
   const full=backups.jobs.find((/** @type {Item} */ j)=>j.operation==="backup"&&recoveryCoverage(j)?.verified);
   /** @param {string} path */
   const href=path=>projectPath(ctx.project.slug,path);
   return html`<details class="panel work-form">
-    <summary>Operator checklist · ${datasets.length} active datasets</summary>
+    <summary>Operator checklist · ${configured.length} of ${datasets.length} datasets configured for automated delivery</summary>
+    <p>Automated sources need a writer, an owner, a reporting window and a first delivery.
+      Manual sources can stay without a writer. Check recovery separately.</p>
+    <p>${datasets.length-connected.length} without a writer · ${connected.length-configured.length} connected with setup remaining</p>
     <p>To start another project from this one, open <a href=${href("backups")}>Backups</a>,
       copy the configuration, verify the package and restore a private copy. Open Project setup
       in the new project. Layouts start as drafts and access must be granted again.</p>
@@ -26,7 +33,7 @@ export async function commissioning(ctx,datasets){
     </ol>
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
-      ${d.owner_id?"Assigned":"No owner"} · ${rules.find((/** @type {Item} */ r)=>r.dataset===d.id)?.rule.period||"No window"} ·
+      ${d.owner_id?"Assigned":"No owner"} · ${windowFor(d)||"No window"} ·
       ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>`)}
   </details>`;
 }

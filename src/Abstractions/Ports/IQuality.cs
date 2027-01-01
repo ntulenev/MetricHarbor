@@ -202,7 +202,7 @@ public interface IQuality
     /// <returns>
     /// Configured schedules.
     /// </returns>
-    Task<DeliverySchedule[]> RulesAsync(Actor actor, ProjectId project, CancellationToken token);
+    Task<DeliveryProgress[]> RulesAsync(Actor actor, ProjectId project, CancellationToken token);
 
     /// <summary>
     /// Replaces a calendar rule and evaluates the latest due period.

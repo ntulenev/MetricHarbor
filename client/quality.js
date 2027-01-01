@@ -1,3 +1,4 @@
+import {projectPath} from "./routes.js";
 import {reportingRule} from "./reporting.js";
 import {html,select,submit,date} from "./ui.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -14,12 +15,26 @@ export function finding(code){
 export function ruleEditor(ctx,dataset,saved,manage){
   const rule=saved?.rule;
   const last=saved?.latest;
+  /** @param {Item} progress */
+  const status=progress=>"Monitoring from "+progress.monitoredFrom+" · "+
+    (progress.pendingPeriods?progress.pendingPeriods+" periods pending":"No pending checks");
+  /** @param {HTMLFormElement} form */
+  async function refreshProgress(form){
+    const rules=await ctx.api("/quality/rules");
+    const current=rules.find((/** @type {Item} */ r)=>r.dataset===dataset.id);
+    if(!current||current.revision!==saved?.revision){ctx.refresh();return;}
+    const summary=form.closest("details")?.querySelector(".monitoring");
+    if(summary)summary.textContent=status(current);
+    return current;
+  }
   const columns=/** @type {Item[]} */(dataset.fields||[]).filter(f=>f.type==="text");
   return html`<details class="quality-rule">
     <summary>Reporting window · ${last?finding(last.status):"Off"}</summary>
     ${last?html`<p>${rule.period==="daily"?"Day":rule.period==="monthly"?"Month":"Week"} starting ${last.window.start} · ${dataset.timeZone}
       · due ${date(last.window.due)} · ${last.rows} of ${rule.minimumRows} minimum rows</p>
       ${last.missing.length?html`<p>Missing ${rule.groupField} · ${last.missing.join(", ")}</p>`:""}`:""}
+    ${last&&saved?html`<p class="monitoring" aria-live="polite">${status(saved)}</p>
+      <a href=${projectPath(ctx.project.slug,"health/inbox")}>Review delivery issues</a>`:""}
     ${manage?html`<form class="row" @submit=${submit(ctx,async d=>{
       const input=reportingRule(d);
       if(saved?.latest&&input.period==="off"&&!confirm("Turn off this rule and retire its active issues?"))return;
@@ -42,10 +57,20 @@ export function ruleEditor(ctx,dataset,saved,manage){
       if(!output)return;
       output.textContent="";
       const count=await ctx.api("/quality/rules/"+dataset.id+"/history?from="+d.start,"POST",{},saved?.revision);
-      output.textContent=count?count+" earlier periods queued. Review results in the Quality inbox.":"Already monitored from this date.";
+      const current=await refreshProgress(form);
+      if(current)output.textContent=count?count+" earlier periods queued.":current.pendingPeriods?
+        "Already monitored. Checks are still pending.":"Already monitored. All queued checks have finished.";
     })}>
       <label>Check earlier periods from<input name="start" type="date" required max=${last.window.start}></label>
-      <button>Queue history check</button><output></output>
+      <button>Queue history check</button>
+      <button type="button" @click=${(/** @type {Event} */ event)=>{
+        const form=/** @type {HTMLButtonElement} */(event.currentTarget).form;
+        if(form)ctx.run(async()=>{
+          const output=form.querySelector("output");
+          if(output)output.textContent="";
+          await refreshProgress(form);
+        });
+      }}>Refresh queue</button><output></output>
       <small>Include the full period containing this date. Check up to 731 earlier days at a time.</small>
     </form>`:""}
   </details>`;

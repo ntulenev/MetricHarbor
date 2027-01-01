@@ -15,7 +15,11 @@ test("portable standards omit identities and isolate schema and version conflict
   assert.throws(()=>standard({...source,version:"next"}));
   assert.equal(changes(kit,[],[]).calculations[0].state,"Needs dataset");
   assert.equal(changes(kit,[schema],[]).calculations[0].state,"Create");
-  assert.equal(changes(kit,[schema],[m]).calculations[0].state,"Matched");
+  for(const version of [1,2,3]){
+    const [result]=changes(kit,[schema],[{...m,version}]).calculations;
+    assert.equal(result.state,"Matched");
+    assert.equal(result.versionMismatch,version!==3);
+  }
   assert.equal(changes(kit,[schema],[{...m,unit:"units"}]).calculations[0].state,"New version");
   assert.equal(changes(kit,[{...schema,grain:"day"}],[m]).calculations[0].state,"Conflict");
   assert.equal(changes(kit,[schema],[{...m,schema:{id:"other"}}]).calculations[0].state,"Conflict");

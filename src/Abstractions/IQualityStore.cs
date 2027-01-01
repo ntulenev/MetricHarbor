@@ -206,6 +206,17 @@ public interface IQualityStore
     Task<bool> EligibleAsync(ProjectId project, UserId user);
 
     /// <summary>
+    /// Reads current reporting windows and assessment queues in one snapshot.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <returns>
+    /// Monitoring boundaries and pending counts alongside each schedule.
+    /// </returns>
+    Task<DeliveryProgress[]> ProgressAsync(ProjectId project);
+
+    /// <summary>
     /// Reads schedules within a project.
     /// </summary>
     /// <param name="project">

@@ -12,7 +12,13 @@ namespace MetricHarbor.Models;
 /// First local period under monitoring, including queued history.
 /// </param>
 /// <param name="Unverified">
-/// Open issues and periods still queued for assessment.
+/// Unresolved findings for the current rule revision.
 /// </param>
 public sealed record DeliveryEvidence(DeliverySchedule Schedule, DateOnly? FirstPeriod,
-    ImmutableArray<DateOnly> Unverified);
+    ImmutableArray<DateOnly> Unverified)
+{
+    /// <summary>
+    /// Periods waiting for assessment, independently of confirmed delivery issues.
+    /// </summary>
+    public ImmutableArray<DateOnly> Pending { get; init; } = [];
+}

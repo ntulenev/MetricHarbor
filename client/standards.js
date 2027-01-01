@@ -42,6 +42,9 @@ export async function standards(ctx){
           <span>${row.state} ${metric?" · source v"+row.pin+" · "+row.dataset:""}</span>
           ${row.current?html`<small>Local v${row.current.version}</small>`:""}
         </div>
+        ${row.versionMismatch?html`<p><strong>Same definition, different local version.</strong>
+          Portfolio keeps local v${row.current.version} and source v${row.pin} separate.
+          Review the published versions before comparing projects.</p>`:""}
         ${row.state==="Conflict"?html`<p>Resolve the local schema or dataset conflict before continuing.
           Existing data and definitions will stay in place.</p>`:""}
         <details><summary>Compare definitions</summary>
@@ -55,6 +58,8 @@ export async function standards(ctx){
     ctx.show(html`${title}
       <section class="panel work-form">
         <h2>${kit.name} · v${kit.version}</h2><strong>Destination · ${target}</strong>
+        <p>${diff.calculations.filter(m=>m.state==="Matched"&&!m.versionMismatch).length} of ${diff.calculations.length}
+          metric definitions and versions match. Portfolio also checks published data and coverage.</p>
         <p>Review and apply one item at a time. Existing dashboards keep their pinned versions.
           Reopen the same file to resume. Check Audit log for recorded changes.</p>
         <div class="row"><button @click=${()=>ctx.run(inspect)}>Refresh comparison</button>

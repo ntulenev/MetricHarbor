@@ -22,6 +22,8 @@ test("project setup uses current data, keeps dashboards opt-in and denies reader
     await link("Project setup").click();
     const progress=page.getByRole("progressbar",{name:"Project setup progress"});
     await expect(progress).toHaveAttribute("value","5");
+    await expect(page.getByRole("heading",{name:"First dashboard published"})).toBeVisible();
+    await expect(page.getByText(/Operator checklist · 0 of/)).toBeVisible();
     await button("Nerpa guide").click();
     await expect(page.getByLabel("Guide topic")).toHaveValue("overview/setup");
     await page.setViewportSize({width:320,height:760});

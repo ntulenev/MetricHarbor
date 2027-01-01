@@ -5,6 +5,13 @@ Projects are checked in sequence on demand. A failed request produces an unavail
 Refresh after changing membership. Administrator-only checks cover full backup verification,
 service expiry and edition retention. No service credentials are required for these checks.
 
+**First dashboard published** marks the end of dashboard setup. Open **Operator checklist**
+for automated delivery. Its count covers active datasets with an assigned owner, an active
+writer, a reporting window and a first delivery. Review manual feeds, delivery quality and
+backup readiness separately. When adopting a project standard, compare the local and source
+versions. A matching definition with a different version stays separate in Portfolio.
+Keep real version history and review the published pins before combining projects.
+
 **Operator inbox** shows current work and a rolling 24-hour or seven-day summary of failures.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,

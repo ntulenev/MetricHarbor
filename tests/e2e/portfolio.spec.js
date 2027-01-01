@@ -22,6 +22,7 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     expect(create.status).toBe(201);
     const hidden=await create.json();
     const list=await get("/portfolio");
+    expect(list.every(p=>p.canReviewQuality===false)).toBe(true);
     expect(list.map(p=>p.name)).toEqual(["Engineering","Online Store"]);
     expect(await get("/portfolio?cursor=1&limit=1")).toEqual(list.slice(1,2));
     const discovery="/projects/"+list[0].id+"/metric-discovery";
