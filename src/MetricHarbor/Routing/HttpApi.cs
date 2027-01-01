@@ -175,7 +175,7 @@ internal static class HttpApi
                 "not_found" => 404,
                 "public_approval_required" => 410,
                 "duplicate_key" or "archived" or "schema_conflict" or "batch_conflict" or "dependency" or
-                    "last_admin" or "report_capacity" => 409,
+                    "last_admin" or "report_capacity" or "review_required" => 409,
                 "stale_revision" => 412,
                 "too_large" => 413,
                 "missing_revision" => 428,

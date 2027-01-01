@@ -161,6 +161,9 @@ Within v1 consumers must tolerate added response fields and new tools. Do not re
 
 ## Delivery
 
+See [agent deliveries](team-operations.md#agent-deliveries) for row diagnostics, retry
+rules and the HTTP 409 `review_required` response for large automated corrections.
+
 Define a dataset with time grain instant and calendar UTC. Add a required text row key `store` and a required number `count`. Time is always a separate key component named `observedAt` in UTC. POST the following body first to `/datasets/{id}/imports/validate`, then to `/datasets/{id}/imports`.
 
 ```json

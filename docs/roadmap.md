@@ -4,6 +4,10 @@
 
 The stable release is [3.4.0](release-3.4.md). See the [release history](release-history.md) for verification results.
 
+## 3.7 · Agent deliveries
+
+Start with the [writer handoff and exception process](team-operations.md#agent-deliveries).
+
 ## 3.6 · Team operations
 
 See [operating several projects](team-operations.md) for the operator inbox, setup checks and monthly deadlines.

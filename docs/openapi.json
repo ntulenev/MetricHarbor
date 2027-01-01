@@ -17365,6 +17365,37 @@
         },
         "description": "Result of comparing a delivery window with its configured coverage."
       },
+      "DeliveryIssue": {
+        "required": [
+          "row",
+          "field",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "One-based position in the submitted chunk.",
+            "format": "int32"
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Field key if the failure concerns one field."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable validation code."
+          }
+        },
+        "description": "The first rejected field of one input record."
+      },
       "DeliveryRule": {
         "required": [
           "period",
@@ -19894,6 +19925,13 @@
             ],
             "description": "Latest timestamp.",
             "format": "date-time"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryIssue"
+            },
+            "description": "Ordered row diagnostics without original values. Older receipts have an empty list."
           }
         },
         "description": "Persisted outcome of one submission."

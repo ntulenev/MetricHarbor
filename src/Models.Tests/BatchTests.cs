@@ -7,6 +7,16 @@ namespace MetricHarbor.Models.Tests;
 public sealed class BatchTests
 {
     [Fact]
+    public void ServiceReviewDependsOnReplacementsRatherThanNewRows()
+    {
+        var rows = Enumerable.Repeat(ImmutableDictionary<string, FieldValue>.Empty, 30).ToImmutableArray();
+        var batch = new ImportBatch(new(Guid.NewGuid()), 1, "upsert", rows);
+        batch.CheckWriterImpact(30);
+        batch.CheckWriterImpact(5);
+        Assert.Equal("review_required", Assert.Throws<Rejection>(() => batch.CheckWriterImpact(4)).Code);
+    }
+
+    [Fact]
     public void WholeBatchValidatesBeforeWrite()
     {
         var schema = Dataset.Define(new(Guid.NewGuid()), new("orders"), "Orders", "UTC", "instant",

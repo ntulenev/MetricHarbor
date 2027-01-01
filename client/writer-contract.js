@@ -12,6 +12,7 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
     workflow:["Confirm the project and read the current schema before every run.",
       "Use UTC observedAt. Keep row keys unique. Split into batches of at most 1000 rows.",
       "Validate each batch first. Stop and report rejected rows or review requests to the team lead.",
+      "More than 25 replacements require human review. Route the source to the operator for manual correction.",
       "Record a UUID per batch. Submit the same payload. Reconcile status, counts and coverage.",
       "For an uncertain result check status and retry the identical batch with its original UUID.",
       "After correcting rejected data assign a new UUID. Never split batches to bypass review."],

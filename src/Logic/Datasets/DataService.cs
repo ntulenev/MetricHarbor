@@ -150,7 +150,16 @@ public sealed class DataService : IDataService
                 if (diagnostics.FirstOrDefault() is { } first)
                     throw new Rejection(first.Code, first.Row, first.Field);
                 var append = batch.Mode == "append";
-                var inserted = await _store.WriteAsync(schema, [.. rows], batch.BatchId, append, validateOnly);
+                var input = rows.ToArray();
+                var guarded = actor.Service && !append;
+                var inserted = await _store.WriteAsync(schema, input, batch.BatchId, append,
+                    validateOnly || guarded);
+                if (guarded)
+                {
+                    batch.CheckWriterImpact(inserted);
+                    if (!validateOnly)
+                        inserted = await _store.WriteAsync(schema, input, batch.BatchId, append);
+                }
                 receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted,
                     rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
                     rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt));

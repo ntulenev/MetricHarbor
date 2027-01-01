@@ -32,6 +32,18 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
     public string Fingerprint() => Fingerprint(true);
 
     /// <summary>
+    /// Routes a large automated replacement to a human instead of overwriting observations.
+    /// </summary>
+    /// <param name="inserts">
+    /// New keys in the transaction preview.
+    /// </param>
+    public void CheckWriterImpact(int inserts)
+    {
+        if (Mode == "upsert" && Rows.Length - inserts > MAX_AUTOMATED_REPLACEMENTS)
+            throw new Rejection("review_required");
+    }
+
+    /// <summary>
     /// Accepts the original spelling of a delivery recorded before UTC normalization.
     /// </summary>
     /// <param name="stored">
@@ -168,4 +180,6 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         }
         return output.ToImmutable();
     }
+
+    private const int MAX_AUTOMATED_REPLACEMENTS = 25;
 }
