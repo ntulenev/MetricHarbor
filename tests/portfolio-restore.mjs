@@ -214,6 +214,37 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     assert.ok(Math.abs(offsets[1][0])<1&&offsets[1][1]>0);
     await page.setViewportSize({width:320,height:710});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const chooseMonthly=async i=>{
+      const select=page.getByLabel("Metric for Region "+i);
+      await select.selectOption(await select.locator("option").filter({hasText:"month v1"}).first().getAttribute("value"));
+    };
+    const checkPins=async expected=>{
+      const request=page.waitForRequest(r=>r.url().endsWith("/portfolio/read"));
+      await page.getByRole("button",{name:"Compare readings"}).press("Enter");
+      assert.deepEqual((await request).postDataJSON().selections,expected);
+      await readings.waitFor();
+    };
+    await chooseMonthly(0);
+    await checkPins([a.month,...pins.slice(1)]);
+    await readings.getByText(/Daily trend/).first().press("Enter");
+    const monthly=page.getByRole("region",{name:"Region 0 daily values"});
+    await monthly.waitFor();
+    assert.ok(await monthly.locator(".trend-missing").count()>=2);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    for(const i of [0,2]){
+      if(i===2)await chooseMonthly(i);
+      await page.getByRole("checkbox",{name:"Region "+i,exact:true}).press("Space");
+      const next=page.getByLabel("Metric for Region "+(i+1));
+      assert.match(await next.evaluate(s=>s.selectedOptions[0].textContent),/Daily volume/);
+      assert.match(await next.locator("..").locator(".portfolio-pin").textContent(),/Daily volume/);
+      await checkPins(pins.filter((_,index)=>index!==0&&(i!==2||index!==2)));
+      assert.match(await readings.locator("article").first().innerText(),/Daily volume[\s\S]*360 items/);
+      await page.setViewportSize({width:1280,height:840});
+    }
+    await page.getByRole("checkbox",{name:"Region 0",exact:true}).press("Space");
+    await chooseMonthly(0);
+    await page.getByRole("button",{name:"Refresh membership"}).press("Enter");
+    await checkPins([pins[1],pins[3],pins[4],a.month]);
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
   await restart(false);

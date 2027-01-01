@@ -8,10 +8,11 @@ export function formula(calculation){
     weightedAvg:"Divide the sum of each value times its weight by the sum of the weights.",
     ratioOfSums:"Divide the sum of paired numerators by the sum of paired denominators and multiply by 100.",
     avg:"Divide the total by the number of nonmissing values.",min:"Use the lowest value.",
-    max:"Use the highest value.",last:"Use the last observed value.",median:"Use the middle of the ordered values."
+    max:"Use the highest value.",last:"Use the last observed value.",median:"Use the middle of the ordered values.",
+    prepared:"Read the single value supplied for this period. Multiple values cannot be combined."
   });
   return meanings[calculation]||(/^p\d+$/.test(calculation)?
-    "Use percentile "+calculation.slice(1)+" of the ordered values.":"Use the published calculation.");
+    "Use percentile "+calculation.slice(1)+" of the ordered values.":"Use the published metric calculation.");
 }
 
 /** @param {string} difference */
@@ -29,4 +30,35 @@ export function bar(value,peak,signed){
   if(value===0)return {state:"zero",left:baseline,width:0};
   const width=Math.abs(value)/peak*(100-baseline);
   return {state:value<0?"negative":"positive",left:value<0?baseline-width:baseline,width};
+}
+/** Keep the REST series sparse and fold runs of missing local dates into one row.
+ * @param {string} from @param {string} until
+ * @param {import("./ui.js").Item[]} points */
+export function dailyRows(from,until,points){
+  const oneDay=86400000;
+  const byDate=new Map(points.map(p=>[p.date,p]));
+  const end=Date.parse(until);
+  /** @type {import("./ui.js").Item[]} */
+  const rows=[];
+  for(let at=Date.parse(from);at<end;at+=oneDay){
+    const date=new Date(at).toISOString().slice(0,10);
+    const point=byDate.get(date);
+    if(point){rows.push(point);continue;}
+    const last=rows.at(-1);
+    if(last?.missingDays){
+      last.through=date;
+      last.missingDays++;
+    }else rows.push({date,through:date,missingDays:1,value:null});
+  }
+  return rows;
+}
+
+/** @param {string} calculation */
+export function definitionHint(calculation){
+  switch(calculation){
+    case "countIf":case "sumIf":return "Explain which rows count and which are excluded.";
+    case "ratioOfSums":return "Name the numerator and denominator and explain which pairs count.";
+    case "weightedAvg":return "Name the measure and explain how each observation is weighted.";
+    default:return "Describe the population and the measure in business terms.";
+  }
 }

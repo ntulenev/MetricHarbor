@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bar,formula,mismatch} from "../../client/portfolio-reading.js";
+import {bar,dailyRows,definitionHint,formula,mismatch} from "../../client/portfolio-reading.js";
 
 test("negative and positive portfolio values sit on opposite sides of zero",()=>{
   assert.deepEqual(bar(-2,2,true),{state:"negative",left:0,width:50});
@@ -16,4 +16,17 @@ test("reader explanations separate conditions, weighting and paired ratios",()=>
   assert.match(formula("weightedAvg"),/weights/);
   assert.match(formula("sumIf"),/condition/);
   assert.equal(mismatch("denominator"),"Denominator");
+});
+test("daily rows preserve zero, null and signed values and condense missing calendar runs",()=>{
+  const points=Object.freeze([{date:"2028-02-28",value:0},{date:"2028-03-02",value:null},
+    {date:"2028-03-03",value:-2}]);
+  const rows=dailyRows("2028-02-27","2028-03-05",points);
+  assert.deepEqual(rows.map(p=>p.missingDays??p.value),[1,0,2,null,-2,1]);
+  assert.equal(rows[2].date,"2028-02-29");
+  assert.equal(rows[2].through,"2028-03-01");
+  assert.equal(rows.at(-1).date,"2028-03-04");
+  assert.equal(dailyRows("2027-01-01","2029-01-01",[])[0].missingDays,731);
+  assert.match(definitionHint("ratioOfSums"),/numerator and denominator/);
+  assert.match(definitionHint("weightedAvg"),/weighted/);
+  assert.match(definitionHint("countIf"),/excluded/);
 });
