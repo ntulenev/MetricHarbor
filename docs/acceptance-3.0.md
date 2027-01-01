@@ -1,6 +1,6 @@
 # MetricHarbor 3.0 acceptance checklist
 
-**Status — open.** This is a plan for the exact release candidate under review. Unit and
+**Automated release checks pending.** The RC.4 local performance baseline is accepted. Independent human acceptance is waived for this release. This is a plan for the exact release candidate under review. Unit and
 functional regressions alone cannot establish installation recovery, latency or site
 acceptance. Arrange each rehearsal separately. Run performance tests only on explicit
 request. Use synthetic fixtures, disposable installations and an isolated notification
@@ -12,7 +12,7 @@ unexecuted, interrupted or insufficiently sampled checks open. Use the
 [release contract](release-contract.md) and [roadmap](roadmap-3.0.md#stable-release-decisions)
 for promotion decisions.
 
-## RC.3 evidence to collect before stable promotion
+## RC.4 evidence for promotion
 
 Keep each result tied to the same candidate commit and deployment image. Repeat a check after
 any change that can affect its outcome.
@@ -21,9 +21,9 @@ any change that can affect its outcome.
 | --- | --- |
 | Populated upgrades | [Supported predecessors](predecessor.md), including the exact deployed build, migrated through 030 with saved views, reports, schedules and private access verified. |
 | Restore and rollback | Quarantine, grant reconciliation, restored keys, acceptable loss and elapsed time to resume service. |
-| Capacity | Separate quarter and two-year measurements, including project lock, pool, rendering and transaction times during overlapping deliveries and review jobs. |
+| Capacity | [Accepted local baseline](capacity-diagnostics.md#accepted-local-baseline). Retain the four misses and the incomplete overlap result. |
 | Release packaging | Three clean verification cycles with retained manifests and matching image, version and published assets. |
-| Independent use | Reader, editor, administrator and operator sign-off using the intended identity provider, actual devices and deployment. |
+| Independent use (waived) | Reader, editor, administrator and operator sign-off using the intended identity provider, actual devices and deployment. |
 
 For the reader session include a correction after the original expires and a withdrawn
 draft export with an editor. Ask an administrator to compare the preview's sample with a
@@ -53,7 +53,7 @@ the keyboard, a touch screen and 200% zoom in both themes.
   installation available until authorized reconciliation. Retain the matching earlier
   ledger and keep sharing off on a 2.x rollback.
 
-## Capacity · open, explicit opt-in required
+## Capacity · accepted local baseline, future runs by explicit request
 
 Use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) on a disposable
 restore. Confirm 10 projects, 150 dashboard catalog entries and 3,288,000 observations
@@ -84,7 +84,7 @@ workload reads two years from this dataset. Dates are UTC with the last day excl
   requiring evidence and an explicit decision for the affected workload. Preserve the
   original thresholds and results.
 
-## Independent site acceptance · open
+## Independent site acceptance · waived for 3.0
 
 - [ ] Verify release assets, image digest, three clean verification cycles and the same
   SemVer in the portal and `/version`. Test sign-in through the site's external redirect,

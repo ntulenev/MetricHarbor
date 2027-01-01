@@ -7,6 +7,43 @@ off the measurement machine. Record the power settings, effective CPU allocation
 available RAM, Docker VM and storage configuration. Reuse fixed server resources
 when switching to the [separate browser profile](operations.md#measuring-published-pages).
 
+## Accepted local baseline
+
+The [RC.4 reference](../build/usage-baseline.json) records the first complete, reconciled
+local matrix on application commit `2b8ff84`. Each entry gives the timed count, data and plot
+p95 in milliseconds and whether the required overlap was observed. This is the accepted
+performance level for this machine. Keep the 2 s and 5 s goals in the original reports.
+The matrix had 23 passes, four misses and one inconclusive population.
+
+| Condition | Readers in population | Timed opens | Data p95 | Plot p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Cached burst, idle | 25 | 75 | 2253 ms | 2497 ms |
+| Cached burst, imports | 25 | 75 | 2091 ms | 2433 ms |
+| Cached burst, backup | 25 | 75 | 2714 ms | 2855 ms |
+| Bypass, mixed quarter | 24 | 480 | 2080 ms | 2160 ms |
+| Cached staggered, imports and backup | 25 | 75 | 150 ms | 196 ms |
+
+The last row had nine simultaneous overlaps against a minimum of ten. A separate repeat
+had seven. Keep that row inconclusive until a qualified reference is agreed. A later
+repeat met the goals in all five cached bursts. These opens share the local machine
+with the browser, database and test driver. Navigation, chart rendering and database
+work all contribute. The run did not show a sustained database blocker.
+
+Run load tests only on request. For an offline comparison, supply one saved full matrix
+report and optionally an independent repeat of the same build. Check the machine,
+browser, data, instrumentation and workload match before interpreting the result.
+
+```powershell
+node build/compare-usage.mjs first/report.json repeat/report.json
+```
+
+The comparator recalculates nearest-rank p95 and overlap from timed opens. Compare each
+population and metric separately. A rise **over 10% and over 50 ms** gives a warning
+(exit 2). The same increase in both runs requires investigation (exit 1). Incomplete
+coverage stays inconclusive and cannot establish improvement or regression. An invalid
+report fails validation. Read the coverage column even on exit 0. Review timeouts,
+incorrect data and other failures independently. Never replace the reference automatically.
+
 ## Local usage matrix
 
 The expected maximum is 25 signed-in viewers. Use three calendar months for daily

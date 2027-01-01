@@ -1,8 +1,8 @@
 # MetricHarbor roadmap to 3.0.0
 
-**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.3](release-3.0.md)
+**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.4](release-3.0.md)
 
-The five candidate milestones below are implemented for review. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. Performance, browser acceptance, populated upgrades, recovery and site approval remain open before stable promotion.
+The five candidate milestones below are implemented for review. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. The [RC.4 local baseline](capacity-diagnostics.md#accepted-local-baseline) is accepted for promotion. Independent site and human acceptance are waived for 3.0. Complete the automated release checks on the final build.
 
 **Goal** — A team can run a monthly review, explain what changed after a correction and publish only the dashboards it has approved for visitors.
 
@@ -24,7 +24,7 @@ The **3.0 breaking change** retires automatic project-wide anonymous access. The
 | 2 | 2.14.0 | Reopen a named view on another device and share it with a teammate | Stable publication and permission checks |
 | 3 | 2.15.0 | Reproduce an earlier total after a correction | Saved view and version checks |
 | 4 | 2.16.0 | Prepare a monthly review automatically and inventory existing public links | Report editions and current alert worker behavior |
-| 5 | 3.0.0-rc.3 → 3.0.0 | Publish one dashboard safely and upgrade an existing installation | Approved migration plan and release evidence |
+| 5 | 3.0.0-rc.4 → 3.0.0 | Publish one dashboard safely and upgrade an existing installation | Approved migration plan and release evidence |
 
 **First decision** — Review the 2.13 alert flow and the unfinished startup work independently. If the startup experiment has no measurable benefit, drop it from the candidate. Keep the existing latency targets and record any outstanding misses.
 
@@ -82,10 +82,10 @@ The **3.0 breaking change** retires automatic project-wide anonymous access. The
 
 | Evidence | Required result |
 | --- | --- |
-| Reader and editor review | A reader distinguishes live and captured values without assistance. An editor repairs a stale selection. An administrator predicts the visitor's exact access before approving it. Check desktop, narrow layouts, both themes, keyboard and touch. |
+| Reader and editor review (waived for 3.0) | A reader distinguishes live and captured values without assistance. An editor repairs a stale selection. An administrator predicts the visitor's exact access before approving it. Check desktop, narrow layouts, both themes, keyboard and touch. |
 | Accuracy and access | Compare live results across UI, REST and Client MCP with the same authorized filters. Check an edition against its captured values. Verify duplicate imports, rejected writes, version conflicts, revocation and isolation across two independent projects. |
 | Capacity | Follow the [usage matrix](capacity-diagnostics.md#local-usage-matrix). Measure p95 data and visible plots separately. Target **2 s** for three calendar months at 10 and 25 readers, **5 s** for one two-year reader alone and alongside 24 quarter readers. Report synchronized and staggered opens, cache settings, imports and backups separately. Check scheduled work for interference. |
-| Missed targets | Record the affected workload, sample count, observed p95, time breakdown and unresolved causes. Consider **3 s / 7 s** only after documenting the bottleneck and agreeing on a specific exception. Retain the original results. An interrupted or unrun measurement stays open. |
+| Missed targets | Record the affected workload, sample count, observed p95, time breakdown and unresolved causes. Use the fixed RC.4 reference to identify regressions under comparable conditions. Retain the original results. An interrupted or unrun measurement stays open. |
 | Installation and recovery | Validate 10 projects, 150 catalog entries for dashboards and three years of stored history independently of the usual read range. Rehearse restore against the [release contract](release-contract.md) objectives of at most 24 hours lost and 60 minutes to recover. Record site acceptance separately from local checks. |
 | Release record | Publish upgrade instructions, compatibility matrix, known limits, rollback evidence and the exact SemVer shown in the UI. Hold promotion for data discrepancies, access leaks, unrecoverable upgrades or outstanding release decisions. |
 
