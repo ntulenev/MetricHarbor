@@ -122,7 +122,9 @@ when periods have different lengths. They are never normalized to a daily rate.
 ### Read the change summary
 
 Counts cover every widget and every comparison row, including later pages.
-Each observation counts once per widget. A zero is a measurement. A missing
+Each observation counts once per widget. A zero is a measurement. An explicit
+null and an absent reading both mean no measurement. A transition between them
+counts as unchanged. Adding or removing a zero still counts as a change. A missing
 observation, an added observation and an unpaired date have separate counts.
 Select a KPI or an underlined count to reveal the first matching row. This
 clears **Changes only** for that widget and moves to the correct page.
@@ -147,6 +149,8 @@ Withdrawn drafts and withdrawn publications carry distinct labels in the file an
 Missing values are blank. A live export includes both the original and new capture times.
 
 Choose **Prepare corrected edition** to make a linked draft with the original selection.
+Comparisons require verifiable matching calculations, including for draft corrections.
+If an older capture lacks this information, open each edition separately for exact values.
 Publishing the correction keeps the original unchanged. Choose **Compare with original**
 to see the differences or **Open original edition** to inspect the earlier report.
 **Back to correction** returns to the newer edition. If the original expires or is

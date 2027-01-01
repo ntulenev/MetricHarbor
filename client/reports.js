@@ -7,7 +7,7 @@ import {captureState,sameCapture,sameSource,selectionText} from "./edition-data.
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {changeSummary} from "./edition-summary.js";
-import {eligible,compatible,suggestion,fixedDates,evidence} from "./edition-compare.js";
+import {eligible,compatible,matchingReadings,suggestion,fixedDates,evidence} from "./edition-compare.js";
 import {printReport} from "./edition-print.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -195,6 +195,16 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
       await detail(id,"captured",trail);
       return;
     }
+    const comparisonSource=previous||(compare?current:null);
+    if(comparisonSource&&!matchingReadings(captured,comparisonSource)){
+      await detail(id,"captured",trail,captured);
+      const warning=dialog.querySelector('[role="alert"]');
+      if(warning){
+        warning.textContent="The calculations differ or cannot be verified. Open each report separately to inspect its values.";
+        warning.scrollIntoView({block:"nearest"});
+      }
+      return;
+    }
     const corrections=history.filter(item=>item.previous===id&&item.status==="published");
     /** @param {Item} item */
     const key=item=>[id,captured.capturedAt,item.id,Date.parse(item.capturedAt)].join("/");
@@ -338,7 +348,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         ${!current&&(!selecting||baseline)?html`<button @click=${()=>load(async()=>{
           const [check,reference]=await Promise.all([api(path),other?api("/"+other.id):null]);
           if(!sameCapture(edition,check)||(other&&!sameCapture(other,reference)))throw {status:404};
-          if((prior&&!sameSource(check,reference))||(baseline&&!compatible(check,reference)))
+          if((prior&&(!sameSource(check,reference)||!matchingReadings(check,reference)))||
+            (baseline&&!compatible(check,reference)))
             throw Error("The edition changed. Reopen it before printing.");
           printReport(check,reference,view.signal);
         })}>Print / Save PDF</button>`:""}
