@@ -103,11 +103,18 @@ MCP volume 25
 MCP dataset Orders
 ```
 
-For a standalone REST request in PowerShell, use the same Orders URL when prompted.
+For a standalone REST request in PowerShell, use the local demo reader to look up
+the Online Store [project code](api.md#workspace-links). Then use the separate
+service grant to read the metric. Both requests stay on the local demo stack.
 
 ```powershell
-$orders = [uri](Read-Host 'Paste the Orders dataset URL')
-$projectId = [guid]($orders.Fragment.TrimStart('#').Split('/')[0])
+$reader = Invoke-RestMethod -Method Post -Uri 'http://localhost:5090/fixture?sub=reader&resource=api'
+$directory = Invoke-RestMethod -Uri 'http://localhost:5080/api/v1/projects?slug=online-store' `
+    -Headers @{ Authorization = "Bearer $($reader.access_token)" }
+if ($directory.Count -ne 1 -or $directory[0].slug -ne 'online-store') {
+    throw 'The demo reader needs access to Online Store.'
+}
+$projectId = [guid]$directory[0].id
 $token = Invoke-RestMethod -Method Post -Uri 'http://localhost:5090/fixture?sub=sample-reader&resource=api'
 $headers = @{ Authorization = "Bearer $($token.access_token)" }
 $uri = "http://localhost:5080/api/v1/projects/$projectId/metrics/volume/values?from=2028-02-29&to=2028-03-01"

@@ -1,4 +1,4 @@
-# MetricHarbor 3.2.0-rc.3
+# MetricHarbor 3.2.0-rc.4
 
 This candidate adds a [project report library](report-editions.md#find-a-report)
 and a [change summary](report-editions.md#read-the-change-summary). The portal
@@ -13,6 +13,30 @@ footer, application and Helm chart identify the same release candidate.
 | 3. Baselines | Suggest a complete adjacent period. Resolve ambiguity manually and verify the full calculation before comparing. | [Leap months, filters, corrections and fixed dates](../tests/client/edition-compare.test.js) |
 | 4. Summary | Track exact differences, target crossings and missing observations in report order. Select a change to focus its source row. | [Row navigation](../tests/e2e/report-charts.spec.js) and [printing](../tests/e2e/report-print.spec.js) |
 | 5. Release checks | Verify access, older captures, responsive layout, exports and recovery from expired links. | [Mobile correction flow](../tests/e2e/report-editions.spec.js) and [synthetic screenshots](../README.md#portal-screenshots) |
+
+## RC.4 guided help and documentation
+
+Open **Guide** in the signed-in workspace to [meet Nerpa](nerpa.md). She follows
+the current page, highlights controls and explains chart readings, metric
+previews and report comparisons. The available topics follow the project
+navigation. Help moves into supported dialogs and returns to the previous
+tip when they close. Public dashboard links have no workspace guide.
+
+The seven illustrations switch without motion when reduced motion is enabled.
+Both image assets ship with the application. No external service, new setting,
+database migration or change to the API is required.
+
+The [README](../README.md) links to the [local setup](getting-started.md),
+[access guide](access.md), [illustrated tour](portal-tour.md),
+[release history](release-history.md) and [cleanup instructions](implementation.md#after-each-merge).
+
+The RC.4 build passed type checking, 189 .NET tests, 206 client tests and
+the four default integration workflows. A focused reader regression checked
+the footer version, both illustrations, guide navigation, a calculation and
+page width in the day and night themes. The PowerShell access example resolved
+the demo project by code and returned 25 orders on disposable PostgreSQL.
+The [dashboard screenshot](screenshots/nerpa-day.png) shows the RC.4 build.
+Performance, upgrade and deployment rehearsals were outside this pass.
 
 ## RC.3 corrections
 
