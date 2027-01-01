@@ -76,7 +76,8 @@ export function reading(item,offsets,other,original=false,editions=false){
       ${exact==null?"":html`<div aria-hidden="true" class=${second?"after":"before"}
         style=${"--begin:"+start+"%;--length:"+width+"%;--zero:"+(-min*100/range)+"%"}></div>`}</div>`;
   }
-  const changed=delta?.filter(r=>r.state!=="Unchanged");
+  const unpaired=delta?.filter(r=>r.state==="Unpaired").length??0;
+  const changed=delta?.filter(r=>r.state!=="Unchanged"&&r.state!=="Unpaired");
   const count=delta?.length??data.points.length;
   const effective=filters(data);
   const names=editions?["Baseline","Selected"]:original?["Original","Correction"]:["Captured","Live now"];
@@ -101,7 +102,8 @@ export function reading(item,offsets,other,original=false,editions=false){
         ${effective?html`<br>${effective}`:""}</p>
       ${other?html`${context(left,names[0])}${context(right,names[1])}`:context(item,"")}
       ${changed?html`<div class="row edition-summary">
-        <strong>${changed.length} of ${count} rows differ</strong>
+        <strong>${changed.length} of ${count-unpaired} rows differ</strong>
+        ${unpaired?html`<span>${unpaired} unpaired · no matching period</span>`:""}
         ${changed.length&&changed.length<count?html`<button aria-pressed=${differencesOnly}
           @click=${()=>{differencesOnly=!differencesOnly;show(differencesOnly?0:offsets.get(widget)||0);}}>
           Changes only</button>`:""}</div>`:""}

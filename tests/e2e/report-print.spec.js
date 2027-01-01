@@ -66,6 +66,9 @@ test("print an entire approved report without dashboard controls and reject a st
     await button("Compare editions").click();
     await report.getByLabel("Baseline edition").selectOption(earlier);
     await expect(report).toContainText("2027-10-01 → 2028-02-16");
+    await expect(report).toContainText("unpaired · no matching period");
+    await report.getByRole("button",{name:"Changes only",exact:true}).first().click();
+    await expect(report.locator(".edition-reading").filter({hasText:"Daily orders"}).locator("tbody")).not.toContainText("Unpaired");
     await expect(report).toContainText("No deliveries in this earlier period");
     await expect(report.getByLabel("Baseline edition")).toHaveValue(earlier);
     await expect(report.locator("tbody tr").first()).toContainText("Added");
