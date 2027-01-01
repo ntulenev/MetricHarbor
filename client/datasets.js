@@ -1,3 +1,4 @@
+import {reconcile} from "./reconcile.js";
 import { measurement } from "./measurement.js";
 import {schemaSuggestions} from "./schema-suggestions.js";
 import {
@@ -389,6 +390,7 @@ export async function datasets(ctx) {
           Next
         </button>
         <h2>Import history</h2>
+        ${reconcile(ctx,schema)}
         <form class="row" @submit=${submit(ctx, async (d) => {
           const key = d.batch.trim();
           if (key && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key))
