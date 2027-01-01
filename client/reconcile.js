@@ -3,11 +3,20 @@ import {html,submit,date} from "./ui.js";
 
 /** @param {Context} ctx @param {Item} schema @param {(actor:string)=>string} actorLabel */
 export function reconcile(ctx,schema,actorLabel){
+  let revision=0;
+  /** @param {Event} event */
+  function invalidate(event){
+    revision++;
+    const form=/** @type {HTMLFormElement} */(event.currentTarget);
+    const result=form.querySelector("output");
+    if(result&&result.textContent)result.textContent="Inputs changed. Check receipts again.";
+  }
   return html`<details class="panel work-form">
     <summary>Reconcile a delivery</summary>
     <p>Use the manifest for one run. Paste up to 50 batch IDs. Repeated IDs count once.
       Accepted rows include unchanged inputs.</p>
-    <form class="work-form" @submit=${submit(ctx,async(values,form)=>{
+    <form class="work-form" @input=${invalidate} @submit=${submit(ctx,async(values,form)=>{
+      const ticket=++revision;
       const output=/** @type {HTMLElement} */(form.querySelector("output"));
       output.textContent="";
       const ids=[...new Set(values.batches.toLowerCase().trim().split(/[\s,]+/))];
@@ -16,8 +25,12 @@ export function reconcile(ctx,schema,actorLabel){
       if(Number(values.unique)>Number(values.expected))throw Error("Distinct keys cannot exceed source rows.");
       output.textContent="Checking receipts…";
       const result=await ctx.api("/datasets/"+schema.id+"/imports/reconcile","POST",ids)
-        .catch(error=>{output.textContent="Check failed. Refresh to retry.";throw error;});
-      if(ctx.signal.aborted)return;
+        .catch(error=>{
+          if(ctx.signal.aborted||ticket!==revision)return;
+          output.textContent="Check failed. Refresh to retry.";
+          throw error;
+        });
+      if(ctx.signal.aborted||ticket!==revision)return;
       const receipts=/** @type {Item[]} */(result.receipts);
       const accepted=receipts.filter(r=>r.status==="accepted").length;
       const rows=result.acceptedRows,keys=result.distinctKeys;
@@ -40,7 +53,7 @@ export function reconcile(ctx,schema,actorLabel){
       <label>Source rows<input type="number" min="1" name="expected" required></label>
       <label>Distinct source keys (optional)<input type="number" min="1" name="unique"></label>
       <button>Check receipts</button>
-      <output style="white-space:pre-wrap;overflow-wrap:anywhere"></output>
+      <output aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></output>
     </form>
   </details>`;
 }

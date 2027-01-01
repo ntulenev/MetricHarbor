@@ -186,11 +186,12 @@ public sealed class DataStore : IDataStore
     }
 
     /// <inheritdoc/>
-    public Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit)
+    public Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit,
+        bool rejectedOnly)
     => _db.QueryAsync("select receipt-'KeyMarks' from import_batches " +
         "where project_id=$1 and dataset_id=$2 " +
-        "order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value,
-        dataset.Value, limit, cursor);
+        "and (not $5 or receipt->>'Status'='rejected') order by at desc,batch_id limit $3 offset $4",
+        r => Decode<Receipt>(r.GetString(0)), project.Value, dataset.Value, limit, cursor, rejectedOnly);
     private async Task TouchAsync(Dataset schema, bool delivery)
     {
         await _db.ExecuteAsync("""

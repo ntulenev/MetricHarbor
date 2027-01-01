@@ -61,6 +61,14 @@ export async function operations(ctx){
         @click=${()=>{days=n;draw();}}>${n===1?"Daily":"Weekly"}</button>`)}</div>
       <p>Current work and grants expiring within a week, plus recent failures in the last ${days*24} hours.
         Open each project for its complete history.</p>
+      ${rows.some(r=>r.unavailable)?html`<p role="alert">Incomplete summary. Refresh to retry unavailable projects.</p>`:""}
+      ${rows.filter(r=>r.p).map(r=>html`
+        ${r.issues.length>20||r.proposals.length>20?html`<p>${r.p.name} · Showing the first 21 issues or proposals.
+          <a href=${projectPath(r.p.slug,"health/inbox")}>All issues</a> ·
+          <a href=${projectPath(r.p.slug,"overview/proposals")}>All proposals</a></p>`:""}
+        ${r.health.datasets.filter((/** @type {Item} */ d)=>d.issues?.length>=10)
+          .map((/** @type {Item} */ d)=>html`<p>${r.p.name} · ${d.name} · Only the latest 10 failures are checked here.
+            <a href=${projectPath(r.p.slug,"datasets/"+d.id+"/rejected")}>All rejected imports</a></p>`)}`)}
       ${notices(rows,days).map(n=>html`<p><a href=${projectPath(n.slug,n.path)}>${n.project} · ${n.text}</a>
         · ${n.owner} ${n.at?date(n.at):""}</p>`)}
     </details>

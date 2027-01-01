@@ -193,8 +193,12 @@ public interface IDataStore
     /// <param name="limit">
     /// Page size.
     /// </param>
+    /// <param name="rejectedOnly">
+    /// Restrict paging to rejected deliveries.
+    /// </param>
     /// <returns>
     /// Recent import results.
     /// </returns>
-    Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit);
+    Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit,
+        bool rejectedOnly);
 }

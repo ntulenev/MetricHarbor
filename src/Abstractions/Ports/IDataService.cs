@@ -235,9 +235,12 @@ public interface IDataService
     /// <param name="token">
     /// Cancellation signal.
     /// </param>
+    /// <param name="rejectedOnly">
+    /// Restrict operator history to rejected deliveries.
+    /// </param>
     /// <returns>
     /// Delivery receipts.
     /// </returns>
     Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch,
-        int cursor, int limit, CancellationToken token);
+        int cursor, int limit, CancellationToken token, bool rejectedOnly = false);
 }

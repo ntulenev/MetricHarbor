@@ -26,12 +26,34 @@
   padding: .4rem 0;
   row-gap: .35rem;
 }
-.portfolio-days i {
-  grid-column: 1 / -1;
-  display: block;
-  background: currentColor;
-  height: .3rem;
-  border-radius: .2rem;
-  margin-right: auto;
-}
 .portfolio-days span { text-align: right; }
+.portfolio-days .trend-track {
+  position: relative;
+  grid-column: 1 / -1;
+  background: var(--line);
+  height: .45rem;
+  border-radius: .2rem;
+}
+.trend-track i {
+  position: absolute;
+  height: 100%;
+  border-radius: .2rem;
+  background: var(--accent);
+  min-width: 1px;
+}
+.trend-track.negative i { background: var(--danger); }
+.trend-track.signed:not(.gap)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.17rem;
+  height: .8rem;
+  border-inline-start: 1px solid var(--ink);
+}
+.trend-track.zero i { width: .42rem !important; border-radius: 50%; }
+.trend-track.signed.zero i { transform: translateX(-50%); }
+.portfolio-days .trend-track.gap { background: none; border-top: 1px dashed var(--muted); }
+.trend-track.gap i, .portfolio-pin { display: none; }
+@media (max-width: 48rem) {
+  .portfolio-pin { display: block; color: var(--muted); overflow-wrap: anywhere; }
+}
