@@ -75,7 +75,7 @@ internal static class MetricRoutes
                     definition = Published(r.Definition),
                     r.Definition.Schema.Grain
                 }),
-                mismatch = PortfolioEntry.Difference(rows)
+                combined = PortfolioTotal.Combine(rows, input.Disjoint)
             };
         });
         api.MapGet("/projects/{projectId:guid}/metric-discovery",

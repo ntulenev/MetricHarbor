@@ -20,17 +20,18 @@
   font-variant-numeric: tabular-nums;
 }
 .portfolio-days div {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
   justify-content: space-between;
   padding: .4rem 0;
   row-gap: .35rem;
 }
 .portfolio-days i {
+  grid-column: 1 / -1;
   display: block;
   background: currentColor;
   height: .3rem;
   border-radius: .2rem;
   margin-right: auto;
 }
-.portfolio-days span { text-align: right; width: calc(100% - 6.5rem); }
+.portfolio-days span { text-align: right; }

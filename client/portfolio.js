@@ -3,6 +3,26 @@ import {projectPath} from "./routes.js";
 import "./portfolio.css";
 /** @import {Context,Item} from "./ui.js" */
 
+/** @param {Item} result */
+function summary(result){
+  if(result.rows.length<2)return "";
+  const {reason,reading}=result.combined;
+  const reasons=/** @type {Record<string,string>} */({
+    unit:"Units differ.",aggregation:"Calculations differ.",grain:"Time grains differ.",
+    calendar:"Reporting calendars differ.",version:"Published metric versions differ.",
+    definition:"Metric definitions differ.",fields:"Fields or conditions differ.",
+    filters:"Filters or date windows differ.",unconfirmed:"Confirm the populations are disjoint to combine them.",
+    coverage:"At least one day has missing data.",freshness:"A delivery is missing or overdue.",
+    non_additive:"This calculation cannot be summed.",incomplete_pairs:"Some ratio inputs are missing.",
+    zero_denominator:"The combined denominator is zero.",range:"The combined result is out of range."
+  });
+  if(!reading)return html`<p>Separate readings · ${reasons[reason]||"No safe combined result."}</p>`;
+  return html`<section class="panel work-form"><strong>Combined reading</strong>
+    <span class="portfolio-value">${reading.exactValue} ${result.rows[0].definition.unit}</span>
+    ${reading.rate?html`<p>${reading.rate.numerator} ÷ ${reading.rate.denominator} × 100</p>`:
+      html`<p>Sum across ${result.rows.length} projects</p>`}</section>`;
+}
+
 /** @param {Context} ctx */
 export async function portfolio(ctx){
   const {signal,api,show}=ctx;
@@ -151,12 +171,18 @@ export async function portfolio(ctx){
             @change=${(/** @type {Event} */ e)=>{until=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
           <button class="primary" ?disabled=${waiting||!valid} @click=${()=>ctx.run(compare)}>Compare readings</button>
         </div><small>Choose 1 to 731 days. Each period starts at local midnight.</small>`:""}
+        ${rows.length>1?html`<label><input type="checkbox" .checked=${disjoint} ?disabled=${waiting}
+          @change=${(/** @type {Event} */ e)=>{
+            disjoint=/** @type {HTMLInputElement} */(e.target).checked;
+            response=undefined;
+            draw();
+          }}>Combine where supported. I confirm these populations do not overlap.</label>`:""}
         ${waiting?html`<p role="status">Loading current publications…</p>`:""}
         ${error?html`<p role="alert">${error}</p>`:""}
       </section>
       ${response?html`<section class="portfolio" id="portfolio-readings" tabindex="-1">
         <h2>${from} to ${until} exclusive</h2>
-        ${response.mismatch?html`<p>Separate readings · ${response.mismatch.replaceAll("_"," ")}</p>`:""}
+        ${summary(response)}
         <div class="portfolio-results">${response.rows.map(card)}</div>
       </section>`:""}`);
   }
