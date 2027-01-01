@@ -37,3 +37,11 @@ export function pointText(reading,point,grouped=hasGroups(reading)){
 export function memberName(members,id){
   return id?members.find(m=>m.id===id)?.name||"Former member":"Unassigned";
 }
+
+/** Preserve an applied owner filter after removal without making that user assignable.
+ * @param {Item[]} members @param {string} [selected] */
+export function ownerFilters(members,selected){
+  const choices=[["","All owners"],...members.map(m=>[m.id,m.name])];
+  if(selected&&!members.some(m=>m.id===selected))choices.push([selected,"Former member"]);
+  return choices;
+}

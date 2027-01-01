@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {canFollow,capturedRow,memberName,pointText,queueQuery} from "../../client/decision-data.js";
+import {canFollow,capturedRow,memberName,ownerFilters,pointText,queueQuery} from "../../client/decision-data.js";
+
+test("a departed owner stays selected in filters without becoming eligible for assignment",()=>{
+  const members=[{id:"current",name:"Reviewer"}];
+  assert.deepEqual(ownerFilters(members,"old"),[["","All owners"],["current","Reviewer"],["old","Former member"]]);
+  assert.deepEqual(ownerFilters(members,"current"),ownerFilters(members));
+  assert.equal(members.length,1);
+});
 
 test("follow-up actions are limited to active project editors and administrators",()=>{
   for(const role of ["viewer","reader",undefined])assert.equal(canFollow({role},{}),false);

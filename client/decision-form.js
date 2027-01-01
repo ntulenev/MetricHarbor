@@ -3,12 +3,15 @@ import {hasGroups,reportTitle} from "./edition-data.js";
 import {pointText} from "./decision-data.js";
 /** @import {Item,Api} from "./ui.js" */
 
-/** @param {Item} edition @param {Api} api @param {(body:Item)=>void} save */
+/** @param {Item} edition @param {Api} api @param {(body:Item,stale:()=>void)=>void} save */
 export function decisionForm(edition,api,save){
   const widgets=/** @type {Item[]} */(edition.readings).filter(r=>r.data.points.length);
   if(!widgets.length)return html`<p role="status">There are no captured rows to annotate.</p>`;
   const rows=document.createElement("div"),issues=document.createElement("div");
-  let reading=widgets[0],offset=0;
+  const saveButton=document.createElement("button");
+  saveButton.className="primary";
+  saveButton.textContent="Save decision";
+  let reading=widgets[0],offset=0,request=0;
   const size=100;
 
   function chooseRows(){
@@ -35,17 +38,24 @@ export function decisionForm(edition,api,save){
     if(picker)picker.value="";
   }
 
-  function offerLink(){
-    render(html`<button type="button" @click=${findIssues}>Link an existing quality issue</button>`,issues);
+  function offerLink(stale=false){
+    request++;
+    saveButton.disabled=false;
+    render(html`${stale?html`<p role="alert" class="decision-retry" tabindex="-1">
+      This issue has closed. Your decision has not been saved. Choose another issue or save without a link.
+    </p>`:""}<button type="button" @click=${findIssues}>Link an existing quality issue</button>`,issues);
   }
   async function findIssues(){
-    const selected=reading;
+    const ticket=++request;
+    const current=()=>ticket===request&&issues.isConnected;
+    saveButton.disabled=true;
     render(html`<p role="status">Finding active issues…</p>`,issues);
     try{
-      const data=selected.data;
+      const data=reading.data;
       const metric=await api("/metrics/"+encodeURIComponent(data.metricKey)+"?version="+data.version);
+      if(!current())return;
       const active=await all(api,"/quality/issues?closed=false");
-      if(selected!==reading||!issues.isConnected)return;
+      if(!current())return;
       const matches=active.filter(issue=>issue.dataset===metric.schema.id);
       render(matches.length?html`<label>Active issue for this dataset
         <select name="issue"><option value="">No linked issue</option>
@@ -55,8 +65,10 @@ export function decisionForm(edition,api,save){
         </select></label><small>Work on delivery problems in the Quality inbox. Closing this follow-up leaves the issue unchanged.</small>`:
         html`<small>No active issues for this dataset.</small>`,issues);
     }catch{
-      if(selected===reading&&issues.isConnected)render(html`<div role="alert">Could not load issues.
+      if(current())render(html`<div role="alert">Could not load issues.
         <button type="button" @click=${findIssues}>Retry</button></div>`,issues);
+    }finally{
+      if(current())saveButton.disabled=false;
     }
   }
   chooseRows();
@@ -66,8 +78,9 @@ export function decisionForm(edition,api,save){
     event.preventDefault();
     const data=new FormData(/** @type {HTMLFormElement} */(event.currentTarget));
     const note=String(data.get("note")).trim();
-    if(!note||!data.get("point"))return;
-    save({edition:edition.id,widget:reading.widget,point:Number(data.get("point")),note,issue:data.get("issue")||null});
+    if(saveButton.disabled||!note||!data.get("point"))return;
+    save({edition:edition.id,widget:reading.widget,point:Number(data.get("point")),note,issue:data.get("issue")||null},
+      ()=>offerLink(true));
   }
   return html`<form class="decision-form" @submit=${submit}>
     <strong>${reportTitle(edition)} · ${edition.previous?"Correction":"Original"}</strong>
@@ -90,6 +103,6 @@ export function decisionForm(edition,api,save){
     </label>
     ${issues}
     <small>The decision and its history stay with this edition until it expires. Choose an owner and due date after saving.</small>
-    <div><button class="primary">Save decision</button></div>
+    <div>${saveButton}</div>
   </form>`;
 }

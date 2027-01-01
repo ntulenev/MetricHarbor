@@ -38,11 +38,16 @@ internal static class DecisionRoutes
         }).Produces<ReportDecision>();
         group.MapGet("/{id:guid}/history", (Guid projectId, Guid id, HttpContext c, IDecisions decisions,
             CancellationToken token) =>
-            decisions.HistoryAsync(c.Caller(), new(projectId), new(id), c.Window(), token));
+        {
+            if (c.Request.Query.Any(pair => pair.Value.Count != 1))
+                throw new Rejection("invalid_request");
+            return decisions.HistoryAsync(c.Caller(), new(projectId), new(id), c.Window(), token);
+        });
         group.MapGet("", (Guid projectId, Guid? edition, Guid? owner, DateOnly? through, bool? closed,
             HttpContext c, IDecisions decisions, CancellationToken token) =>
         {
-            if (c.Request.Query.Any(pair => pair.Value.Count != 1))
+            if (c.Request.Query.Any(pair => pair.Value.Count != 1) ||
+                !ReportRoutes.CanonicalDate(c.Request.Query, nameof(through), through))
                 throw new Rejection("invalid_request");
             var search = new DecisionSearch(edition is Guid report ? new(report) : null,
                 owner is Guid member ? new(member) : null, through, closed);

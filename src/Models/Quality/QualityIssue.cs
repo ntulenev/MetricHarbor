@@ -82,6 +82,15 @@ public sealed record QualityIssue(QualityIssueId Id, DatasetId Dataset, long Rul
     }
 
     /// <summary>
+    /// Rejects new work on a finding that has already recovered or whose rule has been replaced.
+    /// </summary>
+    public void RequireActive()
+    {
+        if (State is not ("open" or "acknowledged"))
+            throw new Rejection("stale_revision");
+    }
+
+    /// <summary>
     /// Applies one authorized action to a current finding.
     /// </summary>
     /// <param name="input">
@@ -99,8 +108,7 @@ public sealed record QualityIssue(QualityIssueId Id, DatasetId Dataset, long Rul
     public QualityIssue Change(IssueChange input, long expected, DateTime now)
     {
         Models.Revision.Check(expected, Revision);
-        if (State is not ("open" or "acknowledged"))
-            throw new Rejection("stale_revision");
+        RequireActive();
         var next = this with
         {
             Revision = Revision + 1,
