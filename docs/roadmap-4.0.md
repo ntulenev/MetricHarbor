@@ -1,6 +1,6 @@
 # MetricHarbor roadmap to 4.0
 
-[Stable release](release-3.3.md) · [3.2 release](release-3.2.md) · [Earlier roadmap](roadmap-3.0.md) · [Working agreements](implementation.md)
+[Stable release](release-3.4.md) · [3.3 release](release-3.3.md) · [Earlier roadmap](roadmap-3.0.md) · [Working agreements](implementation.md)
 
 The goal is to take a team from an empty project to a reliable review across several projects. This is a delivery plan. The [release history](release-history.md) records what has shipped.
 
@@ -28,7 +28,7 @@ Check the handoff with one person who administers Engineering and reads Online S
 
 ## 3.4 · Report follow-up
 
-The [first release candidate](release-3.4.md) covers these four phases. [Follow a saved reading](report-editions.md#follow-up-on-a-reading) from a decision to its resolution.
+The [stable 3.4 release](release-3.4.md) covers these four phases. [Follow a saved reading](report-editions.md#follow-up-on-a-reading) from a decision to its resolution.
 
 1. **Anchor a decision.** Identify the project, edition, widget and reading using stable identifiers. Record a separate reference to the original and its correction. Keep captured data immutable.
 2. **Assign work.** Let authorized editors select an eligible member and a due date. Reuse an existing alert or quality issue for an operational problem. Record assignment, reassignment, closure and reopening with revisions and an actor.

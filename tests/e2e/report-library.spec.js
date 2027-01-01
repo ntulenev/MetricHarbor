@@ -46,6 +46,81 @@ async function populate({origin,sql,token}){
   }
 }
 
+test("follow-ups stay usable by keyboard on desktop and narrow screens",async({page})=>{
+  await isolated(async host=>{
+    await populate(host);
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const link=name=>page.getByRole("link",{name,exact:true});
+    const button=name=>page.getByRole("button",{name,exact:true});
+    const dialog=page.getByRole("dialog",{name:"Report follow-ups",exact:true});
+    const field=name=>name==="Due date"?dialog.getByLabel(name,{exact:true}):
+      dialog.getByRole(name==="Decision"?"textbox":"combobox",{name,exact:true});
+    async function reach(target){
+      await expect(target).toBeVisible();
+      for(let step=0;step<120;step++){
+        if(await target.evaluate(el=>document.activeElement===el))return;
+        await page.keyboard.press("Tab");
+      }
+      throw Error("Cannot reach "+target+" with Tab");
+    }
+    async function activate(target){
+      await reach(target);
+      await page.keyboard.press("Enter");
+    }
+    async function fits(name){
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&
+        document.documentElement.scrollWidth<=innerWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+      await page.screenshot({path:"src/Host.Tests/bin/TestRuns/follow-"+name+".png"});
+    }
+    await page.goto(host.origin);
+    for(const name of ["Sign in","owner","Online Store","Reports"])await activate(link(name));
+    await activate(button("Follow-ups"));
+    await reach(field("Report edition"));
+    await page.keyboard.press("ArrowDown");
+    await activate(button("Apply"));
+    await activate(button("Record decision"));
+    await reach(field("Captured row"));
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog.locator(".follow-selection")).toContainText("shipments");
+    await reach(field("Decision"));
+    await page.keyboard.type("Review the shipment count before dispatch.");
+    await fits("compose");
+    await activate(button("Save decision"));
+    await expect(dialog.locator(".follow-reading")).toContainText("shipments");
+    await page.setViewportSize({width:360,height:800});
+    await fits("reading");
+    await reach(field("Owner"));
+    await page.keyboard.press("ArrowDown");
+    await reach(field("Due date"));
+    await field("Due date").fill("2028-04-04");
+    await activate(button("Assign"));
+    await expect(dialog.locator(".follow-item")).toContainText("Due 2028-04-04");
+    await activate(button("Close follow-up"));
+    await activate(button("Reopen"));
+    await expect(dialog.locator(".follow-history li")).toHaveCount(4);
+    await activate(button("Back to follow-ups"));
+    await expect(dialog.locator(".follow-item")).toContainText("Review the shipment count");
+    await page.setViewportSize({width:320,height:740});
+    await expect(dialog.locator(".follow-selection")).toContainText("Applied edition");
+    await fits("queue");
+    await activate(button("Open reading"));
+    await expect(dialog.locator(".follow-history li")).toHaveCount(4);
+    await page.keyboard.press("Escape");
+    await expect(button("Follow-ups")).toBeFocused();
+    await page.setViewportSize({width:1280,height:800});
+    await activate(page.locator(".library-list a").first());
+    const edition=page.getByRole("dialog",{name:"Report editions"});
+    const nested=edition.getByRole("button",{name:"Follow-ups"});
+    await activate(nested);
+    await expect(button("Record decision")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(nested).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+});
+
 test("a reader finds reports across eight pages and returns from signed-in links",async({page})=>{
   await isolated(async host=>{
     await populate(host);
@@ -64,6 +139,7 @@ test("a reader finds reports across eight pages and returns from signed-in links
     const results=page.locator(".library-list a");
     await expect(results).toHaveCount(20);
     expect(calls).toHaveLength(1);
+    await expect(button("Follow-ups")).toHaveCount(0);
     expect(calls[0]).toContain("catalog?");
     await button("Next").click();
     await expect(results).toHaveCount(4);

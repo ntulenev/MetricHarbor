@@ -75,6 +75,8 @@ node tests/proposals.mjs
 node tests/upgrade.mjs
 npx playwright install chromium --only-shell
 node tests/recovery.mjs
+node tests/decision-restore.mjs
+npx playwright test tests/e2e/report-library.spec.js
 # Requires local tags v1.3.0, v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1
 node tests/legacy.mjs
 node tests/predecessor.mjs v2.0.0

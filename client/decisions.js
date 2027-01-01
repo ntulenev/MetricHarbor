@@ -108,6 +108,7 @@ export function followUps(ctx,edition){
         }}>Reset</button></div>
       </form>
       <small role="status" class="follow-pending"></small>
+      ${selected?html`<small class="follow-selection">Applied edition · ${label(selected)}</small>`:""}
       <div class="row"><strong role="status">${page.total} ${page.total===1?"follow-up":"follow-ups"}</strong>
         ${selected?html`<button class="primary follow-record" @click=${()=>load(()=>compose(selected.id))}>Record decision</button>`:
           html`<small>To record a decision, select a published edition and apply the filter.</small>`}</div>

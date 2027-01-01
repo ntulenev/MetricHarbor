@@ -35,7 +35,15 @@ export function decisionForm(edition,api,save){
         <button type="button" ?disabled=${offset+size>=points.length} @click=${()=>step(size)}>Next rows</button>
       </div>`:""}`,rows);
     const picker=rows.querySelector("select");
-    if(picker)picker.value="";
+    const detail=document.createElement("small");
+    detail.className="follow-selection";
+    detail.setAttribute("aria-live","polite");
+    rows.querySelector(".follow-selection")?.remove();
+    rows.append(detail);
+    if(picker){
+      picker.value="";
+      picker.onchange=()=>{detail.textContent=picker.selectedOptions[0]?.textContent?.trim()||"";};
+    }
   }
 
   function offerLink(stale=false){

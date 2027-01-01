@@ -4,7 +4,7 @@
 
 ## 3.x
 
-**[MetricHarbor 3.4.0-rc.1](release-3.4.md)** lets project editors and administrators track a decision on a specific saved reading, assign work and review its history. Migration 031 adds private decision revisions. The latest stable release remains 3.3.0.
+**[MetricHarbor 3.4.0](release-3.4.md)** lets project editors and administrators track a decision on a specific saved reading, assign work and review its history. Migration 031 adds private decision revisions. The stable release preserves unsaved notes when a linked issue closes and improves narrow-screen reading selection.
 
 **[MetricHarbor 3.3.0](release-3.3.md)** guides administrators and editors from a CSV sample to an editable two-page draft. Administrators can compare a portal reading with generated REST and Client MCP requests. The stable release improves date selection, optional blank cells and the handoff to editors. Schema 030 is unchanged.
 
