@@ -4,6 +4,8 @@
 
 ## 4.x
 
+**[4.0.0-rc.2](release-4.0.md)** ties manual corrections to the rejected batch, flags incomplete portfolio readings and counts actual changes and distinct keys in automated deliveries. Existing schema 032 installations need no new migration.
+
 **[4.0.0-rc.1](portfolios.md)** introduces a read-only portfolio for up to five member projects. It checks live publication pins and supports explicitly confirmed, compatible sums and paired rates. It uses schema 032. The stable release remains 3.4.0.
 
 ## 3.x

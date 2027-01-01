@@ -202,6 +202,14 @@ checks published values, anonymous scope, legends, keyboard, mouse and forced co
 | Compatibility | [Package reader](../tests/legacy.mjs) consumes packages from v1.3.0. [Installation rehearsal](../tests/predecessor.mjs) reads the same delivery across upgrades from v2.0.0, v2.1.0, v2.2.0, v2.3.0-rc.6, v2.4.0-rc.1, v2.5.0-rc.1, v2.6.0-rc.1, v2.7.0-rc.1, v2.8.0-rc.1, v2.9.0-rc.1 and v2.10.0-rc.1 and restores the original database and executable. The [populated matrix](predecessor.md) covers 2.12.1 through 2.16.0-rc.1. |
 | Operations | [Upgrade](../tests/upgrade.mjs) tests populated predecessors 005 through 029, serialization and recovery from interrupted DDL. [Restore](../tests/recovery.mjs) verifies inventory before revoking restored access. See the [capacity protocol](operations.md) and [cluster smoke](deployment.md). |
 
+## Portfolio release regression
+
+After the default suite, run `node tests/portfolio-restore.mjs` to exercise five
+isolated leads and agents across 60 synthetic datasets. It opens Chromium for
+the narrow-screen reader check. It restores a temporary PostgreSQL dump into a
+second disposable container, quarantines it and rechecks the corrected portfolio,
+reconciliation and writer access. The script requires the Debug build.
+
 ## After each merge
 
 Stop running builds and tests. Preserve any required evidence before merging. Run `./build/Install-MergeCleanup.ps1` once per trusted checkout. This installs a local Git post-merge hook. It leaves existing hooks and shared hook directories untouched. The hook runs `./build/Clean.ps1 -Apply` after a successful Git merge, including a fast-forward. A hook error cannot roll back the merge.
