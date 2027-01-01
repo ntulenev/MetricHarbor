@@ -1,3 +1,4 @@
+import {reconcile} from "./reconcile.js";
 import { measurement } from "./measurement.js";
 import {schemaSuggestions} from "./schema-suggestions.js";
 import {
@@ -389,6 +390,7 @@ export async function datasets(ctx) {
           Next
         </button>
         <h2>Import history</h2>
+        ${reconcile(ctx,schema)}
         <form class="row" @submit=${submit(ctx, async (d) => {
           const key = d.batch.trim();
           if (key && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key))
@@ -417,6 +419,15 @@ export async function datasets(ctx) {
               <p>Actor · ${r.actor}</p>
               ${r.start ? html`<p>Observation range · ${date(r.start)} – ${date(r.end)}</p>` : ""}
               ${r.code ? html`<p>${r.code}${r.row ? " · Row " + r.row : ""}${r.field ? " · " + r.field : ""}</p>` : ""}
+              ${r.status==="rejected"?html`<div class="work-form">
+                ${r.issues?.length?html`<ul>${r.issues.map((/** @type {Item} */ i)=>
+                  html`<li>Row ${i.row} · ${i.field||"Record"} · ${i.code.replaceAll("_"," ")}</li>`)}</ul>`:""}
+                <p>${r.code==="review_required"?
+                  "Bulk replacement blocked. A team lead must review the source and apply corrections manually.":
+                  "Nothing was written. Fix the source, validate again and use a new batch ID."}</p>
+                <button @click=${()=>go("deliveries")}>Review manual import options</button>
+                <button @click=${()=>go("health/inbox")}>Check quality after repair</button>
+              </div>`:""}
             </details>`,
           ]),
         )}

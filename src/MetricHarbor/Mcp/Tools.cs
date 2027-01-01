@@ -301,7 +301,10 @@ internal static class Tools
             };
             return Response(result, false);
         }
-        catch (Rejection e) { return Response(new { code = e.Code, row = e.Row, field = e.Field }, true); }
+        catch (Rejection e)
+        {
+            return Response(new { code = e.Code, row = e.Row, field = e.Field, issues = e.Issues }, true);
+        }
         catch (Exception e) when (e is FormatException or InvalidOperationException or JsonException)
         {
             return Response(new

@@ -143,20 +143,35 @@ public sealed class DataService : IDataService
                     return earlier.Receipt;
             }
             Receipt receipt;
+            var diagnostics = new List<DeliveryIssue>();
             try
             {
-                var rows = batch.Validate(schema);
-                var inserted = await _store.WriteAsync(schema, [.. rows], batch.BatchId,
-                    batch.Mode == "append", validateOnly);
-                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted, validateOnly ? 0 :
-                    rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor, rows.Min(r =>
-                    r.ObservedAt), rows.Max(r => r.ObservedAt));
+                var rows = batch.Validate(schema, diagnostics);
+                if (diagnostics.FirstOrDefault() is { } first)
+                    throw new Rejection(first.Code, first.Row, first.Field);
+                var append = batch.Mode == "append";
+                var input = rows.ToArray();
+                var guarded = actor.Service && !append;
+                var inserted = await _store.WriteAsync(schema, input, batch.BatchId, append,
+                    validateOnly || guarded);
+                if (guarded)
+                {
+                    batch.CheckWriterImpact(inserted);
+                    if (!validateOnly)
+                        inserted = await _store.WriteAsync(schema, input, batch.BatchId, append);
+                }
+                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted,
+                    rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
+                    rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt));
             }
             catch (Rejection e)
             {
                 var range = batch.Coverage();
                 receipt = new(batch.BatchId, "rejected", 0, 0, batch.Rows.Length, e.Code, e.Row, e.Field,
-                    _clock.Now, s.Channel, s.Actor, range.Start, range.End);
+                    _clock.Now, s.Channel, s.Actor, range.Start, range.End)
+                {
+                    Issues = [.. diagnostics]
+                };
             }
             if (!validateOnly)
             {
@@ -168,7 +183,7 @@ public sealed class DataService : IDataService
         Operations.Import.Record(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             new("outcome", result.Status), new("channel", actor.Channel));
         if (result.Code != null)
-            throw new Rejection(result.Code, result.Row, result.Field);
+            throw new Rejection(result.Code, result.Row, result.Field) { Issues = result.Issues };
         return result;
     }
 

@@ -1,6 +1,9 @@
 import {test,expect} from "@playwright/test";
 import {isolated} from "../../build/isolated.mjs";
 import {readFileSync} from "node:fs";
+import {randomUUID} from "node:crypto";
+import {Client} from "@modelcontextprotocol/sdk/client/index.js";
+import {StreamableHTTPClientTransport} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 test("five active workspaces reconcile delivery windows and operator visibility",async({page})=>{
   await isolated(async({origin,sql,token})=>{
@@ -15,6 +18,7 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect(response.status,path).toBe(status);
       return response.json();
     }
+    let deliveryId;
     for(let i=1;i<=3;i++){
       const p=await send("","POST",{admin,name:"Sample "+i,slug:"sample-"+i},201);
       const base="/"+p.id;
@@ -28,6 +32,35 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect(saved.latest.status).toBe("missing_delivery");
       expect((await send(base+"/quality/rules"))[0].rule.graceBusinessDays).toBe(2);
       await send(base+"/workspace/health","GET",undefined,404,reader);
+      if(i===1){
+        const subject="sample-collector";
+        await send(base+"/integrations","POST",{subject,profile:"writer",datasets:[d.id],
+          expires:new Date(Date.now()+3600000).toISOString()},201);
+        const writer=await token(subject);
+        const rows=Array.from({length:26},(_,n)=>({quantity:1,observedAt:new Date(Date.UTC(2024,0,1,n)).toISOString()}));
+        const imports=base+"/datasets/"+d.id+"/imports";
+        const batch={mode:"upsert",batchId:randomUUID(),rows,schemaVersion:1};
+        deliveryId=batch.batchId;
+        expect((await send(imports,"POST",batch,200,writer)).inserted).toBe(26);
+        expect((await send(imports,"POST",batch,200,writer)).inserted).toBe(26);
+        const changes=rows.map(row=>({...row,quantity:2}));
+        const next={...batch,rows:changes,batchId:randomUUID()};
+        for(const path of [imports+"/validate",imports])
+          expect((await send(path,"POST",next,409,writer)).code).toBe("review_required");
+        const client=new Client({name:"sample",version:"1.0.0"});
+        await client.connect(new StreamableHTTPClientTransport(new URL("/mcp/admin",origin),{
+          requestInit:{headers:{Authorization:"Bearer "+await token(subject,"mcp/admin")}}
+        }));
+        try{
+          for(const name of ["validate_batch","upsert_rows"]){
+            const result=await client.callTool({name,arguments:{projectId:p.id,datasetId:d.id,
+              batchId:randomUUID(),schemaVersion:1,rows:changes}});
+            expect(result.structuredContent.code).toBe("review_required");
+          }
+        }finally{await client.close();}
+        expect((await send(imports+"/"+next.batchId)).status).toBe("rejected");
+        expect((await send(imports,"POST",{...next,batchId:randomUUID()})).updated).toBe(26);
+      }
     }
     await page.setViewportSize({width:360,height:800});
     await page.goto(origin);
@@ -41,5 +74,18 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByRole("heading",{name:"Sample 1",exact:true}).getByRole("link").click();
     await expect(page.getByText("Reporting window · Missing delivery")).toBeVisible();
+    await page.getByText("Reconcile batches and inspect receipts").click();
+    await page.getByText("Reconcile a delivery",{exact:true}).click();
+    await page.getByLabel("Batch IDs").fill(deliveryId+" "+deliveryId);
+    await page.getByLabel("Source rows").fill("26");
+    await page.getByRole("button",{name:"Check receipts"}).click();
+    await expect(page.getByText(/Counts match/)).toBeVisible();
+    await page.getByRole("button",{name:"Menu",exact:true}).press("Enter");
+    await page.getByRole("link",{name:"Integrations",exact:true}).click();
+    const download=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Writer instructions"}).click();
+    const contract=JSON.parse(readFileSync(await (await download).path(),"utf8"));
+    expect(contract.datasets.map(d=>d.key)).toEqual(["events"]);
+    expect(contract.datasets[0].fields[0].key).toBe("quantity");
   });
 });

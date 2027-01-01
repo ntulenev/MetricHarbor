@@ -41,6 +41,7 @@ export async function health(ctx){
       ${links.length?html`<details><summary>Affected dashboards</summary><ul>${links}</ul></details>`:""}
       ${impact.moreImpact?html`<a href=${path+"deliveries"}>See all source impact pages</a>`:""}
       ${ruleEditor(ctx,sets.find(s=>s.id===d.id)||d,rules.find((/** @type {Item} */ r)=>r.dataset===d.id),admin&&active)}
+      <a href=${path+"datasets/"+d.id}>Reconcile batches and inspect receipts</a>
       ${admin&&active?html`<details><summary>Delivery settings</summary>
         <form class="row" @submit=${submit(ctx,async values=>{
           await post("expect",{dataset:d.id,...values});ctx.refresh();

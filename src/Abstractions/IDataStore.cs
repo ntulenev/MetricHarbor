@@ -97,7 +97,7 @@ public interface IDataStore
     /// Append.
     /// </param>
     /// <returns>
-    /// Number inserted.
+    /// Number inserted or predicted to be inserted for a preview.
     /// </returns>
     Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly =
         false);

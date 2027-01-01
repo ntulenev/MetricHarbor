@@ -8,6 +8,7 @@ import {
   all,
   date,
 } from "./ui.js";
+import {writerContract} from "./writer-contract.js";
 import {accessGuide} from "./access-guide.js";
 /** @import {Context} from './ui.js' */
 /** @param {Context} ctx */
@@ -16,12 +17,25 @@ export async function integrations(ctx) {
   const sets = await all(api, "/datasets"),
     grants = await all(api, "/integrations"),
     accounts = await all(api, "/users");
+  /** @param {import("./ui.js").Item} grant */
+  async function downloadWriter(grant){
+    const [active,current]=await Promise.all([all(api,"/integrations"),all(api,"/datasets")]);
+    if(ctx.signal.aborted)return;
+    const match=active.find(g=>g.id===grant.id&&g.revision===grant.revision);
+    if(!match)throw Error("Writer changed. Refresh Integrations.");
+    const contract=writerContract(ctx.project,match,current,location.origin);
+    const anchor=document.createElement("a");
+    anchor.download=ctx.project.slug+"-writer.json";
+    anchor.href=URL.createObjectURL(new Blob([JSON.stringify(contract,null,2)],{type:"application/json"}));
+    anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(anchor.href),1000);
+  }
   show(
     html`${heading("Integrations",ctx.project.archived?"":html`<button class="check-access"
       @click=${()=>run(()=>accessGuide(ctx))}>Check service access</button>`)}
       ${ctx.project.archived ? html`<p>Archived project · Access is read-only.</p>` : html`<p>
         Create a separate service identity at your provider for each connection.
-        Set its kind claim to service.
+        Set its kind claim to service. Download writer instructions for an active grant. The JSON includes permitted schemas and upload steps, without credentials.
       </p>
       <form
         class="panel"
@@ -75,7 +89,8 @@ export async function integrations(ctx) {
           date(g.lastUsed),
           g.revoked
             ? "Revoked"
-            : ctx.project.archived ? "Inactive" : html`${Date.parse(g.expires) <= Date.now() ? "Expired · " : ""}<button
+            : ctx.project.archived ? "Inactive" : html`${g.profile==="writer"&&Date.parse(g.expires)>Date.now()?
+              html`<button @click=${()=>run(()=>downloadWriter(g))}>Writer instructions</button>`:""}${Date.parse(g.expires) <= Date.now() ? "Expired · " : ""}<button
                 @click=${() =>
                   run(async () => {
                     if (confirm("Revoke access for " + g.subject + "?")) {
