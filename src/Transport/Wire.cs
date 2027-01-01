@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using MetricHarbor.Models;
@@ -22,6 +23,8 @@ public static class Wire
         var resolver = options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
         options.TypeInfoResolver = resolver.WithAddedModifier(type =>
         {
+            if (type.Type == typeof(PortfolioRequest) || type.Type == typeof(PortfolioSelection))
+                type.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
             if (type.Type == typeof(Dashboard))
             {
                 foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(TemplateId)))

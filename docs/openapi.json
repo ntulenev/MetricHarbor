@@ -18962,6 +18962,7 @@
             "description": "Member attestation that the populations do not overlap."
           }
         },
+        "additionalProperties": false,
         "description": "One consistent comparison over complete local calendar days."
       },
       "PortfolioSelection": {
@@ -18995,6 +18996,7 @@
             "format": "int32"
           }
         },
+        "additionalProperties": false,
         "description": "A member-selected metric version pinned to a live dashboard."
       },
       "PortfolioTotal": {
