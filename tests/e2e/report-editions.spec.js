@@ -74,6 +74,23 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await viewer.getByRole("button",{name:/Open report · Sales overview .*Correction/}).click();
       const report=viewer.getByRole("dialog",{name:"Report editions"});
       await expect(button(report,"Publish to project members")).toHaveCount(0);
+      const draws=[];
+      viewer.on("request",request=>{
+        if(/\/widgets\/|\/data\?|live=true/.test(request.url()))draws.push(request.url());
+      });
+      const plot=report.locator(".plot").first();
+      await expect(plot).toBeVisible();
+      await expect(plot.locator("canvas,svg").first()).toBeVisible();
+      await plot.focus();
+      await plot.press("ArrowRight");
+      await expect(report.locator(".chart-reading").first()).toBeVisible();
+      await expect(report.locator(".metric-tools,.open-detail")).toHaveCount(0);
+      await button(report,"Exact values").click();
+      await expect(report.locator(".edition-reading").first()).toBeVisible();
+      await button(report,"Charts").click();
+      await expect(plot.locator("canvas,svg").first()).toBeVisible();
+      expect(draws).toEqual([]);
+      expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await button(report,"Compare with live").click();
       await expect(report).toContainText("Captured and live readings");
       await report.evaluate(el=>{el.scrollTop=el.scrollHeight;});

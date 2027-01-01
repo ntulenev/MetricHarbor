@@ -4,6 +4,7 @@ import {captureProblems,captureQuery,reportRows,reportTitle,reviewLabel,revision
 export {unapplied} from "./edition-data.js";
 import {captureState,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,reportContext,usage} from "./edition-context.js";
+import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -16,6 +17,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
   dialog.className="edition-dialog";
   dialog.setAttribute("aria-label","Report editions");
   const controller=new AbortController();
+  let view=new AbortController();
+  controller.signal.addEventListener("abort",()=>view.abort(),{once:true});
   let modified=false;
   const close=()=>dialog.close();
   dialog.onclose=()=>{
@@ -62,6 +65,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
   /** @param {string} title @param {unknown} content @param {string} [mode] */
   function frame(title,content,mode=""){
     if(controller.signal.aborted)return;
+    view.abort();
+    view=new AbortController();
     render(html`<div class="edition-head">
       <div><h2 tabindex="-1">${title}</h2>
       ${mode?html`<button class="edition-mode" title="Return to report controls"
@@ -154,6 +159,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
     const other=previous||(compare?current:null);
     const otherReadings=new Map(other?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
     const child=trail.at(-1);
+    const display=document.createElement("div");
+    display.className="edition-display";
     frame(reportTitle(edition),html`
       <div class="row">
         <button @click=${()=>load(list)}>All editions</button>
@@ -191,8 +198,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
           if(!controller.signal.aborted)download("report-"+id+"-"+kind+".csv",reportRows(edition,!!current,captured));
         })}>Download ${csvKind.replace("-"," ")} CSV</button>`}
       </div>
-      ${edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
-        /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior))}
+      ${other?edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
+        /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior)):display}
       ${editor&&mode==="captured"&&!changed&&!unavailable&&edition.status==="draft"?html`<form class="panel work-form"
         @submit=${(/** @type {SubmitEvent} */ event)=>{
           event.preventDefault();
@@ -231,6 +238,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
         })}>Withdraw edition</button>
       </div>`:""}`,label);
     dialog.dataset.edition=id;
+    if(!other)drawDashboard(display,edition.readings,ctx,view.signal,offsets);
     if(retainPosition){
       dialog.scrollTop=scroll;
       /** @type {HTMLButtonElement|null} */(dialog.querySelector(scroll?".edition-mode":"button[aria-pressed=true]"))?.focus({preventScroll:true});

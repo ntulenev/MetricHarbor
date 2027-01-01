@@ -27,6 +27,15 @@ conditions on each read and before downloading values. Anonymous visitors, the d
 profile and service credentials cannot use editions. Withdrawal stops future reads.
 Copies already downloaded remain with their recipients.
 
+## Revisit a dashboard
+
+**Charts** shows the captured sections, chart tabs and colors. Expand a section, hover
+over a point or focus a line chart and use the arrow keys to inspect it. The display
+uses only the edition response. Chart tabs never refresh the selection, fetch records
+or open a live metric. **Exact values** shows all widgets including inactive tabs,
+calculation settings, calendar gaps and unrounded decimals. Older editions open in
+this view automatically. **Live now** is a separate, explicit request.
+
 ## Compare and correct
 
 Check the dashboard, page, team view, period and edition identifier before approving

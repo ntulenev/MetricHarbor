@@ -87,7 +87,7 @@ function chartPalette(widget) {
 export function widgetColor(widget) { return chartPalette(widget)[0]; }
 
 /** @param {HTMLElement} target @param {Item} w @param {Item} m @param {Context} ctx @param {Item} period @param {Item|null} draft @param {number} revision @param {AbortSignal} signal @param {()=>void} publicationChanged @param {Item[]} metrics @param {Promise<Item|null>|null} combined */
-export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined, receivedData=()=>{}) {
+export async function fill(target, w, m, ctx, period, draft, revision, signal, publicationChanged, metrics, combined, receivedData=()=>{}, captured=false) {
   try {
     render(html`<p>Loading…</p>`, target);
     const page=combined?await combined:null;
@@ -102,6 +102,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(page?.[w.id]?.failure)throw page[w.id].failure;
     let data=page?.[w.id];
     if(data==null){
+      if(captured)throw Error("Reading unavailable in this edition.");
       const filters = Object.entries(period).filter(
         ([k, v]) => v && k.startsWith("filter."),
       );
@@ -142,6 +143,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     if(signal.aborted)return;
     /** @param {Item|undefined} point */
     const detail=point=>{
+      if(captured)return "";
       const original=detailButton(ctx,w,m,data,point,signal);
       if(!ctx.explore||!point||w.interval==="hour"||w.type==="quarterBar"||w.type==="kpi")return original;
       const range=selection(data,point,m,w);
@@ -272,7 +274,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         <small class=${data.stale?"delivery stale":"delivery"}
           >${right?"Left · ":""}${data.stale ? "Stale · " : ""}Last delivery ${date(data.lastImportedAt)}${data.lastChangedAt && data.lastChangedAt !== data.lastImportedAt ? " · Edited " + date(data.lastChangedAt) : ""} ·
           v${data.version} ${chart&&!enhanced?html`<button class="series-options" hidden>Series</button>
-              <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${explain(ctx,w,m,data,revision,metrics)}</small>
+              <dialog class="series-dialog" aria-label="Visible series"></dialog>`:""} ${captured?"":explain(ctx,w,m,data,revision,metrics)}</small>
         ${right?html`<small>Right · ${right.stale?"Stale · ":""}Last delivery ${date(right.lastImportedAt)}
           · v${right.version} ${explain(ctx,{...w,...w.rightAxis,title:w.title+" · Right axis"},other,right,revision,metrics)}</small>`:""}`,
       target,
