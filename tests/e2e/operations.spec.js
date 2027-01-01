@@ -43,6 +43,20 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         deliveryId=batch.batchId;
         expect((await send(imports,"POST",batch,200,writer)).inserted).toBe(26);
         expect((await send(imports,"POST",batch,200,writer)).inserted).toBe(26);
+        const stamp=()=>sql(`select last_imported_at from datasets where id='${d.id}'`);
+        const initial=stamp();
+        const identical={...batch,batchId:randomUUID()};
+        const noop=await send(imports,"POST",identical,200,writer);
+        expect([noop.inserted,noop.updated,noop.unchanged]).toEqual([0,0,26]);
+        expect(stamp()).toBe(initial);
+        const changedOne={...batch,batchId:randomUUID(),rows:rows.map((r,j)=>j?r:{...r,quantity:3})};
+        const preview=await send(imports+"/validate","POST",changedOne,200,writer);
+        expect([preview.updated,preview.unchanged]).toEqual([1,25]);
+        const actual=await send(imports,"POST",changedOne,200,writer);
+        expect([actual.updated,actual.unchanged]).toEqual([1,25]);
+        expect(sql(`select sum(revision) from observations where dataset_id='${d.id}'`)).toBe("27");
+        const race={...batch,batchId:randomUUID()};
+        expect((await send(imports+"/validate","POST",race,200,writer)).updated).toBe(1);
         const changes=rows.map(row=>({...row,quantity:2}));
         const next={...batch,rows:changes,batchId:randomUUID()};
         for(const path of [imports+"/validate",imports])
@@ -60,6 +74,11 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         }finally{await client.close();}
         expect((await send(imports+"/"+next.batchId)).status).toBe("rejected");
         expect((await send(imports,"POST",{...next,batchId:randomUUID()})).updated).toBe(26);
+        expect((await send(imports,"POST",race,409,writer)).code).toBe("review_required");
+        expect((await send(imports+"/validate","POST",race,409,writer)).code).toBe("review_required");
+        expect((await send(imports+"/validate","POST",batch,200,writer)).inserted).toBe(26);
+        expect((await send(imports+"/validate","POST",{...batch,rows:changes},409,writer)).code)
+          .toBe("batch_conflict");
       }
     }
     await page.setViewportSize({width:360,height:800});

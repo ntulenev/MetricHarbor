@@ -295,7 +295,8 @@ async function verifyServiceAccess(origin,token,projectId,store,headers,dataset)
   assert.ok(invalid.issues.every(i=>i.field==="count"));
   for(let i=0;i<2;i++)assert.ok((await send(writerAuth,batch)).ok);
   const forecast=await validate({...batch,batchId:randomUUID()});
-  assert.equal(forecast.updated,1);
+  assert.equal(forecast.updated,0);
+  assert.equal(forecast.unchanged,1);
   assert.equal(forecast.inserted,0);
   const reader=new Client({name:"service-check",version:"0.1.0"});
   await reader.connect(new StreamableHTTPClientTransport(new URL("/mcp/client",origin),{

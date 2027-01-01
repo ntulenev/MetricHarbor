@@ -97,10 +97,10 @@ public interface IDataStore
     /// Append.
     /// </param>
     /// <returns>
-    /// Number inserted or predicted to be inserted for a preview.
+    /// Counts of new keys and existing keys with changed values.
     /// </returns>
-    Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append, bool validateOnly =
-        false);
+    Task<(int Inserted, int Updated)> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch,
+        bool append, bool validateOnly = false);
 
     /// <summary>
     /// Checks row revision for edits and deletions.

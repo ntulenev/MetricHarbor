@@ -34,12 +34,12 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
     /// <summary>
     /// Routes a large automated replacement to a human instead of overwriting observations.
     /// </summary>
-    /// <param name="inserts">
-    /// New keys in the transaction preview.
+    /// <param name="changes">
+    /// Existing keys with changed values in the transaction preview.
     /// </param>
-    public void CheckWriterImpact(int inserts)
+    public void CheckWriterImpact(int changes)
     {
-        if (Mode == "upsert" && Rows.Length - inserts > MAX_AUTOMATED_REPLACEMENTS)
+        if (Mode == "upsert" && changes > MAX_AUTOMATED_REPLACEMENTS)
             throw new Rejection("review_required");
     }
 

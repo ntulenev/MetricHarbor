@@ -11,9 +11,9 @@ public sealed class BatchTests
     {
         var rows = Enumerable.Repeat(ImmutableDictionary<string, FieldValue>.Empty, 30).ToImmutableArray();
         var batch = new ImportBatch(new(Guid.NewGuid()), 1, "upsert", rows);
-        batch.CheckWriterImpact(30);
-        batch.CheckWriterImpact(5);
-        Assert.Equal("review_required", Assert.Throws<Rejection>(() => batch.CheckWriterImpact(4)).Code);
+        batch.CheckWriterImpact(0);
+        batch.CheckWriterImpact(25);
+        Assert.Equal("review_required", Assert.Throws<Rejection>(() => batch.CheckWriterImpact(26)).Code);
     }
 
     [Fact]
