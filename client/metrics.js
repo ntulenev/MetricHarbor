@@ -1,15 +1,18 @@
 import {names,possible,accepts,calculationInputs,countsRows,conditional,calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
+import {draftQuery,draftReading,samplePeriod} from "./metric-draft.js";
 import {calculationLabel} from "./metric-dialog.js";
 import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
-import { format } from "./series.js";
 import { html, render, field, select, submit, table, heading, all, date } from "./ui.js";
 /** @import {Context,Item} from './ui.js' */
 /** @param {Context} ctx */
 export async function metrics(ctx) {
   const { api, project, show, id, run, go } = ctx;
   const edit = ["admin", "editor"].includes(project.role) && !project.archived;
+  const guided = edit && id==="new" && ctx.sub==="guided";
+  const coverage=/** @type {Item[]} */(guided ?
+    (await api("/workspace/health","GET",undefined,undefined,ctx.signal)).datasets : []);
   const pageSize=50;
   let cursor=0,search="";
   /** @param {number} start @returns {Promise<Item[]>} */
@@ -29,7 +32,8 @@ export async function metrics(ctx) {
   const sets = edit
     ? (await all(api, "/datasets")).filter((s) => !s.archived)
     : [];
-  let ds = sets.find((s) => s.id === old?.schema.id) || sets[0];
+  const preferred=coverage.find(d=>d.last)?.id;
+  let ds = sets.find((s) => s.id === (old?.schema.id??preferred)) || sets[0];
   let generation = 0;
   /** @param {Event} event */
   function invalidate(event) {
@@ -45,6 +49,23 @@ export async function metrics(ctx) {
   }
   /** @param {HTMLFormElement} form */
   function syncCalculation(form){
+    const active=new FormData(form).getAll("dimension");
+    for(const breakdown of form.querySelectorAll("select[name=breakdown],select[name=previewFilter]")){
+      if(!(breakdown instanceof HTMLSelectElement))continue;
+      for(const option of breakdown.options)option.disabled=!!option.value&&!active.includes(option.value);
+      if(breakdown.selectedOptions[0]?.disabled)breakdown.value="";
+    }
+    const filter=/** @type {HTMLSelectElement} */(form.elements.namedItem("previewFilter"));
+    const filterValue=/** @type {HTMLInputElement} */(form.elements.namedItem("previewValue"));
+    if(filterValue.dataset.field!==filter.value){
+      filterValue.value="";
+      filterValue.disabled=!filter.value;
+      filterValue.dataset.field=filter.value;
+      const column=ds.fields.find((/** @type {Item} */ f)=>f.key===filter.value);
+      const choices=column?.type==="boolean"?["true","false"]:column?.allowed||[];
+      render(choices.map((/** @type {string} */ item)=>html`<option value=${item}></option>`),
+        /** @type {HTMLDataListElement} */(form.querySelector("#preview-options")));
+    }
     const value = /** @type {HTMLSelectElement} */ (form.elements.namedItem("valueField"));
     const calc = /** @type {HTMLSelectElement} */ (form.elements.namedItem("aggregation"));
     const fields=/** @type {Item[]} */ (ds?.fields||[]);
@@ -112,11 +133,13 @@ export async function metrics(ctx) {
     const suggestions=new Set(metrics.flatMap(m=>[m.name,m.key,m.category,m.owner]).filter(Boolean));
     /** @type {Item[]} */
     const fields = ds?.fields || [];
+    const period=samplePeriod(coverage.find(row=>row.id===ds?.id)?.last,guided ? ds?.timeZone||"UTC" : "UTC");
     show(
       html`${heading(
-        "Metrics",
+        guided?"Build your first metric":"Metrics",
         edit
-          ? html`<button class="primary" @click=${() => go("metrics/new")}>
+          ? guided ? html`<button @click=${()=>go("overview/setup")}>Project setup</button>` :
+            html`<button class="primary" @click=${() => go("metrics/new")}>
               New metric
             </button>`
           : "",
@@ -149,16 +172,27 @@ export async function metrics(ctx) {
                   freshnessHours: d.freshness ? Number(d.freshness) : null,
                 };
                   if (d.intent === "preview") {
-                    const range = new URLSearchParams({from:d.from,to:d.to});
-                    const result = await calculate("/metrics/preview?" + range, data);
+                    const output=/** @type {HTMLOutputElement} */(f.querySelector("output"));
+                    const path=draftQuery(d,data.dimensions);
+                    output.hidden=false;
+                    render(html`Checking the calculation…`,output);
+                    const result = await calculate(path, data).catch(error=>{
+                      render(html`Preview unavailable. Check your inputs and try again.`,output);
+                      throw error;
+                    });
                     if (!result) return;
-                    f.querySelector("output")?.removeAttribute("hidden");
-                    f.querySelector("output")?.replaceChildren(
-                      (result.points.length ? format(result.points[0].exactValue ?? result.points[0].value,result.precision) : "No observations")
-                      + " " + result.unit + " · " + result.timeZone + " · proposed v" + ((old?.version || 0) + 1)
-                      + (result.stale ? " · Stale" : "") + " · " + result.precision + " decimal places"
-                      + (result.goal?" · "+goalSummary(result):"")
-                      + (result.points[0]?.rate?" · "+rateLabel(result.points[0].rate):""));
+                    const reading=draftReading(result,d.aggregation,!!d.breakdown);
+                    render(html`<strong>${reading.caption}</strong>
+                      <span>${names[d.aggregation]} · ${ds.name} · ${result.timeZone} · proposed v${(old?.version||0)+1}
+                        ${result.stale?" · Stale":""} · ${result.precision} decimal places</span>
+                      ${reading.expression?html`<span>${reading.expression}</span>`:""}
+                      ${reading.missing?html`<span>${reading.missing} without a measured value</span>`:""}
+                      ${reading.rows.length?table([fields.find(field=>field.key===d.breakdown)?.name||"Group",
+                        result.unit,"Exact"],reading.rows):""}
+                      ${reading.more?"Showing the first 50 groups. The summary includes all returned groups.":""}
+                      ${result.goal&&!d.breakdown?goalSummary(result):""}
+                      ${result.points[0]?.rate&&!d.breakdown?rateLabel(result.points[0].rate):""}`,output);
+                    output.scrollIntoView({block:"nearest"});
                     return;
                   }
                   generation++;
@@ -168,10 +202,12 @@ export async function metrics(ctx) {
                   data,
                   old?.version,
                 );
-                go("metrics");
+                go(guided?"overview/setup":"metrics");
                 return m && undefined;
               })}
             >
+              ${guided?html`<h2>1. Describe the metric</h2>
+                <p>Use a name readers will recognize and a stable lowercase code for integrations.</p>`:""}
               <div class="row">
                 ${field("Metric name", "name", old?.name)}${old
                   ? html`<b>${old.key}</b>`
@@ -183,6 +219,10 @@ export async function metrics(ctx) {
                   "text",
                   false,
                 )}
+              </div>
+              ${guided?html`<h2>2. Choose the source and calculation</h2>
+                <p>Choose the value field and its unit. Check the calculation rule below before testing.</p>`:""}
+              <div class="row">
                 <label
                   >Dataset<select
                     @change=${(/** @type {Event} */ e) => {
@@ -266,16 +306,22 @@ export async function metrics(ctx) {
                         .checked=${old?.dimensions.includes(f.key) ??
                         f.keyPart}
                     /></label>`,
-                )} <button class="primary">Save metric</button>
+                )} ${!guided?html`<button class="primary">Save metric</button>`:""}
               </div>
-                  <details><summary>Test before saving</summary>
+                  <details ?open=${guided}><summary>${guided?"3. Verify the result":"Test before saving"}</summary>
+                    <p>Choose an allowed dimension to inspect contributions. Only additive calculations show a combined total.</p>
                     <div class="row">
-                      ${field("Preview from","from",new Date(Date.now()-29*86400000).toISOString().slice(0,10),"date")}
-                      ${field("Preview until (exclusive)","to",new Date(Date.now()+86400000).toISOString().slice(0,10),"date")}
+                      ${field("Preview from","from",period.from,"date")}
+                      ${field("Preview until (exclusive)","to",period.to,"date")}
+                      ${select("Preview breakdown","breakdown",[["","One total"],...fields.map(f=>[f.key,f.name])])}
+                      ${select("Preview filter","previewFilter",[["","All rows"],...fields.map(f=>[f.key,f.name])])}
+                      <label>Filter value<input name="previewValue" list="preview-options" /></label>
+                      <datalist id="preview-options"></datalist>
                       <button name="intent" value="preview">Test calculation</button>
-                      <output aria-live="polite"></output>
                     </div>
+                    <output class="draft-reading" aria-live="polite"></output>
                   </details>
+                  ${guided?html`<button class="primary">Save metric</button>`:""}
                 </form>`
           : html`<p>Create an active dataset first.</p>`
         : ""}

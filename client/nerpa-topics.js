@@ -71,6 +71,11 @@ export const topics = {
     ["think","Check the baseline","Confirm which edition or current readings you are comparing with the capture. Different filters or definitions can affect the result.",".edition-picker, .edition-tabs"],
     ["chart","Read the differences","Check the summary and open the affected readings. Missing or unavailable values should never be counted as zero.",".change-summary, .edition-results"],
   ]},
+  metricDraft: {name:"Build a metric",tips:[
+    ["point","Choose the source","Select a dataset, calculation and unit. Enable the dimensions that readers will need for filters and breakdowns.","select[name=aggregation]"],
+    ["chart","Test a small period","Set the dates and choose a breakdown. Check one familiar group. The preview filter only applies to this test.","select[name=breakdown]"],
+    ["look","Review the result","Check the exact readings and units before saving. A zero is a measurement. Missing observations have no value.",".draft-reading"],
+  ]},
   design: {name:"Design a dashboard",tips:[
     ["point","Build a draft","Start with one page and a metric. Choose its unit, time window and grouping before adjusting widget size.",".canvas"],
     ["look","Check the reader view","Save the draft and preview the layout at different screen sizes. Check chart legends and table visibility on a narrow screen.",".board-actions"],
@@ -135,7 +140,7 @@ export function guideTopics(paths, portal, active) {
     if (Object.hasOwn(topics,path)) keys.push(path);
     if (path === "overview") keys.push("board");
     if (path === "overview/reports") keys.push("updates");
-    if (path === "datasets") keys.push("design","templates","proposals");
+    if (path === "datasets") keys.push("metricDraft","design","templates","proposals");
   }
   return keys;
 }
@@ -143,6 +148,7 @@ export function guideTopics(paths, portal, active) {
 /** @param {string} page @param {string} id @param {boolean} admin @param {string[]} keys */
 export function pageTopic(page,id,admin,keys) {
   let topic = admin ? "admin" : page;
+  if(topic==="metrics" && id && keys.includes("metricDraft"))topic="metricDraft";
   if (topic === "overview" && id) {
     if (id === "reports" || id === "setup") topic = "overview/" + id;
     else if (id === "report-updates") topic = "updates";

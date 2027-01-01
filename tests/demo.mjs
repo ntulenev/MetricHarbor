@@ -1,4 +1,5 @@
 import { statistics } from "./statistics.mjs";
+import { draftQuery, draftReading } from "../client/metric-draft.js";
 import { verifySnapshots } from "./contracts.mjs";
 import { checkLocalAccess } from "../examples/local-access.mjs";
 import { versionTag } from "./version.mjs";
@@ -145,6 +146,17 @@ async function verify({ origin, issuer, token, restart }, rerun) {
     { rest: 25, mcp: 25, dataset: orders.name },
   );
   if (!rerun) {
+    const dimensions=["store","region"];
+    const path=draftQuery({from:"2028-02-29",to:"2028-03-01",previewFilter:"store",
+      previewValue:"north",breakdown:"region"},dimensions);
+    const preview=await fetch(store+path,{method:"POST",headers,body:JSON.stringify({
+      key:"preview_orders",name:"Order count",datasetId:orders.id,unit:"orders",valueField:"count",
+      dimensions,precision:0,owner:"Editor",description:"Orders per store",aggregation:"sum"
+    })});
+    assert.equal(preview.status,200);
+    const reading=draftReading(await preview.json(),"sum",true);
+    assert.equal(reading.caption,"20 orders");
+    assert.deepEqual(reading.rows.map(row=>Number(row[2])).sort((a,b)=>a-b),[8,12]);
     await queryRegression(origin,token,list[1].id,store,headers);
     await statistics(origin,token,list[1].id,store,headers);
   }

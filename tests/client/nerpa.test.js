@@ -20,6 +20,8 @@ test("project help distinguishes pages, report history and editing destinations"
     ["templates","templates"],["proposals","proposals"],["7eb35e32","board"]])
     assert.equal(pageTopic("overview",id,false,keys),expected);
   assert.equal(pageTopic("design","draft",false,keys),"design");
+  assert.equal(pageTopic("metrics","new",false,keys),"metricDraft");
+  assert.equal(pageTopic("metrics","new",false,guideTopics(reader,false,true)),"metrics");
   for (const key of paths) assert.ok(keys.includes(key));
   const archived = guideTopics(paths,false,false);
   for (const key of ["overview/reports","updates","design","templates","integrations","deliveries","backups"])
