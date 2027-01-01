@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 
@@ -161,6 +162,27 @@ internal static class Composition
             await app.Services.GetRequiredService<IDatabase>().MigrateAsync(app.Lifetime.ApplicationStopping);
             return;
         }
+        app.Use((HttpContext context, RequestDelegate next) =>
+        {
+            var path = context.Request.Path;
+            if (path == "/" || path == "/index.html" ||
+                (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText == WORKSPACE_PATH)
+            {
+                var started = Stopwatch.GetTimestamp();
+                context.Response.OnStarting(() =>
+                {
+                    if (context.Response.StatusCode is StatusCodes.Status200OK or
+                        StatusCodes.Status304NotModified)
+                    {
+                        var ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                        context.Response.Headers["Server-Timing"] = FormattableString.Invariant(
+                            $"app;dur={ms:F1}");
+                    }
+                    return Task.CompletedTask;
+                });
+            }
+            return next(context);
+        });
         app.UseDefaultFiles();
         var assets = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in new[]

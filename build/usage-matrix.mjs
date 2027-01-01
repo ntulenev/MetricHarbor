@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {chromium} from "@playwright/test";
 import {pacedWriter, writerStats} from "./capacity-controls.mjs";
+import {browserTimings, watchWave} from "./capacity-navigation.mjs";
+import {clockOffset} from "./navigation-trace.mjs";
 import {checkTotal} from "./reference-values.mjs";
 import {collectTelemetry} from "./capacity-telemetry.mjs";
 import {assignment, comparisonCases, peakReaders, ranges, readings, scenarios, summarize} from "./usage-values.mjs";
@@ -30,38 +32,17 @@ async function login(browser, origin, slot) {
   return page;
 }
 
-async function open(page, origin, project, target, wave, canonical) {
+async function open(page, origin, project, target, wave, canonical, navigation) {
   const period = ranges[target.range];
   const board = project.boards[period.board];
   const path = canonical ? "/group"+project.index+"/overview-"+period.board :
     "/#"+project.id+"/overview/"+board.id;
+  navigation.dispatch = performance.now();
   await page.goto(origin+path);
+  navigation.gotoDone = performance.now();
   await page.waitForFunction(() => performance.getEntriesByName("harbor-plots").length > 0);
-  const timing = await page.evaluate(() => ({
-    origin:performance.timeOrigin,
-    documentEnd:Math.round(performance.getEntriesByType("navigation")[0].responseEnd),
-    scriptEnd:Math.round(performance.getEntriesByType("resource")
-      .find(r=>new URL(r.name).pathname==="/app.js")?.responseEnd??0),
-    api:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.startsWith("/api/v1/"))
-      .map(r => ({
-        route:new URL(r.name).pathname.endsWith("/dashboards/names") ? "names" :
-          new URL(r.name).pathname.includes("/alerts/markers/") ? "markers" :
-          /\/views(?:\/|$)/.test(new URL(r.name).pathname) ? "views" :
-          new URL(r.name).pathname.includes("/dashboards/") ?
-          (new URL(r.name).pathname.endsWith("/series") ? "series" : "publication") :
-          (new URL(r.name).pathname.endsWith("/me") ? "me" :
-            new URL(r.name).pathname.endsWith("/metrics") ? "metrics" : "projects"),
-        start:Math.round(r.startTime), request:Math.round(r.requestStart),
-        headers:Math.round(r.responseStart), end:Math.round(r.responseEnd),
-        bytes:r.decodedBodySize,
-        server:Object.fromEntries(r.serverTiming.filter(t => ["sql","app","db","pool","locks"].includes(t.name))
-          .map(t => [t.name, Number(t.description || t.duration)]))
-      })),
-    data:Math.round(performance.getEntriesByName("harbor-data")[0].startTime),
-    plots:Math.round(performance.getEntriesByName("harbor-plots")[0].startTime),
-    series:performance.getEntriesByType("resource").filter(r => new URL(r.name).pathname.endsWith("/series"))
-      .map(r => ({url:r.name, begin:Math.round(r.startTime), end:Math.round(r.responseEnd)}))
-  }));
+  const timing = await page.evaluate(browserTimings);
+  Object.assign(navigation, timing.navigation);
   assert.equal(timing.series.length, 1, "Expected one complete published page response");
   const [request] = timing.series;
   const url = new URL(request.url);
@@ -70,7 +51,7 @@ async function open(page, origin, project, target, wave, canonical) {
     from:period.from, to:period.to, publication:String(board.revision)
   });
   const start = timing.origin - performance.timeOrigin;
-  return {...target, wave, start, end:start + timing.plots, data:timing.data, plots:timing.plots,
+  return {...target, wave, navigation, start, end:start + timing.plots, data:timing.data, plots:timing.plots,
     documentEnd:timing.documentEnd, scriptEnd:timing.scriptEnd,
     seriesStart:request.begin, seriesEnd:request.end, api:timing.api};
 }
@@ -113,15 +94,20 @@ async function runCase(context, pages, scenario, key, jobs, readyAt) {
   const targets = active.map((_, slot) => assignment(scenario, slot));
   const warmup = [], samples = [], imports = [], backups = [], receipts = [];
   const clear = () => Promise.all(active.map(p => p.goto("about:blank")));
+  const navigationWaves = [];
   async function wave(index) {
+    const attempts = active.map(() => ({}));
+    const finishWave = watchWave(index, ticks);
     const results = await Promise.allSettled(active.map(async (page, slot) => {
       const target = targets[slot];
       if (target.delay) await sleep(target.delay);
-      return open(page, origin, projects[target.project], target, index, scenario.canonical);
+      return open(page, origin, projects[target.project], target, index, scenario.canonical, attempts[slot]);
     }));
+    navigationWaves.push(finishWave());
     const failed = results.filter(r => r.status === "rejected");
     if (failed.length) {
-      record(key + "-errors", {wave:index, failed:failed.length, completed:samples.length});
+      record(key + "-errors", {wave:index, failed:failed.length, completed:samples.length, navigationWaves,
+        attempts:attempts.map((navigation, slot) => ({slot, navigation, failed:results[slot].status === "rejected"}))});
       throw failed[0].reason;
     }
     const batch = results.map(r => r.value);
@@ -181,7 +167,8 @@ async function runCase(context, pages, scenario, key, jobs, readyAt) {
   for(const {p,batch,result} of receipts)assert.deepEqual(await upload(p,1,batch),result);
   const writer=writerStats(imports, stop);
   if(writer)writer.latency=quantiles(imports.map(w=>w.end-w.start));
-  record(key, {metrics, peaks, cpu, writer, pressure, replays:receipts.length, warmup, samples, imports, backups});
+  record(key, {metrics, peaks, cpu, writer, pressure, replays:receipts.length, navigationWaves,
+    warmup, samples, imports, backups});
   return Object.values(metrics).map(m => m.outcome);
 }
 
@@ -224,12 +211,15 @@ export async function runUsageMatrix(context) {
       }) : null;
       try {
         const pages = await Promise.all(Array.from({length:peakReaders}, (_, slot) => login(browser, origin, slot)));
+        const before = await clockOffset(pages[0]);
         for (const scenario of cases) {
           const key = run.name + "-" + scenario.name;
           console.log("Starting", key);
           const scheduled=scenario.name==="burst-scheduled" ? jobs : null;
           outcomes.push(...await runCase(context, pages, scenario, key, scheduled, readyAt));
         }
+        const after = await clockOffset(pages[0]);
+        record(run.name + "-clock", {before, after});
         await Promise.all(pages.map(page => page.close()));
       } finally {
         if (stopTelemetry) record(run.name+"-telemetry",await stopTelemetry());
