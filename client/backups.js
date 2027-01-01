@@ -1,4 +1,26 @@
 import {html,heading,date,select,field,table,submit,all} from "./ui.js";
+import {recoveryCoverage} from "./backup-coverage.js";
+
+/** @param {import("./ui.js").Item} job */
+function coveragePanel(job){
+  const item=recoveryCoverage(job);
+  if(!item||!["complete","expired","removing"].includes(job.stage))return "";
+  return html`<div class="backup-coverage">
+    <strong>${item.scope}</strong>
+    <span>Last successful verification · ${item.last?date(item.last):"None recorded"}</span>
+    ${item.failed?html`<strong>Failed recheck · ${date(item.failed)}</strong>`:""}
+    <details><summary>Coverage and exclusions</summary>
+      <p>Recovery point · ${item.cutoff?date(item.cutoff):"Unavailable"}</p>
+      <p>${item.includes}</p>
+      ${item.dashboards!=null?html`<p>Dashboards · ${item.dashboards.toLocaleString()}
+        ${item.rows!=null?" · Observations · "+item.rows.toLocaleString():""}</p>`:""}
+      <p><b>Excluded</b> · ${item.omissions}</p>
+      <p>Expires · ${date(job.expires_at)}</p>
+      ${job.result?.bytes!=null?html`<p>${job.result.bytes.toLocaleString()} bytes</p>`:""}
+      <small>${job.id}</small>
+    </details>
+  </div>`;
+}
 
 /** @param {import("./ui.js").Context} ctx */
 export async function backups(ctx){
@@ -40,7 +62,7 @@ export async function backups(ctx){
     if(!job.eligible)return html`Recovery window closed
       ${button("Expire","expire",ref,"Remove this expired package from storage?")}`;
     return html`<div class="row">${button("Verify","verify",ref)}
-      ${job.verified_at?html`<button @click=${()=>restore(job)}>Restore a copy</button>`:""}
+      ${recoveryCoverage(job)?.verified?html`<button @click=${()=>restore(job)}>Restore a copy</button>`:""}
       ${button("Expire","expire",ref,"Permanently remove this package from backup storage?")}</div>`;
   }
   /** @param {any} job */
@@ -51,8 +73,9 @@ export async function backups(ctx){
           await send("recover",{...values,id:job.id});
       })}>
         <p>Source · ${job.result.source} · ${date(job.result.cutoff)}</p>
-        <p>${job.operation==="backup"?"Restore data and revision history.":"Copy the published design into private drafts without observations."}
-          Original memberships, service grants and shared links stay inactive.</p>
+        ${coveragePanel(job)}
+        <p>${recoveryCoverage(job)?.includes}</p>
+        <p>Excluded · ${recoveryCoverage(job)?.omissions}</p>
         ${field("New project name","name")}${field("New address code","slug")}
         <div class="row"><button type="button" @click=${draw}>Back</button>
         <button class="primary">Create private copy</button></div>
@@ -70,12 +93,18 @@ export async function backups(ctx){
       ${latest&&Date.parse(latest.expires_at)-Date.now()<=7*86400000?
         html`<p role="alert">The latest verified full backup expires within seven days. Create and verify a new backup.</p>`:""}
       <div class="panel work-grid">
-        <div><small>Verified local full backup</small><h2>${date(latest?.verified_at)}</h2>
+        <div><small>Verified local project backup</small><h2>${date(latest?.verified_at)}</h2>
           ${latest?html`<span>${Math.floor((Date.now()-Date.parse(latest.result.cutoff))/3600000)} hours old · Until ${date(latest.expires_at)}</span>`:
       html`<strong role="alert">No usable verified full backup</strong>`}</div>
         <div><small>Last private restore</small><h2>${date(restored)}</h2></div>
         <div><small>Next scheduled backup</small><h2>${date(state.schedule?.due)}</h2></div>
       </div>
+      <details class="panel"><summary>What requires an installation backup?</summary>
+        <p>Project packages omit saved report editions and private decisions. To recover those records,
+          restore the full installation in isolation with matching keys and configuration.
+          Quarantine the database before reopening access and reapprove each eligible report.</p>
+        <p>Installation backups are managed separately. The verification dates below apply to project packages only.</p>
+      </details>
       ${ctx.project.archived?"This project is archived.":html`
         <section class="panel"><h2>Protect this project</h2>
         <p>Configuration copies contain definitions and published layouts. Full packages also include
@@ -102,10 +131,10 @@ export async function backups(ctx){
       <button ?disabled=${!state.more} @click=${()=>ctx.run(()=>page(pageSize))}>Older</button>
       <small>Active operations and the latest verified copy stay visible.</small>`:""}<button @click=${ctx.refresh}>Refresh</button></div>
       ${busy?html`<p role="status">Waiting for the backup worker. Checking progress automatically.</p>`:""}
-      ${table(["Operation","Status","Details","Actions"],jobs.map(j=>[
+      <div class="backup-history">${table(["Operation","Status","Details","Actions"],jobs.map(j=>[
         html`<b>${j.operation}</b><br/>${date(j.created_at)}`,
-        html`${j.verification_failed_at?"Verification failed":j.verified_at&&j.eligible&&j.stage==="complete"?"Verified":j.stage} · ${j.progress}%<br/>Attempts · ${j.attempt}`,
-        j.result.error|| (j.result.project?html`<a href=${"#"+j.result.project+"/overview"}>Open private copy</a>
+        html`${recoveryCoverage(j)?.state??j.stage} · ${j.progress}%<br/>Attempts · ${j.attempt}`,
+        j.result.error||coveragePanel(j)|| (j.result.project?html`<a href=${"#"+j.result.project+"/overview"}>Open private copy</a>
         <details><summary>Mapping report</summary>
           ${Object.entries(j.result.mapping||{}).map(([source,target])=>html`<p>${source} → ${target}</p>`)}
           <p>Review proposed roles before assigning access.</p>
@@ -113,7 +142,7 @@ export async function backups(ctx){
         </details>`:
         j.result.bytes?html`<details><summary>${j.result.bytes.toLocaleString()} bytes</summary>
         <p>Expires ${date(j.expires_at)}</p><p>${j.result.counts.observations||0} rows</p>
-        <small>${j.id}</small></details>`:j.id),controls(j)]))}`);
+        <small>${j.id}</small></details>`:j.id),controls(j)]))}</div>`);
     clearTimeout(timer);
     if(busy&&!ctx.signal.aborted)timer=window.setTimeout(()=>ctx.run(async()=>{
       state=await read();draw();

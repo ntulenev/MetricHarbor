@@ -1,0 +1,16 @@
+.backup-coverage { display:grid; gap:.45rem; overflow-wrap:anywhere; }
+.backup-coverage summary { cursor:pointer; padding-block:.4rem; }
+.backup-history { container-type:inline-size; }
+.backup-history table { table-layout:fixed; width:100%; }
+.backup-history :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+.backup-history .row { flex-wrap:wrap; }
+.backup-history :nth-child(3):is(th,td) { width:36%; }
+@container (max-width:52rem) {
+  .backup-history :is(table,tbody) { display:block; }
+  .backup-history thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .backup-history tr { display:grid; grid-template-columns:minmax(0,1fr); border-bottom:1px solid var(--line); }
+  .backup-history td { display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; padding:.7rem; }
+  .backup-history td:nth-child(3) { width:auto; }
+  .backup-history td::before { content:attr(data-label) / ""; color:var(--muted); font-weight:600; }
+  .backup-history td:empty { display:none; }
+}

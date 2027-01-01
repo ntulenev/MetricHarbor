@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { isolated } from "../build/isolated.mjs";
+import {recoveryCoverage} from "../client/backup-coverage.js";
 
 await isolated(async ({origin,token,sql,container,restart})=>{
   sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
@@ -64,6 +65,8 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   assert.equal(full.result.format,2);
   assert.ok(full.result.bytes>0);
   assert.equal(full.result.counts.observations,42);
+  assert.equal(recoveryCoverage(full).last,null);
+  assert.equal(recoveryCoverage(full).rows,42);
   await send("recover",{id:full.id,slug:"example",name:"Example"},400);
   const file=join(dir,full.id+".mhb");
   const original=readFileSync(file);
@@ -79,6 +82,9 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   await assert.rejects(run({HARBOR_BACKUP_DIR:join(dir,"missing")}));
   assert.equal((await info(failedCheck.id)).stage,"failed");
   assert.ok((await info(full.id)).last_verified_at);
+  const failedCoverage=recoveryCoverage(await info(full.id));
+  assert.ok(failedCoverage.last&&failedCoverage.failed);
+  assert.equal(failedCoverage.verified,false);
   assert.equal((await send("backups")).latest,null);
   assert.equal((await send("migration-panel")).verified,null);
   await send("recover",{id:full.id,slug:"example",name:"Example"},400);
@@ -92,6 +98,10 @@ await isolated(async ({origin,token,sql,container,restart})=>{
   const structure=await job("configuration",{dashboard});
   assert.equal(structure.result.counts.observations,undefined);
   await job("verify",{id:structure.id});
+  const designCoverage=recoveryCoverage(await info(structure.id));
+  assert.equal(designCoverage.verified,true);
+  assert.equal(designCoverage.rows,null);
+  assert.equal(designCoverage.dashboards,1);
   console.log("Encrypted snapshots, separate verification, truncation and storage failure passed");
   const copy=async (source,slug)=>job("recover",{id:source.id,name:"Recovered "+slug,slug});
   const first=(await copy(full,"recovered")).result.project;

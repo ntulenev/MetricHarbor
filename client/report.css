@@ -80,6 +80,7 @@
   align-items:end; gap:.75rem; }
 .report-list p { margin:0; }
 .capacity-plan {
+  container-type:inline-size;
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:.5rem;
@@ -95,6 +96,13 @@
 .capacity-plan summary { cursor:pointer; padding-block:.6rem; }
 .capacity-plan table { table-layout:fixed; width:100%; }
 .capacity-plan :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+@container (max-width:34rem) {
+  .capacity-plan :is(table,tbody) { display:block; }
+  .capacity-plan thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .capacity-plan tr { display:grid; grid-template-columns:minmax(0,1fr); }
+  .capacity-plan td { display:grid; gap:.3rem; padding:.7rem; }
+  .capacity-plan td::before { content:attr(data-label) / ""; color:var(--muted); font-weight:600; }
+}
 .report-list td small,.edition-dialog td small { display:block; margin-top:.25rem; }
 .report-list td button,.edition-dialog td button { white-space:normal; }
 .review-signals { margin:0; padding:0; list-style:none; }
