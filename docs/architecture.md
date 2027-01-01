@@ -125,6 +125,17 @@ Only the matching lease and subscription revision may advance the cursor. An
 expired lease allows replay. Receivers must tolerate duplicates. The host owns
 route addresses and credentials. See [the operating guide](release-2.13.md).
 
+## Report decisions
+
+`ReportAnchor` uses the edition, widget and zero-based ordinal in the immutable
+captured point array. Sorting, filtering and live results cannot move the anchor.
+`ReportDecision` validates transitions and preserves the source and note across
+revisions. `Decisions` serializes writes against project membership and publication
+changes. `DecisionStore` appends each revision and filters the latest revision per
+decision before counting or paging. History uses the same visibility predicate.
+Only the decision identifier and action enter the ordinary audit log. Private
+content stays out of reports, subscriptions, service grants and project packages.
+
 ## Running the host
 
 The separate migrate command applies numbered scripts under a transaction advisory lock. Deploy the migrations before serving traffic. Readiness compares the schema version with the binary. Liveness does not open a database connection. See [host settings](deployment.md). The release tag displayed in navigation comes from the assembly informational version, set centrally in src/Directory.Build.props.

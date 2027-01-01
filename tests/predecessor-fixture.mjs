@@ -11,7 +11,8 @@ const supported=new Map([
 ]);
 const tags=[...supported.keys()];
 export const releaseMatrix=Object.freeze(tags.slice(tags.indexOf("v2.12.1")));
-export const targetSchema=30;
+export const targetSchema=31;
+export const approvalsSchema=30;
 export const project="570e0000-0000-4000-8000-000000000002";
 const dates={from:"2028-02-29",to:"2028-03-01"};
 const volume="/metrics/volume/values?"+new URLSearchParams(dates);
@@ -21,10 +22,10 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const visual=["v3.1.0-rc.1","v3.1.0"].includes(tag);
-  const schema=visual||["v3.0.0","v3.0.1"].includes(tag)?targetSchema:supported.get(tag);
+  const visual=["v3.1.0-rc.1","v3.1.0","v3.2.0","v3.3.0"].includes(tag);
+  const schema=visual||["v3.0.0","v3.0.1"].includes(tag)?approvalsSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
-  return {tag,schema,visual,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
+  return {tag,schema,visual,modern:schema>=approvalsSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};
 }
 
@@ -92,7 +93,7 @@ export async function seedModern(env,api,profile,source,board){
   if(profile.editions){
     const id=randomUUID();
     const range=new URLSearchParams({...scope,...dates,["filter."+field]:"north"});
-    const status=profile.schema===targetSchema?201:200;
+    const status=profile.schema>=approvalsSchema?201:200;
     const draft=await api("/editions/"+id+"?"+range,{body:{},status});
     assert.equal(draft.status,"draft");
     const approved=await api("/editions/"+id+"/publish",{body:{reason:"Verified delivery"},
@@ -113,13 +114,13 @@ export async function seedModern(env,api,profile,source,board){
   }
   if(profile.schedules){
     await api("/reviews/notifications?enabled=true",{subject:"reader",body:{}});
-    const pins=profile.schema===targetSchema?{viewRevision:fixture.team.revision,publication:fixture.publication}:{};
+    const pins=profile.schema>=approvalsSchema?{viewRevision:fixture.team.revision,publication:fixture.publication}:{};
     const result=await api("/reviews/"+fixture.team.id,{method:"PUT",revision:1,
       body:{frequency:"monthly",enabled:true,...pins}});
     assert.equal(result.cadence.enabled,true);
   }
   const current=await api("");
-  if(profile.schema===targetSchema){
+  if(profile.schema>=approvalsSchema){
     const pin={dashboard:board.id,revision:board.revision};
     const approved=await api("/public-approvals",{method:"PUT",revision:current.revision,
       body:{publications:[pin]}});

@@ -3,7 +3,7 @@ import {responseReader} from "./response-reader.mjs";
 import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {isolated} from "../build/isolated.mjs";
-import {decisions} from "./decisions.mjs";
+import {assignmentLifecycle,decisions,hiddenDecision} from "./decisions.mjs";
 
 await isolated(async ({origin,token,sql,restart})=>{
   sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
@@ -140,6 +140,20 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+"/publish","POST",{},412,editor,draft.revision);
   assert.equal(approved.status,"published");
   const work=await decisions({base,send,sql,owner,editor,reader,edition:draft.id,widget:widget.id});
+  const queuePath="/api/v1/projects/{projectId}/decisions";
+  const queueReader=responseReader(spec,queuePath);
+  const queue=queueReader(JSON.stringify(await send(work.root+"?closed=false&limit=10", "GET",undefined,200,editor)));
+  assert.equal(queue.total,1);
+  const eligible=await send(base+"/workspace/health","GET",undefined,200,editor);
+  assert.ok(eligible.owners.some(m=>m.id===work.assignment.owner&&m.name));
+  const capturedOptions=await send(catalog+"?status=published&limit=200","GET",undefined,200,editor);
+  assert.ok(capturedOptions.items.some(r=>r.id===draft.id));
+  await assignmentLifecycle({work,send,origin,editor,owner,sql,base,token,dataset:source.id});
+  const originalWork=await send(work.path);
+  const publicReading=await send(path,"GET",undefined,200,reader);
+  assert.ok(!JSON.stringify(publicReading).includes(work.payload.note));
+  assert.deepEqual(publicReading.readings,approved.readings);
+  assert.equal(publicReading.revision,approved.revision);
   assert.equal(exact(await send(path,"GET",undefined,200,reader)),"20");
   assert.equal(exact(await send(path+"?live=true","GET",undefined,200,reader)),"22");
   assert.equal((await send(root+scope,"GET",undefined,200,reader)).length,1);
@@ -162,6 +176,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(summary.to,"2028-03-01");
   assert.equal(summary.previous,draft.id);
   assert.equal(corrected.previous,draft.id);
+  const correctedWork={...work.payload,edition:corrected.id,note:"Use corrected figures"};
+  await send(work.root,"POST",correctedWork,404);
   assert.equal(corrected.originalAvailable,true);
   assert.deepEqual(summary.selection,corrected.selection);
   assert.deepEqual(summary.selectionLabels,{[widget.filterField]:"Area"});
@@ -175,6 +191,10 @@ await isolated(async ({origin,token,sql,restart})=>{
   replaceSelection("Central");
   assert.equal(exact(corrected),"22");
   await send(updated+"/publish","POST",{},200,editor,corrected.revision);
+  const independent=await send(work.root,"POST",correctedWork,201);
+  assert.notEqual(independent.source.edition,originalWork.source.edition);
+  assert.equal((await send(work.root+"?limit=1")).nextCursor,1);
+  assert.equal((await send(work.path)).note,work.payload.note);
   const found=await list(scope+"&from=2028-02-29&to=2028-03-01&correction=true&incomplete=false");
   assert.deepEqual(found.items.map(row=>row.id),[corrected.id]);
   assert.equal(found.items[0].previous,draft.id);
@@ -190,6 +210,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(path+"/withdraw","POST",{},412,editor,draft.revision);
   const withdrawn=await send(path+"/withdraw","POST",{},200,editor,approved.revision);
   assert.equal(withdrawn.status,"withdrawn");
+  await hiddenDecision(send,work.root,originalWork);
+  assert.deepEqual((await send(work.root)).items,[independent]);
   await send(path+"/publish","POST",{},400,editor,withdrawn.revision);
   await send(path,"GET",undefined,404,reader);
   await send(path+"?live=true","GET",undefined,404,reader);
@@ -201,15 +223,18 @@ await isolated(async ({origin,token,sql,restart})=>{
   const secondPath=root+"/"+randomUUID();
   const second=await send(secondPath+selected,"POST",{},201);
   await send(secondPath+"/publish","POST",{},200,editor,second.revision);
+  const expiring=await send(work.root,"POST",{...work.payload,edition:second.id},201);
   const linkedPath=root+"/"+randomUUID();
   const linked=await send(linkedPath+selected+"&previous="+second.id,"POST",{},201);
   await send(linkedPath+"/publish","POST",{},200,editor,linked.revision);
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+second.id+"'");
   await send(secondPath,"GET",undefined,404,reader);
+  await hiddenDecision(send,work.root,expiring);
   assert.ok(!(await list()).items.some(row=>secondPath.endsWith(row.id)));
   await send(secondPath+selected.replace("Central","East"),"POST",{},409);
   await send(root+"/"+randomUUID()+range,"POST",{},201);
   assert.equal(sql("select count(*) from report_editions where id='"+second.id+"'"),"0");
+  assert.equal(sql("select count(*) from report_decisions where id='"+expiring.id+"'"),"0");
   await send(secondPath+selected,"POST",{},409);
   const retained=await send(linkedPath,"GET",undefined,200,reader);
   assert.equal(retained.originalAvailable,false);
@@ -217,9 +242,9 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(exact(retained),"22");
   const other="/"+projects.find(p=>p.slug==="engineering").id;
   await send(other+"/editions/"+corrected.id,"GET",undefined,404,reader);
-  const grant=await send(base+"/integrations","POST",{subject:"sample-reader",profile:"viewer",
-    datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()},201);
-  assert.ok(grant.id);
+  assert.equal((await send(other+"/decisions?edition="+corrected.id)).total,0);
+  await send(other+"/decisions/"+independent.id,"GET",undefined,404);
+  await send(other+"/decisions","POST",correctedWork,404);
   await send(updated,"GET",undefined,403,await token("sample-reader"));
   await send(catalog,"GET",undefined,403,await token("sample-reader"));
   assert.equal((await send(other+"/editions/catalog?q="+corrected.id,"GET",undefined,200,reader)).total,0);
@@ -259,6 +284,12 @@ await isolated(async ({origin,token,sql,restart})=>{
   assert.equal(signal.from,start);
   assert.equal(signal.alertSince,start);
   assert.ok(signal.issue);
+  const operational=await send(work.root,"POST",{...correctedWork,issue:signal.issue},201);
+  assert.equal(operational.issue,signal.issue);
+  const pinned=await send(base+"/metrics/"+corrected.readings[0].data.metricKey+"?version=1","GET",undefined,200,editor);
+  assert.equal(pinned.schema.id,source.id);
+  assert.equal((await send(health+"/issues?closed=false")).filter(i=>i.id===signal.issue).length,1);
+  await send(work.root,"POST",{...correctedWork,issue:randomUUID()},404);
   assert.equal(before.get(affected.id).incomplete,true);
   await deliver("Remote");
   await send(health+"/check","POST",{});
@@ -275,6 +306,7 @@ await isolated(async ({origin,token,sql,restart})=>{
   const historical=(await send(root+scope,"GET",undefined,200,reader)).find(row=>row.id===corrected.id);
   assert.equal(historical.currentPublication,5);
   assert.equal(historical.publication,3);
+  assert.equal((await send(work.root+"?edition="+corrected.id)).total,2);
   assert.equal(exact(await send(updated,"GET",undefined,200,reader)),"22");
   assert.equal(sql("select count(*) from audit_entries where action='report.withdraw'"),"1");
   sql("update report_editions set expires_at=now()-interval '1 minute' where id='"+missing.id+"'");
@@ -288,6 +320,9 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(dashboard+"/draft","PUT",{...design,pages:[nextPage]},200,owner,5);
   await send(dashboard+"/publish?audienceRevision="+active.revision,"POST",{},200,owner,6);
   await send(updated,"GET",undefined,404,reader);
+  await hiddenDecision(send,work.root,independent);
+  assert.equal((await send(work.root)).total,0);
+  console.log("Decision races, reassignment, privacy, issue reuse, archive and source retention passed");
   await send(root+scope,"GET",undefined,404,reader);
   assert.equal((await list(scope)).total,0);
   assert.ok(!(await list()).sources.some(source=>source.page===page.id));

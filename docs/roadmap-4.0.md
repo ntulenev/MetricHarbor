@@ -28,6 +28,8 @@ Check the handoff with one person who administers Engineering and reads Online S
 
 ## 3.4 · Report follow-up
 
+The [first release candidate](release-3.4.md) covers these four phases. [Follow a saved reading](report-editions.md#follow-up-on-a-reading) from a decision to its resolution.
+
 1. **Anchor a decision.** Identify the project, edition, widget and reading using stable identifiers. Record a separate reference to the original and its correction. Keep captured data immutable.
 2. **Assign work.** Let authorized editors select an eligible member and a due date. Reuse an existing alert or quality issue for an operational problem. Record assignment, reassignment, closure and reopening with revisions and an actor.
 3. **Review outstanding work.** Filter by owner, due date and report. Open the corresponding reading. Apply project membership and source visibility on every read, count, notification and write. Exclude private information from visitor links and service grants.

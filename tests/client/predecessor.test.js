@@ -17,13 +17,16 @@ test("the upgrade matrix enables only features present in the tagged binary",()=
   }
   assert.equal(profileFor("v2.2.0").schema,19);
   assert.equal(profileFor("v2.12.0").modern,false);
-  assert.equal(profileFor("v3.0.0").schema,targetSchema);
+  assert.equal(targetSchema,31);
+  assert.equal(profileFor("v3.0.0").schema,30);
   assert.equal(profileFor("v3.0.0").modern,true);
-  assert.equal(profileFor("v3.0.1").schema,targetSchema);
+  assert.equal(profileFor("v3.0.1").schema,30);
   assert.equal(profileFor("v3.0.1").visual,false);
   assert.equal(profileFor("v3.1.0-rc.1").visual,true);
-  assert.deepEqual(profileFor("v3.1.0"),{tag:"v3.1.0",schema:targetSchema,modern:true,
-    visual:true,alerts:true,views:true,editions:true,schedules:true});
+  for(const tag of ["v3.1.0","v3.2.0","v3.3.0"]){
+    assert.deepEqual(profileFor(tag),{tag,schema:30,modern:true,
+      visual:true,alerts:true,views:true,editions:true,schedules:true});
+  }
   assert.throws(()=>profileFor("v3.1.0~1"));
   for(const tag of ["main","v2.12.1~1","--help","v2.16.0","v3.0.0-rc.1"])assert.throws(()=>profileFor(tag));
 });
@@ -31,7 +34,7 @@ test("the upgrade matrix enables only features present in the tagged binary",()=
 test("ledger verification rejects missing, additional and repeated migrations",()=>{
   const versions=Array.from({length:targetSchema},(_,i)=>i+1);
   assert.deepEqual(verifyLedger(()=>versions.join("\r\n"),targetSchema),versions);
-  for(const invalid of [versions.slice(1),[...versions,31],[1,...versions],[]])
+  for(const invalid of [versions.slice(1),[...versions,targetSchema+1],[1,...versions],[]])
     assert.throws(()=>verifyLedger(()=>invalid.join("\n"),targetSchema));
 });
 

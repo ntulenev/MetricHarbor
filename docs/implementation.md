@@ -23,7 +23,7 @@ the first failing suite and runs only unit and regression integration tests.
   from an administrator to an editor through publication and a reader drill-down.
 - The [report integration check](../tests/reports.mjs) verifies exact captured
   values, stale publications, access, draft approval, linked corrections,
-  withdrawal and expiry against a disposable database.
+  withdrawal and expiry against a disposable database. It also exercises private decision revisions, assignment races, issue links and project isolation.
 - The [proposal integration check](../tests/proposals.mjs) covers MCP scope,
   layout validation, replay, review, changed sources, audience changes,
   adoption, publication attribution, revocation and restart. It also checks
@@ -47,7 +47,7 @@ to start while a registered process is active. Once the process exits, retry
 
 ## Full release verification
 
-Version 3.0 uses schema version 030. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+Version 3.4 uses schema version 031. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
