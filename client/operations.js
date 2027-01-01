@@ -1,3 +1,4 @@
+import {notices} from "./operating-notices.js";
 import {html,heading,date,all} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {recoveryCoverage} from "./backup-coverage.js";
@@ -48,10 +49,21 @@ export async function operations(ctx){
         <a href=${link("health/reviews")}>${capacity.used} of ${capacity.limit} editions · ${capacity.retentionDays} days</a></div>`:""}
     </article>`;
   }
+  let days=1;
+  const checked=new Date().toISOString();
   const draw=()=>ctx.show(html`${heading("Operations",html`<div class="row">
     <button @click=${()=>ctx.run(()=>operations(ctx))}>Refresh checks</button>
     <a class="button" href="/">Projects</a></div>`)}
-    <p>Active projects you manage or edit · checked ${date(new Date().toISOString())}</p>
+    <p>Active projects you manage or edit · checked ${date(checked)}</p>
+    <details class="panel work-form">
+      <summary>Operator inbox · ${notices(rows,days).length} notices</summary>
+      <div class="row">${[1,7].map(n=>html`<button aria-pressed=${String(days===n)}
+        @click=${()=>{days=n;draw();}}>${n===1?"Daily":"Weekly"}</button>`)}</div>
+      <p>Current work and grants expiring within a week, plus recent failures in the last ${days*24} hours.
+        Open each project for its complete history.</p>
+      ${notices(rows,days).map(n=>html`<p><a href=${projectPath(n.slug,n.path)}>${n.project} · ${n.text}</a>
+        · ${n.owner} ${n.at?date(n.at):""}</p>`)}
+    </details>
     ${rows.length?rows.map(project):html`<p>No active projects to manage.</p>`}`);
   draw();
 }
