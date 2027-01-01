@@ -26,15 +26,29 @@ function source(item,label){
       · ${data.previous.exactValue??"No value"} ${data.unit}</div>`:""}`;
 }
 
+/** @param {Item} item @param {string} label */
+function trend(item,label){
+  const {data}=item;
+  if(!data.sparkline?.length)return "";
+  return html`<table class="paper-trend"><thead>
+    <tr><th>${label}${item.title} · Daily trend</th><th>Exact value · ${data.unit}</th></tr>
+  </thead><tbody>
+    ${data.sparkline.map((/** @type {Item} */ point)=>html`<tr>
+      <td>${point.date}</td>
+      <td>${point.exactValue??"No value"}${point.rate?html`<div>${rateLabel(point.rate)}</div>`:""}</td>
+    </tr>`)}
+  </tbody></table>`;
+}
+
 /** @param {Item} item @param {Item|undefined} baseline */
 function section(item,baseline){
   const {data,presentation}=item;
-  const grouped=hasGroups(item);
+  const grouped=hasGroups(item)??(baseline?hasGroups(baseline):null);
   const scope=filters(data);
   const dates=item.calculation?.analysis?.holidays;
   /** @type {Item[]} */
   const rows=baseline?aligned(baseline.data,data):data.points.map((/** @type {Item} */ point)=>
-    ({point,after:point.exactValue,later:point.date}));
+    ({point,after:point.exactValue,later:point.date,afterRate:point.rate}));
   let min=0,max=0;
   for(const row of rows){
     min=Math.min(min,Number(row.before??0),Number(row.after??0));
@@ -68,17 +82,24 @@ function section(item,baseline){
       ${rows.map(r=>html`<tr>
         <td>${baseline&&r.earlier!==r.later?html`${r.earlier||"—"} → ${r.later||"—"}`:r.later||"Total"}</td>
         <td>${reportGroup(grouped,r.point)}</td>
-        ${baseline?html`<td>${mark(r.before,true)}</td>`:""}
-        <td>${mark(r.after)}${!baseline&&r.point.rate?html`<div>${rateLabel(r.point.rate)}</div>`:""}</td>
+        ${baseline?html`<td>${mark(r.before,true)}${r.beforeRate?html`<div>${rateLabel(r.beforeRate)}</div>`:""}</td>`:""}
+        <td>${mark(r.after)}${r.afterRate?html`<div>${rateLabel(r.afterRate)}</div>`:""}</td>
         ${baseline?html`<td>${r.difference??r.state}</td>`:""}
       </tr>`)}
     </tbody></table>`:html`<p>${data.emptyIntersection?"Filters do not overlap.":"No measurements in this period."}</p>`}
+    ${baseline?trend(baseline,"Baseline · "):""}
+    ${trend(item,baseline?"Selected · ":"")}
   </section>`;
 }
+
+/** A canceled or unsupported print dialog may never dispatch afterprint.
+ * @type {(()=>void)|undefined} */
+let clearPrint;
 
 /** @param {Item} edition @param {Item|undefined} baseline @param {AbortSignal} signal */
 export function printReport(edition,baseline,signal){
   if(signal.aborted)return;
+  clearPrint?.();
   const sheet=document.createElement("div");
   sheet.className="edition-paper";
   const previous=new Map(baseline?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
@@ -92,10 +113,12 @@ export function printReport(edition,baseline,signal){
   </div>
   ${edition.readings.map((/** @type {Item} */ item)=>section(item,/** @type {Item} */(previous.get(item.widget))))}`,sheet);
   const cleanup=()=>{
+    if(clearPrint===cleanup)clearPrint=undefined;
     sheet.remove();
     window.removeEventListener("afterprint",cleanup);
     signal.removeEventListener("abort",cleanup);
   };
+  clearPrint=cleanup;
   document.body.append(sheet);
   window.addEventListener("afterprint",cleanup,{once:true});
   signal.addEventListener("abort",cleanup,{once:true});

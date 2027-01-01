@@ -135,7 +135,7 @@ export function changes(before,after){
     const was=left?.exactValue,now=right?.exactValue;
     const state=!left?"Added":!right?"Missing":was==null?(now==null?"Unchanged":"Added"):
       now==null?"Missing":readingNumber({exactValue:was}).eq(now)?"Unchanged":"Changed";
-    return {point:left??right,before:was,after:now,state};
+    return {point:left??right,before:was,after:now,state,beforeRate:left?.rate,afterRate:right?.rate};
   }
   const aligned=before.filter(keep).map(p=>{
     const key=pointKey(p);
