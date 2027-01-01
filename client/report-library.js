@@ -2,6 +2,8 @@ import {html,field,select,heading,date,icon} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {selectionText} from "./edition-data.js";
 import {openReports} from "./reports.js";
+import {canFollow} from "./decision-data.js";
+import {followUps} from "./decisions.js";
 import "./report-library.css";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -16,7 +18,9 @@ function description(item){
 export async function library(ctx){
   const root=projectPath(ctx.project.slug,"overview/reports");
   const editor=["admin","editor"].includes(ctx.project.role);
-  const title=heading("Reports",html`<a href=${projectPath(ctx.project.slug,"overview/report-updates")}>Report updates</a>`);
+  const title=heading("Reports",html`
+    ${canFollow(ctx.project,ctx.me)?html`<button class="follow-open" @click=${()=>followUps(ctx)}>Follow-ups</button>`:""}
+    <a href=${projectPath(ctx.project.slug,"overview/report-updates")}>Report updates</a>`);
   const saved=history.state?.library;
   const state=saved?.project===ctx.project.id&&saved.user===ctx.me.id?saved:null;
   /** @type {Item} */

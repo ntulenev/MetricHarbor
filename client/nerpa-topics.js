@@ -67,6 +67,7 @@ export const topics = {
     ["look","Find a saved report","Search by page, dashboard, filter, view or ID. Use the date fields and additional filters to narrow the results.",".library-search input"],
     ["read","Check the selection","Look at the period and completeness before opening a result. An incomplete report may have missing readings.",".library-list a"],
     ["point","Open an edition","Open the report title to inspect values captured at that time. The live dashboard can have newer data.",".library-list a"],
+    ["read","Track a decision","Editors can choose Follow-ups, filter by report edition and record a decision on one captured row. Assign an owner and due date after saving.",".follow-open"],
   ]},
   history: {name:"Report editions",tips:[
     ["read","Page history","Each edition records the page and its applied selection at capture time. Open an available edition to review those readings.",".report-list, table"],
