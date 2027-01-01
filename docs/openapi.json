@@ -12411,6 +12411,162 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/editions/catalog": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Search visible report summaries by overlapping [from,to) dates. Order by newest, oldest or period. Page requires dashboard.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dashboard",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "incomplete",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "correction",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/editions": {
       "get": {
         "tags": [
@@ -19044,6 +19200,69 @@
         },
         "description": "Bounds retained reports and forecasts competition between recurring and existing editions."
       },
+      "ReportCatalog": {
+        "required": [
+          "items",
+          "total",
+          "cursor",
+          "nextCursor",
+          "sources",
+          "views"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportEntry"
+            },
+            "description": "Requested summary page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Count after filtering, before pagination.",
+            "format": "int32"
+          },
+          "cursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Zero-based start of this page.",
+            "format": "int32"
+          },
+          "nextCursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Start of the next page, absent for the last page.",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSource"
+            },
+            "description": "Available dashboards and pages before search filters."
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Distinct visible team view names."
+          }
+        },
+        "description": "Provides one page of report matches and filters from the same authorized snapshot."
+      },
       "ReportEdition": {
         "required": [
           "id",
@@ -19195,6 +19414,97 @@
           }
         },
         "description": "Captures one consistent page of immutable display readings for later approval."
+      },
+      "ReportEntry": {
+        "required": [
+          "id",
+          "dashboard",
+          "page",
+          "title",
+          "dashboardName",
+          "viewName",
+          "publication",
+          "capturedAt",
+          "from",
+          "to",
+          "status",
+          "incomplete",
+          "previous"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable report identity.",
+            "$ref": "#/components/schemas/EditionId"
+          },
+          "dashboard": {
+            "description": "Owning dashboard.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Published source page.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "title": {
+            "type": "string",
+            "description": "Page title at capture."
+          },
+          "dashboardName": {
+            "type": "string",
+            "description": "Dashboard name when captured, with a fallback for older reports."
+          },
+          "viewName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Team view name for scheduled captures."
+          },
+          "publication": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Captured publication revision.",
+            "format": "int64"
+          },
+          "capturedAt": {
+            "type": "string",
+            "description": "Capture instant in UTC.",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "description": "First reporting day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive end of the reporting period.",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "Current approval or withdrawal state."
+          },
+          "incomplete": {
+            "type": "boolean",
+            "description": "Whether the capture needed a coverage explanation."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Original edition for a correction.",
+                "$ref": "#/components/schemas/EditionId"
+              }
+            ]
+          }
+        },
+        "description": "Identifies a retained report without its filters, notes or measurement payload."
       },
       "ReportingWindow": {
         "required": [
@@ -19376,6 +19686,34 @@
           }
         },
         "description": "Keeps one published aggregate and its position without storing the source dashboard."
+      },
+      "ReportSource": {
+        "required": [
+          "dashboard",
+          "page",
+          "dashboardName",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "dashboard": {
+            "description": "Dashboard identity.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "page": {
+            "description": "Page identity within this dashboard.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "dashboardName": {
+            "type": "string",
+            "description": "Most recently captured dashboard name."
+          },
+          "title": {
+            "type": "string",
+            "description": "Most recently captured page title."
+          }
+        },
+        "description": "Names an accessible source for filtering the project report library."
       },
       "ReportSummary": {
         "required": [

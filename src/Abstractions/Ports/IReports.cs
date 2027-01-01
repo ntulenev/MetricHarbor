@@ -8,6 +8,30 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IReports
 {
     /// <summary>
+    /// Lists visible report metadata across published dashboard pages.
+    /// </summary>
+    /// <param name="actor">
+    /// Authenticated caller.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="search">
+    /// Selection and ordering.
+    /// </param>
+    /// <param name="window">
+    /// Cursor and page size.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// Authorized edition summaries.
+    /// </returns>
+    Task<ReportCatalog> CatalogAsync(Actor actor, ProjectId project, ReportSearch search,
+        (int Cursor, int Limit) window, CancellationToken token);
+
+    /// <summary>
     /// Prepares one draft from a published page.
     /// </summary>
     /// <param name="actor">

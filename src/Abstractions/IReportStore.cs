@@ -8,6 +8,23 @@ namespace MetricHarbor.Abstractions;
 public interface IReportStore
 {
     /// <summary>
+    /// Lists visible report metadata across published dashboard pages.
+    /// </summary>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="editor">
+    /// Whether private editions are visible.
+    /// </param>
+    /// <param name="now">
+    /// Exclusive retention cutoff.
+    /// </param>
+    /// <returns>
+    /// Authorized edition summaries.
+    /// </returns>
+    Task<ReportEntry[]> CatalogAsync(ProjectId project, bool editor, DateTime now);
+
+    /// <summary>
     /// Fetches a retained edition.
     /// </summary>
     /// <param name="project">
