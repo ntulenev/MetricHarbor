@@ -26,7 +26,7 @@ export function setupProgress({admin,datasets,metric,draft,published}){
     {title:"Build a dashboard",done:design,
       detail:design ? "A dashboard exists. Check the draft layout on large and small screens." :
         "Create a draft with an overview and a detail page, or reuse a template.",
-      action:design ? "View dashboards" : "Start a draft",path:design || metric ? "overview" : ""},
+      action:design ? "View dashboards" : "Start a draft",path:design ? "overview" : metric ? "overview/setup/starter" : ""},
     {title:"Publish for readers",done:published,
       detail:published ? "A dashboard has been published. Review what your readers can see." :
         "Preview the draft as a viewer and check filters, labels and units before publishing.",

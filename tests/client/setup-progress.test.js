@@ -38,7 +38,8 @@ test("setup follows actual work across accounts, empty datasets and publication"
   const delivered={...defined,datasets:[...defined.datasets,{first:"2028-02-29"}]};
   assert.equal(setupProgress(delivered).next.path,"metrics/new/guided");
   const metric={...delivered,metric:true};
-  assert.equal(setupProgress(metric).next.path,"overview");
+  assert.equal(setupProgress(metric).next.path,"overview/setup/starter");
+  assert.equal(parseRoute(projectPath("example",setupProgress(metric).next.path),"",false).sub,"starter");
   const draft={...metric,draft:"sample-draft"};
   assert.equal(setupProgress(draft).next.path,"design/sample-draft");
   const published=setupProgress({...metric,published:true});
