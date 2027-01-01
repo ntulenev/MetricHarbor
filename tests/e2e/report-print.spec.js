@@ -1,6 +1,37 @@
 import {test,expect} from "@playwright/test";
+import {build} from "esbuild";
 import {readFileSync} from "node:fs";
 import {isolated} from "../../build/isolated.mjs";
+
+test("printing keeps both daily trends, exact rate inputs and only one active sheet",async({page})=>{
+  const assets=await build({
+    stdin:{contents:'export {printReport} from "./client/edition-print.js";',resolveDir:process.cwd()},
+    bundle:true,format:"iife",globalName:"paper",write:false,outfile:"synthetic.js"
+  });
+  const script=assets.outputFiles.find(file=>file.path.endsWith(".js"));
+  await page.addScriptTag({content:script.text});
+  await page.evaluate(()=>{
+    window.print=()=>{};
+    const sample=(id,amount,days)=>({id,status:"published",title:"Daily sample",publication:1,
+      capturedAt:"2028-03-01T00:00:00Z",selection:{from:"2028-02-28",to:"2028-03-01"},
+      readings:[{widget:"retries",title:"Retry rate",calculation:{aggregation:"ratioOfSums"},
+        grouped:false,data:{unit:"%",version:1,precision:2,interval:"total",timeZone:"UTC",
+          from:"2028-02-28",to:"2028-03-01",lastImportedAt:"2028-02-29T00:00:00Z",
+          points:[{date:null,exactValue:amount,rate:{numerator:amount,denominator:"100",excluded:1}}],
+          sparkline:days.map((value,i)=>({date:"2028-02-"+(28+i),exactValue:value}))}}]});
+    const before=sample("first","15",["15.25",null]),after=sample("second","17",["17.375","0"]);
+    const controller=new AbortController();
+    window.paper.printReport(before,undefined,controller.signal);
+    window.paper.printReport(after,before,controller.signal);
+  });
+  const sheet=page.locator(".edition-paper");
+  expect(await sheet.count()).toBe(1);
+  await expect(sheet.locator(".paper-trend")).toHaveCount(2);
+  for(const field of ["15 / 100","17 / 100","15.25","17.375","No value","2028-02-29"])
+    await expect(sheet).toContainText(field);
+  await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+  await expect(sheet).toHaveCount(0);
+});
 
 test("print an entire approved report without dashboard controls and reject a stale export",async({page})=>{
   await isolated(async({origin,sql})=>{

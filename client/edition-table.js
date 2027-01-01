@@ -67,12 +67,13 @@ export function reading(item,offsets,other,original=false,editions=false){
     min=Math.min(min,Number(row.before??0),Number(row.after??0));
     max=Math.max(max,Number(row.before??0),Number(row.after??0));
   }
-  /** @param {any} exact @param {boolean} second */
-  function bar(exact,second){
+  /** @param {any} exact @param {boolean} second @param {Item} [rate] */
+  function bar(exact,second,rate){
     const range=max-min||1;
     const start=(Math.min(0,Number(exact))-min)*100/range;
     const width=Math.abs(Number(exact))*100/range;
     return html`<div class="edition-measure">${value(exact,data)}
+      ${rate?html`<small>${rateLabel(rate)}</small>`:""}
       ${exact==null?"":html`<div aria-hidden="true" class=${second?"after":"before"}
         style=${"--begin:"+start+"%;--length:"+width+"%;--zero:"+(-min*100/range)+"%"}></div>`}</div>`;
   }
@@ -91,7 +92,7 @@ export function reading(item,offsets,other,original=false,editions=false){
     const rows=comparisons?
       comparisons.slice(offset,offset+limit).map(r=>[
         !r.earlier&&!r.later?"Total":r.earlier===r.later?r.earlier:html`${r.earlier||"—"} → ${r.later||"—"}`,
-        reportGroup(grouped,r.point||{}),bar(r.before,false),bar(r.after,true),
+        reportGroup(grouped,r.point||{}),bar(r.before,false,r.beforeRate),bar(r.after,true,r.afterRate),
         r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>
           ${r.difference==null?"":html`<small>${r.difference.startsWith("-")?"":"+"}${r.difference} ${data.unit}</small>`}`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>

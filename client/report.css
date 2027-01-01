@@ -182,6 +182,7 @@
   .paper-stamp { border-left:3px solid #24629e; padding-left:3mm; margin-block:3mm; }
   .paper-intro { margin:5mm 0 2mm; break-after:avoid; }
   .edition-paper table { width:100%; table-layout:fixed; }
+  .edition-paper .paper-trend { margin-top:3mm; }
   .edition-paper thead { display:table-header-group; }
   .edition-paper th,.edition-paper td {
     position:static; color:#132d4b; padding:1.5mm 2mm; font-size:9pt; white-space:normal;
