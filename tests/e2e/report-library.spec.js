@@ -32,7 +32,7 @@ async function populate({origin,sql,token}){
   const route="/dashboards/"+board.id;
   const pages=names.map(name=>({id:randomUUID(),name,sections:[{id:randomUUID(),name:"Monthly totals",
     widgets:[{id:randomUUID(),type:"kpi",interval:"total",metricId:metric.id,metricVersion:1,
-      title:"Handled shipments",layout:{x:0,y:0,width:4,height:4},filterField:source.fields[0].id}]}]}));
+      title:"Handled shipments",showGoal:true,layout:{x:0,y:0,width:4,height:4},filterField:source.fields[0].id}]}]}));
   await send(route+"/draft","PUT",{name:"Operations review",pages,from:months[0],to:months[1]},1);
   await send(route+"/publish?audienceRevision="+project.revision,"POST",{},2);
   for(const [index,from] of months.slice(0,3).entries()){
@@ -94,6 +94,11 @@ test("a reader finds reports across eight pages and returns from signed-in links
     await button("Use previous period").press("Enter");
     await expect(dialog).toContainText("Matching filters");
     await expect(dialog.locator(".edition-reading")).toContainText("1 of 1 rows differ");
+    const summary=dialog.locator(".change-summary");
+    await expect(summary).toContainText("Target reached");
+    await expect(summary).toContainText("+10 shipments");
+    await summary.getByRole("button",{name:"Handled shipments"}).click();
+    await expect(dialog.locator(".edition-reading tbody tr").first()).toBeFocused();
     expect(calls.every(path=>!path.includes("live=true"))).toBe(true);
     expect(url).toMatch(/overview\/reports\/[0-9a-f-]{36}$/);
     await button("Close").click();

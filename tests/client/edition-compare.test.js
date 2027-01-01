@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {aligned,compatible,eligible,suggestion,fixedDates} from "../../client/edition-compare.js";
+import {aligned,compatible,eligible,suggestion,fixedDates,evidence} from "../../client/edition-compare.js";
 
 test("only one complete adjacent edition can be suggested, even across a leap month",()=>{
   const common={dashboard:"a",page:"b",publication:1,status:"published"};
@@ -39,6 +39,34 @@ test("period alignment preserves missing dates, groups and exact changes across 
   assert.equal(diff[1].difference,null);
   assert.equal(diff[2].earlier,"2028-02-29");
   assert.equal(diff[3].earlier,undefined);
+});
+
+test("KPI summaries use exact differences, stable targets and percentage points",()=>{
+  const metric=(value,unit="days",direction="atMost",target="10")=>({presentation:{type:"kpi"},
+    data:{unit,points:[point(null,value)],interval:"total",goal:{direction,target},from:"2028-01-01"}});
+  const gained=evidence(metric("12"),metric("10"));
+  assert.equal(gained.kpi.delta,"-2 days");
+  assert.equal(gained.kpi.relative,"-16.67");
+  assert.equal(gained.kpi.crossing,"Target reached");
+  assert.equal(evidence(metric("0"),metric("11")).kpi.relative,null);
+  assert.equal(evidence(metric("10"),metric("10.000000000000000000000000001")).kpi.crossing,"Target lost");
+  assert.equal(evidence(metric("12"),metric("10","days","atMost","15")).kpi.crossing,"");
+  const rate=evidence(metric("9","%","atLeast"),metric("10","%","atLeast")).kpi;
+  assert.equal(rate.crossing,"Target reached");
+  assert.equal(rate.delta,"+1 percentage point");
+  assert.equal(rate.relative,null);
+  assert.equal(evidence(metric("0"),metric(null)).kpi,null);
+});
+
+test("period coverage separates missing values, zeros and unpaired calendar positions",()=>{
+  const month=(from,to,points)=>({data:{...series(from,"day",points),to}});
+  const a=month("2028-02-01","2028-03-01",[point("2028-02-01","0"),point("2028-02-02","1")]);
+  const b=month("2028-03-01","2028-04-01",[point("2028-03-01","0"),point("2028-03-03","0"),
+    point("2028-03-30","20"),point("2028-03-31","30")]);
+  const review=evidence(a,b);
+  assert.deepEqual([...review.counts],[["Unchanged",{index:0,count:1}],["Missing",{index:1,count:1}],
+    ["Added",{index:2,count:1}],["Unpaired",{index:3,count:2}]]);
+  assert.equal(review.rows.length,5);
 });
 
 test("changes retain exact signed decimal differences across the full source scale",()=>{

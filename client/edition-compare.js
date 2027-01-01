@@ -104,7 +104,51 @@ function relative(data){
     dates.set(date,p.date);
     return {...p,date};
   });
-  return {dates,points};
+  const last=data.to?bucket(new Date(Date.parse(data.to)-dayMs).toISOString().slice(0,10),data.interval)-base:null;
+  return {dates,points,last};
+}
+
+/** @param {Item} item */
+function percentage(item){
+  return item.data.unit==="%"||["percentOfTotal","ratioOfSums"].includes(item.calculation?.aggregation);
+}
+
+/** @param {Item} item @param {string} difference */
+export function differenceText(item,difference){
+  return (new Amount(difference).gt(0)?"+":"")+difference+" "+
+    (percentage(item)?new Amount(difference).abs().eq(1)?"percentage point":"percentage points":item.data.unit);
+}
+
+/** @param {Item} before @param {Item} after @param {Item} row */
+function crossing(before,after,row){
+  const a=before.data.goal,b=after.data.goal;
+  if(!a||!b||a.direction!==b.direction||!new Amount(a.target).eq(b.target))return "";
+  /** @param {string} raw */
+  const meets=raw=>a.direction==="atMost"?new Amount(raw).lte(a.target):new Amount(raw).gte(a.target);
+  const met=meets(row.after);
+  return met===meets(row.before)?"":met?"Target reached":"Target lost";
+}
+
+/** Compute once for the summary, row navigation and exact comparison.
+ * @param {Item} before @param {Item} after */
+export function evidence(before,after){
+  const rows=aligned(before.data,after.data);
+  /** @type {Map<string,{count:number,index:number}>} */
+  const counts=new Map();
+  rows.forEach((row,index)=>{
+    const part=counts.get(row.state);
+    if(part)part.count++;
+    else counts.set(row.state,{index,count:1});
+  });
+  const first=rows[0];
+  const kpi=after.presentation?.type==="kpi"&&rows.length===1&&first.state==="Changed"&&
+    first.difference!=null?{
+      before:first.before,after:first.after,unit:after.data.unit,
+      delta:differenceText(after,first.difference),crossing:crossing(before,after,first),
+      relative:percentage(after)||!new Amount(first.before).gt(0)?null:
+        new Amount(first.difference).div(new Amount(first.before).abs()).times(100).toFixed(2)
+    }:null;
+  return {rows,counts,kpi,title:after.title,widget:after.widget};
 }
 
 /** @param {Item} before @param {Item} after */
@@ -114,8 +158,8 @@ export function aligned(before,after){
     const key=row.point?.date;
     // A longer calendar has no counterpart for its extra periods. An explicit gap
     // inside a shared period is different, since an observation can fill that gap.
-    const extra=key&&a.dates.has(key)!==b.dates.has(key)&&
-      (before.from!==after.from||before.to!==after.to);
+    const extra=key&&(a.last!=null&&b.last!=null?Number(key)>Math.min(a.last,b.last):
+      a.dates.has(key)!==b.dates.has(key)&&(before.from!==after.from||before.to!==after.to));
     return {...row,state:extra?"Unpaired":row.state,earlier:a.dates.get(key),later:b.dates.get(key),
       difference:row.before==null||row.after==null?null:
         new Amount(row.after).minus(row.before).toFixed()};

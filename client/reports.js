@@ -6,7 +6,8 @@ export {unapplied} from "./edition-data.js";
 import {captureState,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
-import {eligible,compatible,suggestion,fixedDates} from "./edition-compare.js";
+import {changeSummary} from "./edition-summary.js";
+import {eligible,compatible,suggestion,fixedDates,evidence} from "./edition-compare.js";
 import {printReport} from "./edition-print.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -194,6 +195,17 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
       @click=${()=>load(()=>detail(id,choice,trail))}>${text}</button>`;
     const other=baseline||previous||(compare?current:null);
     const otherReadings=new Map(other?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
+    /** @type {Map<string,(index:number)=>void>} */
+    const targets=new Map();
+    /** @type {ReturnType<typeof evidence>[]} */
+    const comparisons=[];
+    const tables=other?edition.readings.map((/** @type {Item} */ row)=>{
+      const match=/** @type {Item|undefined} */(otherReadings.get(row.widget));
+      if(!match)return reading(row,offsets);
+      const entry=prior||selecting?evidence(match,row):evidence(row,match);
+      comparisons.push(entry);
+      return reading(row,offsets,match,prior,selecting,entry.rows,targets);
+    }):null;
     const child=trail.at(-1);
     const display=document.createElement("div");
     display.className="edition-display";
@@ -286,8 +298,8 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
           printReport(check,reference,view.signal);
         })}>Print / Save PDF</button>`:""}
       </div>
-      ${other?edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
-        /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior,selecting)):display}
+      ${comparisons.length?changeSummary(comparisons,(id,index)=>targets.get(id)?.(index)):""}
+      ${tables||display}
       ${editor&&mode==="captured"&&!changed&&!unavailable&&edition.status==="draft"?html`<form class="panel work-form"
         @submit=${(/** @type {SubmitEvent} */ event)=>{
           event.preventDefault();
