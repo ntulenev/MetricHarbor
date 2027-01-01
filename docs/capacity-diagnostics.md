@@ -99,6 +99,55 @@ work overlap the database snapshot and are part of stream time. Do not sum those
 timers. The project package has no compression stage. The initial database dump
 is a different operation. Timing details never enter the package or its manifest.
 
+### Timing and interference checks
+
+For interval diagnostics, install `dotnet-counters` 10 under
+`src/Host.Tests/bin/TestRuns/tools` and set `HARBOR_COUNTERS` to the absolute path
+of its executable before the reuse step. A standalone matrix then enables
+PostgreSQL statement statistics and collects one-second host, database and
+runtime samples. The filtered records are under `cached-telemetry` and
+`bypass-telemetry`. The unfiltered counter CSV can contain connection details.
+Keep it private and remove it with the scratch directory. Check for collection
+errors and absent samples before drawing conclusions.
+
+Each completed case has a separate `warmup` array with wave index -1. Only
+the first one per host start represents the first dashboard navigation after
+sign-in. Browser assets, filesystem pages and database pages can already be warm.
+Compare `seriesStart`, `seriesEnd`, `data` and `plots` within each sample before
+taking percentiles. Browser timings include scheduling and transfer. The
+`server.sql` field counts commands. The `server.locks` duration covers advisory
+coordination and overlaps database time. For project lock acquisition and
+transaction timing use the [workload histograms](operations.md). The collected
+p95 values are for individual one-second intervals. Keep them separate from
+percentiles computed over every page open.
+
+Two additional diagnostics use fresh restores of the identical seed. Copy the
+three seed files described above into separate directories for these labels
+before execution. Keep the same Release publish and runtime settings throughout.
+
+```powershell
+$env:HARBOR_CAPACITY_LABEL = 'usage-repeat-check'
+node build/capacity.mjs --reuse --usage-matrix --repeat-peak
+$env:HARBOR_CAPACITY_LABEL = 'usage-jobs-check'
+node build/capacity.mjs --reuse --usage-matrix --job-interference
+```
+
+- The repeat keeps the original direct links, normal and historical warm-up
+  sequence, then measures a synchronized 25-reader burst without background
+  work in each cache mode. Retain the original result alongside the repeat.
+- The jobs run uses the portal's project and dashboard slugs, with series caching
+  enabled. It compares two 25-reader same-project bursts with imports and
+  backup. The second arms a scheduled monthly review and an alert on that
+  project. It checks the completed draft and raised alert against the fixture.
+  The previous UTC month and yesterday must both fall inside 2026–2028.
+  The final three conditions check the same slug route with reads alone.
+- Inspect `jobEvidence` for actual event timestamps and active reader counts.
+  The writer window includes idle gaps. Only `importInFlight` confirms a
+  concurrent HTTP request at that event. A single event cannot establish
+  sustained throughput or a database wait. An alignment miss is inconclusive.
+
+Both runs are supplemental. They never replace scores from the full matrix.
+
 ### Chart frame diagnostics
 
 Point `HARBOR_DLL` at a Release publish, set `HARBOR_FRAME_LABEL` to a new short
