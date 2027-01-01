@@ -4,7 +4,7 @@
 
 ## 3.x
 
-**[MetricHarbor 3.3.0-rc.1](release-3.3.md)** guides administrators and editors from a CSV sample to an editable two-page draft. Administrators can compare a portal reading with generated REST and Client MCP requests. Schema 030 is unchanged.
+**[MetricHarbor 3.3.0](release-3.3.md)** guides administrators and editors from a CSV sample to an editable two-page draft. Administrators can compare a portal reading with generated REST and Client MCP requests. The stable release improves date selection, optional blank cells and the handoff to editors. Schema 030 is unchanged.
 
 **[MetricHarbor 3.2.0](release-3.2.md)** includes the project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings. [Nerpa’s in-app guide](nerpa.md) explains metrics, charts and saved reports. Schema 030 is unchanged from 3.1.0.
 

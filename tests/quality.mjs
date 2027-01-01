@@ -1,4 +1,5 @@
 import {savedViews} from "./live-views.mjs";
+import {guidedSetup} from "./guided-setup.mjs";
 import {reviews} from "./reviews.mjs";
 import {publicAccess} from "./public-access.mjs";
 import {alerts} from "./alerts.mjs";
@@ -188,4 +189,5 @@ await isolated(async ({origin,token,sql,restart})=>{
   await send(base+"/integrations/"+access.id+"/revoke","POST",{},200,access.revision);
   await feed(monitor,"",404);
   console.log("Scoped monitoring, replay, cursor boundaries, public isolation and revocation passed");
+  await guidedSetup({send,user,editor,reader});
 });

@@ -1,4 +1,5 @@
 /** @import {Item} from "./ui.js" */
+const maxTitle=160;
 
 /** @param {Item} metric @returns {Item[]} */
 export function starterDimensions(metric){
@@ -16,12 +17,14 @@ export function starterPlan(metric,{name,dimension,from,to},templateId){
   if(!name.trim())throw Error("Enter a dashboard name.");
   const {key,unit,aggregation,id,version,schema}=metric;
   const filter=field.key;
+  const breakdownTitle="Breakdown by "+field.name;
   const overview=[
     {metric:0,type:"kpi",interval:"total",title:metric.name,filter,
       layout:{x:0,y:0,width:4,height:6},showGoal:!!metric.goal},
     {metric:0,type:"line",interval:"day",title:"Daily trend",filter,
       layout:{x:4,y:0,width:8,height:6}},
-    {metric:0,type:"bar",interval:"total",title:"Breakdown by "+field.name,groupBy:filter,detailPage:1,
+    {metric:0,type:"bar",interval:"total",title:breakdownTitle.length>maxTitle?field.name:breakdownTitle,
+      groupBy:filter,detailPage:1,
       layout:{x:0,y:6,width:12,height:7}}
   ];
   const detail=[

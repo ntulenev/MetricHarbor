@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {csvSample,suggestSchema} from "../../client/csv-sample.js";
+import {csvSample,suggestSchema,deliveryHints} from "../../client/csv-sample.js";
 import {mapDelivery,parseCsv} from "../../client/csv.js";
 
 const inspect=text=>csvSample(new Blob([text]),",");
@@ -49,4 +49,36 @@ test("whole-file mapping still reports errors beyond the sample",async()=>{
   const mapped=mapDelivery(parseCsv(text,","),{fields:[{...proposed.fields[0],id:"units"}]},
     {time:"0",format:"iso","col-units":"1",decimal:".",nullText:"NULL"});
   assert.equal(mapped.errors[0].row,102);
+});
+
+test("the approved schema disambiguates two date columns on reselect, even after reordering",async()=>{
+  const file=await inspect("opened,closed,Units\n2028-02-28,2028-02-29,3");
+  const fields=suggestSchema(file,1).fields;
+  assert.equal(deliveryHints(file,fields).time.index,1);
+  const reordered=await inspect("closed,Units,opened\n2028-02-29,3,2028-02-28");
+  const hints=deliveryHints(reordered,fields);
+  assert.equal(hints.time.index,0);
+  assert.equal(hints.time.format,"date");
+  assert.deepEqual([...hints.columns],[["units","1"],["opened","2"]]);
+  assert.equal(deliveryHints(reordered,[{...fields[0],name:"Other"},fields[1]]).time,undefined);
+  assert.equal(deliveryHints({...file,rows:[["incomplete"]]},fields),undefined);
+});
+
+test("optional typed blanks coexist with null markers and empty text stays distinct",async()=>{
+  const file=await inspect("Day,Units,Flag,Comment\n2028-02-26,1,true,note\n2028-02-27,,,\n2028-02-28,NULL,false,NULL");
+  const fields=suggestSchema(file,0).fields.map(f=>({...f,id:f.key}));
+  const hints=deliveryHints(file,fields);
+  assert.ok(hints.blankTyped);
+  const mapping={time:"0",format:"date",nullText:"NULL",decimal:".",
+    ...Object.fromEntries([...hints.columns].map(([key,index])=>["col-"+key,index]))};
+  const mapped=mapDelivery(file,{fields},{...mapping,blankTyped:"missing"});
+  assert.deepEqual(mapped.errors,[]);
+  assert.equal(mapped.rows[1].units,undefined);
+  assert.equal(mapped.rows[1].flag,undefined);
+  assert.equal(mapped.rows[1].comment,"");
+  assert.equal(mapped.rows[2].comment,undefined);
+  assert.equal(mapped.rows[2].flag,false);
+  assert.equal(mapDelivery(file,{fields},mapping).errors[0].row,3);
+  const required=fields.map(f=>({...f,required:true}));
+  assert.equal(mapDelivery(file,{fields:required},{...mapping,blankTyped:"missing"}).errors[0].row,3);
 });

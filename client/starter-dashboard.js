@@ -12,18 +12,20 @@ export async function starterDashboard(ctx){
     api("/workspace/health","GET",undefined,undefined,signal)]);
   if(signal.aborted)return;
   const datasets=/** @type {Item[]} */(health.datasets);
-  const metrics=catalog.filter(m=>starterDimensions(m).length&&datasets.some(d=>d.id===m.schema.id));
+  const sources=new Map(datasets.map(d=>[d.id,d]));
+  const metrics=catalog.filter(m=>sources.has(m.schema.id)&&starterDimensions(m).length);
   const title=heading("Start from a metric",html`<button @click=${()=>go("overview")}>Dashboards</button>`);
   if(!metrics.length){
     show(html`${title}<section class="panel"><h2>Choose a dimension first</h2>
-      <p>Use an active dataset and enable at least one dimension for filtering and grouping.</p>
+      <p>In Metrics, create or revise a metric and enable at least one dimension for filtering and grouping.
+        For a metric with no dimensions, create a blank dashboard instead.</p>
       <button @click=${()=>go("metrics")}>Open metrics</button></section>`);
     return;
   }
   let index=0,pending=false;
   /** @param {Item} metric */
   function defaults(metric){
-    const dataset=datasets.find(d=>d.id===metric.schema.id);
+    const dataset=sources.get(metric.schema.id);
     return {name:metric.name,dimension:starterDimensions(metric)[0].id,
       ...samplePeriod(dataset?.last,metric.schema.timeZone)};
   }
@@ -52,13 +54,18 @@ export async function starterDashboard(ctx){
     const metric=metrics[index];
     show(html`${title}
       <form @submit=${(/** @type {Event} */ e)=>{e.preventDefault();run(preview);}}>
-        <fieldset class="template-options" ?disabled=${pending}>
+        <fieldset class="template-options starter-options" ?disabled=${pending}>
           <div class="panel template-intro">
             <h2>Source and period</h2>
             <p>Choose an active metric with an enabled dimension. Every widget uses this version.</p>
             <div class="row">
               <div @change=${(/** @type {Event} */ e)=>{
-                index=Number(value(e));input=defaults(metrics[index]);draw();
+                const custom=input.name!==metrics[index].name;
+                index=Number(value(e));
+                const next=defaults(metrics[index]);
+                if(custom)next.name=input.name;
+                input=next;
+                draw();
               }}>${select("Metric version","metric",metrics.map((m,i)=>
                 [String(i),m.name+" · v"+m.version+" · "+m.unit+" · "+m.key]),String(index))}</div>
               <div @change=${(/** @type {Event} */ e)=>{input.dimension=value(e);}}>
@@ -67,7 +74,7 @@ export async function starterDashboard(ctx){
             </div>
             <p>${metric.schema.name} · ${metric.aggregation} · ${metric.schema.timeZone}</p>
             <div class="row">
-              <label>Dashboard name<input required .value=${input.name}
+              <label>Dashboard name<input required maxlength="160" .value=${input.name}
                 @input=${(/** @type {Event} */ e)=>{input.name=value(e);}}></label>
               <label>From<input type="date" required .value=${input.from}
                 @input=${(/** @type {Event} */ e)=>{input.from=value(e);}}></label>

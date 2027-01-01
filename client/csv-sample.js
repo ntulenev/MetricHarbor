@@ -1,5 +1,6 @@
 import {instant,parseCsv} from "./csv.js";
 import {measurement} from "./measurement.js";
+/** @import {Item} from "./ui.js" */
 
 const sampleBytes=128*1024;
 const sampleRows=100;
@@ -93,4 +94,27 @@ export function suggestSchema({headers,rows},selected){
     }
   }
   return {choices,fields,time,duplicate:distinct<rows.length};
+}
+
+/** Rebuild the proposed mapping without retaining the file or a timestamp preference.
+ * With several date columns, only infer time if every other heading matches the approved schema.
+ * @param {{headers:string[],rows:string[][]}} file @param {Item[]} fields */
+export function deliveryHints(file,fields){
+  if(file.headers.length>maxFields+1)return;
+  const rows=file.rows.slice(0,sampleRows);
+  if(rows.some(row=>row.length!==file.headers.length))return;
+  const sample=suggestSchema({headers:file.headers,rows});
+  const approved=new Map(fields.map(f=>[f.key,f]));
+  const remaining=sample.fields.filter(f=>approved.get(f.key)?.name!==f.name.trim());
+  const time=sample.time??(remaining.length===1 && fields.length===file.headers.length-1
+    ? sample.choices.find(c=>c.index===remaining[0].index) : undefined);
+  const columns=new Map();
+  let blankTyped=false;
+  for(const candidate of sample.fields){
+    const field=approved.get(candidate.key);
+    if(!field||field.name!==candidate.name.trim()||candidate.index===time?.index)continue;
+    columns.set(field.key,String(candidate.index));
+    if(!field.required&&field.type!=="text"&&rows.some(row=>row[candidate.index]===""))blankTyped=true;
+  }
+  return {time,columns,blankTyped};
 }

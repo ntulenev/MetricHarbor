@@ -19,6 +19,8 @@ the first failing suite and runs only unit and regression integration tests.
 - The [quality integration check](../tests/quality.mjs) covers reporting windows,
   private triage, correction isolation, restart, scoped events and revocation.
   It also checks alerts, live views, recurring review drafts and public approvals.
+  The [guided setup regression](../tests/guided-setup.mjs) follows a CSV handoff
+  from an administrator to an editor through publication and a reader drill-down.
 - The [report integration check](../tests/reports.mjs) verifies exact captured
   values, stale publications, access, draft approval, linked corrections,
   withdrawal and expiry against a disposable database.

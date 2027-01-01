@@ -1,9 +1,8 @@
-# MetricHarbor 3.3.0-rc.1
+# MetricHarbor 3.3.0
 
-This candidate guides a team from a CSV sample to a published dashboard. Start at
+This release guides a team from a CSV sample to a published dashboard. Start at
 **Project setup** in an active project, or continue using the individual editors.
 [Try the walkthrough](getting-started.md#try-it) with the synthetic workspace.
-[3.2.0](release-3.2.md) remains the stable release.
 
 ## What changed
 
@@ -17,12 +16,28 @@ This candidate guides a team from a CSV sample to a published dashboard. Start a
 
 ## Compatibility
 
-The application and Helm chart use 3.3.0-rc.1. Schema 030, service profiles,
+The application and Helm chart use 3.3.0. Schema 030, service profiles,
 REST contracts and MCP tools are unchanged. Existing dashboards stay in place.
 The setup guide stores no raw samples, progress flags or service tokens.
 The optional integration step requires a project administrator and a published metric.
 
-## Verification
+## Changes since RC.1
+
+- The import step opens the only active dataset directly. The mapping can recover the observation date from matching fields, including reordered headings. An explicit setting handles [blank optional values](migrations.md#propose-a-dataset-from-a-file). Adding or removing a field resets the review confirmation.
+- Changing the source clears previous filter values. Empty preview dates no longer block a separate save. A guided metric explains which dimension the starter needs.
+- Changing the metric keeps a custom dashboard name. Long dimension names fit the 160-character title limit. Nerpa follows the starter and service access screens.
+
+## Stable verification
+
+Type checking, 189 .NET tests, 225 client tests and all four standard integration
+workflows passed. The service access regression locates the published metric
+version and its linked KPI independently of dashboard ordering.
+
+The [guided setup regression](../tests/guided-setup.mjs) exercises the administrator,
+editor and reader roles on one disposable project. It checks validation, staging,
+replay, publication, a scoped filter, a linked detail page and a correction.
+
+## RC.1 verification
 
 Type checking, 189 .NET tests, 222 client tests and all four standard integration
 workflows passed with synthetic data and disposable databases. One focused browser
@@ -35,7 +50,6 @@ The store fixture checks 12 and 8 orders across two regions. The filtered dashbo
 KPI, REST request and Client MCP query must all return 20 orders. The test replays
 a batch, rejects reader writes and revokes the writer while the reader stays active.
 
-Performance, deployment and full browser coverage remain outside this run.
-Before promoting the candidate, check the handoff from an administrator to an editor,
-the date and field controls, both draft pages and the published drill-down on a narrow
-screen. The [roadmap](roadmap-4.0.md) covers follow-up work.
+Performance, deployment and full browser coverage remain outside the routine checks.
+The narrow-screen walkthrough of the complete workflow is still open.
+The [roadmap](roadmap-4.0.md) covers follow-up work.

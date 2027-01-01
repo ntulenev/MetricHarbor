@@ -22,6 +22,10 @@ test("project help distinguishes pages, report history and editing destinations"
   assert.equal(pageTopic("design","draft",false,keys),"design");
   assert.equal(pageTopic("metrics","new",false,keys),"metricDraft");
   assert.equal(pageTopic("metrics","new",false,guideTopics(reader,false,true)),"metrics");
+  assert.ok(keys.includes("accessCheck"));
+  assert.equal(pageTopic("overview","setup",false,guideTopics([...reader,"overview/setup"],false,true),"starter"),"starter");
+  assert.equal(pageTopic("overview","setup",false,guideTopics(reader,false,true),"starter"),"overview");
+  assert.ok(!guideTopics(reader,false,true).includes("accessCheck"));
   for (const key of paths) assert.ok(keys.includes(key));
   const archived = guideTopics(paths,false,false);
   for (const key of ["overview/reports","updates","design","templates","integrations","deliveries","backups"])

@@ -28,3 +28,12 @@ test("reject inaccessible fields, missing names and reversed periods before prev
   for(const change of [{name:" "},{dimension:"price"},{to:"2027-12-01"}])
     assert.throws(()=>starterPlan(metric,{...input,...change},"layout"));
 });
+
+test("the breakdown title fits the label limit even for a maximum-length field",()=>{
+  const name="A".repeat(160);
+  const source={...metric,schema:{...metric.schema,fields:[{...field,name}]}};
+  const plan=starterPlan(source,input,"layout");
+  const bar=templateWidgets(plan.template).find(w=>w.type==="bar");
+  assert.equal(bar.title,name);
+  assert.equal(bar.groupBy,"area");
+});

@@ -17,6 +17,16 @@ export const topics = {
     ["point","Continue setup","Follow the next available step. If a project administrator needs to create a dataset, ask them to complete that step first.",".setup-step[data-next] a"],
     ["look","Review before publishing","Use the designer to check the period, units, filters and layout. Publishing is always a separate action.",".setup-step:last-child"],
   ]},
+  starter: {name:"Start from a metric",tips:[
+    ["point","Choose a version","Use a metric with at least one enabled dimension. Check the version and unit before continuing.","select[name=metric]"],
+    ["chart","Choose a breakdown","The filter changes the KPI and trend. The bar chart compares all groups. After publishing, open a bar to see its daily readings.","select[name=dimension]"],
+    ["look","Review the draft","Check the dates and preview both pages. Create the draft to edit the layout. Publish separately when ready.",".starter-options button.primary, .template-commit"],
+  ]},
+  accessCheck: {name:"Check service access",tips:[
+    ["look","Check the scope","Choose a published version. Check which reader and writer grants include its dataset.","select[name=metric]"],
+    ["point","Select a known sample","Choose the period and filters for a value you recognize. Calculate with your portal session.",".access-check button.primary"],
+    ["chart","Check the reader","Use the generated requests in your clients with their own reader tokens. Compare the unit, value and version. Keep credentials out of the portal.","output"],
+  ]},
   board: {name:"Reading a dashboard",tips:[
     ["look","Check the time window","Choose a period or open Filters. From includes the first day. Until excludes the end date. A fixed widget keeps its own dates.",".period-tools, #board-period, .report-bar button, .year-select"],
     ["point","Narrow the results","Choose a filter value and apply the selection. Check each widget’s labels for filters that only affect part of the page.","#board-period, .report-bar button"],
@@ -140,18 +150,21 @@ export function guideTopics(paths, portal, active) {
     if (!active && !["overview","metrics","members","audit"].includes(path)) continue;
     if (Object.hasOwn(topics,path)) keys.push(path);
     if (path === "overview") keys.push("board");
+    if (path === "overview/setup") keys.push("starter");
+    if (path === "integrations") keys.push("accessCheck");
     if (path === "overview/reports") keys.push("updates");
     if (path === "datasets") keys.push("metricDraft","design","templates","proposals");
   }
   return keys;
 }
 
-/** @param {string} page @param {string} id @param {boolean} admin @param {string[]} keys */
-export function pageTopic(page,id,admin,keys) {
+/** @param {string} page @param {string} id @param {boolean} admin @param {string[]} keys @param {string} [sub] */
+export function pageTopic(page,id,admin,keys,sub) {
   let topic = admin ? "admin" : page;
   if(topic==="metrics" && id && keys.includes("metricDraft"))topic="metricDraft";
   if (topic === "overview" && id) {
-    if (id === "reports" || id === "setup") topic = "overview/" + id;
+    if (id === "setup" && sub==="starter") topic="starter";
+    else if (id === "reports" || id === "setup") topic = "overview/" + id;
     else if (id === "report-updates") topic = "updates";
     else topic = ["templates","proposals"].includes(id) ? id : "board";
   }

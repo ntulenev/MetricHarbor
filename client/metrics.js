@@ -57,10 +57,11 @@ export async function metrics(ctx) {
     }
     const filter=/** @type {HTMLSelectElement} */(form.elements.namedItem("previewFilter"));
     const filterValue=/** @type {HTMLInputElement} */(form.elements.namedItem("previewValue"));
-    if(filterValue.dataset.field!==filter.value){
+    const binding=JSON.stringify([ds.id,filter.value]);
+    if(filterValue.dataset.field!==binding){
       filterValue.value="";
       filterValue.disabled=!filter.value;
-      filterValue.dataset.field=filter.value;
+      filterValue.dataset.field=binding;
       const column=ds.fields.find((/** @type {Item} */ f)=>f.key===filter.value);
       const choices=column?.type==="boolean"?["true","false"]:column?.allowed||[];
       render(choices.map((/** @type {string} */ item)=>html`<option value=${item}></option>`),
@@ -295,6 +296,8 @@ export async function metrics(ctx) {
                   Enable it on each widget under Display.</small>
               </fieldset>
               <h2>Allowed dimensions</h2>
+              ${guided?html`<p>Enable a field such as Store for the starter dashboard’s filter and bar chart.
+                Leave all dimensions unchecked for a metric without a breakdown.</p>`:""}
               <div class="row">
                 ${fields.map(
                   (f) =>
@@ -311,8 +314,8 @@ export async function metrics(ctx) {
                   <details ?open=${guided}><summary>${guided?"3. Verify the result":"Test before saving"}</summary>
                     <p>Choose an allowed dimension to inspect contributions. Only additive calculations show a combined total.</p>
                     <div class="row">
-                      ${field("Preview from","from",period.from,"date")}
-                      ${field("Preview until (exclusive)","to",period.to,"date")}
+                      ${field("Preview from","from",period.from,"date",false)}
+                      ${field("Preview until (exclusive)","to",period.to,"date",false)}
                       ${select("Preview breakdown","breakdown",[["","One total"],...fields.map(f=>[f.key,f.name])])}
                       ${select("Preview filter","previewFilter",[["","All rows"],...fields.map(f=>[f.key,f.name])])}
                       <label>Filter value<input name="previewValue" list="preview-options" /></label>
