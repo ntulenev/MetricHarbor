@@ -93,10 +93,11 @@ function section(items,ctx,signal){
   grid.className="published-grid";
   const tabs=items.filter(item=>item.presentation.tab);
   // Keep the published series order. The shared card uses the first grid position.
-  const anchor=tabs.slice().sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x)[0];
+  const ordered=items.slice().sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x);
+  const anchor=ordered.find(item=>item.presentation.tab);
   function open(){
     if(signal.aborted||grid.childElementCount)return;
-    for(const item of items){
+    for(const item of ordered){
       if(!item.presentation.tab)grid.append(card([item],ctx,signal));
       else if(item===anchor)grid.append(card(tabs,ctx,signal,anchor.layout));
     }

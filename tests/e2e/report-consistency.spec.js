@@ -55,6 +55,7 @@ test("a reader sees only the latest eligible editions during a concurrent review
   await isolated(async host=>{
     const {capture,send}=await populate(host);
     const feb=await capture(2),march=await capture(3);
+    const west=await capture(3,"West");
     const url=host.origin+"/online-store/overview/reports/"+march.id;
     const link=name=>page.getByRole("link",{name,exact:true});
     const dialog=page.getByRole("dialog");
@@ -64,6 +65,14 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await link("Sign in").click();
     await link("reader").click();
     await link("Online Store").click();
+    await page.locator("nav").getByRole("link",{name:"Reports",exact:true}).click();
+    const card=entry=>page.locator('a[data-report="'+entry.id+'"]');
+    await expect(card(west)).toHaveAccessibleName(/Area = West/);
+    await expect(card(march)).toHaveAccessibleName(/Area = Central/);
+    await page.getByLabel("Find a report").fill("West");
+    await page.getByRole("button",{name:"Search",exact:true}).click();
+    await expect(page.locator(".library-list li")).toHaveCount(1);
+    await expect(card(west)).toBeVisible();
     await page.goto(url);
     await button("Compare editions").click();
     await expect(button("Use previous period")).toBeVisible();
@@ -76,6 +85,7 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await picker.selectOption(correction.id);
     await expect(dialog.locator(".change-summary")).toContainText("Target reached");
 
+    await expect(dialog.locator(".edition-picker p").first()).toContainText(correction.id.slice(0,8));
     const daily=dialog.locator(".edition-reading").filter({hasText:"Daily shipments"});
     await expect(daily).toContainText("0 of 17 rows differ");
     await expect(daily).toContainText("10 unpaired");

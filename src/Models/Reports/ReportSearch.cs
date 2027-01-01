@@ -4,7 +4,7 @@ namespace MetricHarbor.Models;
 /// Selects project reports by their captured names, reporting windows and editorial state.
 /// </summary>
 /// <param name="Text">
-/// Literal text within a title, view or edition identifier.
+/// Literal text within a title, view, edition identifier or selected page filter.
 /// </param>
 /// <param name="Dashboard">
 /// Optional dashboard restriction.
@@ -57,8 +57,10 @@ public sealed record ReportSearch(string? Text = null, DashboardId? Dashboard = 
             throw new Rejection("invalid_request");
 
         var newest = visible.OrderByDescending(row => row.CapturedAt).ThenBy(row => row.Id.Value).ToArray();
+        var names = newest.DistinctBy(row => row.Dashboard)
+            .ToDictionary(row => row.Dashboard, row => row.DashboardName);
         var sources = newest.DistinctBy(row => (row.Dashboard, row.Page))
-            .Select(row => new ReportSource(row.Dashboard, row.Page, row.DashboardName, row.Title));
+            .Select(row => new ReportSource(row.Dashboard, row.Page, names[row.Dashboard], row.Title));
         var views = newest.Select(row => row.ViewName).OfType<string>().Distinct()
             .Order(StringComparer.Ordinal);
         var term = Text?.Trim();
@@ -85,6 +87,10 @@ public sealed record ReportSearch(string? Text = null, DashboardId? Dashboard = 
         (string.IsNullOrEmpty(term) || row.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
             row.DashboardName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
             row.ViewName?.Contains(term, StringComparison.OrdinalIgnoreCase) == true ||
+            row.Filters.Any(field => field.Value.Any(value =>
+                value.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                row.SelectionLabels?.GetValueOrDefault(field.Key)
+                    ?.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
             row.Id.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
             row.Previous?.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) == true);
 

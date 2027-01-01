@@ -98,6 +98,10 @@ await isolated(async ({origin,token,sql,restart})=>{
   catalogReader(JSON.stringify(pending));
   assert.equal(pending.total,1);
   assert.equal(pending.items[0].id,draft.id);
+  assert.deepEqual(pending.items[0].filters,{[widget.filterField]:["Central"]});
+  assert.deepEqual(pending.items[0].selectionLabels,{[widget.filterField]:"Area"});
+  assert.equal((await list("?q=central")).total,0);
+  assert.equal((await send(catalog+"?q=central")).total,1);
   for(const key of ["readings","selection","definition","reason"]) assert.ok(!(key in pending.items[0]));
   for(const query of ["?order=bad","?limit=0","?q=a&q=b","?from=2028-03-01&to=2028-02-29"])
     await send(catalog+query,"GET",undefined,400);

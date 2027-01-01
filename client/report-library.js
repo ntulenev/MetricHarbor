@@ -1,10 +1,17 @@
 import {html,field,select,heading,date,icon} from "./ui.js";
 import {projectPath} from "./routes.js";
+import {selectionText} from "./edition-data.js";
 import {openReports} from "./reports.js";
 import "./report-library.css";
 /** @import {Context,Item} from "./ui.js" */
 
 const size=20;
+const identifier=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+/** @param {Item} item */
+function description(item){
+  return selectionText({selection:{anyOf:item.filters},selectionLabels:item.selectionLabels});
+}
 /** @param {Context} ctx */
 export async function library(ctx){
   const root=projectPath(ctx.project.slug,"overview/reports");
@@ -30,13 +37,18 @@ export async function library(ctx){
       if(history.state?.fromLibrary)history.back();
       else{ctx.replace?.(root);void load();}
     };
-    if(item){
+    const parts=id.split("~");
+    const pageHistory=parts.length===3&&parts[0]==="history"&&parts.slice(1).every(key=>identifier.test(key));
+    if(pageHistory){
+      ctx.show(html`${title}<p role="status">Opening page history…</p>`);
+      item={dashboard:parts[1],page:parts[2]};
+    }else if(item){
       remember(id);
       history.pushState({fromLibrary:true},"",root+"/"+id);
     }else{
       ctx.show(html`${title}<p role="status">Opening report…</p>`);
       try{
-        if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))throw {status:404};
+        if(!identifier.test(id))throw {status:404};
         item=await ctx.api("/editions/"+id,"GET",undefined,undefined,ctx.signal);
       }catch(error){
         const gone=[401,403,404].includes(/** @type {Item} */(error).status);
@@ -49,9 +61,10 @@ export async function library(ctx){
       }
     }
     if(!item||ctx.signal.aborted)return;
+    const historyPath=root+"/history~"+item.dashboard+"~"+item.page;
     await openReports(ctx,item.dashboard,item.page,item.id,undefined,undefined,{
       retained:item.readings?item:undefined,closed:back,
-      viewed:key=>ctx.replace?.(key?root+"/"+key:root)
+      viewed:key=>ctx.replace?.(key?root+"/"+key:historyPath)
     });
   }
   /** @param {boolean} [restore] @returns {Promise<void>} */
@@ -74,7 +87,8 @@ export async function library(ctx){
     if(cursor&&cursor>=result.total){cursor=Math.max(0,Math.floor((result.total-1)/size)*size);return load();}
     /** @type {Item[]} */
     const sources=result.sources;
-    const boards=new Map(sources.map(s=>[s.dashboard,s.dashboardName]));
+    const boards=new Map();
+    for(const source of sources)if(!boards.has(source.dashboard))boards.set(source.dashboard,source.dashboardName);
     /** @param {string} key @param {string} all @param {string[][]} options */
     const choices=(key,all,options)=>[["",all],...options,...(filters[key]&&!options.some(o=>o[0]===filters[key])?
       [[filters[key],"Unavailable selection"]]:[])];
@@ -116,7 +130,7 @@ export async function library(ctx){
       }}>
         <div class="library-search">
           <label>Find a report<input type="search" name="q" maxlength="256" .value=${filters.q||""}
-            placeholder="Page, dashboard, team view or ID"></label>
+            placeholder="Page, dashboard, filter, view or ID"></label>
           ${field("From","from",filters.from,"date",false)}
           ${field("Until (exclusive)","to",filters.to,"date",false)}
           <button class="primary">Search</button>
@@ -142,12 +156,15 @@ export async function library(ctx){
         <small>${filters.order==="period"?"Latest period":filters.order==="oldest"?"Oldest capture":"Newest capture"} first</small></div>
       ${count?html`<ul class="library-list panel">${result.items.map((/** @type {Item} */ item)=>html`
         <li><div><small>${item.dashboardName}${item.viewName?" · "+item.viewName:""}</small>
-          <a data-report=${item.id} href=${root+"/"+item.id} @click=${(/** @type {MouseEvent} */ e)=>{
+          <a data-report=${item.id}
+            aria-label=${[item.title,item.from,description(item),item.status,item.id.slice(0,8)].join(" · ")}
+            href=${root+"/"+item.id} @click=${(/** @type {MouseEvent} */ e)=>{
             if(e.button||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return;
             e.preventDefault();void open(item.id,item);
-          }}>${item.title} ${icon("chevron-right")}</a></div>
+          }}>${item.title} ${icon("chevron-right")}</a>
+          <small class="library-selection">${description(item)}</small></div>
           <div><small>Reporting period</small>${item.from} – ${item.to} (exclusive)</div>
-          <div><small>Captured</small>${date(item.capturedAt)}</div>
+          <div><small>Captured · ${item.id.slice(0,8)}</small>${date(item.capturedAt)}</div>
           <div class="library-badges">
             ${editor?html`<span>${item.status}</span>`:""}
             ${item.previous?html`<span>Correction</span>`:""}

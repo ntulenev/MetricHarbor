@@ -19429,7 +19429,9 @@
           "to",
           "status",
           "incomplete",
-          "previous"
+          "previous",
+          "filters",
+          "selectionLabels"
         ],
         "type": "object",
         "properties": {
@@ -19502,9 +19504,29 @@
                 "$ref": "#/components/schemas/EditionId"
               }
             ]
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Selected values by page field, including single and multiple choices."
+          },
+          "selectionLabels": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Field names at capture, when available."
           }
         },
-        "description": "Identifies a retained report without its filters, notes or measurement payload."
+        "description": "Identifies a retained report by its page filters without loading notes or measurements."
       },
       "ReportingWindow": {
         "required": [
