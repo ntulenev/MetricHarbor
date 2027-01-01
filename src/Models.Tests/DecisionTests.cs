@@ -7,6 +7,48 @@ namespace MetricHarbor.Models.Tests;
 public sealed class DecisionTests
 {
     [Fact]
+    public void ReassignmentAndReopeningKeepSourceAndPriorRevisionsIntact()
+    {
+        var first = Record(Published(), 0);
+        var editor = new UserId(Guid.NewGuid());
+        var due = DateOnly.FromDateTime(Now);
+        var owned = first.Change(new("assign", first.Actor, due), 1, editor, Now);
+        var moved = owned.Change(new("assign", editor, due.AddDays(1)), 2, first.Actor, Now);
+        var done = moved.Change(new("close", null, null), 3, editor, Now);
+        var reopened = done.Change(new("reopen", null, null), 4, editor, Now);
+        var released = reopened.Change(new("release", null, null), 5, editor, Now);
+        Assert.Null(first.Owner);
+        Assert.Equal(first.Actor, owned.Owner);
+        Assert.Equal(editor, owned.Actor);
+        Assert.Equal(editor, reopened.Owner);
+        Assert.Equal(due.AddDays(1), done.Due);
+        Assert.True(done.Closed);
+        Assert.False(reopened.Closed);
+        Assert.Equal(6, released.Revision);
+        Assert.Null(released.Owner);
+        Assert.Null(released.Due);
+        Assert.Equal(first.Source, released.Source);
+        Assert.Equal(first.Note, released.Note);
+    }
+
+    [Fact]
+    public void RefusesStalePartialOrRedundantChanges()
+    {
+        var first = Record(Published(), 0);
+        var actor = first.Actor;
+        var assign = new DecisionChange("assign", actor, DateOnly.FromDateTime(Now));
+        var owned = first.Change(assign, 1, actor, Now);
+        var done = owned.Change(new("close", null, null), 2, actor, Now);
+        Assert.Throws<Rejection>(() => first.Change(new("assign", actor, null), 1, actor, Now));
+        Assert.Throws<Rejection>(() => first.Change(new("release", null, null), 1, actor, Now));
+        Assert.Throws<Rejection>(() => first.Change(new("reopen", null, null), 1, actor, Now));
+        Assert.Throws<Rejection>(() => owned.Change(new("close", null, null), 1, actor, Now));
+        Assert.Throws<Rejection>(() => owned.Change(assign, 2, actor, Now));
+        Assert.Throws<Rejection>(() => done.Change(assign, 3, actor, Now));
+        Assert.Throws<Rejection>(() => done.Change(new("reopen", actor, null), 3, actor, Now));
+    }
+
+    [Fact]
     public void OriginalAndCorrectionKeepIndependentAnchorsEvenWhenLabelsMatch()
     {
         var edition = Published();
