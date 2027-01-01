@@ -4,7 +4,7 @@ import {goalSummary} from "./goals.js";
 import {rateLabel} from "./rates.js";
 import {analysisLabels} from "./time-analysis.js";
 import {format} from "./series.js";
-import {aligned} from "./edition-compare.js";
+import {aligned,differenceText} from "./edition-compare.js";
 import {hasGroups,reportGroup} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
@@ -51,8 +51,10 @@ function context(item,label){
 }
 
 /** @param {Item} item @param {Map<string,number>} offsets @param {Item} [other]
- * @param {boolean} [original] @param {boolean} [editions] */
-export function reading(item,offsets,other,original=false,editions=false){
+ * @param {boolean} [original] @param {boolean} [editions]
+ * @param {ReturnType<typeof aligned>} [rows]
+ * @param {Map<string,(index:number)=>void>} [targets] */
+export function reading(item,offsets,other,original=false,editions=false,rows,targets){
   const {title,data,widget}=item;
   const limit=100;
   const target=document.createElement("section");
@@ -61,7 +63,7 @@ export function reading(item,offsets,other,original=false,editions=false){
   const grouped=hasGroups(item)??(other?hasGroups(other):null);
   const reverse=original||editions;
   const left=other&&reverse?other:item,right=other&&!reverse?other:item;
-  const delta=other?aligned(left.data,right.data):null;
+  const delta=other?rows??aligned(left.data,right.data):null;
   let min=0,max=0;
   for(const row of delta||[]){
     min=Math.min(min,Number(row.before??0),Number(row.after??0));
@@ -94,7 +96,7 @@ export function reading(item,offsets,other,original=false,editions=false){
         !r.earlier&&!r.later?"Total":r.earlier===r.later?r.earlier:html`${r.earlier||"—"} → ${r.later||"—"}`,
         reportGroup(grouped,r.point||{}),bar(r.before,false,r.beforeRate),bar(r.after,true,r.afterRate),
         r.state==="Unchanged"?r.state:html`<strong>${r.state}</strong>
-          ${r.difference==null?"":html`<small>${r.difference.startsWith("-")?"":"+"}${r.difference} ${data.unit}</small>`}`]):
+          ${r.difference==null?"":html`<small>${differenceText(item,r.difference)}</small>`}`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>
         [p.date||"Total",reportGroup(grouped,p),p.rate?html`<div>${value(p.exactValue,data)}
           <small>${rateLabel(p.rate)}</small></div>`:value(p.exactValue,data)]);
@@ -116,6 +118,15 @@ export function reading(item,offsets,other,original=false,editions=false){
         <button ?disabled=${offset+limit>=length} @click=${()=>show(offset+limit)}>Next</button>
       </div>`:""}`,target);
   }
+  targets?.set(widget,index=>{
+    differencesOnly=false;
+    show(Math.floor(index/limit)*limit);
+    const row=/** @type {HTMLElement|undefined} */(target.querySelectorAll(":scope > .overflow tbody tr")[index%limit]);
+    if(!row)return;
+    row.tabIndex=-1;
+    row.focus({preventScroll:true});
+    row.scrollIntoView({block:"center",inline:"nearest"});
+  });
   show(offsets.get(widget)||0);
   return target;
 }

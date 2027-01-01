@@ -1,7 +1,8 @@
 import {html,render,date} from "./ui.js";
 import {reportTitle,selectionText,captureState,hasGroups,reportGroup} from "./edition-data.js";
 import {calculationText,filters} from "./edition-table.js";
-import {aligned} from "./edition-compare.js";
+import {changeSummary} from "./edition-summary.js";
+import {evidence,differenceText} from "./edition-compare.js";
 import {goalSummary} from "./goals.js";
 import {rateLabel} from "./rates.js";
 /** @import {Item} from "./ui.js" */
@@ -40,14 +41,14 @@ function trend(item,label){
   </tbody></table>`;
 }
 
-/** @param {Item} item @param {Item|undefined} baseline */
-function section(item,baseline){
+/** @param {Item} item @param {Item|undefined} baseline @param {Item[]} [delta] */
+function section(item,baseline,delta){
   const {data,presentation}=item;
   const grouped=hasGroups(item)??(baseline?hasGroups(baseline):null);
   const scope=filters(data);
   const dates=item.calculation?.analysis?.holidays;
   /** @type {Item[]} */
-  const rows=baseline?aligned(baseline.data,data):data.points.map((/** @type {Item} */ point)=>
+  const rows=delta??data.points.map((/** @type {Item} */ point)=>
     ({point,after:point.exactValue,later:point.date,afterRate:point.rate}));
   let min=0,max=0;
   for(const row of rows){
@@ -84,7 +85,7 @@ function section(item,baseline){
         <td>${reportGroup(grouped,r.point)}</td>
         ${baseline?html`<td>${mark(r.before,true)}${r.beforeRate?html`<div>${rateLabel(r.beforeRate)}</div>`:""}</td>`:""}
         <td>${mark(r.after)}${r.afterRate?html`<div>${rateLabel(r.afterRate)}</div>`:""}</td>
-        ${baseline?html`<td>${r.difference??r.state}</td>`:""}
+        ${baseline?html`<td>${r.difference==null?r.state:differenceText(item,r.difference)}</td>`:""}
       </tr>`)}
     </tbody></table>`:html`<p>${data.emptyIntersection?"Filters do not overlap.":"No measurements in this period."}</p>`}
     ${baseline?trend(baseline,"Baseline · "):""}
@@ -103,6 +104,15 @@ export function printReport(edition,baseline,signal){
   const sheet=document.createElement("div");
   sheet.className="edition-paper";
   const previous=new Map(baseline?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
+  /** @type {ReturnType<typeof evidence>[]} */
+  const comparisons=[];
+  const sections=edition.readings.map((/** @type {Item} */ item)=>{
+    const earlier=/** @type {Item|undefined} */(previous.get(item.widget));
+    if(!earlier)return section(item,undefined);
+    const entry=evidence(earlier,item);
+    comparisons.push(entry);
+    return section(item,earlier,entry.rows);
+  });
   render(html`<div class="paper-heading">
     <b>MetricHarbor · ${baseline?"Edition comparison":"Report edition"}</b>
     <h1>${reportTitle(edition)}</h1>
@@ -111,7 +121,7 @@ export function printReport(edition,baseline,signal){
     <p>Exact values · Missing observations have no value. ${baseline?
       "Periods align by calendar position. Change = selected minus baseline.":""}</p>
   </div>
-  ${edition.readings.map((/** @type {Item} */ item)=>section(item,/** @type {Item} */(previous.get(item.widget))))}`,sheet);
+  ${comparisons.length?changeSummary(comparisons):""}${sections}`,sheet);
   const cleanup=()=>{
     if(clearPrint===cleanup)clearPrint=undefined;
     sheet.remove();

@@ -27,6 +27,8 @@ test("printing keeps both daily trends, exact rate inputs and only one active sh
   const sheet=page.locator(".edition-paper");
   expect(await sheet.count()).toBe(1);
   await expect(sheet.locator(".paper-trend")).toHaveCount(2);
+  await expect(sheet.locator(".change-counts")).toContainText("1 changed");
+  await expect(sheet).toContainText("+2 percentage points");
   for(const field of ["15 / 100","17 / 100","15.25","17.375","No value","2028-02-29"])
     await expect(sheet).toContainText(field);
   await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
