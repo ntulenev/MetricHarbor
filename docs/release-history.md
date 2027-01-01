@@ -1,8 +1,20 @@
 # MetricHarbor release history
 
-[3.x](#3x) · [2.x](#2x) · [1.x](#1x) · [Earlier performance measurements](#earlier-performance-measurements) · [Roadmap](roadmap.md)
+[4.x](#4x) · [3.x](#3x) · [2.x](#2x) · [1.x](#1x) · [Earlier performance measurements](#earlier-performance-measurements) · [Roadmap](roadmap.md)
+
+## 4.x
+
+**[4.0.0-rc.1](portfolios.md)** introduces a read-only portfolio for up to five member projects. It checks live publication pins and supports explicitly confirmed, compatible sums and paired rates. It uses schema 032. The stable release remains 3.4.0.
 
 ## 3.x
+
+**[3.8.0-rc.1](templates.md#project-standards)** adds portable, versioned project standards. Review datasets, calculations and published layouts separately in each destination.
+
+**[3.7.0-rc.1](team-operations.md#agent-deliveries)** adds scoped writer instructions, row diagnostics, receipt reconciliation and manual review above 25 replacements per automated batch.
+
+**[3.6.0-rc.1](team-operations.md)** adds the operations overview, lead checklist and daily or weekly notices. Migration 032 supports monthly checks and weekday grace.
+
+**[3.5.0-rc.1](retention-3.5.md)** adds calendar forecasts, backup verification details, isolated recovery checks and optional company branding. The catalog limit stays at 200 editions.
 
 **[MetricHarbor 3.4.0](release-3.4.md)** lets project editors and administrators track a decision on a specific saved reading, assign work and review its history. Migration 031 adds private decision revisions. The stable release preserves unsaved notes when a linked issue closes and improves narrow-screen reading selection.
 

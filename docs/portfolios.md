@@ -1,0 +1,75 @@
+# Read a project portfolio
+
+Choose **Projects → Project portfolio** as a signed-in member. Use the checkboxes
+to pick up to five projects. For each, choose a published metric version and the
+dashboard that publishes it. The same key can mean releases on one dashboard and
+orders on another. Check **Definition** and follow the publication link for context.
+
+Choose a start date and an exclusive end date. For February 2028, enter
+2028-02-01 and 2028-03-01. The default is the 90 days preceding the current UTC
+date. Dates are evaluated at local midnight in each dataset. A range can include up to
+731 days. **Compare readings** loads current totals and daily values. The daily
+bars are scaled within a project. Use the exact labels for comparisons across projects.
+
+## When a combined reading makes sense
+
+By default, the portal shows separate readings. Only confirm disjoint populations
+if you know the same event cannot occur in more than one selected source. For
+example, regional ledgers with mutually exclusive assignments may qualify. Teams
+that both report the same release do not. The portal cannot establish this from
+aggregate values.
+
+The combined result requires the same published metric key, version, name,
+description, precision, dataset code, schema field meanings, grain, reporting zone,
+unit, aggregation, conditions and dimensions. Each project must have a delivery,
+pass its freshness check and have a nonmissing value for each local day.
+A weekly or monthly feed with only one observation per period can still be
+compared side by side. Missing dates do not contribute zeros.
+
+Only additive totals are summed. Rates use the sum of paired numerators divided
+by the sum of paired denominators, multiplied by 100. Incomplete pairs and zero
+denominators suppress the result. Plain percentages, prepared readings and
+percentiles stay separate. Use the published dashboard for grouped shares.
+The comparison covers all groups and all local dates in the interval.
+Widget selections, dashboard filters and custom business calendars are excluded.
+
+## Access and refresh
+
+The portfolio directory requires active membership. A portal administrator
+without membership can manage project access elsewhere and cannot see readings here.
+Service tokens, demo access and public links cannot open a portfolio.
+Refresh membership to recheck selected versions. When the tab is hidden, the
+portal clears readings. On return it checks membership and publication pins
+before restoring choices. An unavailable pin rejects the whole comparison.
+No portfolio readings or selections are written to browser storage. A source
+link opens the normal dashboard under its current permissions.
+
+## API
+
+Use the signed-in member's normal [REST authentication](api.md).
+`GET /api/v1/portfolio?cursor=0&limit=50` lists member projects. Ignore archived
+entries. Find live versions and dashboards through each project's
+`metric-discovery` endpoint. Submit the selections to
+`POST /api/v1/portfolio/read`. For example, replace the illustrative identifiers
+with IDs returned to this member.
+
+```json
+{
+  "from": "2028-02-01",
+  "to": "2028-03-01",
+  "disjoint": false,
+  "selections": [
+    {
+      "project": "00000000-0000-4000-8000-000000000001",
+      "dashboard": "00000000-0000-4000-8000-000000000002",
+      "key": "volume",
+      "version": 1
+    }
+  ]
+}
+```
+
+The read uses a single repeatable-read snapshot. Each row carries the pin, current
+publication revision, reader definition, total and daily series. Inspect
+`combined.reason` when `combined.reading` is absent. HTTP 404 requires a new
+membership and publication lookup. Never keep displaying the previous response.

@@ -10,6 +10,9 @@ The goal is to take a team from an empty project to a reliable review across sev
 | 3.3 | A team can turn a file into a verified two-page dashboard. | Follow the same setup across two synthetic projects with different roles and units. |
 | 3.4 | Reviewers can record a decision and track who will follow up. | A saved edition stays unchanged through assignment, correction and resolution. |
 | 3.5 | Administrators can predict storage pressure and explain a recovery plan. | Reconcile the forecast with actual expiry dates and restore a private copy. |
+| 3.6 | Team leads can check active project health. | Monthly windows, five-project visibility and private setup. |
+| 3.7 | Service identities deliver through REST or MCP. | Receipt replay, review thresholds and operator recovery. |
+| 3.8 | Teams can adopt a common definition set. | Conditional updates, conflict checks and private layout review. |
 | 4.0 | Members can compare authorized projects without mixing incompatible measures. | Access removal, conflicting calendars and incompatible definitions are tested before promotion. |
 
 ## 3.3 · From a CSV file to a published dashboard

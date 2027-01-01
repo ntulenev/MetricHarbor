@@ -46,6 +46,16 @@ public sealed class DirectoryService : IDirectoryService
     => _work.RunAsync(() => _access.AccountAsync(actor), false, token);
 
     /// <inheritdoc/>
+    public Task<ProjectInfo[]> PortfolioAsync(Actor actor, int offset, int limit, CancellationToken token)
+    => _work.RunAsync(async () =>
+    {
+        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
+            throw new Rejection("forbidden");
+        var account = await _access.AccountAsync(actor);
+        return await _registry.ListAsync(account with { Portal = false }, offset, limit);
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<ProjectInfo[]> ListAsync(Actor actor, CancellationToken token,
         int offset = 0, int? limit = null, ProjectId? project = null, ProjectSlug? slug = null)
     => _work.RunAsync(async () => await _registry.ListAsync(await _access.AccountAsync(actor), offset,

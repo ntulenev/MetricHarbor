@@ -39,15 +39,14 @@ The regression suite checks pagination when capture times tie, concurrent reques
 for the last slot, hidden pages, expiration and replacement. The additional
 [fixture](../tests/catalog-capacity.mjs) creates one synthetic publication and
 copies it within a disposable database to fill all 200 slots. It checks a reader's
-full result, first and last pages of 20, exact identifier search and empty search
+full result, every page of 20, exact identifier search and empty search
 result. It checks ordering and rejects duplicate IDs or exposed readings. The
 verification mode makes one pass without recording durations.
 
-The local development run passed 197 .NET tests, 233 client tests, four routine
-integration workflows and the five untimed catalog queries. Three browser checks
-passed for keyboard navigation, reader access and mobile layout. The backup
-worker regression and the two-instance restore rehearsal also passed. All
-fixtures were synthetic.
+The 3.5 candidate passed 203 .NET tests, 233 client tests, four routine
+integration workflows and untimed catalog verification. The focused browser
+check covered the calendar preview and mobile backup history. The backup worker
+regression and isolated restore rehearsal also passed. All fixtures were synthetic.
 
 ## Deferred catalog experiment
 

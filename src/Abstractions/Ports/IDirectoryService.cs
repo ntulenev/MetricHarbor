@@ -8,6 +8,26 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IDirectoryService
 {
     /// <summary>
+    /// Lists only direct memberships, without portal administrator expansion.
+    /// </summary>
+    /// <param name="actor">
+    /// Signed-in member.
+    /// </param>
+    /// <param name="offset">
+    /// Memberships to skip.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum page size.
+    /// </param>
+    /// <param name="token">
+    /// Request cancellation.
+    /// </param>
+    /// <returns>
+    /// One page of member projects.
+    /// </returns>
+    Task<ProjectInfo[]> PortfolioAsync(Actor actor, int offset, int limit, CancellationToken token);
+
+    /// <summary>
     /// Checks a browser identity.
     /// </summary>
     /// <param name="actor">

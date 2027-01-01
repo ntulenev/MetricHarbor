@@ -366,6 +366,71 @@
         ]
       }
     },
+    "/api/v1/portfolio": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "Quoted resource revision.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnonymousTypeOfProjectIdAndProjectSlugAndstringAndboolean"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "tags": [
@@ -548,6 +613,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SharingInventory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/portfolio/read": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -16198,6 +16327,90 @@
           }
         }
       },
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstringAndPortfolioTotal": {
+        "required": [
+          "rows",
+          "combined"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstring"
+            }
+          },
+          "combined": {
+            "$ref": "#/components/schemas/PortfolioTotal"
+          }
+        }
+      },
+      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstring": {
+        "required": [
+          "selection",
+          "revision",
+          "total",
+          "days",
+          "definition",
+          "grain"
+        ],
+        "type": "object",
+        "properties": {
+          "selection": {
+            "$ref": "#/components/schemas/PortfolioSelection"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Series"
+          },
+          "days": {
+            "$ref": "#/components/schemas/Series"
+          },
+          "definition": {},
+          "grain": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnonymousTypeOfProjectIdAndProjectSlugAndstringAndboolean": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "slug": {
+            "$ref": "#/components/schemas/ProjectSlug"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
       "AnonymousTypeOfstringAndstring": {
         "required": [
           "tag",
@@ -18424,6 +18637,100 @@
           }
         },
         "description": "One aggregate bucket."
+      },
+      "PortfolioRequest": {
+        "required": [
+          "from",
+          "to",
+          "selections",
+          "disjoint"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First local date.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive end date.",
+            "format": "date"
+          },
+          "selections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioSelection"
+            },
+            "description": "One publication per project."
+          },
+          "disjoint": {
+            "type": "boolean",
+            "description": "Member attestation that the populations do not overlap."
+          }
+        },
+        "description": "One consistent comparison over complete local calendar days."
+      },
+      "PortfolioSelection": {
+        "required": [
+          "project",
+          "dashboard",
+          "key",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "description": "Project membership to verify.",
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "dashboard": {
+            "description": "Dashboard that must still publish this metric.",
+            "$ref": "#/components/schemas/DashboardId"
+          },
+          "key": {
+            "description": "Published calculation code.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Exact metric version.",
+            "format": "int32"
+          }
+        },
+        "description": "A member-selected metric version pinned to a live dashboard."
+      },
+      "PortfolioTotal": {
+        "required": [
+          "reading",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Exact result, including ratio inputs where applicable.",
+                "$ref": "#/components/schemas/Point"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable reason that a result is withheld."
+          }
+        },
+        "description": "A combined value with an explicit reason when combination is unsafe."
       },
       "Project": {
         "required": [
