@@ -9,7 +9,7 @@ import {hasGroups,reportGroup} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {Item} data */
-function filters(data){
+export function filters(data){
   return Object.entries({...data.filters,...data.anyOf})
     .map(([key,value])=>key+" = "+(Array.isArray(value)?value.join(" or "):value)).join(" · ");
 }
@@ -23,7 +23,7 @@ function value(exact,data){
 }
 
 /** @param {Item} item */
-function calculationText(item){
+export function calculationText(item){
   const c=item.calculation;
   if(!c)return "Calculation unavailable for this earlier capture";
   const analysis=c.analysis;

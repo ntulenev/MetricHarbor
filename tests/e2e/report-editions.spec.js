@@ -97,6 +97,13 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await expect(report.locator(".edition-measure .after").first()).toBeVisible();
       await expect(report).toContainText("Baseline ·");
       await expect(report).toContainText("0 of");
+      await viewer.evaluate(()=>{window.print=()=>window.dispatchEvent(new Event("beforeprint"));});
+      await button(report,"Print / Save PDF").click();
+      const sheet=viewer.locator(".edition-paper");
+      await expect(sheet).toContainText("Edition comparison");
+      await expect(sheet).toContainText(original);
+      await viewer.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+      await expect(sheet).toHaveCount(0);
       expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await button(report,"Compare with live").click();
       await expect(report).toContainText("Captured and live readings");

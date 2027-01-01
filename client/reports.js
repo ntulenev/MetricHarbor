@@ -6,6 +6,7 @@ import {captureState,sameSource,selectionText} from "./edition-data.js";
 import {appliedScope,captureHelp,reportContext,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {eligible,compatible} from "./edition-compare.js";
+import {printReport} from "./edition-print.js";
 import {reading} from "./edition-table.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -226,6 +227,13 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed){
           const kind=csvKind;
           if(!controller.signal.aborted)download("report-"+id+"-"+kind+".csv",reportRows(edition,!!current,captured));
         })}>Download ${csvKind.replace("-"," ")} CSV</button>`}
+        ${!current&&(!selecting||baseline)?html`<button @click=${()=>load(async()=>{
+          const [check,reference]=await Promise.all([api(path),other?api("/"+other.id):null]);
+          if(check.revision!==edition.revision||reference?.revision!==other?.revision||
+            (prior&&!sameSource(check,reference))||(baseline&&!compatible(check,reference)))
+            throw Error("The edition changed. Reopen it before printing.");
+          printReport(check,reference,view.signal);
+        })}>Print / Save PDF</button>`:""}
       </div>
       ${other?edition.readings.map((/** @type {Item} */ row)=>reading(row,offsets,
         /** @type {Item|undefined} */(otherReadings.get(row.widget)),prior,selecting)):display}
