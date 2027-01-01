@@ -20,6 +20,10 @@ export async function projectSetup(ctx){
   });
   const href = (/** @type {string} */ path)=>projectPath(project.slug,path);
   show(html`${heading("Project setup",html`<button type="button" @click=${ctx.refresh}>Refresh progress</button>`)}
+    ${project.role==="admin"?html`<button @click=${()=>ctx.run(async()=>{
+      const {standards}=await import("./standards.js");
+      await standards(ctx);
+    })}>Project standards</button>`:""}
     <div class="setup-layout">
       <section class="panel setup-progress" aria-labelledby="setup-summary">
         <img src="/nerpa.webp" width="82" height="82" alt="">

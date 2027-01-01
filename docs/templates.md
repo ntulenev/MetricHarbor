@@ -1,5 +1,30 @@
 # Reuse a dashboard in an existing project
 
+## Project standards
+
+Starting with 3.8.0-rc.1, administrators can use **Project setup → Project standards**.
+Choose a name and a three-part version. Select the datasets whose current definitions and
+latest calculations should travel together. Choose published layouts separately.
+Review the downloaded JSON before distributing it. Schema labels, allowed values,
+metric conditions, descriptions and thresholds can be sensitive. The portal leaves
+out observations, project identities, service grants and source owners.
+
+Keep the original file and version with the team. Open it separately in each
+destination. Check the destination name and address, compare local and proposed
+definitions and confirm each change. Start with missing datasets. A schema conflict
+requires explicit migration. A changed calculation can create a new local version,
+leaving old publications pinned. Inspect the local owner before adopting a metric.
+For each layout, map dimensions, select the matching local metric revisions, and
+preview a new draft. Publication and visitor approval remain separate.
+
+Reopen the same file to resume after a failed request. The comparison uses current
+objects and the layout ID avoids duplicate adoption. The audit log records local
+actions. The distributor maintains version labels and files. A rollout
+is a sequence of reviewed changes. If you need to reverse one, keep the old
+dashboard published and review a new metric version from the previous file.
+
+## Individual dashboards
+
 An editor can bring a published dashboard into another project and connect
 it to that project's metrics. The recipient needs editing rights in the
 destination. The two projects keep their own data and permissions. Use a

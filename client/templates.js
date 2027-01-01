@@ -18,11 +18,16 @@ export async function exportLayout(ctx,board){
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-/** @param {Context} ctx */
-export async function templates(ctx){
+/** @param {Context} ctx @param {Item} [provided] */
+export async function templates(ctx,provided){
   const {run,show,api,signal,project,go}=ctx;
   const cancel=()=>go("overview");
   let generation=0;
+  if(provided){
+    const [metrics,boards]=await Promise.all([all(api,"/metrics"),all(api,"/dashboards")]);
+    if(!signal.aborted)mapping(provided,metrics,boards);
+    return;
+  }
   show(html`${heading("Use a template",html`<button @click=${cancel}>Cancel</button>`)}
     <section class="panel template-file">
       <h2>Choose a published layout</h2>
