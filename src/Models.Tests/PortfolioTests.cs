@@ -24,11 +24,29 @@ public sealed class PortfolioTests
             Entry(3, calculation: "p95")], true).Reason);
         Assert.Equal("non_additive", PortfolioTotal.Combine([Entry(1, unit: "%"),
             Entry(3, unit: "%")], true).Reason);
-        var late = b with { Total = b.Total with { Stale = true } };
+        var late = b with
+        {
+            Total = b.Total with
+            {
+                Stale = true
+            }
+        };
         Assert.Equal("freshness", PortfolioTotal.Combine([a, late], true).Reason);
-        var missing = b with { Days = b.Days with { Points = [] } };
+        var missing = b with
+        {
+            Days = b.Days with
+            {
+                Points = []
+            }
+        };
         Assert.Equal("coverage", PortfolioTotal.Combine([a, missing], true).Reason);
-        var filtered = b with { Total = b.Total with { Filters = b.Total.Filters.Add("region", "west") } };
+        var filtered = b with
+        {
+            Total = b.Total with
+            {
+                Filters = b.Total.Filters.Add("region", "west")
+            }
+        };
         Assert.Equal("filters", PortfolioEntry.Difference([a, filtered]));
     }
 
@@ -59,7 +77,10 @@ public sealed class PortfolioTests
     [Fact]
     public void RefusesIncompleteQualityWithoutDiscardingTheReading()
     {
-        var entry = Entry(10) with { QualityVerified = false };
+        var entry = Entry(10) with
+        {
+            QualityVerified = false
+        };
         var total = PortfolioTotal.Combine([Entry(5), entry], true);
         Assert.Null(total.Reading);
         Assert.Equal("quality", total.Reason);
@@ -78,19 +99,51 @@ public sealed class PortfolioTests
         var complete = new DeliveryAssessment(february, "complete", 2, [], null);
         var schedule = new DeliverySchedule(new(Guid.NewGuid()), 1, rule, complete);
         var evidence = new DeliveryEvidence(schedule, february.Start, [new(2028, 1, 1), new(2028, 3, 1)]);
-        string State(DeliveryEvidence e) => rule.Coverage(range.From, range.To, e, now, zone);
+        string State(DeliveryEvidence e)
+        {
+            return rule.Coverage(range.From, range.To, e, now, zone);
+        }
+
         Assert.Equal("verified", State(evidence));
-        Assert.Equal("pending", State(evidence with { Pending = [february.Start] }));
-        Assert.Equal("incomplete", State(evidence with { Unverified = [february.Start], Pending = [february.Start] }));
-        Assert.Equal("verified", State(evidence with { Pending = [new(2028, 1, 1)] }));
-        Assert.Equal("pending", State(evidence with { Schedule = schedule with { Latest = null } }));
-        Assert.Equal("unchecked", State(evidence with { FirstPeriod = null }));
+        Assert.Equal("pending", State(evidence with
+        {
+            Pending = [february.Start]
+        }));
+        Assert.Equal("incomplete", State(evidence with
+        {
+            Unverified = [february.Start],
+            Pending = [february.Start]
+        }));
+        Assert.Equal("verified", State(evidence with
+        {
+            Pending = [new(2028, 1, 1)]
+        }));
+        Assert.Equal("pending", State(evidence with
+        {
+            Schedule = schedule with
+            {
+                Latest = null
+            }
+        }));
+        Assert.Equal("unchecked", State(evidence with
+        {
+            FirstPeriod = null
+        }));
         Assert.Equal("unchecked", rule.Coverage(new(2028, 1, 1), range.To,
-            evidence with { Unverified = [] }, now, zone));
+            evidence with
+            {
+                Unverified = []
+            }, now, zone));
         Assert.Equal("pending", rule.Coverage(range.From, range.To,
-            evidence with { Unverified = [] }, now.AddMonths(1), zone));
+            evidence with
+            {
+                Unverified = []
+            }, now.AddMonths(1), zone));
         Assert.Equal("not_due", rule.Coverage(new(2028, 3, 1), range.To, evidence, now, zone));
-        Assert.Equal("off", (rule with { Period = "off" }).Coverage(range.From, range.To, evidence, now, zone));
+        Assert.Equal("off", (rule with
+        {
+            Period = "off"
+        }).Coverage(range.From, range.To, evidence, now, zone));
         Assert.Equal([new DateOnly(2028, 1, 1), new DateOnly(2027, 12, 1)],
             rule.History(new(2027, 12, 20), february.Start).ToArray());
         Assert.Empty(rule.History(february.Start, february.Start));
@@ -126,6 +179,10 @@ public sealed class PortfolioTests
         var series = new Series(metric.Key, version, metric.Unit, 2, new(2028, 2, 29), new(2028, 3, 1),
             zone, "total", ImmutableDictionary<string, string>.Empty, [point], DateTime.UtcNow, false, null);
         return new(new(project, new(Guid.NewGuid()), metric.Key, version), 1, metric, series,
-            series with { Interval = "day", Points = [point with { Date = "2028-02-29" }] });
+            series with
+            {
+                Interval = "day",
+                Points = [point with { Date = "2028-02-29" }]
+            });
     }
 }

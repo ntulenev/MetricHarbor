@@ -34,7 +34,10 @@ public sealed record PortfolioEntry(
     /// <summary>
     /// Indicates when the current monitoring scope starts in the dataset calendar.
     /// </summary>
-    public DateOnly? MonitoredFrom { get; init; }
+    public DateOnly? MonitoredFrom
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Checks calculation semantics before reporting whether values are comparable.

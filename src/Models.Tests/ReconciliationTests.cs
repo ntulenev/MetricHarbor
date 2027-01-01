@@ -7,9 +7,20 @@ public sealed class ReconciliationTests
     [Fact]
     public void SeparatesRepeatedObservationsFromAcceptedVolume()
     {
-        var first = Accepted() with { Inserted = 2 };
-        var second = Accepted() with { Unchanged = 1, Updated = 1 };
-        var rejected = Accepted() with { Status = "rejected", Rejected = 2 };
+        var first = Accepted() with
+        {
+            Inserted = 2
+        };
+        var second = Accepted() with
+        {
+            Unchanged = 1,
+            Updated = 1
+        };
+        var rejected = Accepted() with
+        {
+            Status = "rejected",
+            Rejected = 2
+        };
         var run = Reconciliation.Summarize([(first, ["a", "b"]), (second, ["b", "c"]), (rejected, [])]);
         Assert.Equal(4, run.AcceptedRows);
         Assert.Equal(3, run.DistinctKeys);
@@ -29,17 +40,34 @@ public sealed class ReconciliationTests
     [Fact]
     public void PreservesUnknownVolumesAndRequiresReviewAfterSchemaDrift()
     {
-        var old = Accepted() with { Channel = "file", InputCountKnown = false };
+        var old = Accepted() with
+        {
+            Channel = "file",
+            InputCountKnown = false
+        };
         Assert.Null(Reconciliation.Summarize([(old, [])]).AcceptedRows);
-        var refused = old with { Status = "rejected", SchemaVersion = 1 };
+        var refused = old with
+        {
+            Status = "rejected",
+            SchemaVersion = 1
+        };
         var plan = new DeliveryPlan(new(Guid.NewGuid()), 2, null, null, new(1, null, null),
-            1, null, [new string('a', 64)]) { Repair = refused.BatchId };
+            1, null, [new string('a', 64)])
+        {
+            Repair = refused.BatchId
+        };
         Assert.Throws<Rejection>(() => plan.DemandRepair(refused));
         Assert.Throws<Rejection>(() => plan.DemandRepair(old));
         Assert.Throws<Rejection>(() => plan.DemandRepair(null));
         Assert.Throws<Rejection>(() => plan.DemandRepair(refused with { SchemaVersion = null }));
-        (plan with { ReviewedSchema = 2 }).DemandRepair(refused);
-        plan.DemandRepair(refused with { SchemaVersion = 2 });
+        (plan with
+        {
+            ReviewedSchema = 2
+        }).DemandRepair(refused);
+        plan.DemandRepair(refused with
+        {
+            SchemaVersion = 2
+        });
     }
 
     private static Receipt Accepted() => new(new(Guid.NewGuid()), "accepted", 0, 0, 0, null,

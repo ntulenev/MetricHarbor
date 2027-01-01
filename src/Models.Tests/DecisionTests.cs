@@ -11,12 +11,12 @@ public sealed class DecisionTests
     {
         var first = Record(Published(), 0);
         var editor = new UserId(Guid.NewGuid());
-        var due = DateOnly.FromDateTime(Now);
-        var owned = first.Change(new("assign", first.Actor, due), 1, editor, Now);
-        var moved = owned.Change(new("assign", editor, due.AddDays(1)), 2, first.Actor, Now);
-        var done = moved.Change(new("close", null, null), 3, editor, Now);
-        var reopened = done.Change(new("reopen", null, null), 4, editor, Now);
-        var released = reopened.Change(new("release", null, null), 5, editor, Now);
+        var due = DateOnly.FromDateTime(_now);
+        var owned = first.Change(new("assign", first.Actor, due), 1, editor, _now);
+        var moved = owned.Change(new("assign", editor, due.AddDays(1)), 2, first.Actor, _now);
+        var done = moved.Change(new("close", null, null), 3, editor, _now);
+        var reopened = done.Change(new("reopen", null, null), 4, editor, _now);
+        var released = reopened.Change(new("release", null, null), 5, editor, _now);
         Assert.Null(first.Owner);
         Assert.Equal(first.Actor, owned.Owner);
         Assert.Equal(editor, owned.Actor);
@@ -36,16 +36,16 @@ public sealed class DecisionTests
     {
         var first = Record(Published(), 0);
         var actor = first.Actor;
-        var assign = new DecisionChange("assign", actor, DateOnly.FromDateTime(Now));
-        var owned = first.Change(assign, 1, actor, Now);
-        var done = owned.Change(new("close", null, null), 2, actor, Now);
-        Assert.Throws<Rejection>(() => first.Change(new("assign", actor, null), 1, actor, Now));
-        Assert.Throws<Rejection>(() => first.Change(new("release", null, null), 1, actor, Now));
-        Assert.Throws<Rejection>(() => first.Change(new("reopen", null, null), 1, actor, Now));
-        Assert.Throws<Rejection>(() => owned.Change(new("close", null, null), 1, actor, Now));
-        Assert.Throws<Rejection>(() => owned.Change(assign, 2, actor, Now));
-        Assert.Throws<Rejection>(() => done.Change(assign, 3, actor, Now));
-        Assert.Throws<Rejection>(() => done.Change(new("reopen", actor, null), 3, actor, Now));
+        var assign = new DecisionChange("assign", actor, DateOnly.FromDateTime(_now));
+        var owned = first.Change(assign, 1, actor, _now);
+        var done = owned.Change(new("close", null, null), 2, actor, _now);
+        Assert.Throws<Rejection>(() => first.Change(new("assign", actor, null), 1, actor, _now));
+        Assert.Throws<Rejection>(() => first.Change(new("release", null, null), 1, actor, _now));
+        Assert.Throws<Rejection>(() => first.Change(new("reopen", null, null), 1, actor, _now));
+        Assert.Throws<Rejection>(() => owned.Change(new("close", null, null), 1, actor, _now));
+        Assert.Throws<Rejection>(() => owned.Change(assign, 2, actor, _now));
+        Assert.Throws<Rejection>(() => done.Change(assign, 3, actor, _now));
+        Assert.Throws<Rejection>(() => done.Change(new("reopen", actor, null), 3, actor, _now));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class DecisionTests
         Assert.Equal("Investigate", first.Note);
         Assert.Equal(0m, edition.Readings.Single().Data.Points[first.Source.Point].Value);
         Assert.True(correction.Readings.Single().Data.Points[second.Source.Point].Gap);
-        Assert.Throws<Rejection>(() => first.Source.RequireReading(correction, Now));
+        Assert.Throws<Rejection>(() => first.Source.RequireReading(correction, _now));
         Assert.Null(edition.Reason);
     }
 
@@ -78,15 +78,15 @@ public sealed class DecisionTests
         Assert.Throws<Rejection>(() => Record(edition, 0, new string('x', 1001)));
         Assert.Throws<Rejection>(() => Record(edition.Withdraw(), 0));
         Assert.Throws<Rejection>(() => Record(edition with { Status = "draft" }, 0));
-        Assert.Throws<Rejection>(() => Record(edition with { ExpiresAt = Now }, 0));
+        Assert.Throws<Rejection>(() => Record(edition with { ExpiresAt = _now }, 0));
         var absent = new ReportAnchor(edition.Id, new(Guid.NewGuid()), 0);
-        Assert.Throws<Rejection>(() => absent.RequireReading(edition, Now));
+        Assert.Throws<Rejection>(() => absent.RequireReading(edition, _now));
     }
 
     private static ReportDecision Record(ReportEdition edition, int point, string note = " Investigate ") =>
         ReportDecision.Record(new(Guid.NewGuid()), new(Guid.NewGuid()),
             new(edition.Id, edition.Readings.Single().Widget, point), edition, note, null,
-            new(Guid.NewGuid()), Now);
+            new(Guid.NewGuid()), _now);
 
     private static ReportEdition Published()
     {
@@ -99,8 +99,8 @@ public sealed class DecisionTests
         var reading = new ReportReading(new(Guid.NewGuid()), "Orders", new(Guid.NewGuid()),
             new(0, 0, 4, 5), series);
         return new(new(Guid.NewGuid()), new(Guid.NewGuid()), new(Guid.NewGuid()), 3, "Overview",
-            Now.AddDays(-1), Now.AddDays(1), true, 2, "published", Now, null, query, [reading]);
+            _now.AddDays(-1), _now.AddDays(1), true, 2, "published", _now, null, query, [reading]);
     }
 
-    private static readonly DateTime Now = new(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime _now = new(2028, 3, 1, 0, 0, 0, DateTimeKind.Utc);
 }

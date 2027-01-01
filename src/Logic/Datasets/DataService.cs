@@ -142,7 +142,10 @@ public sealed class DataService : IDataService
                 if (!batch.Matches(earlier.Fingerprint, fingerprint))
                     throw new Rejection("batch_conflict");
                 return validateOnly && earlier.Receipt.Status == "accepted"
-                    ? earlier.Receipt with { Status = "valid" }
+                    ? earlier.Receipt with
+                    {
+                        Status = "valid"
+                    }
                     : earlier.Receipt;
             }
             Receipt receipt;
@@ -181,7 +184,10 @@ public sealed class DataService : IDataService
                     Issues = [.. diagnostics]
                 };
             }
-            receipt = receipt with { SchemaVersion = batch.SchemaVersion };
+            receipt = receipt with
+            {
+                SchemaVersion = batch.SchemaVersion
+            };
             if (!validateOnly)
             {
                 await _store.RecordAsync(project, dataset, new(fingerprint, receipt), accepted);

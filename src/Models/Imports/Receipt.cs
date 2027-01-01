@@ -51,12 +51,18 @@ public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int U
     /// <summary>
     /// Matching keys whose stored values were already identical.
     /// </summary>
-    public int Unchanged { get; init; }
+    public int Unchanged
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Identifies the schema requested on submission when recorded by the sender.
     /// </summary>
-    public int? SchemaVersion { get; init; }
+    public int? SchemaVersion
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Indicates that the accepted input volume is recoverable from the receipt.

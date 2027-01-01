@@ -39,9 +39,9 @@ public sealed class QualityStore : IQualityStore
             ) from quality_rules r where project_id=$1 and dataset_id=$2
             """, r => new DeliveryEvidence(JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!,
                 r.IsDBNull(2) ? null : r.GetFieldValue<DateOnly>(2), [.. r.GetFieldValue<DateOnly[]>(1)])
-            {
-                Pending = [.. r.GetFieldValue<DateOnly[]>(3)]
-            },
+        {
+            Pending = [.. r.GetFieldValue<DateOnly[]>(3)]
+        },
             schema.ProjectId.Value, schema.Id.Value, lower, to);
         return result.Length == 0 ? null : result.Single();
     }

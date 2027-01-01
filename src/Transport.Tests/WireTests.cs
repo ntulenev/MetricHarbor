@@ -42,7 +42,10 @@ public sealed class WireTests
             """;
         var batch = JsonSerializer.Deserialize<BatchInput>(body, options)!;
         Assert.Equal("upsert", batch.Parse().Mode);
-        Assert.Equal("append", (batch with { Mode = "append" }).Parse().Mode);
+        Assert.Equal("append", (batch with
+        {
+            Mode = "append"
+        }).Parse().Mode);
         var typo = body.Replace("\"rows\"", "\"writeMode\":\"append\",\"rows\"");
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<BatchInput>(typo, options));
         foreach (var version in new[] { -1, 0 })

@@ -1,9 +1,30 @@
-# MetricHarbor 4.0.0-rc.3
+# MetricHarbor 4.0.0-rc.4
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.4
+
+- REST refuses unknown batch options and nonpositive schema versions before recording
+  a receipt. Omitting the optional mode still means upsert. For append-only work,
+  supply the REST mode explicitly and check the validation counts before submitting.
+  MCP upserts and REST share receipt and replay rules.
+- Portfolio rejects query options on the read endpoint. Supply selection pins, dates
+  and confirmation in the request body. The API contract documents discovery paging
+  and the required reporting history revision.
+- Portfolio keeps the selected order across membership refreshes. The daily view
+  marks gaps separately from zero and null. Review each published definition and
+  ratio inputs before combining. Leads should describe inclusion rules and weights.
+- The [reporting queue](quality.md#following-historical-checks) shows the first monitored
+  date and outstanding periods. Project setup separates dashboard publication from
+  automation, and standards flag matching definitions on different versions.
+- The three backup views use the same local recovery point. Imported packages remain
+  identifiable even if both installations have the same project ID. The upgrade
+  rehearsal now seeds each earlier ledger using its own schema guard.
+- This candidate uses the same schema 033 as RC.3. No new migration is needed
+  when moving from RC.3.
 
 ## What changed in RC.3
 
@@ -68,17 +89,24 @@ The predecessor checks also require the matching Git tags and local Git history.
 
 ```powershell
 npm ci
+dotnet restore src/MetricHarbor.slnx
+dotnet format src/MetricHarbor.slnx --verify-no-changes --no-restore
 npm run typecheck
 npm test
 node tests/data.mjs
 node tests/access.mjs
-npm run test:e2e -- operations.spec.js portfolio.spec.js workspace.spec.js project-setup.spec.js retention.spec.js standards.spec.js keyboard.spec.js portal.spec.js chart-regressions.spec.js touch.spec.js rate.spec.js report-charts.spec.js
+node tests/workspace.mjs
+node tests/upgrade.mjs
+node tests/legacy.mjs
+npm run test:e2e -- --workers=2
 node tests/portfolio-restore.mjs
 node tests/decision-restore.mjs
 node tests/recovery.mjs
 node tests/predecessor.mjs v3.4.0
 node tests/predecessor.mjs v4.0.0-rc.1
 node tests/predecessor.mjs v4.0.0-rc.2
+node tests/predecessor.mjs v4.0.0-rc.3
+./build/Test-Standards.ps1
 ```
 
 The earlier RC.1 predecessor checks can be repeated separately.
@@ -162,6 +190,42 @@ recovered the accepted count for an unchanged file delivery. Both previous
 binaries reopened their separate schema 032 backups. The upgrade from 3.4.0
 applied 032 and 033 and the older binary reopened its schema 031 backup.
 All data was synthetic. Performance tests were skipped.
+
+## RC.4 verification
+
+The tested code is commit `d1c6160431897e75f3f42b4fe1a7b76c7dad15ac`.
+The follow-up commit only records these results. The local run used .NET SDK
+10.0.404, Node 24.22.1 and isolated PostgreSQL 17 instances with synthetic data.
+
+- Formatting, type checking and the solution build passed. The compiler controls
+  passed under both the .NET CLI and Visual Studio MSBuild.
+- All 219 .NET tests, 241 client tests and 51 Chromium scenarios passed. The
+  demo, data, access, quality, workspace, report and proposal regressions passed,
+  including REST, MCP SDK, replay and cross-project refusal checks.
+- With five project leads and five scoped writers, the restored inventory contained
+  60 datasets, 9,671 observations, 10 published dashboards and 67 receipts.
+  All previous writer grants were denied. The combined reading returned 2,710.
+  The restored copy processed a queue of 89 earlier daily periods in three passes.
+  The backlog fell to 57, then 25, then zero before verification. The original
+  installation inventory stayed unchanged.
+- The installation restore reached schema 033 with one replay and zero notification
+  attempts. Separate recovery checks covered 85 observations, two report editions,
+  two decision revisions and the legacy 1.3.0 full and configuration packages.
+- All 28 upgrade paths from 005 through 032 passed. Migration 020 rolled back
+  after an interrupted commit. Migration 030 retired legacy links. Upgrades from
+  030 or later retained approved revisions. Quarantine removed visitor access.
+- The populated 3.4.0 rehearsal applied 032 and 033. RC.1 and RC.2 each applied 033.
+  RC.3 required no migration. Each earlier binary reopened its own pre-upgrade backup.
+- Three Release publishes from an archive of the tested commit, cleaned between
+  builds, produced 78 files each. Only generated endpoint timestamps differed.
+  The comparison SHA-256 was
+  `8617b9d659ca3063f734260a78e3d7c14c503d24ecfa0f332924c308aa8f39c2`.
+  The final staged distribution passed the demo and nine additional browser
+  checks covering charts, comparisons, timelines and consistent page reads.
+
+The full regression suite ran once. The repeated publishes checked distribution
+consistency. No performance tests, live agent notifications or site acceptance
+checks were run.
 
 ## Before stable promotion
 

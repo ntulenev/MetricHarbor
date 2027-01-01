@@ -8,11 +8,19 @@ public sealed class ReviewScheduleTests
     public void SundayCatchUpAndRetryShareTheDispatchCalendar()
     {
         var now = new DateTime(2028, 1, 2, 12, 0, 0, DateTimeKind.Utc);
-        var weekly = Schedule(new("weekly", true)) with { Next = new(2027, 12, 27), Zone = "UTC" };
+        var weekly = Schedule(new("weekly", true)) with
+        {
+            Next = new(2027, 12, 27),
+            Zone = "UTC"
+        };
         var forecast = ReportCapacity.Forecast(now, [], [weekly]);
         Assert.Equal(54, forecast.Plan!.Runs);
         Assert.Equal(forecast.Weekly, forecast.Plan.Runs);
-        var retry = weekly with { DispatchAt = now.AddMinutes(5), Status = "retrying" };
+        var retry = weekly with
+        {
+            DispatchAt = now.AddMinutes(5),
+            Status = "retrying"
+        };
         var slots = Enumerable.Repeat(new ReportSlot(now.AddSeconds(15), "draft", false), 200).ToArray();
         Assert.Null(ReportCapacity.Forecast(now, slots, [retry]).Plan!.Constraint);
         var midnight = now.Date.AddDays(1);
@@ -66,8 +74,14 @@ public sealed class ReviewScheduleTests
     public void ForecastCountsCorrectionsOnceAndSimulatesCompetingRunsWithoutMutations()
     {
         var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
-        var first = Schedule(new("weekly", true)) with { Next = new(2028, 1, 3) };
-        var second = first with { View = new(Guid.NewGuid()) };
+        var first = Schedule(new("weekly", true)) with
+        {
+            Next = new(2028, 1, 3)
+        };
+        var second = first with
+        {
+            View = new(Guid.NewGuid())
+        };
         var retained = Enumerable.Repeat(new ReportSlot(now.AddDays(1), "draft", false), 197);
         ReportSlot[] slots = [.. retained, new(now.AddDays(2), "published", true),
             new(now.AddDays(3), "withdrawn", false), new(now, "draft", false)];
@@ -94,8 +108,14 @@ public sealed class ReviewScheduleTests
     public void PauseCanDelayAConflictAndExpiryAtTheCutoffFreesItsSlot()
     {
         var now = new DateTime(2028, 1, 3, 0, 0, 0, DateTimeKind.Utc);
-        var first = Schedule(new("weekly", true)) with { Next = new(2028, 1, 10) };
-        var second = first with { View = new(Guid.NewGuid()) };
+        var first = Schedule(new("weekly", true)) with
+        {
+            Next = new(2028, 1, 10)
+        };
+        var second = first with
+        {
+            View = new(Guid.NewGuid())
+        };
         var retained = Enumerable.Repeat(new ReportSlot(now.AddDays(30), "draft", false), 199);
         var capacity = ReportCapacity.Forecast(now, [.. retained, new(now.AddDays(7), "draft", false)],
             [first, second]);

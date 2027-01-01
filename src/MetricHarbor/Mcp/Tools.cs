@@ -303,7 +303,13 @@ internal static class Tools
         }
         catch (Rejection e)
         {
-            return Response(new { code = e.Code, row = e.Row, field = e.Field, issues = e.Issues }, true);
+            return Response(new
+            {
+                code = e.Code,
+                row = e.Row,
+                field = e.Field,
+                issues = e.Issues
+            }, true);
         }
         catch (Exception e) when (e is FormatException or InvalidOperationException or JsonException)
         {

@@ -4,6 +4,8 @@
 
 ## 4.x
 
+**[4.0.0-rc.4](release-4.0.md)** validates agent requests, preserves portfolio selections, shows missing days and reporting queues, and distinguishes imported packages from verified local backups. It retains schema 033.
+
 **[4.0.0-rc.3](release-4.0.md)** checks historical reporting scope, prevents unsafe addition across projects and reconciles unchanged file inputs. It adds review of schema changes during repair, signed portfolio trends and full rejected import history. Back up before upgrading to schema 033.
 
 **[4.0.0-rc.2](release-4.0.md)** ties manual corrections to the rejected batch, flags incomplete portfolio readings and counts actual changes and distinct keys in automated deliveries. Existing schema 032 installations need no new migration.
