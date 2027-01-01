@@ -133,10 +133,11 @@ export async function readPage(widgets,request,dataset,signal){
  */
 export function preload(api,route,signal,period,namedPage=false,member=false,
     state=globalThis.history?.state,hash=globalThis.location?.hash||""){
-  const [pid,page,id,sub]=route.slice(1).split("/");
+  const [pid,page,id,sub,extra]=route.slice(1).split("/");
   /** @type {Map<string,Promise<any> & {cancel:()=>void}>} */
   const early=new Map();
-  if(page!=="overview"||![pid,id].every(v=>v&&/^[0-9a-f-]{36}$/i.test(v)))return early;
+  if(signal.aborted||extra!==undefined||page!=="overview"||
+    ![pid,id].every(v=>v&&/^[0-9a-f-]{36}$/i.test(v)))return early;
   /** @param {string} path */
   function start(path){
     const controller=new AbortController();

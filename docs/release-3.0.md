@@ -1,8 +1,24 @@
-# MetricHarbor 3.0.0-rc.3
+# MetricHarbor 3.0.0-rc.4
 
 This candidate introduces a breaking change to anonymous access. The latest stable release remains 2.12.1. Review the [public sharing upgrade guide](public-sharing.md) before running migration 030.
 
-## Changes since RC.2
+## Local RC.4 validation
+
+RC.4 is a local performance candidate. RC.3 remains the most recent published tag.
+There is no new migration. Use the same [capacity workloads and limits](capacity-diagnostics.md)
+as RC.3. Keep the 2-second quarter and 5-second history targets for both data and plots.
+
+- Open a published dashboard by bookmark and by name. A plain link can request readings
+  once the publication and saved defaults are known. Check that unavailable, stale and
+  shared selections cannot trigger a wider query. Open an edition to load the report tools.
+- During an import, open the same dashboard with alert markers and personal views.
+  Readers see a consistent snapshot. Verify that a committed revocation blocks the
+  next request. Project writes and background evaluations retain their locks.
+- Compare document request, response and application timings for a slow navigation.
+  For snapshots, the advisory timer includes time to receive the first result of a
+  batch. See [operational metrics](operations.md) before comparing different builds.
+
+## RC.3 changes since RC.2
 
 | Workflow | What to check |
 | --- | --- |

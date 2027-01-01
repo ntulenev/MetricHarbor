@@ -18,6 +18,11 @@ const names=direct+"/dashboards/names?limit=200&cursor=0";
 const first=seriesPath(path,page.id,period,publication.revision,1,0);
 const signal=new AbortController().signal;
 
+test("malformed bookmarks and cancelled navigations do not fetch any dashboard resources",()=>{
+  assert.equal(preload(assert.fail,hash+"/"+page.id+"/extra",signal,undefined,false,true).size,0);
+  assert.equal(preload(assert.fail,hash,AbortSignal.abort(),undefined,false,true).size,0);
+});
+
 test("the project and published names start together on a bookmark, without listing all projects",async()=>{
   const pending=Promise.withResolvers();
   const requests=[];
