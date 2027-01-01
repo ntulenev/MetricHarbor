@@ -16,11 +16,19 @@ test("period alignment preserves missing dates, groups and exact changes across 
     point("2028-03-29","0","west"),
     point("2028-03-31","12","west")]);
   const diff=aligned(base,next);
-  assert.deepEqual(diff.map(row=>row.state),["Changed","Added","Unchanged","Added"]);
+  assert.deepEqual(diff.map(row=>row.state),["Changed","Added","Unchanged","Unpaired"]);
   assert.equal(diff[0].difference,"-0.00000000000000001");
   assert.equal(diff[1].difference,null);
   assert.equal(diff[2].earlier,"2028-02-29");
   assert.equal(diff[3].earlier,undefined);
+});
+
+test("changes retain exact signed decimal differences across the full source scale",()=>{
+  const large=series("2028-01-01","total",[point(null,"100000000000000000000")]);
+  const small=series("2028-01-01","total",[point(null,"0.0000000000000000000000000001")]);
+  const expected="99999999999999999999.9999999999999999999999999999";
+  assert.equal(aligned(small,large)[0].difference,expected);
+  assert.equal(aligned(large,small)[0].difference,"-"+expected);
 });
 
 test("calendar positions use Monday, partial months and totals without matching unrelated groups",()=>{
@@ -40,10 +48,18 @@ test("comparison requires two distinct published editions with matching definiti
     selection:{from:"2028-02-01",anyOf:{zone:["east","west"]}}};
   const b={...a,id:"b",selection:{from:"2028-03-01",anyOf:{zone:["west","east"]}}};
   assert.ok(compatible(a,b));
+  const days=(report,weekdays)=>({...report,readings:[{...row,calculation:{aggregation:"avg",analysis:{weekdays}}}]});
+  assert.ok(compatible(days(a,[1,3]),days(b,[3,1])));
+  assert.equal(compatible(days(a,[1]),days(b,[5])),false);
+  assert.equal(compatible({...a,readings:[row,row]},{...b,readings:[row,row]}),false);
   for(const patch of [{id:"a"},{dashboard:"other"},{page:"new"},{publication:3},
     {status:"draft"},{status:"withdrawn"},{selection:{filters:{zone:"north"}}}])
     assert.equal(eligible(a,{...b,...patch}),false);
   for(const patch of [{widget:"other"},{metric:"temp"},{calculation:null},{calculation:{aggregation:"sum"}},
+    {calculation:{aggregation:"avg",wholeMonths:true}},{calculation:{aggregation:"avg",comparePrevious:true}},
+    {calculation:{aggregation:"avg",analysis:{mode:"cumulative"}}},
+    {calculation:{aggregation:"avg",analysis:{weekdays:[1]}}},
+    {calculation:{aggregation:"avg",analysis:{holidays:["2028-03-01"]}}},
     {data:{...data,unit:"hours"}},{data:{...data,version:1}},{data:{...data,timeZone:"Europe/Oslo"}},
     {data:{...data,interval:"week"}},{data:{...data,filters:{zone:"north"}}}])
     assert.equal(compatible(a,{...b,readings:[{...row,...patch}]}),false);
