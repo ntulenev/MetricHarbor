@@ -1,3 +1,4 @@
+import {projectPath} from "./routes.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {Item} project @param {Item} grant @param {Item[]} datasets @param {string} origin @param {number} [now] */
@@ -9,8 +10,15 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
     project:project.id,subject:grant.subject,expires:grant.expires,
     authentication:"Use separate short-lived bearer tokens for REST and MCP. Never put tokens in this file.",
     mcp:{endpoint:origin+"/mcp/admin",arguments:{projectId:project.id},tools:["get_dataset_schema","validate_batch","upsert_rows","get_import_status"]},
+    validationFailure:{
+      receipt:false,
+      fields:["projectId","datasetId","schemaVersion","runId","batchId","sourceRows","distinctKeys","code"],
+      deduplicateBy:["projectId","datasetId","runId"],
+      action:"Notify the lead once per dataset and run. Use the manual review URL. Never submit to create a refusal."
+    },
     workflow:["Confirm the project and read the current schema before every run.",
       "Use UTC observedAt. Keep row keys unique. Split into batches of at most 1000 rows.",
+      "Omit missing optional fields. Explicit null has the same effect. Empty text is distinct. Keep retries identical.",
       "Validate each batch first. Stop and report rejected rows or review requests to the team lead.",
       "More than 25 changed rows require human review. Unchanged rows do not count.",
       "Record a UUID per batch. Submit the same payload. Reconcile status, counts and coverage.",
@@ -21,7 +29,8 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
       "After correcting rejected data assign a new UUID. Never split batches to bypass review."],
     datasets:sets.map(d=>{
       const schema=origin+"/api/v1/projects/"+project.id+"/datasets/"+d.id;
-      return {id:d.id,key:d.key,name:d.name,schemaVersion:d.version,timeZone:d.timeZone,grain:d.grain,
+      const manualReview=origin+projectPath(project.slug,"deliveries/"+d.id);
+      return {manualReview,id:d.id,key:d.key,name:d.name,schemaVersion:d.version,timeZone:d.timeZone,grain:d.grain,
         rest:{schema,validate:schema+"/imports/validate",submit:schema+"/imports",status:schema+"/imports/{batchId}"},
         fields:d.fields.map((/** @type {Item} */ f)=>({key:f.key,type:f.type,required:f.required,keyPart:f.keyPart,allowed:f.allowed}))};
     })

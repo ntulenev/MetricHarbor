@@ -33,6 +33,9 @@ internal static class ApiContract
         // reject null even when its first occurrence was an optional property.
         foreach (var (name, definition) in parts.Schemas)
         {
+            if (definition is OpenApiSchema closed &&
+                name is nameof(PortfolioRequest) or nameof(PortfolioSelection))
+                closed.AdditionalPropertiesAllowed = false;
             if (definition is OpenApiSchema scalar &&
                 scalar.Type == (JsonSchemaType.String | JsonSchemaType.Null) &&
                 (name.EndsWith("Id", StringComparison.Ordinal) ||

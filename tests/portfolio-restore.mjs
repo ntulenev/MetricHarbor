@@ -63,7 +63,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     for(let n=0;n<12;n++){
       sets.push(await send(lead,path+"/datasets",{key:"events_"+n,name:"Feed "+n,timeZone:"UTC",grain:"instant",fields:[
         {key:"group_name",name:"Team",type:"text",required:true,keyPart:true},
-        {key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false}]},201));
+        {key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false},
+        {key:"notes",name:"Notes",type:"text",required:false,keyPart:false}]},201));
     }
     await send(lead,path+"/integrations",{subject,profile:"writer",
       datasets:sets.map(d=>d.id),expires:iso(now.getTime()+day*6)},201);
@@ -81,6 +82,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           quantity:i+1,
           observedAt:n===1?iso(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-24+j,4,8)):iso(end-90*day+Math.floor(j/2)*day+3600000),
           group_name:n===1||j%2===0?"First":"Second"}));
+        if(n===9)for(const row of rows)row.notes=null;
         const batch=upload(rows);
         if(n===0){p.batch=batch;p.delivery=dpath+"/imports"}
         if(n%2===0){
@@ -95,6 +97,19 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           const receipt=await tool("upsert_rows",args);
           assert.equal(receipt.inserted,rows.length);
           assert.deepEqual(await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId}),receipt);
+        }
+        if(i===0&&(n===8||n===9)){
+          // Cross transports with opposite missing-value encodings. Identical IDs remain strict.
+          const swapped=rows.map(({observedAt,quantity,group_name})=>
+            ({observedAt,quantity,group_name,...(n===8?{notes:null}:{})}));
+          const next=upload(swapped);
+          const args={projectId:id,datasetId:d.id,schemaVersion:1,batchId:next.batchId,rows:swapped};
+          const receipt=n===8?await tool("upsert_rows",args):await send(writer,dpath+"/imports",next);
+          assert.deepEqual([receipt.updated,receipt.unchanged],[0,rows.length]);
+          const conflict=await send(writer,dpath+"/imports",{...next,rows},409);
+          assert.equal(conflict.code,"batch_conflict");
+          const one=upload(swapped.map((r,j)=>j===0?{...r,notes:""}:r));
+          assert.equal((await send(writer,dpath+"/imports/validate",one)).updated,1);
         }
       }
     });
@@ -111,6 +126,11 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   assert.deepEqual(counts.split(/\s+/),Array(5).fill("1934"));
   const pins=projects.map(p=>p.pin);
   const compare=async(list,extra={})=>send(reader,"/portfolio/read",request(list,extra));
+  for(const body of [request(pins,{filters:{group_name:"Second"}}),
+    request([{...pins[0],filters:{group_name:"First"}}])]){
+    const error=await send(reader,"/portfolio/read",body,400);
+    assert.equal(error.code,"invalid_request");
+  }
   const initialRead=await compare(pins);
   assert.equal(initialRead.combined.reason,"quality");
   assert.ok(initialRead.rows.every(r=>r.qualityState==="unchecked"&&!r.qualityVerified));
@@ -229,7 +249,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     (select count(*) from integration_grants where not revoked),
     (select count(*) from dashboards where published is not null),(select count(*) from import_batches))`;
   const initial=sql(inventory);
-  assert.deepEqual(JSON.parse(initial),[5,60,9671,10,10,5,10,65]);
+  assert.deepEqual(JSON.parse(initial),[5,60,9671,10,10,5,10,67]);
   console.log("source",initial);
   const old=env.Database__Connection;
   const archive=execFileSync("docker",["exec",container,"pg_dump","-U","postgres","-Fc","postgres"],
@@ -248,7 +268,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
       console.log("restored",read(inventory));
       read("\\set restored_database rehearsal\n"+readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
       const quarantined=JSON.parse(read(inventory));
-      assert.deepEqual(quarantined,[5,60,9671,10,10,0,10,65]);
+      assert.deepEqual(quarantined,[5,60,9671,10,10,0,10,67]);
       console.log("quarantined",quarantined.join(", "));
       env.Database__Connection="Host=127.0.0.1;Port="+target.port+";Username=postgres;Database=rehearsal";
       try {
