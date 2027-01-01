@@ -75,6 +75,16 @@ async function exerciseContract(api,origin,token) {
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
   const headers=(suffix,method="get")=>api.paths[root+suffix][method].responses[200].headers??{};
+  const extend=api.paths[root+"/quality/rules/{dataset}/history"].post.parameters;
+  assert.ok(extend.some(p=>p.name==="If-Match"&&p.in==="header"&&p.required));
+  assert.ok(!extend.some(p=>["cursor","limit"].includes(p.name)));
+  for(const path of ["/api/v1/portfolio",root+"/metric-discovery"]){
+    const params=api.paths[path].get.parameters;
+    for(const name of ["cursor","limit"])assert.ok(params.some(p=>p.name===name&&p.in==="query"));
+  }
+  const batchSchema=api.components.schemas.BatchInput;
+  assert.equal(batchSchema.additionalProperties,false);
+  assert.equal(batchSchema.properties.schemaVersion.minimum,1);
   assert.ok(headers("/views/{id}").ETag);
   assert.ok(headers("/public-approvals/preview","post").ETag);
   assert.ok(headers("/editions/{id}","post").ETag);

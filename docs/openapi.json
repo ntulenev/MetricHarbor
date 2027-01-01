@@ -371,17 +371,27 @@
         "tags": [
           "MetricHarbor"
         ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "Quoted resource revision.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -660,6 +670,7 @@
         "tags": [
           "MetricHarbor"
         ],
+        "description": "Member comparison across all groups. Use the JSON body only. Query parameters and dashboard filters are rejected.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -740,19 +751,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "Quoted resource revision.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -4535,7 +4554,7 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Private quality inbox for project editors and administrators.",
+        "description": "Administrator only. Supply the current rule revision in If-Match and the first local date in from. Returns the number newly queued.",
         "parameters": [
           {
             "name": "projectId",
@@ -4565,19 +4584,12 @@
             }
           },
           {
-            "name": "cursor",
-            "in": "query",
-            "description": "Zero-based offset, default 0.",
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted revision returned in ETag.",
+            "required": true,
             "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size from 1 to 200, default 50.",
-            "schema": {
-              "type": "integer"
+              "type": "string"
             }
           }
         ],
@@ -16920,13 +16932,9 @@
             "format": "uuid"
           },
           "schemaVersion": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Schema version.",
-            "format": "int32"
+            "minimum": 1,
+            "type": "integer",
+            "description": "Current positive dataset schema version."
           },
           "rows": {
             "type": "array",
@@ -16938,6 +16946,7 @@
             "default": "upsert"
           }
         },
+        "additionalProperties": false,
         "description": "Wire representation shared by the API and the ingestion tools."
       },
       "Calculation": {

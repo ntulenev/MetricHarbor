@@ -1,5 +1,7 @@
 using MetricHarbor.Models;
 
+using MetricHarbor.Transport;
+
 using Microsoft.OpenApi;
 
 namespace MetricHarbor;
@@ -34,8 +36,17 @@ internal static class ApiContract
         foreach (var (name, definition) in parts.Schemas)
         {
             if (definition is OpenApiSchema closed &&
-                name is nameof(PortfolioRequest) or nameof(PortfolioSelection))
+                name is nameof(PortfolioRequest) or nameof(PortfolioSelection) or nameof(BatchInput))
                 closed.AdditionalPropertiesAllowed = false;
+            if (name == nameof(BatchInput) && definition.Properties is { } fields)
+            {
+                fields["schemaVersion"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Integer,
+                    Minimum = "1",
+                    Description = "Current positive dataset schema version."
+                };
+            }
             if (definition is OpenApiSchema scalar &&
                 scalar.Type == (JsonSchemaType.String | JsonSchemaType.Null) &&
                 (name.EndsWith("Id", StringComparison.Ordinal) ||
@@ -87,6 +98,7 @@ internal static class ApiContract
         var get = method == HttpMethod.Get;
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
+        var extendHistory = method == HttpMethod.Post && resource == "quality" && leaf == "history";
         var calculation = leaf is "values" or "data" or "series" or "{field}" ||
             resource != "public-approvals" && leaf == "preview" ||
             method == HttpMethod.Post && resource == "editions" && leaf == "{id}";
@@ -97,14 +109,15 @@ internal static class ApiContract
             or "{replacement}" || resource == "editions" && leaf == "withdraw" ||
                 resource == "dashboards" && leaf == "preview" ||
                 resource == "proposals" && leaf == "review" || resource == "public-approvals");
-        if (revision)
+        if (revision || extendHistory)
             Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
                 ParameterLocation.Header);
-        if (list || resource == "editions" && leaf == "catalog" ||
+        if (list || get && leaf is "portfolio" or "metric-discovery" ||
+            resource == "editions" && leaf == "catalog" ||
             get && resource == "decisions" && leaf is "decisions" or "history" ||
             resource == "alerts" && leaf == "history" ||
             get && resource == "reviews" && leaf is "inbox" or "notifications" ||
-            resource == "quality" && leaf is "issues" or "history")
+            get && resource == "quality" && leaf is "issues" or "history")
         {
             Parameter(op, "cursor", "Zero-based offset, default 0.", false, "int32");
             Parameter(op, "limit", "Page size from 1 to 200, default 50.", false, "int32");
@@ -188,6 +201,9 @@ internal static class ApiContract
                 "check" => "Evaluate the last completed dataset day as an editor or administrator.",
                 _ => "Private monitor state for project editors and administrators."
             };
+        if (resource == "portfolio" && leaf == "read")
+            op.Description = "Member comparison across all groups. Use the JSON body only. " +
+                "Query parameters and dashboard filters are rejected.";
         if (leaf == "reconcile")
             op.Description = "Editors and administrators can compare 1–50 batch IDs from one dataset. " +
                 "Distinct keys are unavailable for runs containing accepted batches without key evidence.";
@@ -198,6 +214,8 @@ internal static class ApiContract
                 "events" => "Read authorized changes after cursor (default 0, limit 1–200). " +
                     "Requires an editor, administrator or scoped monitor grant.",
                 "check" => "Check due and corrected periods as editor or administrator.",
+                "history" when extendHistory => "Administrator only. Supply the current rule revision " +
+                    "in If-Match and the first local date in from. Returns the number newly queued.",
                 "rules" => "Read private delivery schedules as editor or administrator.",
                 "{dataset}" => "Set a reporting rule as administrator. Use If-Match 1 on first save.",
                 _ => "Private quality inbox for project editors and administrators."
@@ -237,6 +255,7 @@ internal static class ApiContract
             if (schema != null && (!list || catalog || resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
+                leaf is not ("portfolio" or "metric-discovery") &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
                 !calculation && leaf is not ("{batchId}" or "editions" or "catalog" or "decisions")
                 && !(resource == "decisions" && leaf == "history")

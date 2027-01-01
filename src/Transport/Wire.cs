@@ -23,7 +23,8 @@ public static class Wire
         var resolver = options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
         options.TypeInfoResolver = resolver.WithAddedModifier(type =>
         {
-            if (type.Type == typeof(PortfolioRequest) || type.Type == typeof(PortfolioSelection))
+            if (type.Type == typeof(PortfolioRequest) || type.Type == typeof(PortfolioSelection) ||
+                type.Type == typeof(BatchInput))
                 type.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
             if (type.Type == typeof(Dashboard))
             {

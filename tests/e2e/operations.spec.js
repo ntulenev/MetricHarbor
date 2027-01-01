@@ -33,6 +33,12 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect((await send(base+"/quality/rules"))[0].rule.graceBusinessDays).toBe(2);
       await send(base+"/workspace/health","GET",undefined,404,reader);
       if(i===1){
+        const history=path+"/history?from="+saved.latest.window.start;
+        expect((await send(history,"POST",{},428)).code).toBe("missing_revision");
+        const response=await fetch(origin+"/api/v1/projects"+history,{method:"POST",
+          headers:{authorization:"Bearer "+owner,"If-Match":'"'+saved.revision+'"'}});
+        expect(response.status).toBe(200);
+        expect(await response.json()).toBe(0);
         const subject="sample-collector";
         await send(base+"/integrations","POST",{subject,profile:"writer",datasets:[d.id],
           expires:new Date(Date.now()+3600000).toISOString()},201);
@@ -45,6 +51,22 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         expect((await send(imports,"POST",batch,200,writer)).inserted).toBe(26);
         const stamp=()=>sql(`select last_imported_at from datasets where id='${d.id}'`);
         const initial=stamp();
+        const changed=[{...rows[0],quantity:39}];
+        const unnamed={batchId:randomUUID(),rows:changed,schemaVersion:1};
+        const malformed=[{...unnamed,writeMode:"append"},{...unnamed,schemaVersion:0},
+          {...unnamed,schemaVersion:-1},{...unnamed,schemaVersion:undefined}];
+        for(const invalid of malformed){
+          for(const url of [imports+"/validate",imports])
+            expect((await send(url,"POST",invalid,400,writer)).code).toBe("invalid_request");
+        }
+        await send(imports+"/"+unnamed.batchId,"GET",undefined,404,writer);
+        expect((await send(imports+"/validate","POST",unnamed,200,writer)).updated).toBe(1);
+        expect((await send(imports+"/validate","POST",{...unnamed,mode:"append"},409,writer)).code)
+          .toBe("duplicate_key");
+        expect((await send(imports+"/validate","POST",{...unnamed,schemaVersion:2},409,writer)).code)
+          .toBe("schema_conflict");
+        expect(stamp()).toBe(initial);
+        expect(sql("select sum(revision) from observations where dataset_id='"+d.id+"'")).toBe("26");
         const identical={...batch,batchId:randomUUID()};
         const noop=await send(imports,"POST",identical,200,writer);
         expect([noop.inserted,noop.updated,noop.unchanged]).toEqual([0,0,26]);
@@ -78,6 +100,11 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         }));
         try{
           for(const name of ["validate_batch","upsert_rows"]){
+            for(const invalid of malformed){
+              const reply=await client.callTool({name,arguments:{projectId:p.id,datasetId:d.id,...invalid}});
+              expect(reply.structuredContent.code).toBe("invalid_request");
+            }
+            await send(imports+"/"+unnamed.batchId,"GET",undefined,404,writer);
             const result=await client.callTool({name,arguments:{projectId:p.id,datasetId:d.id,
               batchId:randomUUID(),schemaVersion:1,rows:changes}});
             expect(result.structuredContent.code).toBe("review_required");

@@ -180,6 +180,12 @@ Define a dataset with time grain instant and calendar UTC. Add a required text r
 
 A successful first submission returns accepted with inserted 2, updated 0 and rejected 0. Repeat with the same typed payload to retrieve the original receipt. Row order is significant. Equivalent UTC fractional spellings match for new deliveries. Replay older receipts with the original timestamp spelling. Validation of an identical accepted request returns `valid` with the recorded counts. A rejected request repeats its original refusal. Changing content for a submitted ID returns `batch_conflict`. Validation cannot overwrite a receipt. Use a new batch ID for a correction. Append refuses existing observation keys. Validation does not reserve a batch ID. A delivery is bounded by 1,000 observations and a 2 MiB request. Expected invalid types report `invalid_field_type` with a one-based row and field. A failed delivery leaves all observations unchanged.
 
+Use the exact envelope fields shown above. REST defaults to `upsert` only when
+`mode` is omitted. Unknown envelope fields, missing schema versions and versions
+below 1 fail with `invalid_request` before receipt creation. A positive version
+that differs from the current schema returns `schema_conflict`. MCP provides
+upserts only. Check preview counts against the intended operation before writing.
+
 New REST and MCP upserts report `inserted`, `updated` and `unchanged`. When calculating change counts, an omitted optional field and an explicit
 null are equivalent. Empty text and clearing a previously present value remain
 changes. Reuse an ID only with the original payload, including the original

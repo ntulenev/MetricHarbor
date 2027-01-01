@@ -23,12 +23,21 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     const hidden=await create.json();
     const list=await get("/portfolio");
     expect(list.map(p=>p.name)).toEqual(["Engineering","Online Store"]);
+    expect(await get("/portfolio?cursor=1&limit=1")).toEqual(list.slice(1,2));
+    const discovery="/projects/"+list[0].id+"/metric-discovery";
+    expect(await get(discovery+"?cursor=1&limit=1")).toEqual((await get(discovery)).slice(1,2));
     expect(JSON.stringify(list)).not.toContain(hidden.id);
     expect((await fetch(root+"/portfolio",{headers:headers(service)})).status).toBe(403);
     const selections=[];
     for(const p of list){
       const metric=(await get("/projects/"+p.id+"/metric-discovery")).find(m=>m.key==="volume");
       selections.push({project:p.id,key:metric.key,version:metric.version,dashboard:metric.publications[0].dashboard});
+    }
+    for(const query of ["filter.store=north","filters=north","interval=month","dashboard=other"]){
+      const response=await fetch(root+"/portfolio/read?"+query,{method:"POST",headers:headers(reader),
+        body:JSON.stringify({selections,from:"2028-02-29",to:"2028-03-01",disjoint:true})});
+      expect(response.status).toBe(400);
+      expect((await response.json()).code).toBe("invalid_request");
     }
     const query=async(pins,status=200,jwt=reader)=>{
       const r=await fetch(root+"/portfolio/read",{method:"POST",headers:headers(jwt),
