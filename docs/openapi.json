@@ -8882,6 +8882,10 @@
                 ],
                 "type": "object",
                 "properties": {
+                  "repair": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "target": {
                     "type": "string",
                     "format": "uuid"

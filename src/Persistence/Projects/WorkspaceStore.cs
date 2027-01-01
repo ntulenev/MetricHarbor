@@ -108,6 +108,22 @@ public sealed class WorkspaceStore : IWorkspaceStore
                 : [project.Value, user.Value, command.Action, command.Request?.Value, payload];
             var results = await _db.QueryAsync(query, r => r.GetString(0), parameters);
             var projection = new WorkspaceProjection(results.Single());
+            if (command.Input is DeliveryPlan { Repair: { } rejected } plan &&
+                projection.Identity is { } file)
+            {
+                // A resumed job must keep the original receipt association.
+                var linked = await _db.ExecuteAsync("""
+                    update project_jobs j set options=options||jsonb_build_object('repair',$4::uuid)
+                    where project_id=$1 and id=$2 and operation='file' and owner_id=$5
+                      and (options->>'target')::uuid=$3
+                      and ((id=$6 and not options ? 'repair') or (options->>'repair')::uuid=$4)
+                      and exists(select from import_batches where project_id=$1 and dataset_id=$3
+                        and batch_id=$4 and receipt->>'Status'='rejected')
+                    """, project.Value, file.Value, plan.Target.Value, rejected.Value, user.Value,
+                    command.Request!.Value);
+                if (linked != 1)
+                    throw new Rejection("batch_conflict");
+            }
             if (projection.Columns.Count == 1 && projection.Identity is { } id &&
                 command.Action is "begin-file" or "begin-migration" or "abandon" or "takeover" or
                     "pause-upload" or "resume-upload" or "cancel-upload" or "cutover" or "rollback" or

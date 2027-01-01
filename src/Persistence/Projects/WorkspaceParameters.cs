@@ -70,6 +70,7 @@ internal static class WorkspaceParameters
                 o.Schema,
                 source = o.Source?.Value,
                 backup = o.Backup?.Value,
+                repair = o.Repair?.Value,
                 stamp = State(o.Stamp),
                 o.Count,
                 o.File,

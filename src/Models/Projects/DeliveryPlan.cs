@@ -34,13 +34,19 @@ public sealed record DeliveryPlan(DatasetId Target, int Schema, DatasetId? Sourc
     ImmutableArray<string> Chunks) : WorkspaceInput
 {
     /// <summary>
+    /// Rejected batch in this dataset that prompted a manual correction.
+    /// </summary>
+    public BatchId? Repair { get; init; }
+
+    /// <summary>
     /// Validates the reviewed file bounds before creating a staging job.
     /// </summary>
     public void Validate()
     {
         const int MAX_ROWS = 600_000;
         const int DIGEST_LENGTH = 64;
-        if (Count is < 1 or > MAX_ROWS || Chunks.IsDefaultOrEmpty || Chunks.Length > Count ||
+        if (Repair != null && Source != null ||
+            Count is < 1 or > MAX_ROWS || Chunks.IsDefaultOrEmpty || Chunks.Length > Count ||
             Chunks.Any(c => c.Length != DIGEST_LENGTH || !c.All(char.IsAsciiHexDigitLower)))
             throw new Rejection("invalid_request");
     }

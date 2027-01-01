@@ -400,6 +400,7 @@ internal static class ApiContract
                 ("schema", Integer(), true),
                 ("mapping", ObjectOf(), true)),
             "begin-file" => RequiredFields(
+                ("repair", Text("uuid"), false),
                 ("target", Text("uuid"), true),
                 ("schema", Integer(), true),
                 ("count", Integer(), true),
