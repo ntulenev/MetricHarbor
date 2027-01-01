@@ -82,6 +82,11 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           quantity:i+1,
           observedAt:n===1?iso(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-24+j,4,8)):iso(end-90*day+Math.floor(j/2)*day+3600000),
           group_name:n===1||j%2===0?"First":"Second"}));
+        // Keep the 900 total with a loss on day one and an equal offset on day two.
+        if(i===4&&n===0){
+          rows[0].quantity=rows[1].quantity=-5;
+          rows[2].quantity=rows[3].quantity=15;
+        }
         if(n===9)for(const row of rows)row.notes=null;
         const batch=upload(rows);
         if(n===0){p.batch=batch;p.delivery=dpath+"/imports"}
@@ -195,7 +200,19 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     await readings.getByText(/Provisional/).waitFor();
     assert.match(await readings.innerText(),/required delivery check is incomplete/);
     assert.doesNotMatch(await readings.innerText(),/Combined reading|Third/);
-    await page.getByText(/Daily trend/).first().press("Enter");
+    await page.getByText(/Daily trend/).last().press("Enter");
+    const trend=page.getByRole("region",{name:"Region 4 daily values"});
+    await trend.waitFor();
+    assert.match(await trend.innerText(),/-10/);
+    const offsets=await trend.locator(".trend-track i").evaluateAll(items=>items.slice(0,2).map(item=>{
+      const track=item.parentElement.getBoundingClientRect();
+      const mark=item.getBoundingClientRect();
+      const origin=track.left+track.width/2;
+      return [mark.left-origin,mark.right-origin];
+    }));
+    assert.ok(offsets[0][0]<0&&Math.abs(offsets[0][1])<1);
+    assert.ok(Math.abs(offsets[1][0])<1&&offsets[1][1]>0);
+    await page.setViewportSize({width:320,height:710});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}

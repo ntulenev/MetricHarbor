@@ -31,6 +31,13 @@ test("move a standard to a private project and resume without duplicates",async(
       await button("Project standards").click();
       await page.getByLabel("Project standard file").setInputFiles({name:"kit.json",mimeType:"application/json",buffer});
     };
+    const destinations=[p];
+    for(let i=2;i<=5;i++){
+      const response=await fetch(root,{method:"POST",headers,
+        body:JSON.stringify({name:"Destination "+i,slug:"destination-"+i,admin})});
+      expect(response.status).toBe(201);
+      destinations.push(await response.json());
+    }
     await page.goto(origin+"/destination/overview/setup");
     await upload();
     page.on("dialog",d=>d.accept());
@@ -43,6 +50,35 @@ test("move a standard to a private project and resume without duplicates",async(
     await expect(page.getByText("Matched",{exact:false}).first()).toBeVisible();
     await expect(button("Create · "+metric)).toHaveCount(0);
     expect((await (await fetch(root+"/"+p.id+"/metrics",{headers})).json()).length).toBe(1);
+    for(const target of destinations.slice(1)){
+      await page.goto(origin+"/"+target.slug+"/overview/setup");
+      await upload();
+      await button("Create · "+dataset).click();
+      await button("Create · "+metric).click();
+      await expect(page.getByText(/Applied here/)).toContainText(metric);
+    }
+    const local=destinations[4];
+    const path=root+"/"+local.id+"/datasets";
+    const [feed]=await (await fetch(path,{headers})).json();
+    const update=await fetch(path+"/"+feed.id+"/schema-versions",{method:"POST",
+      headers:{...headers,"if-match":String(feed.revision)},
+      body:JSON.stringify({key:"local_note",name:"Local note",type:"text",keyPart:false,required:false})});
+    expect(update.status).toBe(200);
+    await page.reload();
+    await upload();
+    await expect(page.getByText(/Resolve the local schema/).first()).toBeVisible();
+    await expect(button("Create · "+metric)).toHaveCount(0);
+    for(const target of destinations){
+      const base=root+"/"+target.id;
+      const datasets=await (await fetch(base+"/datasets",{headers})).json();
+      expect(datasets).toHaveLength(1);
+      expect(datasets[0].version).toBe(target===local?2:1);
+      expect(await (await fetch(base+"/metrics",{headers})).json()).toHaveLength(1);
+      expect(await (await fetch(base+"/dashboards",{headers})).json()).toHaveLength(0);
+    }
+    await page.goto(origin+"/destination/overview/setup");
+    await upload();
+    await expect(page.getByText("Matched",{exact:false}).first()).toBeVisible();
     await page.setViewportSize({width:360,height:800});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await button("Map layout to local metrics").press("Enter");
