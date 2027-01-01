@@ -4,6 +4,10 @@
 
 The stable release is [3.3.0](release-3.3.md). See the [release history](release-history.md) for verification results.
 
+## 3.4 · Report follow-up
+
+[3.4.0-rc.1](release-3.4.md) adds private decisions, assignments and a queue for reviewing exact captured readings. [Try the workflow](report-editions.md#follow-up-on-a-reading).
+
 ## 3.3 · Guided project setup
 
 [3.3.0](release-3.3.md) connects dataset suggestions, import validation, metric previews, dashboard drafts and service access checks. [Try the guided route](getting-started.md#try-it) with the synthetic workspace.

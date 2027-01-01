@@ -2,7 +2,7 @@
 import {isolated} from "../build/isolated.mjs";
 import {protectTestRun} from "../build/test-activity.mjs";
 import {versionTag} from "./version.mjs";
-import {profileFor,project,releaseMatrix,seedModern,targetSchema,verifyLedger,verifyModern,
+import {approvalsSchema,profileFor,project,releaseMatrix,seedModern,targetSchema,verifyLedger,verifyModern,
   verifyPending,verifyPreserved,verifyReading,verifyRetirement} from "./predecessor-fixture.mjs";
 import {execFileSync,spawn} from "node:child_process";
 import {createHash,randomUUID} from "node:crypto";
@@ -155,7 +155,7 @@ async function rehearse(profile){
         assert.ok(!("readings" in first));
         await api("/editions/catalog",{subject:"review-reader",status:403});
       }
-      if(schema===targetSchema){
+      if(schema>=approvalsSchema){
         await verifyPreserved(env,api,fixture,sql);
       }else{
         assert.equal(sql("select count(*) from public_approvals"),"0");
@@ -175,7 +175,7 @@ async function rehearse(profile){
         const original=await verify(frozen,profile,tag,fixture,true);
         if(profile.modern){
           await verifyPending(original,fixture,restored,true);
-          const route=schema===targetSchema?"v2":"v1";
+          const route=schema>=approvalsSchema?"v2":"v1";
           assert.equal((await fetch(frozen.ASPNETCORE_URLS+"/public/"+route+"/projects/"+fixture.address)).status,404);
         }
       });

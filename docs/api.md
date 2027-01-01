@@ -63,6 +63,24 @@ Use a signed-in project member for these operations. The visitor API does not ex
 | [Review calendar](release-2.16.md) | Editors and administrators read `GET /reviews`, `GET /reviews/capacity` and `GET /reviews/inbox`. Administrators configure `PUT /reviews/{view}` with the schedule revision, reviewed view revision and publication, then inspect `GET /sharing-inventory`. See [review approvals and pagination](report-editions.md#recurring-review-approvals). |
 | Member notices | Opt in with `POST /reviews/notifications?enabled=true` and list with `GET /reviews/notifications`. Use `enabled=false` to unsubscribe. |
 
+### Report follow-ups
+
+Use the signed-in project routes under `/api/v1/projects/{projectId}` as an active
+editor or administrator. [OpenAPI](openapi.json) describes the request bodies.
+
+| Request | Behaviour |
+| --- | --- |
+| `POST /decisions` | Supply `edition`, `widget`, zero-based `point` in the saved `data.points`, `note` and an optional existing `issue` ID from the same dataset. Returns 201 with Location and ETag. |
+| `GET /decisions` | Filter by `edition`, `owner`, `through` (inclusive date) and `closed`. Omit `closed` for both states. The response includes `items`, `total` and `nextCursor`. |
+| `GET /decisions/{id}` | Read the latest revision and ETag. Load the referenced edition to resolve the exact row. |
+| `GET /decisions/{id}/history` | Read revisions newest first. Both lists accept `limit` and `cursor`. |
+| `PUT /decisions/{id}` | Send `If-Match` with the current quoted revision. Use `{"action":"assign","owner":"<user UUID>","due":"2028-03-05"}` or supply only `action` with `release`, `close` or `reopen`. |
+
+An unassigned item has no due date. A due date filter excludes it. Missing revisions
+return 428 and stale revisions return 412. Reload before editing again. A hidden
+source disappears from the count and returns 404 for direct reads and changes.
+The [review workflow](report-editions.md#follow-up-on-a-reading) describes retention.
+
 ### Service grants
 
 Only a project administrator can create a grant through `POST /integrations`. Replace the placeholder with a real dataset ID and use a future UTC expiry.

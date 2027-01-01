@@ -16,14 +16,16 @@ node tests/predecessor.mjs v3.0.0
 node tests/predecessor.mjs v3.0.1
 node tests/predecessor.mjs v3.1.0-rc.1
 node tests/predecessor.mjs v3.1.0
+node tests/predecessor.mjs v3.2.0
+node tests/predecessor.mjs v3.3.0
 ```
 
 The standalone 3.x checks start on schema 030. They verify an approved v2 link,
 the original report, its correction, personal and team views, a schedule and a pending
-upload across a same-schema update. A 3.0 capture keeps its original table. The
+upload across migration 031. A 3.0 capture keeps its original table. The
 3.1 checks compare the stored presentation of every widget before and after
-the update, including the linked correction. For 3.2 qualification, use the stable
-v3.1.0 tag. The upgraded reader must find both editions by their saved filter value.
+the update, including the linked correction. For 3.4 qualification, use the stable
+v3.3.0 tag. The upgraded reader must find both editions by their saved filter value.
 A service grant must still be refused. An independent restore requires quarantine.
 
 The matrix tests each direct transition independently. To repeat one, pass its
@@ -45,7 +47,7 @@ rehearsal if it differs from the tagged source or includes custom settings.
 
 ## Evidence to retain
 
-- Confirm the complete migration chain through 030, the signed-in total of 32,
+- Confirm the complete migration chain through 031, the signed-in total of 32,
   the filtered edition and saved selections where supported. Compare the published
   dashboard design and all three memberships. Verify the reader can open the
   publication but cannot list members. Confirm one viewer grant still works and
@@ -64,7 +66,7 @@ rehearsal if it differs from the tagged source or includes custom settings.
   migration when recording 030. It checks that 029 and the original address
   remain intact, then exercises rollback and forward recovery on separate
   copies of the untouched dump. Forward recovery quarantines before migration
-  and verifies reader access, drafts, cancelled files and paused schedules on 030.
+  and verifies reader access, drafts, cancelled files and paused schedules on 031.
 - Retain the successful JSON line per source including commit, predecessor and
   candidate DLL digests, UTC start and finish, PostgreSQL image ID, migrations and
   restored schema. The rollback interval includes failure injection for 029.

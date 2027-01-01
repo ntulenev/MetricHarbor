@@ -2,6 +2,20 @@
 
 The portal queues work and records audit events. A separate operator process reads PostgreSQL using libpq and writes encrypted packages to a protected mount. Store the key separately from both the database and that mount. Keep an independent installation backup including issuer configuration, deployment secrets and keys. See [installation recovery](deployment.md). Project packages are for private copies and migration.
 
+## Private report decisions
+
+Project packages omit report editions and all associated decisions, assignments and
+history. A full installation database backup contains the private revisions, including
+those still stored for hidden editions. Apply the same retention and access controls
+as for the underlying data. Database cleanup cannot remove older backup copies.
+
+On an isolated full restore, [quarantine](deployment.md) returns published editions
+to draft and retains the private rows. Check membership and assignments before
+republishing. Only active project editors and administrators can reopen the queue
+for an eligible published source. Expiry hides work immediately. Purging the parent
+edition deletes all its decision revisions in the same transaction. The audit trail
+retains the action and identifier without note text.
+
 ## Setup
 
 1. Install Node 24 and PostgreSQL 17 client tools on a trusted worker. Use the same release checkout as the portal. Give the worker its own database role with access to the project tables, temporary tables, functions and audit insertion. Supply the connection with libpq settings such as `PGSERVICE` and a protected password file. Do not pass credentials on the command line.

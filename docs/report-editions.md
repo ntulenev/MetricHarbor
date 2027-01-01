@@ -60,6 +60,31 @@ the page in capture order, independently of the list filter. **Edition details**
 shows the full identifier, revision of the published dashboard and expiry date.
 Expand **Published corrections** to follow a correction from its original.
 
+## Follow up on a reading
+
+Project editors and administrators share a private queue. Readers can still see the
+published report. They cannot see follow-up counts, notes, owners or history.
+
+1. Open a published edition in **Captured** view and select **Follow-ups**. From
+   **Reports → Follow-ups**, choose a report edition and press **Apply**.
+2. Select **Record decision**, choose a widget and the captured row, and write up to
+   1,000 characters. Check the date, group and value. A gap means there was no reading.
+   A zero is an observed value. Reports with no rows cannot receive decisions.
+3. If a delivery problem is already tracked, choose **Link an existing quality issue**.
+   Only active issues on the widget's dataset are offered. The Quality inbox remains
+   the place to resolve that issue.
+4. Choose **Save decision**. Select an eligible editor or administrator and a due date,
+   then **Assign**. You can change either field or **Unassign** to clear both.
+5. In **Reports → Follow-ups**, filter by edition, owner, inclusive due date and
+   status. Select **Open reading** to inspect the exact captured value and see who
+   changed the assignment. **Close follow-up** keeps the history. Filter by **Closed**
+   to reopen it. Reload if another editor saved a change first.
+
+The note stays with that edition. A correction has its own queue entries. If an
+owner leaves, **Former member** indicates that another editor should take over.
+Withdrawal, expiry, project archive and removal of the published page hide the work.
+See [retention and restore](backups.md#private-report-decisions) before copying a project.
+
 ## Revisit a dashboard
 
 **Charts** shows the captured sections, chart tabs and colors. Expand a section, hover

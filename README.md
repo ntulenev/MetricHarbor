@@ -22,6 +22,7 @@ Open **Guide** in the top bar. Nerpa follows you from a dashboard to the metric 
 | --- | --- |
 | Try a sample workspace | [Local setup](docs/getting-started.md) · [Demo accounts](docs/getting-started.md#load-the-demo-through-rest) · [Illustrated tour](docs/portal-tour.md) |
 | Explore a dashboard | [Reader controls](docs/daily.md) · [Charts](docs/visualizations.md) · [Saved views](docs/live-views.md) · [Report editions](docs/report-editions.md) |
+| Follow up on a report | [Record a decision, assign an owner and review the saved reading](docs/report-editions.md#follow-up-on-a-reading) |
 | Build and publish | [Guided project setup](docs/getting-started.md#try-it) · [Layouts](docs/report-layouts.md) · [Templates](docs/templates.md) · [Targets](docs/goals.md) · [Calculations](docs/analytics.md) |
 | Manage access | [Users and roles](docs/access.md#users-and-roles) · [Anonymous viewing](docs/access.md#anonymous-viewing) · [REST and MCP setup](docs/access.md#rest-and-mcp-access) |
 | Maintain project data | [Imports and migration](docs/migrations.md) · [Quality checks](docs/quality.md) · [Backups](docs/backups.md) |
