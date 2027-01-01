@@ -120,10 +120,11 @@ export async function checkTools({
       (await call(admin, "validate_batch", batch)).structuredContent.status,
       "valid",
     );
-    assert.equal(
-      (await call(admin, "upsert_rows", batch)).structuredContent.updated,
-      2,
-    );
+    const receipt = (await call(admin, "upsert_rows", batch)).structuredContent;
+    assert.equal(receipt.updated, 1);
+    assert.equal(receipt.unchanged, 1);
+    const replay = (await call(admin, "validate_batch", batch)).structuredContent;
+    assert.deepEqual(replay, {...receipt, status:"valid"});
     assert.equal(
       (
         await call(admin, "get_import_status", {

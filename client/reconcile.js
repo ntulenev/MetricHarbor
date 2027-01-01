@@ -27,7 +27,7 @@ export function reconcile(ctx,schema){
         }
       }
       const accepted=results.filter(r=>r.status==="accepted");
-      const count=accepted.reduce((total,r)=>total+r.inserted+r.updated,0);
+      const count=accepted.reduce((total,r)=>total+r.inserted+r.updated+(r.unchanged??0),0);
       const complete=accepted.length===ids.length&&count===Number(values.expected);
       output.textContent=[(complete?"Counts match":"Review needed")+" · "+accepted.length+" of "+ids.length+
         " accepted · "+count+" of "+values.expected+" rows",...lines].join("\n");

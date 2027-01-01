@@ -412,7 +412,7 @@ export async function datasets(ctx) {
             date(r.at),
             html`<span class="receipt-status">${r.status}</span>`,
             r.channel,
-            html`<span>${r.inserted} inserted · ${r.updated} updated · ${r.rejected} rejected</span>`,
+            html`<span>${r.inserted} inserted · ${r.updated} updated · ${r.unchanged??0} unchanged · ${r.rejected} rejected</span>`,
             html`<details class="receipt">
               <summary>Batch ${r.batchId.slice(0, 8)}</summary>
               <p>Batch ID · ${r.batchId}</p>

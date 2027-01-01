@@ -139,8 +139,9 @@ public sealed class DataService : IDataService
                 EnsureOwner(s, earlier.Receipt);
                 if (!batch.Matches(earlier.Fingerprint, fingerprint))
                     throw new Rejection("batch_conflict");
-                if (!validateOnly)
-                    return earlier.Receipt;
+                return validateOnly && earlier.Receipt.Status == "accepted"
+                    ? earlier.Receipt with { Status = "valid" }
+                    : earlier.Receipt;
             }
             Receipt receipt;
             var diagnostics = new List<DeliveryIssue>();
@@ -152,17 +153,20 @@ public sealed class DataService : IDataService
                 var append = batch.Mode == "append";
                 var input = rows.ToArray();
                 var guarded = actor.Service && !append;
-                var inserted = await _store.WriteAsync(schema, input, batch.BatchId, append,
+                var impact = await _store.WriteAsync(schema, input, batch.BatchId, append,
                     validateOnly || guarded);
                 if (guarded)
                 {
-                    batch.CheckWriterImpact(inserted);
-                    if (!validateOnly)
-                        inserted = await _store.WriteAsync(schema, input, batch.BatchId, append);
+                    batch.CheckWriterImpact(impact.Updated);
+                    if (!validateOnly && impact.Inserted + impact.Updated > 0)
+                        impact = await _store.WriteAsync(schema, input, batch.BatchId, append);
                 }
-                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", inserted,
-                    rows.Length - inserted, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
-                    rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt));
+                receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", impact.Inserted,
+                    impact.Updated, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
+                    rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt))
+                {
+                    Unchanged = rows.Length - impact.Inserted - impact.Updated
+                };
             }
             catch (Rejection e)
             {

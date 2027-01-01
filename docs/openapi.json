@@ -676,7 +676,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstringAndPortfolioTotal"
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndObjectAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -16331,7 +16331,7 @@
           }
         }
       },
-      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstringAndPortfolioTotal": {
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndObjectAndstringAndPortfolioTotal": {
         "required": [
           "rows",
           "combined"
@@ -16344,7 +16344,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstring"
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndObjectAndstring"
             }
           },
           "combined": {
@@ -16352,12 +16352,13 @@
           }
         }
       },
-      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndObjectAndstring": {
+      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndObjectAndstring": {
         "required": [
           "selection",
           "revision",
           "total",
           "days",
+          "qualityVerified",
           "definition",
           "grain"
         ],
@@ -16379,6 +16380,9 @@
           },
           "days": {
             "$ref": "#/components/schemas/Series"
+          },
+          "qualityVerified": {
+            "type": "boolean"
           },
           "definition": {},
           "grain": {
@@ -20236,6 +20240,15 @@
             ],
             "description": "Latest timestamp.",
             "format": "date-time"
+          },
+          "unchanged": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Matching keys whose stored values were already identical.",
+            "format": "int32"
           },
           "issues": {
             "type": "array",

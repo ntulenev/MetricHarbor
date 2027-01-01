@@ -75,8 +75,8 @@ public sealed class DataStore : IDataStore
             r.GetInt64(4)), project.Value, dataset.Value, id?.Value, search, limit, cursor);
 
     /// <inheritdoc/>
-    public async Task<int> WriteAsync(Dataset schema, Observation[] rows, BatchId? batch, bool append,
-        bool validateOnly = false)
+    public async Task<(int Inserted, int Updated)> WriteAsync(Dataset schema, Observation[] rows,
+        BatchId? batch, bool append, bool validateOnly = false)
     {
         var payload = JsonSerializer.Serialize(rows.Select(r => new
         {
@@ -100,13 +100,15 @@ public sealed class DataStore : IDataStore
         if (validateOnly)
         {
             if (append)
-                return rows.Length;
+                return (rows.Length, 0);
             var matches = await _db.QueryAsync("""
-                select count(*)::int from jsonb_to_recordset($3::jsonb) x(at timestamptz,key text)
+                select count(*)::int,(count(*) filter(where o.payload<>x.data))::int
+                from jsonb_to_recordset($3::jsonb) x(at timestamptz,key text,data jsonb)
                 join observations o on o.observed_at=x.at and o.row_key=x.key
                 where o.project_id=$1 and o.dataset_id=$2
-                """, r => r.GetInt32(0), p, d, payload);
-            return rows.Length - matches.Single();
+                """, r => (r.GetInt32(0), r.GetInt32(1)), p, d, payload);
+            var (existing, changed) = matches.Single();
+            return (rows.Length - existing, changed);
         }
         var result = await _db.QueryAsync("""
             insert into observations(project_id,dataset_id,schema_version,observed_at,row_key,id,payload,
@@ -116,10 +118,13 @@ public sealed class DataStore : IDataStore
             on conflict(project_id,dataset_id,observed_at,row_key) do update set
               payload=excluded.payload,revision=observations.revision+1,batch_id=excluded.batch_id,
               schema_version=excluded.schema_version
+            where observations.payload<>excluded.payload
             returning revision
             """, r => r.GetInt64(0), p, d, schema.Version, batch?.Value, payload);
-        await TouchAsync(schema, batch != null);
-        return result.Count(v => v == 1);
+        if (result.Length > 0)
+            await TouchAsync(schema, batch != null);
+        var inserted = result.Count(v => v == 1);
+        return (inserted, result.Length - inserted);
     }
 
     /// <inheritdoc/>

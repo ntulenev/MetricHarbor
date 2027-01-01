@@ -123,7 +123,7 @@ export async function importChecks({ api, sql, origin, bearer, p, metric }) {
   assert.deepEqual(await send(days), receipts[0]);
   await send(batch(days.rows), 409);
   assert.equal(
-    (await send({ ...batch(days.rows), schemaVersion: 2 })).updated,
+    (await send({ ...batch(days.rows), schemaVersion: 2 })).unchanged,
     52,
   );
   console.log(
