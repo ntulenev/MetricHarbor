@@ -244,10 +244,13 @@ export async function start(doc, request) {
         ["", "folder-open", "Projects"],
         ...(account.portal ? [["admin", "settings", "Portal admin"]] : []),
       ];
+      const canReadReports=role&&!project.archived&&!publicView&&!account.demo;
+      const reports=page==="overview"&&id==="reports";
       const projectNav = [
         ...(role
           ? [
               ["overview", "layout-dashboard", "Dashboards"],
+              ...(canReadReports?[["overview/reports","file-text","Reports"]]:[]),
               ...(publicView?[]:[["metrics", "chart-no-axes-combined", "Metrics"]]),
             ]
           : []),
@@ -261,7 +264,7 @@ export async function start(doc, request) {
             ]
           : []),
       ];
-      const section = page === "design" ? "overview" : page;
+      const section = reports ? "overview/reports" : page === "design" ? "overview" : page;
       /** @param {string[][]} list @param {string} prefix */
       const links = (list, prefix) =>
         list.map(
@@ -507,6 +510,12 @@ export async function start(doc, request) {
           );
         };
         search();
+        return;
+      }
+      if(reports){
+        if(!canReadReports)return unavailable();
+        const {library}=await import("./report-library.js");
+        if(!signal.aborted)await library(ctx);
         return;
       }
       if ((page === "backups" && role === "admin") || (page === "settings" && manage) ||

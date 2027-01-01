@@ -8,7 +8,7 @@ import {resolveName,routeNames} from "./routes.js";
  * @param {AbortSignal} signal */
 export function publicationDirectory(api,route,signal){
   if(route?.page!=="overview"||!route.alias&&(!route.id||
-    ["templates","proposals","report-updates"].includes(route.id)))return null;
+    ["templates","proposals","report-updates","reports"].includes(route.id)))return null;
   const {slug,pid,alias,id}=route;
   if(!slug&&!/^[0-9a-f-]{36}$/i.test(pid))return Promise.resolve(null);
   /** @param {string} path */
