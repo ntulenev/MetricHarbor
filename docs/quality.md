@@ -67,7 +67,7 @@ independent. They check time since import. The event feed covers reporting rules
 In **Integrations** create a separate service subject with the **Quality monitor**
 profile, expiry and explicit dataset list. Obtain a bearer token for the API
 resource with the matching subject and service claim as described in
-[REST access](../README.md#rest-and-mcp-access). Give the notifier the project ID.
+[REST access](access.md#rest-and-mcp-access). Give the notifier the project ID.
 Existing viewer and writer grants have no feed access. A monitor has no permission
 to read observations, dashboards, issue history or notes, or to change anything.
 

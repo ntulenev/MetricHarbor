@@ -6,9 +6,11 @@ decides whether to create a draft. Only the ordinary designer can publish that d
 
 ## Give an assistant access
 
-1. Load the [synthetic SQL demo](../README.md#load-the-demo-with-sql) in a disposable
-   workspace or choose an existing project. Copy the project UUID from the first
-   segment after `#` in a project URL.
+1. Load the [synthetic SQL demo](getting-started.md#load-the-demo-with-sql) in a disposable
+   workspace or choose an existing project. As a project member, resolve the
+   [project code](api.md#workspace-links) through `GET /api/v1/projects?slug=engineering`.
+   Use the matching entry’s `id` as the project UUID. Substitute your own code
+   when working outside the Engineering demo.
 2. As a project administrator, open **Engineering → Integrations**. Create a
    **Dashboard author** grant for a separate subject such as `draft-helper`,
    select **Releases**, choose an expiry and select **Grant access**. Use

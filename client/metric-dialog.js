@@ -45,7 +45,10 @@ export function metricDialog(ctx,title,purpose,style){
   function reset(){
     request?.abort();
     const out=body.querySelector("output");
-    if(out)out.replaceChildren();
+    if(out){
+      delete out.dataset.calculation;
+      out.replaceChildren();
+    }
   }
   /** @param {(signal:AbortSignal)=>Promise<void>} fn */
   function run(fn){
@@ -56,10 +59,15 @@ export function metricDialog(ctx,title,purpose,style){
     if(!out)return;
     out.textContent="Calculating…";
     ctx.run(async()=>{
-      try{await fn(current);}
+      try{
+        await fn(current);
+        if(!current.aborted&&dialog.open)out.dataset.calculation="complete";
+      }
       catch(error){
-        if(!current.aborted&&dialog.open)
+        if(!current.aborted&&dialog.open){
           out.textContent=error instanceof Error?error.message:"Could not calculate. Check your selection and retry.";
+          out.dataset.calculation="error";
+        }
       }finally{
         if(!current.aborted&&dialog.open)out.scrollIntoView({block:"nearest"});
       }
