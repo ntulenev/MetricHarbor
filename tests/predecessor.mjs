@@ -52,6 +52,12 @@ async function verify(env,profile,expectedTag,fixture,restored=false){
     assert.equal((await (await fetch(env.ASPNETCORE_URLS+"/version")).json()).tag,expectedTag);
     assert.equal(board.id,fixture.dashboard);
     assert.equal(board.revision,fixture.publication);
+    assert.deepEqual(board.design,fixture.design);
+    await verifyReading(api,"reader");
+    const [published]=await api("/dashboards",{subject:"reader"});
+    assert.equal(published.id,fixture.dashboard);
+    assert.equal(published.revision,fixture.publication);
+    await api("/members",{subject:"reader",status:403});
     await verifyModern(api,fixture,restored);
   }
   return api;
@@ -62,6 +68,7 @@ async function rehearse(profile){
   mkdirSync(root,{recursive:true});
   const previous=join(root,"published","MetricHarbor.dll");
   const {tag,schema}=profile;
+  const startedAt=new Date().toISOString();
   const start=performance.now();
   let fixture;
   try{
@@ -100,15 +107,18 @@ async function rehearse(profile){
           assert.equal((await fetch(frozen.ASPNETCORE_URLS+"/public/v1/projects/"+fixture.address)).status,404);
         }
       });
-      console.log(JSON.stringify({tag,commit,schema,previousSha256:digest(previous),candidate:versionTag,
+      console.log(JSON.stringify({tag,commit,schema,startedAt,finishedAt:new Date().toISOString(),
+        previousSha256:digest(previous),candidate:versionTag,
         candidateSha256:digest(dll),postgresImage:run("docker",["inspect","--format","{{.Image}}",container],
           {encoding:"utf8"}).trim(),applied:ledger.slice(schema),restoredSchema:schema}));
-    },async({env,sql,container})=>{
+    },async({env,sql,container,releasePortal})=>{
       env.Identity__AllowPublicViewing="true";
       env.Identity__Demo="false";
       run("dotnet",[previous,"migrate"],{env,cwd:join(root,"published"),stdio:"inherit"});
       verifyLedger(sql,schema);
       sql(readFileSync(join(root,"src/Persistence/Demo/setup.sql"),"utf8"));
+      // The predecessor must bind the same origin before the candidate can start.
+      releasePortal();
       await open(previous,env,async()=>{
         const api=requests(env);
         const [source]=await api("/datasets");

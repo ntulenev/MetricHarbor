@@ -16,6 +16,8 @@ export const project="570e0000-0000-4000-8000-000000000002";
 const dates={from:"2028-02-29",to:"2028-03-01"};
 const volume="/metrics/volume/values?"+new URLSearchParams(dates);
 const service="review-reader";
+const withdrawn="withdrawn-reader";
+const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeCompare(b.userId));
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
@@ -42,7 +44,7 @@ async function visitor(env,version,address,suffix,status){
 
 export async function verifyReading(api,subject="owner"){
   const reading=await api(volume,{subject});
-  assert.equal(Number(reading.points[0].exactValue),32);
+  assert.equal(reading.points[0].exactValue,"32");
 }
 
 async function stage(api,source){
@@ -63,10 +65,16 @@ export async function seedModern(env,api,profile,source,board){
   const field=widget.filterField;
   assert.ok(field);
   const scope={dashboard:board.id,page:page.id,publication:board.revision};
-  const fixture={...scope,widget:widget.id,source,scheduled:profile.schedules};
-  const grant=await api("/integrations",{status:201,body:{subject:service,profile:"viewer",
+  const fixture={...scope,widget:widget.id,source,design:board.design,scheduled:profile.schedules,
+    members:await members(api)};
+  assert.deepEqual(fixture.members.map(member=>member.role).sort(),["admin","viewer","viewer"]);
+  const grantViewer=subject=>api("/integrations",{status:201,body:{subject,profile:"viewer",
     datasets:[source.id],expires:new Date(Date.now()+3600000).toISOString()}});
-  fixture.grant=grant.id;
+  const former=await grantViewer(withdrawn);
+  await verifyReading(api,withdrawn);
+  await api("/integrations/"+former.id+"/revoke",{body:{},revision:former.revision});
+  fixture.revoked=former.id;
+  fixture.grant=(await grantViewer(service)).id;
   await verifyReading(api,service);
   if(profile.alerts){
     const rule={kind:"above",threshold:100,enabled:true,severity:"warning",
@@ -116,7 +124,12 @@ export async function seedModern(env,api,profile,source,board){
 }
 
 export async function verifyModern(api,fixture,restored=false){
-  const grant=(await api("/integrations")).find(item=>item.id===fixture.grant);
+  assert.deepEqual(await members(api),fixture.members);
+  const grants=await api("/integrations");
+  const retired=grants.find(item=>item.id===fixture.revoked);
+  assert.equal(retired.revoked,true);
+  await api(volume,{subject:withdrawn,status:404});
+  const grant=grants.find(item=>item.id===fixture.grant);
   assert.equal(grant.revoked,restored);
   assert.deepEqual(grant.datasets,[fixture.source.id]);
   if(restored)await api(volume,{subject:service,status:404});
@@ -179,7 +192,7 @@ export async function verifyRetirement(env,api,fixture){
   assert.deepEqual((await read("/dashboards")).map(b=>b.id),[fixture.dashboard]);
   const data=await read("/dashboards/"+fixture.dashboard+"/widgets/"+fixture.widget+
     "/data?"+new URLSearchParams({...dates,publication:fixture.publication}));
-  assert.equal(Number(data.points[0].exactValue),32);
+  assert.equal(data.points[0].exactValue,"32");
   await visitor(env,"v2",approved.publicAddress,volume,404);
   await visitor(env,"v2",fixture.address,"",404);
   await api(path,{method:"PUT",revision:approved.revision,body:{publications:[]}});
