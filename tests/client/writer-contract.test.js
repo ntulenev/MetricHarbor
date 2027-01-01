@@ -1,0 +1,15 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {writerContract} from "../../client/writer-contract.js";
+
+test("a writer handoff includes only active granted datasets and no private metadata",()=>{
+  const grant={subject:"collector",profile:"writer",expires:"2030-01-01",datasets:["one","two"]};
+  const exportFor=(change={})=>writerContract({id:"project"},{...grant,...change},
+    [{id:"one",version:2,fields:[],note:"private"},{id:"two",archived:true},{id:"three"}],"https://example.invalid",0);
+  const kit=exportFor();
+  assert.deepEqual(kit.datasets.map(d=>d.id),["one"]);
+  assert.equal(kit.mcp.arguments.projectId,"project");
+  assert.doesNotMatch(JSON.stringify(kit),/private/);
+  for(const change of [{profile:"viewer"},{revoked:true},{expires:"1960-01-01"},{datasets:[]}])
+    assert.throws(()=>exportFor(change));
+});
