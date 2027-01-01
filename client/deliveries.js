@@ -16,17 +16,22 @@ export async function deliveries(ctx) {
   const unavailable=()=>ctx.show(html`${heading("Imports and migration")}
     <p role="alert">This destination or receipt is unavailable or has changed. Reopen the receipt to review the current dataset.</p>`);
   if(ctx.id&&!target)return unavailable();
+  let original=/** @type {number|undefined} */(undefined);
   if(ctx.sub){
     if(!active||!target||!repair||Number(match?.[2])!==target.version)return unavailable();
     const receipt=await ctx.api("/datasets/"+target.id+"/imports/"+repair)
       .catch(error=>{if([403,404].includes(error.status))return null;throw error;});
     if(receipt?.status!=="rejected")return unavailable();
+    original=receipt.schemaVersion;
   }
   /** @param {string} dataset @param {string} batch */
   const link=(dataset,batch)=>html`<a href=${"#"+ctx.project.id+"/datasets/"+dataset+"/"+batch}>
     Rejected batch ${batch}</a>`;
+  const drift=!!repair&&original!==target?.version;
   const context=repair&&target?html`<p>${ctx.project.name} · ${target.name} · v${target.version}
-    <br>${link(target.id,repair)}</p>`:"";
+    <br>${link(target.id,repair)}
+    ${drift?html`<strong role="alert">${original?"Submitted with v"+original:"Original version unavailable"}.
+      Review the mapping for current schema v${target.version} before staging.</strong>`:""}</p>`:"";
   const choices=(repair&&target?[target]:datasets).map(d=>[d.id,d.name+" · v"+d.version]);
   /** @param {string} command @param {Item} values @param {string} [key] */
   const post=(command,values,key=crypto.randomUUID().toString())=>
@@ -189,7 +194,7 @@ export async function deliveries(ctx) {
     async function stage(){
       paused=false;
       const job=jobId??=(await post(source?"begin-migration":"begin-file",
-        {...base,repair,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.count,file,chunks:hashes},beginKey)).id;
+        {...base,repair,reviewedSchema:drift?schema.version:undefined,source:source||null,backup:panel.verified,stamp:currentStamp,count:mapped.count,file,chunks:hashes},beginKey)).id;
       for(const [index,chunk] of chunks.entries()){
         if(ctx.signal.aborted)return;
         if(index<position)continue;
@@ -219,7 +224,10 @@ export async function deliveries(ctx) {
           const el=document.getElementById("file-progress");if(el)el.textContent="Saved mapping for schema "+schema.version;
         })}>Save mapping</button>
         <button class="primary" @click=${()=>ctx.run(async()=>{
-          if(started)return;started=true;try{await stage();}finally{started=false;}
+          if(started)return;
+          if(drift&&!confirm("I reviewed the mapping for "+schema.name+" v"+schema.version+
+            " after this delivery was rejected under "+(original?"v"+original:"an unknown schema")+". Continue?"))return;
+          started=true;try{await stage();}finally{started=false;}
         })}>${previous?"Resume staging":"Stage rows"}</button>
         <button @click=${()=>{if(started)paused=true;}}>Pause after chunk</button></div>
         <output id="file-progress" aria-live="polite"></output></div>`}
@@ -305,6 +313,9 @@ export async function deliveries(ctx) {
       });
     })}>
     <h2>Load a UTF-8 CSV file</h2>${context}
+    ${repair&&checkpoints().length?html`<p>Repair history on this page ·
+      ${checkpoints().map(j=>j.stage+" ("+j.options.count+" rows)").join(", ")}.
+      Check coverage before repeating a repair.</p>`:""}
     <p>Up to 600,000 rows · 16 MiB per file · 96 MiB total. Select all CSV parts with identical headings together.</p>
       <div class="work-fields" @change=${(/** @type {Event} */ event)=>{
         const select=event.target;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 using MetricHarbor.Models;
@@ -157,7 +158,8 @@ public interface IDataStore
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value, Observation[] accepted);
+    Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value,
+        ImmutableArray<Observation> accepted);
 
     /// <summary>
     /// Counts accepted inputs and distinct observation keys within one dataset.

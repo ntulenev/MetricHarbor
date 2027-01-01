@@ -9,12 +9,12 @@ namespace MetricHarbor.Models;
 /// Found outcomes in the selected dataset.
 /// </param>
 /// <param name="AcceptedRows">
-/// All accepted inputs including unchanged observations.
+/// All accepted inputs including unchanged observations, or null for incomplete legacy evidence.
 /// </param>
 /// <param name="DistinctKeys">
 /// Unique accepted identities, absent when any accepted batch lacks key evidence.
 /// </param>
-public sealed record Reconciliation(ImmutableArray<Receipt> Receipts, int AcceptedRows, int? DistinctKeys)
+public sealed record Reconciliation(ImmutableArray<Receipt> Receipts, int? AcceptedRows, int? DistinctKeys)
 {
     /// <summary>
     /// Bounds a receipt lookup before loading any evidence.
@@ -41,7 +41,7 @@ public sealed record Reconciliation(ImmutableArray<Receipt> Receipts, int Accept
     {
         var receipts = ImmutableArray.CreateBuilder<Receipt>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        var total = 0;
+        int? total = 0;
         var known = true;
         foreach (var (result, marks) in entries)
         {
@@ -49,8 +49,10 @@ public sealed record Reconciliation(ImmutableArray<Receipt> Receipts, int Accept
             if (result.Status != "accepted")
                 continue;
             var count = result.Inserted + result.Updated + result.Unchanged;
+            if (!result.InputCountKnown)
+                total = null;
             total += count;
-            known &= count > 0 && marks.Length == count;
+            known &= result.InputCountKnown && count > 0 && marks.Length == count;
             keys.UnionWith(marks);
         }
         return new(receipts.ToImmutable(), total, known ? keys.Count : null);

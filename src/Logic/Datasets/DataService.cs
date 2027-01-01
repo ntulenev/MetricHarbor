@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using MetricHarbor.Abstractions;
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -144,7 +146,7 @@ public sealed class DataService : IDataService
                     : earlier.Receipt;
             }
             Receipt receipt;
-            Observation[] accepted = [];
+            ImmutableArray<Observation> accepted = [];
             var diagnostics = new List<DeliveryIssue>();
             try
             {
@@ -162,7 +164,7 @@ public sealed class DataService : IDataService
                     if (!validateOnly && impact.Inserted + impact.Updated > 0)
                         impact = await _store.WriteAsync(schema, input, batch.BatchId, append);
                 }
-                accepted = input;
+                accepted = rows;
                 receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", impact.Inserted,
                     impact.Updated, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
                     rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt))
@@ -179,6 +181,7 @@ public sealed class DataService : IDataService
                     Issues = [.. diagnostics]
                 };
             }
+            receipt = receipt with { SchemaVersion = batch.SchemaVersion };
             if (!validateOnly)
             {
                 await _store.RecordAsync(project, dataset, new(fingerprint, receipt), accepted);

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 using MetricHarbor.Abstractions;
@@ -152,7 +153,8 @@ public sealed class DataStore : IDataStore
         project.Value, dataset.Value, batch.Value)).SingleOrDefault();
 
     /// <inheritdoc/>
-    public Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value, Observation[] accepted)
+    public Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value,
+        ImmutableArray<Observation> accepted)
     {
         var marks = accepted.Select(row => KeyMark(dataset, row)).ToArray();
         return _db.ExecuteAsync("""

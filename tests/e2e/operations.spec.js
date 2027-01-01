@@ -149,6 +149,9 @@ test("a manual correction stays with its rejected receipt and destination",async
     const feed=n=>create(base,{key:"feed_"+n,name:"Feed "+n,grain:"instant",timeZone:"UTC",
       fields:[{key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false}]});
     const first=await feed(0),last=await feed(9);
+    const rows=Array.from({length:26},(_,i)=>({observedAt:new Date(Date.UTC(2026,0,i+1)).toISOString(),quantity:1}));
+    const path=base+"/"+last.id+"/imports";
+    await create(path,{mode:"upsert",batchId:randomUUID(),schemaVersion:1,rows},200);
     const batchId=randomUUID();
     await create(base+"/"+last.id+"/imports",{mode:"upsert",batchId,schemaVersion:1,
       rows:[{observedAt:"2026-01-01T00:00:00Z",quantity:"bad"}]},422);
@@ -162,10 +165,14 @@ test("a manual correction stays with its rejected receipt and destination",async
     await expect(page.getByLabel("Destination dataset")).toHaveValue(last.id);
     await expect(page.locator("select[name=target] option")).toHaveCount(1);
     await page.setViewportSize({width:360,height:800});
-    await page.locator("input[type=file]").setInputFiles({name:"repair.csv",mimeType:"text/csv",
-      buffer:Buffer.from("observedAt,quantity\n2026-01-01T00:00:00Z,8\n")});
-    await button("Map columns").click();
-    await button("Validate file").click();
+    const preview=async()=>{
+      await page.locator("input[type=file]").setInputFiles({name:"repair.csv",mimeType:"text/csv",
+        buffer:Buffer.from("observedAt,quantity\n"+rows.map((r,i)=>r.observedAt+","+(i?1:8)).join("\n")+"\n")});
+      await button("Map columns").click();
+      await button("Validate file").click();
+    };
+    await preview();
+    await expect(page.getByText("0 new · 1 changed · 25 unchanged")).toBeVisible();
     await expect(page.getByText("Rejected batch "+batchId)).toBeVisible();
     await button("Stage rows").click();
     await expect(button("Apply validated rows")).toBeVisible();
@@ -178,8 +185,36 @@ test("a manual correction stays with its rejected receipt and destination",async
     await button("Apply validated rows").click();
     await expect(page.getByText(/file · complete/)).toBeVisible();
     expect(sql(`select count(*) from observations where dataset_id='${first.id}'`)).toBe("0");
-    expect(sql(`select count(*) from observations where dataset_id='${last.id}'`)).toBe("1");
-    for(const route of [first.id+"/"+batchId+"_1",last.id+"/"+batchId+"_2",randomUUID()]){
+    expect(sql(`select count(*) from observations where dataset_id='${last.id}'`)).toBe("26");
+    const stamp=()=>sql(`select last_imported_at,last_changed_at from datasets where id='${last.id}'`);
+    const changedAt=stamp();
+    const checkFile=async(unchanged)=>{
+      const job=sql(`select batch_id from import_batches where dataset_id='${last.id}'
+        and receipt->>'Channel'='file' order by at desc limit 1`);
+      const result=await create(path+"/reconcile",[job],200);
+      expect(result.acceptedRows).toBe(26);
+      expect(result.receipts[0].unchanged).toBe(unchanged);
+      expect(result.distinctKeys).toBeNull();
+    };
+    await checkFile(25);
+    await preview();
+    await expect(page.getByText("0 new · 0 changed · 26 unchanged")).toBeVisible();
+    await button("Stage rows").click();
+    page.once("dialog",dialog=>dialog.accept());
+    await button("Apply validated rows").click();
+    await expect(page.getByText(/file · complete/)).toHaveCount(2);
+    expect(stamp()).toBe(changedAt);
+    await checkFile(26);
+    const version=await fetch(origin+"/api/v1/projects"+base+"/"+last.id+"/schema-versions",{
+      method:"POST",headers:{authorization:"Bearer "+owner,"content-type":"application/json","if-match":"1"},
+      body:JSON.stringify({key:"notes",name:"Notes",type:"text",required:false,keyPart:false})});
+    expect(version.status).toBe(200);
+    await page.goto(prefix+"datasets/"+last.id+"/"+batchId);
+    await page.locator("details.receipt summary").press("Enter");
+    await expect(page.getByText("Submitted with v1 · Current schema v2")).toBeVisible();
+    await button("Review manual import options").press("Enter");
+    await expect(page.getByText(/Review the mapping for current schema v2/)).toBeVisible();
+    for(const route of [first.id+"/"+batchId+"_1",last.id+"/"+batchId+"_1",randomUUID()]){
       await page.goto(prefix+"deliveries/"+route);
       await expect(page.getByText(/destination or receipt is unavailable/)).toBeVisible();
       await expect(button("Map columns")).toHaveCount(0);

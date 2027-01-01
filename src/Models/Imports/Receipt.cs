@@ -54,6 +54,16 @@ public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int U
     public int Unchanged { get; init; }
 
     /// <summary>
+    /// Identifies the schema requested on submission when recorded by the sender.
+    /// </summary>
+    public int? SchemaVersion { get; init; }
+
+    /// <summary>
+    /// Indicates that the accepted input volume is recoverable from the receipt.
+    /// </summary>
+    public bool InputCountKnown { get; init; } = true;
+
+    /// <summary>
     /// Ordered row diagnostics without original values. Older receipts have an empty list.
     /// </summary>
     public ImmutableArray<DeliveryIssue> Issues { get; init; } = [];
