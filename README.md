@@ -10,7 +10,7 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-**[MetricHarbor 3.2.0-rc.2](docs/release-3.2.md)** adds a project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings.
+**[MetricHarbor 3.2.0-rc.3](docs/release-3.2.md)** adds a project-wide **Reports** library, previous-period suggestions and a change summary that links each KPI or change category to its exact readings.
 
 **[MetricHarbor 3.1.0](docs/release-3.1.md)** adds [interactive report history](docs/report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
 

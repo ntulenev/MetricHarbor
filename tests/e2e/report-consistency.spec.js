@@ -124,6 +124,19 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await expect(button("Use previous period")).toHaveCount(0);
     await expect(picker).toHaveCount(0);
 
+    // Both exports must refuse a different capture even at the same revision.
+    for(const action of ["Download reviewed CSV","Print / Save PDF"]){
+      await page.reload();
+      await expect(button(action)).toBeVisible();
+      await page.route("**/editions/"+march.id,async route=>{
+        const response=await route.fetch();
+        await route.fulfill({response,json:{...await response.json(),capturedAt:"2028-04-04T00:00:00Z"}});
+      },{times:1});
+      await button(action).click();
+      await expect(dialog).toContainText("Report unavailable");
+      await expect(page.locator(".edition-paper,.edition-grid,.edition-export")).toHaveCount(0);
+    }
+
     // A cached selected capture must still detect a fresh publication.
     await page.reload();
     await expect(button("Compare with live")).toBeEnabled();

@@ -1,4 +1,4 @@
-# MetricHarbor 3.2.0-rc.2
+# MetricHarbor 3.2.0-rc.3
 
 This candidate adds a [project report library](report-editions.md#find-a-report)
 and a [change summary](report-editions.md#read-the-change-summary). The portal
@@ -14,7 +14,36 @@ footer, application and Helm chart identify the same release candidate.
 | 4. Summary | Track exact differences, target crossings and missing observations in report order. Select a change to focus its source row. | [Row navigation](../tests/e2e/report-charts.spec.js) and [printing](../tests/e2e/report-print.spec.js) |
 | 5. Release checks | Verify access, older captures, responsive layout, exports and recovery from expired links. | [Mobile correction flow](../tests/e2e/report-editions.spec.js) and [synthetic screenshots](../README.md#portal-screenshots) |
 
-## Corrections since RC.1
+## RC.3 corrections
+
+1. A successful capture reserves its ID for the lifetime of the project, even
+   after expiry and purge. Reusing an expired ID returns 409. This uses the
+   existing append-only capture audit in the project write transaction on schema
+   030. Preserve audit history on restore. IDs whose history was manually removed
+   cannot be recovered from an empty audit. Both exports verify the selected capture.
+2. Empty readings and gaps carry no measured value. The comparison shortcut for
+   corrections verifies the same calculations as the baseline picker. Historical
+   values remain readable when the definitions are unavailable.
+3. The catalog adds `inventory` and `useFullId`. A changed set of matches returns
+   readers to the first page with filters intact. A failed detail read can retry
+   the original link. Shared short references are disambiguated.
+4. The summary, exact values and print follow grid order with the original tab
+   sequence. Repeated titles gain context. Line and bar keys retain their neutral
+   background in both themes. Mobile deltas stay with the status.
+5. Candidate verification covers unit and regression checks only. The report
+   regressions cover both themes, mobile navigation, exports and recovery.
+   The earlier upgrade rehearsal and capacity baseline remain separate evidence.
+
+The RC.3 unit and default regression run passed 189 .NET tests, 203 client tests
+and four integration workflows. Additional access, data and workspace regression
+scripts passed, as did type checking and solution formatting.
+All 15 report browser regressions passed, including
+same-revision export refusal, a changing inventory, retry and historical metadata.
+The six-group synthetic line chart at 390 px had a minimum active key contrast of
+4.20 to 1 in daylight and 7.55 to 1 at night. The regression checks line and bar
+keys at 390, 768 and 1440 px. No performance or deployment checks were run for RC.3.
+
+## RC.2 corrections
 
 | Area | Reader experience | Verification |
 | --- | --- | --- |
@@ -65,7 +94,7 @@ both reports by filter and the service grant was refused. After restoration,
 the two reports required fresh approval, schedules were paused, grants were
 revoked and the old public link was unavailable.
 
-Local checks passed for 188 .NET tests, 197 client tests, four default
+RC.2 checks passed for 188 .NET tests, 197 client tests, four default
 integration workflows and three additional access, data and workspace regressions.
 All 39 Chromium scenarios passed in the full browser run.
 Type checking and solution formatting passed. All fixtures and screenshots use synthetic data.
@@ -73,7 +102,7 @@ The library regression uses eight pages and 24 editions, verifies a single
 list request on entry, and checks keyboard focus, both themes, mobile layout,
 deep links and expiry. A separate regression follows a change to row 105.
 
-Additional local checks covered widths of 320, 375 and 720 pixels and two
+Additional RC.2 checks covered widths of 320, 375 and 720 pixels and two
 corrections of the same original. Extracted text from a four-page A5 PDF kept
 the long widget title and the four separate counts of one changed, one added,
 one missing and ten unpaired rows. A complete weekday series for leap February
