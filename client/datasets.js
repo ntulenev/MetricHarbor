@@ -416,11 +416,12 @@ export async function datasets(ctx) {
             date(r.at),
             html`<span class="receipt-status">${r.status}</span>`,
             r.channel,
-            html`<span>${r.inserted} inserted · ${r.updated} updated · ${r.unchanged??0} unchanged · ${r.rejected} rejected</span>`,
+            html`<span>${r.inserted} inserted · ${r.updated} updated · ${r.inputCountKnown===false?"Unknown":r.unchanged??0} unchanged · ${r.rejected} rejected</span>`,
             html`<details class="receipt">
               <summary>Batch ${r.batchId.slice(0, 8)}</summary>
               <p>Batch ID · ${r.batchId}</p>
               <p>Actor · ${actorLabel(r.actor)}</p>
+              <p>${r.schemaVersion?"Submitted with v"+r.schemaVersion:"Original version unavailable"} · Current schema v${schema.version}</p>
               ${r.start ? html`<p>Observation range · ${date(r.start)} – ${date(r.end)}</p>` : ""}
               ${r.code ? html`<p>${r.code}${r.row ? " · Row " + r.row : ""}${r.field ? " · " + r.field : ""}</p>` : ""}
               ${r.status==="rejected"?html`<div class="work-form">

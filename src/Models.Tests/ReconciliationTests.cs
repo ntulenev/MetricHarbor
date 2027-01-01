@@ -26,6 +26,22 @@ public sealed class ReconciliationTests
         Assert.Throws<Rejection>(() => Reconciliation.Validate([]));
     }
 
+    [Fact]
+    public void PreservesUnknownVolumesAndRequiresReviewAfterSchemaDrift()
+    {
+        var old = Accepted() with { Channel = "file", InputCountKnown = false };
+        Assert.Null(Reconciliation.Summarize([(old, [])]).AcceptedRows);
+        var refused = old with { Status = "rejected", SchemaVersion = 1 };
+        var plan = new DeliveryPlan(new(Guid.NewGuid()), 2, null, null, new(1, null, null),
+            1, null, [new string('a', 64)]) { Repair = refused.BatchId };
+        Assert.Throws<Rejection>(() => plan.DemandRepair(refused));
+        Assert.Throws<Rejection>(() => plan.DemandRepair(old));
+        Assert.Throws<Rejection>(() => plan.DemandRepair(null));
+        Assert.Throws<Rejection>(() => plan.DemandRepair(refused with { SchemaVersion = null }));
+        (plan with { ReviewedSchema = 2 }).DemandRepair(refused);
+        plan.DemandRepair(refused with { SchemaVersion = 2 });
+    }
+
     private static Receipt Accepted() => new(new(Guid.NewGuid()), "accepted", 0, 0, 0, null,
         null, null, DateTime.UnixEpoch, "rest", "collector", null, null);
 }

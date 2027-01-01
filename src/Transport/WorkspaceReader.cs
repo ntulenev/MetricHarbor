@@ -110,7 +110,9 @@ public static class WorkspaceReader
                 Value("file"), [.. body.GetProperty("chunks").EnumerateArray().Select(c =>
                     c.GetString() ?? throw Invalid())])
             {
-                Repair = Optional("repair") is { } repair ? new(repair) : null
+                Repair = Optional("repair") is { } repair ? new(repair) : null,
+                ReviewedSchema = body.TryGetProperty("reviewedSchema", out _)
+                    ? Integer("reviewedSchema") : null
             },
             "compare" or "cutover" or "rollback" or "apply-file" or "abandon" or "pause-upload" or
                 "resume-upload" or "cancel-upload" or "takeover" =>

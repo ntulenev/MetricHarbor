@@ -92,6 +92,15 @@ public sealed class WorkspaceStore : IWorkspaceStore
                 request.Value, command.Action);
             states.SingleOrDefault()?.Demand(command.Action);
         }
+        if (command.Input is DeliveryPlan { Repair: { } batch } repair)
+        {
+            var receipts = await _db.QueryAsync("""
+                select receipt-'KeyMarks' from import_batches
+                where project_id=$1 and dataset_id=$2 and batch_id=$3
+                """, r => System.Text.Json.JsonSerializer.Deserialize<Receipt>(r.GetString(0)),
+                project.Value, repair.Target.Value, batch.Value);
+            repair.DemandRepair(receipts.SingleOrDefault());
+        }
         var payload = WorkspaceParameters.Encode(command.Input);
         try
         {

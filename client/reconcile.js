@@ -30,7 +30,7 @@ export function reconcile(ctx,schema,actorLabel){
       });
       output.textContent=[
         (matches?"Counts match":"Review needed")+" · "+accepted+" of "+ids.length+" batches accepted",
-        rows+" of "+values.expected+" source rows accepted",
+        rows==null?"Accepted count unavailable for one or more receipts.":rows+" of "+values.expected+" source rows accepted",
         keys==null?"Distinct keys unavailable for one or more receipts.":
           keys+(values.unique?" of "+values.unique:"")+" distinct keys · "+overlap+" repeated rows",
         "Confirm reporting periods and required teams in Project health.",...lines

@@ -9064,6 +9064,9 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "reviewedSchema": {
+                    "type": "integer"
+                  },
                   "target": {
                     "type": "string",
                     "format": "uuid"
@@ -20532,6 +20535,20 @@
             "description": "Matching keys whose stored values were already identical.",
             "format": "int32"
           },
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Identifies the schema requested on submission when recorded by the sender.",
+            "format": "int32"
+          },
+          "inputCountKnown": {
+            "type": "boolean",
+            "description": "Indicates that the accepted input volume is recoverable from the receipt."
+          },
           "issues": {
             "type": "array",
             "items": {
@@ -20560,10 +20577,11 @@
           "acceptedRows": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "null",
               "integer",
               "string"
             ],
-            "description": "All accepted inputs including unchanged observations.",
+            "description": "All accepted inputs including unchanged observations, or null for incomplete legacy evidence.",
             "format": "int32"
           },
           "distinctKeys": {

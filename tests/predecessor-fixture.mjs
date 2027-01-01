@@ -11,7 +11,7 @@ const supported=new Map([
 ]);
 const tags=[...supported.keys()];
 export const releaseMatrix=Object.freeze(tags.slice(tags.indexOf("v2.12.1")));
-export const targetSchema=32;
+export const targetSchema=33;
 export const approvalsSchema=30;
 export const project="570e0000-0000-4000-8000-000000000002";
 const dates={from:"2028-02-29",to:"2028-03-01"};
