@@ -146,19 +146,47 @@ public sealed class DataStore : IDataStore
 
     /// <inheritdoc/>
     public async Task<Delivery?> LookupAsync(ProjectId project, DatasetId dataset, BatchId batch)
-    => (await _db.QueryAsync("select fingerprint,receipt from import_batches where project_id=$1 and " +
+    => (await _db.QueryAsync("select fingerprint,receipt-'KeyMarks' from import_batches " +
+        "where project_id=$1 and " +
         "dataset_id=$2 and batch_id=$3", r => new Delivery(r.GetString(0), Decode<Receipt>(r.GetString(1))),
         project.Value, dataset.Value, batch.Value)).SingleOrDefault();
 
     /// <inheritdoc/>
-    public Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value)
-    => _db.ExecuteAsync("insert into import_batches(project_id,dataset_id,batch_id,fingerprint," +
-        "receipt) values($1,$2,$3,$4,$5::jsonb)", project.Value, dataset.Value, value.Receipt.BatchId.Value,
-        value.Fingerprint, JsonSerializer.Serialize(value.Receipt));
+    public Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value, Observation[] accepted)
+    {
+        var marks = accepted.Select(row => KeyMark(dataset, row)).ToArray();
+        return _db.ExecuteAsync("""
+            insert into import_batches(project_id,dataset_id,batch_id,fingerprint,receipt)
+            values($1,$2,$3,$4,$5::jsonb || jsonb_build_object('KeyMarks',$6::text[]))
+            """, project.Value, dataset.Value, value.Receipt.BatchId.Value, value.Fingerprint,
+            JsonSerializer.Serialize(value.Receipt), marks);
+    }
+
+    private static string KeyMark(DatasetId dataset, Observation row)
+    {
+        var key = FormattableString.Invariant($"{dataset.Value:D}/{row.ObservedAt.Ticks}/{row.RowKey}");
+        var bytes = System.Text.Encoding.UTF8.GetBytes(key);
+        return Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(bytes));
+    }
+
+    /// <inheritdoc/>
+    public async Task<Reconciliation> ReconcileAsync(ProjectId project, DatasetId dataset,
+        IReadOnlyList<BatchId> batches)
+    {
+        var ids = batches.Select(b => b.Value).Distinct().ToArray();
+        var results = await _db.QueryAsync("""
+            select receipt-'KeyMarks',array(select jsonb_array_elements_text(receipt->'KeyMarks'))
+            from import_batches where project_id=$1 and dataset_id=$2 and batch_id=any($3)
+            order by array_position($3,batch_id)
+            """, r => (Decode<Receipt>(r.GetString(0)), r.GetFieldValue<string[]>(1)),
+            project.Value, dataset.Value, ids);
+        return Reconciliation.Summarize(results);
+    }
 
     /// <inheritdoc/>
     public Task<Receipt[]> HistoryAsync(ProjectId project, DatasetId dataset, int cursor, int limit)
-    => _db.QueryAsync("select receipt from import_batches where project_id=$1 and dataset_id=$2 " +
+    => _db.QueryAsync("select receipt-'KeyMarks' from import_batches " +
+        "where project_id=$1 and dataset_id=$2 " +
         "order by at desc,batch_id limit $3 offset $4", r => Decode<Receipt>(r.GetString(0)), project.Value,
         dataset.Value, limit, cursor);
     private async Task TouchAsync(Dataset schema, bool delivery)

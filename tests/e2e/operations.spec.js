@@ -18,7 +18,7 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect(response.status,path).toBe(status);
       return response.json();
     }
-    let deliveryId;
+    let deliveryId,overlapId;
     for(let i=1;i<=3;i++){
       const p=await send("","POST",{admin,name:"Sample "+i,slug:"sample-"+i},201);
       const base="/"+p.id;
@@ -49,6 +49,17 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         const noop=await send(imports,"POST",identical,200,writer);
         expect([noop.inserted,noop.updated,noop.unchanged]).toEqual([0,0,26]);
         expect(stamp()).toBe(initial);
+        overlapId=identical.batchId;
+        const reconcile=imports+"/reconcile";
+        const manifest=[deliveryId,overlapId,deliveryId,randomUUID()];
+        const evidence=await send(reconcile,"POST",manifest);
+        expect(evidence.receipts).toHaveLength(2);
+        expect([evidence.acceptedRows,evidence.distinctKeys]).toEqual([52,26]);
+        expect(JSON.stringify(evidence)).not.toMatch(/KeyMarks|observedAt|quantity/i);
+        await send(reconcile,"POST",manifest,404,reader);
+        await send(reconcile,"POST",manifest,403,writer);
+        const [issue]=await send(base+"/quality/issues");
+        await send(base+"/quality/issues/"+issue.id,"GET",undefined,404,reader);
         const changedOne={...batch,batchId:randomUUID(),rows:rows.map((r,j)=>j?r:{...r,quantity:3})};
         const preview=await send(imports+"/validate","POST",changedOne,200,writer);
         expect([preview.updated,preview.unchanged]).toEqual([1,25]);
@@ -99,6 +110,13 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.getByLabel("Source rows").fill("26");
     await page.getByRole("button",{name:"Check receipts"}).click();
     await expect(page.getByText(/Counts match/)).toBeVisible();
+    await expect(page.locator("output").filter({hasText:"Counts match"})).toContainText("sample-collector");
+    await page.getByLabel("Batch IDs").fill(deliveryId+" "+overlapId);
+    await page.getByLabel("Source rows").fill("52");
+    await page.getByLabel("Distinct source keys").fill("26");
+    await page.getByRole("button",{name:"Check receipts"}).click();
+    await expect(page.getByText(/Review needed · 2 of 2/)).toContainText("26 of 26 distinct keys · 26 repeated rows");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByRole("button",{name:"Menu",exact:true}).press("Enter");
     await page.getByRole("link",{name:"Integrations",exact:true}).click();
     const download=page.waitForEvent("download");
@@ -106,6 +124,12 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     const contract=JSON.parse(readFileSync(await (await download).path(),"utf8"));
     expect(contract.datasets.map(d=>d.key)).toEqual(["events"]);
     expect(contract.datasets[0].fields[0].key).toBe("quantity");
+    await page.goto(origin);
+    await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
+    await page.getByText("Operator inbox",{exact:false}).press("Enter");
+    await page.getByRole("link",{name:/Sample 1 · Events · missing delivery/}).press("Enter");
+    await expect(page.locator(".quality-card")).toHaveCount(1);
+    await expect(page.getByText(/Month starting/)).toBeVisible();
   });
 });
 

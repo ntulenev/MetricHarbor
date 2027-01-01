@@ -18,8 +18,15 @@ export function notices(rows,days,now=Date.now()){
         add("datasets/"+d.id+"/"+event.batch_id,d.name+" · "+event.status+" · "+event.rejected+" rejected",
           event.at,d.owner_id);
     }
-    for(const issue of issues)add("health/inbox",issue.evidence.status.replaceAll("_"," ")+" · "+
-      issue.evidence.window.start,undefined,issue.assignee);
+    const seen=new Set();
+    for(const issue of issues){
+      if(seen.has(issue.id))continue;
+      seen.add(issue.id);
+      const dataset=health.datasets.find((/** @type {Item} */ d)=>d.id===issue.dataset);
+      add("health/inbox/"+issue.id,(dataset?.name||"Retired dataset")+" · "+
+        issue.evidence.status.replaceAll("_"," ")+" · "+issue.evidence.window.start,
+        undefined,issue.assignee??dataset?.owner_id);
+    }
     for(const watch of alerts)if(watch.since)add("health/alerts",watch.name+" · "+watch.state,watch.since,watch.assignee);
     for(const grant of access?.grants||[])if(!grant.revoked&&Date.parse(grant.expires)<=now+7*86400000)
       add("integrations",grant.subject+(Date.parse(grant.expires)>now?" · expiring":" · expired"),grant.expires);

@@ -185,6 +185,9 @@ internal static class ApiContract
                 "check" => "Evaluate the last completed dataset day as an editor or administrator.",
                 _ => "Private monitor state for project editors and administrators."
             };
+        if (leaf == "reconcile")
+            op.Description = "Editors and administrators can compare 1–50 batch IDs from one dataset. " +
+                "Distinct keys are unavailable for runs containing accepted batches without key evidence.";
         if (resource == "quality")
         {
             op.Description = leaf switch
@@ -256,7 +259,8 @@ internal static class ApiContract
     private static IOpenApiSchema? ResultSchema(OpenApiDocument doc, string resource, string leaf,
         bool get, bool list, HttpMethod method)
     {
-        if (leaf is "values" or "data" or "preview" or "imports" or "validate" or "{batchId}" or "{field}")
+        if (leaf is "values" or "data" or "preview" or "imports" or "validate" or "{batchId}" or
+            "{field}" or "reconcile")
             return null;
         if (resource == "metrics" && get)
         {

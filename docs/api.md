@@ -178,7 +178,20 @@ Define a dataset with time grain instant and calendar UTC. Add a required text r
 }
 ```
 
-A successful first submission returns accepted with inserted 2, updated 0 and rejected 0. Repeat with the same typed payload to retrieve the original receipt. Row order is significant. Equivalent UTC fractional spellings match for new deliveries. Replay older receipts with the original timestamp spelling. Validation checks the current schema and append conflicts even for an already submitted ID. Validation cannot overwrite its receipt. Use a new batch ID for a correction. Append refuses existing observation keys. Validation does not reserve a batch ID. A delivery is bounded by 1,000 observations and a 2 MiB request. Expected invalid types report `invalid_field_type` with a one-based row and field. A failed delivery leaves all observations unchanged.
+A successful first submission returns accepted with inserted 2, updated 0 and rejected 0. Repeat with the same typed payload to retrieve the original receipt. Row order is significant. Equivalent UTC fractional spellings match for new deliveries. Replay older receipts with the original timestamp spelling. Validation of an identical accepted request returns `valid` with the recorded counts. A rejected request repeats its original refusal. Changing content for a submitted ID returns `batch_conflict`. Validation cannot overwrite a receipt. Use a new batch ID for a correction. Append refuses existing observation keys. Validation does not reserve a batch ID. A delivery is bounded by 1,000 observations and a 2 MiB request. Expected invalid types report `invalid_field_type` with a one-based row and field. A failed delivery leaves all observations unchanged.
+
+New REST and MCP upserts report `inserted`, `updated` and `unchanged`. An identical
+key and payload leaves the observation revision and upload freshness intact. A writer
+may change up to 25 existing rows in one request. The service rechecks the count when
+applying the batch. See [agent delivery procedures](team-operations.md#agent-deliveries).
+
+An administrator or editor can POST an array of 1–50 batch UUIDs to
+`/datasets/{id}/imports/reconcile` within a project. The response includes
+`receipts` for found IDs, `acceptedRows` and `distinctKeys`. Duplicate IDs count
+once. Missing IDs have no receipt. Distinct counts require key evidence for
+every accepted batch. The service stores a dataset-specific digest per accepted
+key in new delivery records. These digests stay out of receipt and reconciliation
+responses. Include this additional storage when sizing backups.
 
 For manual POST or PATCH, use the flat row object as body and `?schemaVersion=1`. PATCH requires the original observation time and key values. Changing the key requires an explicit deletion and new observation. Add an optional field at `/datasets/{id}/schema-versions`. Use a new dataset for breaking schema changes.
 

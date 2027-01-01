@@ -144,6 +144,7 @@ public sealed class DataService : IDataService
                     : earlier.Receipt;
             }
             Receipt receipt;
+            Observation[] accepted = [];
             var diagnostics = new List<DeliveryIssue>();
             try
             {
@@ -161,6 +162,7 @@ public sealed class DataService : IDataService
                     if (!validateOnly && impact.Inserted + impact.Updated > 0)
                         impact = await _store.WriteAsync(schema, input, batch.BatchId, append);
                 }
+                accepted = input;
                 receipt = new(batch.BatchId, validateOnly ? "valid" : "accepted", impact.Inserted,
                     impact.Updated, 0, null, null, null, _clock.Now, s.Channel, s.Actor,
                     rows.Min(r => r.ObservedAt), rows.Max(r => r.ObservedAt))
@@ -179,7 +181,7 @@ public sealed class DataService : IDataService
             }
             if (!validateOnly)
             {
-                await _store.RecordAsync(project, dataset, new(fingerprint, receipt));
+                await _store.RecordAsync(project, dataset, new(fingerprint, receipt), accepted);
                 await LogAsync(s, dataset, "import", receipt.Code ?? "accepted");
             }
             return receipt;
@@ -190,6 +192,17 @@ public sealed class DataService : IDataService
             throw new Rejection(result.Code, result.Row, result.Field) { Issues = result.Issues };
         return result;
     }
+
+    /// <inheritdoc/>
+    public Task<Reconciliation> ReconcileAsync(Actor actor, ProjectId project, DatasetId dataset,
+        IReadOnlyList<BatchId> batches, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await _access.EnterAsync(actor, project, false, false);
+        scope.Demand("admin editor", dataset);
+        Reconciliation.Validate(batches);
+        await _store.GetAsync(project, dataset);
+        return await _store.ReconcileAsync(project, dataset, batches);
+    }, false, token, snapshot: true);
 
     /// <inheritdoc/>
     public Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch,

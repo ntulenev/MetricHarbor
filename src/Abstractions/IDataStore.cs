@@ -151,10 +151,30 @@ public interface IDataStore
     /// <param name="value">
     /// Value to persist.
     /// </param>
+    /// <param name="accepted">
+    /// Accepted observations for generating private key evidence.
+    /// </param>
     /// <returns>
     /// Completion of the operation.
     /// </returns>
-    Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value);
+    Task RecordAsync(ProjectId project, DatasetId dataset, Delivery value, Observation[] accepted);
+
+    /// <summary>
+    /// Counts accepted inputs and distinct observation keys within one dataset.
+    /// </summary>
+    /// <param name="project">
+    /// Project being accessed.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset identity.
+    /// </param>
+    /// <param name="batches">
+    /// Bounded batch identities from the run manifest.
+    /// </param>
+    /// <returns>
+    /// Receipt evidence without observation values.
+    /// </returns>
+    Task<Reconciliation> ReconcileAsync(ProjectId project, DatasetId dataset, IReadOnlyList<BatchId> batches);
 
     /// <summary>
     /// Fetches delivery history.

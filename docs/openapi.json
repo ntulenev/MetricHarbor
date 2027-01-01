@@ -4622,7 +4622,7 @@
         ]
       }
     },
-    "/api/v1/projects/{projectId}/quality/issues/{id}/history": {
+    "/api/v1/projects/{projectId}/quality/issues/{id}": {
       "get": {
         "tags": [
           "MetricHarbor"
@@ -4646,22 +4646,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "description": "Zero-based offset, default 0.",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size from 1 to 200, default 50.",
-            "schema": {
-              "type": "integer"
-            }
           }
         ],
         "responses": {
@@ -4670,10 +4654,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/QualityHistory"
-                  }
+                  "$ref": "#/components/schemas/QualityIssue"
                 }
               }
             }
@@ -4714,9 +4695,7 @@
             "Bearer": []
           }
         ]
-      }
-    },
-    "/api/v1/projects/{projectId}/quality/issues/{id}": {
+      },
       "put": {
         "tags": [
           "MetricHarbor"
@@ -4776,6 +4755,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QualityIssue"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/quality/issues/{id}/history": {
+      "get": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Private quality inbox for project editors and administrators.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Zero-based offset, default 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size from 1 to 200, default 50.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QualityHistory"
+                  }
                 }
               }
             }
@@ -11448,6 +11521,95 @@
                   "items": {
                     "$ref": "#/components/schemas/Receipt"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/datasets/{id}/imports/reconcile": {
+      "post": {
+        "tags": [
+          "MetricHarbor"
+        ],
+        "description": "Editors and administrators can compare 1–50 batch IDs from one dataset. Distinct keys are unavailable for runs containing accepted batches without key evidence.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
                 }
               }
             }
@@ -20259,6 +20421,43 @@
           }
         },
         "description": "Persisted outcome of one submission."
+      },
+      "Reconciliation": {
+        "required": [
+          "receipts",
+          "acceptedRows",
+          "distinctKeys"
+        ],
+        "type": "object",
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "description": "Found outcomes in the selected dataset."
+          },
+          "acceptedRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All accepted inputs including unchanged observations.",
+            "format": "int32"
+          },
+          "distinctKeys": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Unique accepted identities, absent when any accepted batch lacks key evidence.",
+            "format": "int32"
+          }
+        },
+        "description": "Accepted input volume and optional distinct observation count across a bounded run."
       },
       "ReportAnchor": {
         "required": [
