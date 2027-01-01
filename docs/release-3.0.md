@@ -1,12 +1,19 @@
-# MetricHarbor 3.0.0-rc.4
+# MetricHarbor 3.0.0
 
-This candidate introduces a breaking change to anonymous access. The latest stable release remains 2.12.1. Review the [public sharing upgrade guide](public-sharing.md) before running migration 030.
+**Breaking change for anonymous viewers.** Migration 030 disables existing visitor
+addresses. Public v1 reads return 410. Inventory consumers, preserve an isolated backup
+and read the [sharing upgrade guide](public-sharing.md) before upgrading from 2.x.
 
-## Local RC.4 validation
+For members, this release brings together [alerts](release-2.13.md), [saved views](live-views.md),
+[report editions and recurring reviews](report-editions.md). Only approved, published
+dashboard revisions are visible to visitors. Signed-in REST and MCP roles are unchanged.
+The portal footer, session, version endpoint and Helm chart identify version 3.0.0.
+See [upgrade and rollback](#upgrade-and-rollback) and [local verification](acceptance-3.0.md).
+
+## Dashboard and deployment changes since RC.3
 
 RC.4 sets the [accepted local baseline](capacity-diagnostics.md#accepted-local-baseline).
-There is no new migration. Use the same [capacity workloads and limits](capacity-diagnostics.md)
-as RC.3. Keep the 2-second quarter and 5-second history targets for both data and plots.
+The schema remains at 030 for installations already on a 3.0 candidate. Keep the 2-second quarter and 5-second history targets for both data and plots.
 
 - Open a published dashboard by bookmark and by name. A plain link can request readings
   once the publication and saved defaults are known. Check that unavailable, stale and
@@ -81,6 +88,11 @@ CSV downloads use returned chart values. Data already downloaded cannot be revok
 
 ## Verification scope
 
+The [stable verification record](acceptance-3.0.md) covers the original seven requirements,
+21 earlier 2.x tags, a separate recovery of 3.0.0 and a disposable Kubernetes installation.
+The release image now builds the browser bundle with the same compiler configuration as
+the checkout. Run the [asset check](../build/verify-image.mjs) before installation.
+
 **Local results for RC.4** · Type checking, 185 .NET tests, 188 client tests and the demo,
 quality, report and proposal regressions passed. The full matrix recorded 2,620 timed opens. Of 28 populations,
 23 met both goals, four missed at least one and one lacked sufficient overlap. The local
@@ -94,7 +106,7 @@ also passed. An initial browser run encountered a loopback port collision. After
 fixture began reserving its ports during database startup, the two affected workflows
 passed together and the complete Chromium suite passed on rerun.
 
-Use the Git tree at `v3.0.0-rc.4` for repeatable local checks. The [quick suite](../build/quick.mjs)
+Use the Git tree at `v3.0.0` for repeatable local checks. The [quick suite](../build/quick.mjs)
 combines the .NET and browser-independent client tests with demo, quality, report and
 proposal regressions. Run the [access](../tests/access.mjs) and [data](../tests/data.mjs)
 suites and the [Chromium regressions](../tests/e2e) against the same build.
@@ -110,4 +122,4 @@ compares the CSV sample with a signed-out user's download.
 Report creation retains the project write lock for consistent readings and quota enforcement.
 [Operational measurements](operations.md) now separate render time from waiting. The scheduled-work diagnostic measures interference with readers. It does not establish a sustained report throughput limit.
 
-**Stable promotion remains open.** Follow the [acceptance checklist](acceptance-3.0.md) for three clean release cycles, the [populated upgrade matrix](predecessor.md), isolated recovery and packaging. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).
+The [verification record](acceptance-3.0.md) distinguishes local results from site-specific checks. The independent metadata startup experiment remains excluded pending measurement. See the [stable release criteria](roadmap-3.0.md#stable-release-decisions).

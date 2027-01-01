@@ -1,14 +1,14 @@
 # MetricHarbor roadmap to 3.0.0
 
-**Candidate status** · Latest stable [2.12.1](release-2.12.md) · Current candidate [3.0.0-rc.4](release-3.0.md)
+**Stable release** · [3.0.0](release-3.0.md) · [Verification record](acceptance-3.0.md) · [Previous stable 2.12.1](release-2.12.md)
 
-The five candidate milestones below are implemented for review. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. The [RC.4 local baseline](capacity-diagnostics.md#accepted-local-baseline) is accepted for promotion. Independent site and human acceptance are waived for 3.0. Complete the automated release checks on the final build.
+The five milestones below are included in 3.0.0. The [public link migration](public-sharing.md) applies to 3.0. The independent startup experiment is excluded pending measurement. The [RC.4 local baseline](capacity-diagnostics.md#accepted-local-baseline) is accepted for promotion. Independent site and human acceptance are waived for 3.0.
 
 **Goal** — A team can run a monthly review, explain what changed after a correction and publish only the dashboards it has approved for visitors.
 
 At the start of this work a [saved view](daily.md) lived in one browser. A [filtered link](analytics.md#explore-a-published-page) carries its selections in the address and reads live values. The 2.x public link included every publication in a project, including future ones. These behaviors make three everyday questions difficult to answer.
 
-| Reader question | Proposed answer | What changes over time |
+| Reader question | Answer | What changes over time |
 | --- | --- | --- |
 | Can I open the same review on another device? | A named **live view** stores the selection on the server. | Data changes with corrections. A relative period advances. |
 | Why does today's number differ from the one we reviewed? | A dated **report edition** preserves the approved results. | The original stays fixed. A correction can produce a linked revision. |
