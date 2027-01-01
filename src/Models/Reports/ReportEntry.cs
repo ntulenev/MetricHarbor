@@ -50,11 +50,14 @@ namespace MetricHarbor.Models;
 /// <param name="SelectionLabels">
 /// Field names at capture, when available.
 /// </param>
+/// <param name="UseFullId">
+/// Indicates that another matching edition has the same short reference.
+/// </param>
 public sealed record ReportEntry(EditionId Id, DashboardId Dashboard, PageId Page,
     string Title, string DashboardName, string? ViewName, long Publication, DateTime CapturedAt,
     DateOnly From, DateOnly To, string Status, bool Incomplete, EditionId? Previous,
     ImmutableDictionary<string, ImmutableArray<string>> Filters,
-    ImmutableDictionary<string, string>? SelectionLabels)
+    ImmutableDictionary<string, string>? SelectionLabels, bool UseFullId = false)
 {
     /// <summary>
     /// Combines exact and alternative matches from a canonical page selection.

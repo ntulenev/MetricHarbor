@@ -101,11 +101,31 @@ export function sameSource(current,original){
     Date.parse(original.capturedAt)<=Date.parse(current.capturedAt)&&scope(original.selection)===scope(current.selection);
 }
 
+/** Resolve short references across an authorized history, including original IDs.
+ * @param {Item[]} items */
+export function editionReferences(items){
+  const ids=new Set(items.flatMap(item=>[item.id,item.previous]).filter(Boolean));
+  const duplicates=new Set(),seen=new Set();
+  for(const id of ids){
+    const prefix=id.slice(0,8);
+    if(seen.has(prefix))duplicates.add(prefix);
+    seen.add(prefix);
+  }
+  /** @param {string} id */
+  return id=>{
+    const prefix=id.slice(0,8);
+    if(!duplicates.has(prefix))return prefix;
+    const suffix=id.slice(-4);
+    return [...ids].some(other=>other!==id&&other.startsWith(prefix)&&other.endsWith(suffix))?
+      id:prefix+"…"+suffix;
+  };
+}
+
 /** @param {Item} item */
 export function reviewLabel(item){
   const action=item.status==="draft"?"Preview draft":"Open report";
   return [action,reportTitle(item),item.from+" to "+item.to+" (exclusive)",
-    item.previous?"Correction":"",selectionText(item),item.id.slice(0,8)].filter(Boolean).join(" · ");
+    item.previous?"Correction":"",selectionText(item),item.id].filter(Boolean).join(" · ");
 }
 
 /** Previously captured readings have no grouped flag. Infer only from observed categories.

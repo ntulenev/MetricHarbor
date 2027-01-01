@@ -280,7 +280,10 @@ An example response excerpt with one matching report follows. The
 - `order` accepts `newest` (default), `oldest` or `period` (latest end first).
   `cursor` defaults to zero. `limit` accepts 1–200 and defaults to 50.
   Use `nextCursor` for the next page until it is null. Each request uses a fresh
-  snapshot. Restart from zero after a change to the inventory. For example, a reader
+  snapshot. Compare the opaque `inventory` value across pages of the same search.
+  If it changes, restart from zero with the same filters, as the library does.
+  When `useFullId` is true, the short reference also occurs on another matching
+  edition. Display the complete ID to distinguish them. For example, a reader
   requesting `GET /catalog?status=draft` receives `"items": []`, `"total": 0`
   and `"nextCursor": null`. Visible sources and views can still be present.
 

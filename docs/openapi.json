@@ -19207,7 +19207,8 @@
           "cursor",
           "nextCursor",
           "sources",
-          "views"
+          "views",
+          "inventory"
         ],
         "type": "object",
         "properties": {
@@ -19259,6 +19260,10 @@
               "type": "string"
             },
             "description": "Distinct visible team view names."
+          },
+          "inventory": {
+            "type": "string",
+            "description": "Identifies the ordered, authorized matches across all pages of this search."
           }
         },
         "description": "Provides one page of report matches and filters from the same authorized snapshot."
@@ -19524,6 +19529,11 @@
               "type": "string"
             },
             "description": "Field names at capture, when available."
+          },
+          "useFullId": {
+            "type": "boolean",
+            "description": "Indicates that another matching edition has the same short reference.",
+            "default": false
           }
         },
         "description": "Identifies a retained report by its page filters without loading notes or measurements."

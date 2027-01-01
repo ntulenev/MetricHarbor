@@ -22,6 +22,7 @@ export async function library(ctx){
   /** @type {Item} */
   let filters=state?.filters||{};
   let cursor=state?.cursor||0;
+  let inventory=state?.inventory;
   let advanced=!!state?.advanced;
   let pending=new AbortController();
   ctx.signal.addEventListener("abort",()=>pending.abort(),{once:true});
@@ -29,7 +30,7 @@ export async function library(ctx){
   /** @param {string} [focus] */
   function remember(focus){
     history.replaceState({...history.state,library:{user:ctx.me.id,project:ctx.project.id,
-      filters,cursor,advanced,focus,scroll:window.scrollY}},"");
+      filters,cursor,inventory,advanced,focus,scroll:window.scrollY}},"");
   }
   /** @param {string} id @param {Item} [item] */
   async function open(id,item){
@@ -67,8 +68,8 @@ export async function library(ctx){
       viewed:key=>ctx.replace?.(key?root+"/"+key:historyPath)
     });
   }
-  /** @param {boolean} [restore] @returns {Promise<void>} */
-  async function load(restore=false){
+  /** @param {boolean} [restore] @param {boolean} [restarted] @returns {Promise<void>} */
+  async function load(restore=false,restarted=false){
     pending.abort();
     pending=new AbortController();
     const {signal}=pending;
@@ -84,7 +85,13 @@ export async function library(ctx){
       return;
     }
     if(signal.aborted)return;
-    if(cursor&&cursor>=result.total){cursor=Math.max(0,Math.floor((result.total-1)/size)*size);return load();}
+    const changed=!!inventory&&inventory!==result.inventory;
+    inventory=result.inventory;
+    if(cursor&&(changed||cursor>=result.total)){
+      cursor=0;
+      remember();
+      return load(false,true);
+    }
     /** @type {Item[]} */
     const sources=result.sources;
     const boards=new Map();
@@ -115,6 +122,7 @@ export async function library(ctx){
         return;
       }
       filters=fields;
+      inventory=undefined;
       advanced=!!form.querySelector("details")?.open;
       move(0);
     }
@@ -152,19 +160,20 @@ export async function library(ctx){
           <button class="primary">Apply filters</button>
         </details>
       </form>
+      ${restarted||changed?html`<p role="status">Reports changed. Showing the first page with your current filters.</p>`:""}
       <div class="library-total"><h2 tabindex="-1" role="status">${count} ${count===1?"report":"reports"}</h2>
         <small>${filters.order==="period"?"Latest period":filters.order==="oldest"?"Oldest capture":"Newest capture"} first</small></div>
       ${count?html`<ul class="library-list panel">${result.items.map((/** @type {Item} */ item)=>html`
         <li><div><small>${item.dashboardName}${item.viewName?" · "+item.viewName:""}</small>
           <a data-report=${item.id}
-            aria-label=${[item.title,item.from,description(item),item.status,item.id.slice(0,8)].join(" · ")}
+            aria-label=${[item.title,item.from,description(item),item.status,item.useFullId?item.id:item.id.slice(0,8)].join(" · ")}
             href=${root+"/"+item.id} @click=${(/** @type {MouseEvent} */ e)=>{
             if(e.button||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return;
             e.preventDefault();void open(item.id,item);
           }}>${item.title} ${icon("chevron-right")}</a>
           <small class="library-selection">${description(item)}</small></div>
           <div><small>Reporting period</small>${item.from} – ${item.to} (exclusive)</div>
-          <div><small>Captured · ${item.id.slice(0,8)}</small>${date(item.capturedAt)}</div>
+          <div><small title=${item.id}>Captured · ${item.useFullId?item.id:item.id.slice(0,8)}</small>${date(item.capturedAt)}</div>
           <div class="library-badges">
             ${editor?html`<span>${item.status}</span>`:""}
             ${item.previous?html`<span>Correction</span>`:""}
@@ -185,7 +194,7 @@ export async function library(ctx){
       if(target)window.scrollTo(0,state.scroll);
     }else if(!restore)/** @type {HTMLElement|null} */(headingNode)?.focus();
   }
-  function reset(){filters={};advanced=false;cursor=0;remember();void load();}
+  function reset(){filters={};advanced=false;cursor=0;inventory=undefined;remember();void load();}
   if(ctx.sub)await open(ctx.sub);
   else await load(true);
 }

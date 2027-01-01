@@ -1,10 +1,11 @@
 import {html,render,date,table} from "./ui.js";
 import {reportContext} from "./edition-context.js";
-import {captureState,reportTitle,reviewLabel,selectionText} from "./edition-data.js";
+import {captureState,editionReferences,reportTitle,reviewLabel,selectionText} from "./edition-data.js";
 /** @import {Item} from "./ui.js" */
 
 /** @param {Item[]} items @param {Item} state @param {boolean} editor @param {(id:string)=>void} open */
 export function historyList(items,state,editor,open){
+  const reference=editionReferences(items);
   const block=document.createElement("div");
   const results=document.createElement("div");
   results.className="edition-results";
@@ -19,7 +20,7 @@ export function historyList(items,state,editor,open){
       state.kind==="Published"&&item.status==="published"||state.kind==="Withdrawn"&&item.status==="withdrawn"));
     render(html`<p role="status">${found.length} of ${items.length} editions · Newest first</p>
       ${found.length?table(["Report","Captured","Status",""],found.map(item=>[
-        reportContext(item),date(item.capturedAt),html`<strong>${item.status==="published"?"Published":captureState(item).label}</strong>
+        reportContext(item,reference),date(item.capturedAt),html`<strong>${item.status==="published"?"Published":captureState(item).label}</strong>
           ${item.incomplete?html`<small>Incomplete</small>`:""}<small>Expires ${date(item.expiresAt)}</small>`,
         html`<button aria-label=${reviewLabel(item)} @click=${()=>open(item.id)}>
           ${item.status==="draft"?"Preview draft":"Open report"}</button>`])):
