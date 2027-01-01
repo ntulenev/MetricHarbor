@@ -110,7 +110,10 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
         foreach (var item in schedules.Where(s => s.Cadence.Enabled))
         {
             var zone = TimeZoneInfo.FindSystemTimeZoneById(item.Zone);
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, zone));
+            var first = item.DispatchAt is { } dispatch && dispatch > now ? dispatch : now;
+            if (first >= horizon)
+                continue;
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(first, zone));
             var latest = item.Cadence.Boundary(today);
             var end = latest > item.Next ? latest : item.Next;
             while (true)
@@ -118,7 +121,7 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
                 var due = ReviewCadence.Midnight(end, zone);
                 if (due >= horizon)
                     break;
-                runs.Add((item.View, due < now ? now : due));
+                runs.Add((item.View, due < first ? first : due));
                 end = item.Cadence.Shift(end, true);
             }
         }
@@ -164,6 +167,7 @@ public sealed record ReportCapacity(int Used, int Annual, DateTime? FirstExpiry 
     /// </summary>
     public const int RETENTION_DAYS = 365;
     private const int PROJECT_LIMIT = 200;
-    private const int WEEKLY_MAXIMUM = 53;
+    // A catch-up on Sunday can precede 53 Monday cutoffs in the same window.
+    private const int WEEKLY_MAXIMUM = 54;
     private const int MONTHLY_MAXIMUM = 13;
 }

@@ -5,6 +5,24 @@ namespace MetricHarbor.Models.Tests;
 public sealed class ReviewScheduleTests
 {
     [Fact]
+    public void SundayCatchUpAndRetryShareTheDispatchCalendar()
+    {
+        var now = new DateTime(2028, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+        var weekly = Schedule(new("weekly", true)) with { Next = new(2027, 12, 27), Zone = "UTC" };
+        var forecast = ReportCapacity.Forecast(now, [], [weekly]);
+        Assert.Equal(54, forecast.Plan!.Runs);
+        Assert.Equal(forecast.Weekly, forecast.Plan.Runs);
+        var retry = weekly with { DispatchAt = now.AddMinutes(5), Status = "retrying" };
+        var slots = Enumerable.Repeat(new ReportSlot(now.AddSeconds(15), "draft", false), 200).ToArray();
+        Assert.Null(ReportCapacity.Forecast(now, slots, [retry]).Plan!.Constraint);
+        var midnight = now.Date.AddDays(1);
+        Assert.Equal(53, ReportCapacity.Forecast(now, slots,
+            [retry with { DispatchAt = midnight }]).Plan!.Runs);
+        var held = Enumerable.Repeat(new ReportSlot(now.AddMinutes(6), "draft", false), 200).ToArray();
+        Assert.Equal(retry.DispatchAt, ReportCapacity.Forecast(now, held, [retry]).Plan!.Constraint!.At);
+    }
+
+    [Fact]
     public void LeapMonthUsesCompleteCalendarAndSkipsMissedCutoffs()
     {
         var cadence = new ReviewCadence("monthly", true);
@@ -96,11 +114,11 @@ public sealed class ReviewScheduleTests
         var enabled = Enumerable.Range(0, 4)
             .Select(_ => Schedule(weekly) with { Next = new(2028, 1, 3) }).ToArray();
         var projected = ReportCapacity.Measure(0, enabled);
-        Assert.Equal(212, projected.Annual);
+        Assert.Equal(216, projected.Annual);
         Assert.Equal("report_capacity", Assert.Throws<Rejection>(() =>
             ReportCapacity.RequireSchedule(now, [], enabled)).Code);
         enabled[0] = enabled[0].Pause();
-        Assert.Equal(159, ReportCapacity.Measure(0, enabled).Annual);
+        Assert.Equal(162, ReportCapacity.Measure(0, enabled).Annual);
         var corrections = Enumerable.Repeat(now.AddDays(365), 41).ToArray();
         ReportCapacity.RequireSchedule(now, corrections, enabled);
         Assert.Throws<Rejection>(() => ReportCapacity.RequireSchedule(now,
