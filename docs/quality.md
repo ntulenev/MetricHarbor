@@ -130,3 +130,16 @@ Use the project prefix `/api/v1/projects/{projectId}/quality`. See the
 For the issue and history lists, `cursor` is a zero-based offset and `limit`
 is 1–200. For events use the returned sequence cursor. A missing write revision
 returns 428 and a stale one returns 412.
+
+## Following historical checks
+
+In **Project health → Reporting window**, check the latest assessment, monitoring start and
+pending periods separately. Queue earlier history once and use **Refresh queue** to follow it.
+The worker checks up to 32 queued periods per dataset per pass. The Quality inbox also lets
+a lead run a check. Zero newly queued periods means the boundary already covers that date.
+Check the pending count and open issues before declaring delivery complete.
+
+The project `GET /quality/rules` response includes `monitoredFrom` and `pendingPeriods` for
+each rule. Changing the rule resets this history. A reader sees the relevant coverage state
+for their dates. Pending assessments, active issues and unmonitored history each withhold a
+combined reading, with different guidance for each case.

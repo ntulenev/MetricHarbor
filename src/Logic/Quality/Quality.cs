@@ -42,11 +42,11 @@ public sealed class Quality : IQuality
     }
 
     /// <inheritdoc/>
-    public Task<DeliverySchedule[]> RulesAsync(Actor actor, ProjectId project, CancellationToken token) =>
+    public Task<DeliveryProgress[]> RulesAsync(Actor actor, ProjectId project, CancellationToken token) =>
         _work.RunAsync(async () =>
         {
             await AuthorizeAsync(actor, project, false);
-            return await _store.RulesAsync(project);
+            return await _store.ProgressAsync(project);
         }, false, token);
 
     /// <inheritdoc/>

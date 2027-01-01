@@ -135,6 +135,14 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByRole("heading",{name:"Sample 1",exact:true}).getByRole("link").click();
     await expect(page.getByText("Reporting window · Missing delivery")).toBeVisible();
+    await page.getByText("Reporting window · Missing delivery").press("Enter");
+    await expect(page.getByText(/Monitoring from/)).toContainText("No pending checks");
+    const start=await page.getByLabel("Check earlier periods from").getAttribute("max");
+    await page.getByLabel("Check earlier periods from").fill(start);
+    await page.getByRole("button",{name:"Queue history check"}).press("Enter");
+    await expect(page.getByText(/All queued checks have finished/)).toBeVisible();
+    await page.getByRole("button",{name:"Refresh queue"}).press("Enter");
+    await expect(page.getByText(/All queued checks have finished/)).toHaveCount(0);
     await page.getByText("Reconcile batches and inspect receipts").click();
     await page.getByText("Reconcile a delivery",{exact:true}).click();
     await page.getByLabel("Batch IDs").fill(deliveryId+" "+deliveryId);

@@ -193,6 +193,8 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
         if (Intersects(through) && latest.Status != "complete" ||
             evidence.Unverified.Any(start => start <= due.Start && Intersects(start)))
             return "incomplete";
+        if (evidence.Pending.Any(start => start <= due.Start && Intersects(start)))
+            return "pending";
         if (evidence.FirstPeriod is not { } first || from < first)
             return "unchecked";
         return through < due.Start && Shift(through, 1) < to ? "pending" : "verified";

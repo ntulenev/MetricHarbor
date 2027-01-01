@@ -28,11 +28,11 @@ export async function projectSetup(ctx){
       <section class="panel setup-progress" aria-labelledby="setup-summary">
         <img src="/nerpa.webp" width="82" height="82" alt="">
         <div>
-          <h2 id="setup-summary">${next ? "Your first dashboard" : "Your project is set up"}</h2>
+          <h2 id="setup-summary">${next ? "Your first dashboard" : "First dashboard published"}</h2>
           <p>${completed} of ${tasks.length} steps complete</p>
           <progress aria-label="Project setup progress" value=${completed} max=${tasks.length}></progress>
           <p>${next ? "Continue with your team. These checks cover the whole project." :
-            "Check a published metric against your source data. Revisit any step when your project changes."}</p>
+            "Check a published metric against your source data. Automated delivery has its own checklist."}</p>
           <a href=${href("overview")}>Return to dashboards</a>
           ${project.role==="admin"?html`<p>Optional · <a href=${href("integrations")}>Check API and MCP access</a></p>`:""}
         </div>

@@ -33,12 +33,15 @@ public sealed class QualityStore : IQualityStore
                 select period from quality_issues where project_id=$1 and dataset_id=$2
                   and period >= $3 and period < $4 and state in ('open','acknowledged')
                   and rule_revision=(r.definition->>'Revision')::bigint
-                union all
+            ), first_period, array(
                 select period from quality_pending where project_id=$1 and dataset_id=$2
                   and period >= $3 and period < $4
-            ), first_period from quality_rules r where project_id=$1 and dataset_id=$2
+            ) from quality_rules r where project_id=$1 and dataset_id=$2
             """, r => new DeliveryEvidence(JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!,
-                r.IsDBNull(2) ? null : r.GetFieldValue<DateOnly>(2), [.. r.GetFieldValue<DateOnly[]>(1)]),
+                r.IsDBNull(2) ? null : r.GetFieldValue<DateOnly>(2), [.. r.GetFieldValue<DateOnly[]>(1)])
+            {
+                Pending = [.. r.GetFieldValue<DateOnly[]>(3)]
+            },
             schema.ProjectId.Value, schema.Id.Value, lower, to);
         return result.Length == 0 ? null : result.Single();
     }
@@ -57,6 +60,20 @@ public sealed class QualityStore : IQualityStore
             select project_id,dataset_id,unnest($4::date[]) from extended on conflict do nothing
             """, schema.ProjectId.Value, schema.Id.Value, periods[^1], periods.ToArray());
     }
+
+    /// <inheritdoc/>
+    public Task<DeliveryProgress[]> ProgressAsync(ProjectId project) =>
+        _db.QueryAsync("""
+            select definition, first_period, (
+                select count(*)::int from quality_pending p
+                where p.project_id=r.project_id and p.dataset_id=r.dataset_id
+            ) from quality_rules r where project_id=$1 order by dataset_id
+            """, r =>
+        {
+            var schedule = JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!;
+            return new DeliveryProgress(schedule.Dataset, schedule.Revision, schedule.Rule, schedule.Latest,
+                r.IsDBNull(1) ? null : r.GetFieldValue<DateOnly>(1), r.GetInt32(2));
+        }, project.Value);
 
     /// <inheritdoc/>
     public Task<DeliverySchedule[]> RulesAsync(ProjectId project) =>

@@ -397,7 +397,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AnonymousTypeOfProjectIdAndProjectSlugAndstringAndboolean"
+                    "$ref": "#/components/schemas/AnonymousTypeOfProjectIdAndProjectSlugAndstringAndbooleanAndboolean"
                   }
                 }
               }
@@ -5033,7 +5033,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DeliverySchedule"
+                    "$ref": "#/components/schemas/DeliveryProgress"
                   }
                 }
               }
@@ -16704,12 +16704,13 @@
           }
         }
       },
-      "AnonymousTypeOfProjectIdAndProjectSlugAndstringAndboolean": {
+      "AnonymousTypeOfProjectIdAndProjectSlugAndstringAndbooleanAndboolean": {
         "required": [
           "id",
           "slug",
           "name",
-          "archived"
+          "archived",
+          "canReviewQuality"
         ],
         "type": "object",
         "properties": {
@@ -16726,6 +16727,9 @@
             ]
           },
           "archived": {
+            "type": "boolean"
+          },
+          "canReviewQuality": {
             "type": "boolean"
           }
         }
@@ -17924,6 +17928,65 @@
           }
         },
         "description": "The first rejected field of one input record."
+      },
+      "DeliveryProgress": {
+        "required": [
+          "dataset",
+          "revision",
+          "rule",
+          "latest",
+          "monitoredFrom",
+          "pendingPeriods"
+        ],
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "description": "Dataset under review.",
+            "$ref": "#/components/schemas/DatasetId"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current rule revision for conditional edits.",
+            "format": "int64"
+          },
+          "rule": {
+            "description": "Reporting requirements.",
+            "$ref": "#/components/schemas/DeliveryRule"
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Most recent due window assessed for this revision.",
+                "$ref": "#/components/schemas/DeliveryAssessment"
+              }
+            ]
+          },
+          "monitoredFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First local period under monitoring, including queued history.",
+            "format": "date"
+          },
+          "pendingPeriods": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of periods awaiting assessment.",
+            "format": "int32"
+          }
+        },
+        "description": "Shows a lead the assessment backlog alongside the latest reporting window."
       },
       "DeliveryRule": {
         "required": [

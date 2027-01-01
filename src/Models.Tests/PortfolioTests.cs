@@ -80,7 +80,9 @@ public sealed class PortfolioTests
         var evidence = new DeliveryEvidence(schedule, february.Start, [new(2028, 1, 1), new(2028, 3, 1)]);
         string State(DeliveryEvidence e) => rule.Coverage(range.From, range.To, e, now, zone);
         Assert.Equal("verified", State(evidence));
-        Assert.Equal("incomplete", State(evidence with { Unverified = [february.Start] }));
+        Assert.Equal("pending", State(evidence with { Pending = [february.Start] }));
+        Assert.Equal("incomplete", State(evidence with { Unverified = [february.Start], Pending = [february.Start] }));
+        Assert.Equal("verified", State(evidence with { Pending = [new(2028, 1, 1)] }));
         Assert.Equal("pending", State(evidence with { Schedule = schedule with { Latest = null } }));
         Assert.Equal("unchecked", State(evidence with { FirstPeriod = null }));
         Assert.Equal("unchecked", rule.Coverage(new(2028, 1, 1), range.To,

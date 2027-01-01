@@ -199,7 +199,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     const readings=page.locator("#portfolio-readings");
     await readings.getByText(/Provisional/).waitFor();
     assert.match(await readings.innerText(),/required delivery check is incomplete/);
-    assert.doesNotMatch(await readings.innerText(),/Combined reading|Third/);
+    assert.match(await readings.innerText(),/Ask the project lead to review/);
+    assert.doesNotMatch(await readings.innerText(),/Combined reading|Third|Shorten the range|Open Quality inbox/);
     await page.getByText(/Daily trend/).last().press("Enter");
     const trend=page.getByRole("region",{name:"Region 4 daily values"});
     await trend.waitFor();
@@ -334,6 +335,38 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           assert.equal(denied[0],404);
         }
         console.log("PASS restored reads and lead and writer separation",after.combined.reading.exactValue);
+
+        // Only the restored copy changes. Fill any days since the end of the last full month.
+        const p=projects[1], dataset=p.sets[0].id;
+        const rules=p.path+"/quality/rules", rulePath=rules+"/"+dataset;
+        const daily={period:"daily",graceBusinessDays:0,graceHours:0,minimumRows:1,groupField:null,groups:[]};
+        const saved=await send(p.lead,rulePath,daily,200,2,"PUT");
+        const last=Date.parse(saved.latest.window.start);
+        const tail=[];
+        for(let timestamp=end;timestamp<=last;timestamp+=day)
+          tail.push({...p.batch.rows[0],observedAt:iso(timestamp+3600000)});
+        if(tail.length){
+          await send(p.lead,p.delivery,upload(tail));
+          await send(p.lead,p.path+"/quality/check",{});
+        }
+        const from=iso(last-89*day).slice(0,10), to=iso(last+day).slice(0,10);
+        const queue=()=>send(p.lead,rulePath+"/history?from="+from,{},200,saved.revision);
+        const progress=async()=> (await send(p.lead,rules)).find(r=>r.dataset===dataset);
+        assert.equal(await queue(),89);
+        for(const count of [89,57,25,0]){
+          if(count!==89)await send(p.lead,p.path+"/quality/check",{});
+          const row=await progress();
+          assert.deepEqual([row.latest.status,row.monitoredFrom,row.pendingPeriods],["complete",from,count]);
+          const result=(await compare([p.pin],{from,to})).rows[0];
+          assert.equal(result.qualityState,count?"pending":"verified");
+          assert.equal(result.qualityVerified,count===0);
+          assert.equal(result.pendingPeriods,undefined);
+          assert.equal(await queue(),0);
+        }
+        const reset=await send(p.lead,rulePath,{...daily,minimumRows:2},200,saved.revision,"PUT");
+        assert.equal((await progress()).monitoredFrom,reset.latest.window.start);
+        assert.equal((await progress()).pendingPeriods,0);
+        console.log("PASS historical queue 89, 57, 25, 0 and monitoring reset");
       }finally{await stop();}
     });
   }finally{
