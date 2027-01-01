@@ -129,6 +129,16 @@
 @media(max-width:850px) {
   .edition-grid .published-grid { display:block; }
 }
+.edition-picker { border-block:1px solid var(--line); padding-block:1rem; margin-block:1rem; }
+.edition-picker label { display:grid; gap:.4rem; max-width:42rem; }
+.edition-picker select { min-width:0; width:100%; }
+.edition-picker p { margin:.6rem 0 0; }
+.edition-measure { font-variant-numeric:tabular-nums; }
+.edition-measure div { position:relative; background:var(--tint); height:.5rem; margin-top:.4rem; }
+.edition-measure div::before,.edition-measure div::after { content:""; position:absolute; }
+.edition-measure div::before { left:var(--begin); width:var(--length); inset-block:0; background:var(--muted); }
+.edition-measure .after::before { background:var(--accent); }
+.edition-measure div::after { left:var(--zero); inset-block:-2px; width:1px; background:var(--ink); }
 .edition-muted { color:var(--muted); }
 .edition-summary { margin-top:.75rem; }
 .edition-dialog .row + .row { margin-top:.75rem; }

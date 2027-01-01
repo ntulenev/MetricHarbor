@@ -91,6 +91,13 @@ test("approve a mobile draft and read a correction after restart and expiry",asy
       await expect(plot.locator("canvas,svg").first()).toBeVisible();
       expect(draws).toEqual([]);
       expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      await button(report,"Compare editions").click();
+      const baseline=report.getByLabel("Baseline edition");
+      await baseline.selectOption(original);
+      await expect(report.locator(".edition-measure .after").first()).toBeVisible();
+      await expect(report).toContainText("Baseline ·");
+      await expect(report).toContainText("0 of");
+      expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await button(report,"Compare with live").click();
       await expect(report).toContainText("Captured and live readings");
       await report.evaluate(el=>{el.scrollTop=el.scrollHeight;});
