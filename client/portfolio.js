@@ -151,7 +151,11 @@ export async function portfolio(ctx){
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
       <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
-      ${row.qualityVerified===false?html`<strong>Provisional · delivery check incomplete</strong>`:""}
+      ${row.qualityVerified===false?html`<strong>Provisional · ${row.qualityState==="unchecked"?
+        "history outside monitoring":"delivery check incomplete"}</strong>
+        <small>${row.monitoredFrom?"Monitoring starts "+row.monitoredFrom+". ":""}Shorten the range or ask the lead to check earlier periods.</small>`:
+        html`<small>${row.qualityState==="off"?"No reporting rule":row.qualityState==="not_due"?
+          "Reporting period not yet due":"Due periods verified"}</small>`}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>

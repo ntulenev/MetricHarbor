@@ -159,48 +159,77 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
         Window(Shift(previous.Start, 1), zone);
 
     /// <summary>
-    /// Checks covered calendar periods against the monitor watermark and unresolved changes.
+    /// Classifies due periods in a half-open local date interval without disclosing issue details.
     /// </summary>
-    /// <param name="range">
-    /// Portfolio interval in dataset dates.
+    /// <param name="from">
+    /// First local date.
     /// </param>
-    /// <param name="latest">
-    /// Most recent assessment for this rule revision.
+    /// <param name="to">
+    /// Exclusive end date.
     /// </param>
-    /// <param name="unverified">
-    /// Open issues and periods queued for rechecking.
+    /// <param name="evidence">
+    /// Coverage for this revision.
     /// </param>
     /// <param name="now">
-    /// Snapshot time in UTC.
+    /// Time of the read snapshot.
     /// </param>
     /// <param name="zone">
     /// Dataset calendar.
     /// </param>
     /// <returns>
-    /// Whether all applicable due periods can contribute to a combined reading.
+    /// Reader-safe assessment state.
     /// </returns>
-    public bool Verified(PortfolioRequest range, DeliveryAssessment? latest,
-        IReadOnlyList<DateOnly> unverified, DateTime now, TimeZoneInfo zone)
+    public string Coverage(DateOnly from, DateOnly to, DeliveryEvidence evidence,
+        DateTime now, TimeZoneInfo zone)
     {
         if (Latest(now, zone) is not { } due)
-            return true;
-        bool Intersects(DateOnly start) => start < range.To && Shift(start, 1) > range.From;
-        if (Shift(due.Start, 1) <= range.From)
-            return true;
-        if (latest == null)
-            return false;
-        var checkedThrough = latest.Window.Start;
-        if (checkedThrough < due.Start && Shift(checkedThrough, 1) < range.To)
-            return false;
-        if (Intersects(checkedThrough) && latest.Status != "complete")
-            return false;
-        return !unverified.Any(start => start <= due.Start && Intersects(start));
+            return "off";
+        if (Shift(due.Start, 1) <= from)
+            return "not_due";
+        bool Intersects(DateOnly start) => start < to && Shift(start, 1) > from;
+        if (evidence.Schedule.Latest is not { } latest)
+            return "pending";
+        var through = latest.Window.Start;
+        if (Intersects(through) && latest.Status != "complete" ||
+            evidence.Unverified.Any(start => start <= due.Start && Intersects(start)))
+            return "incomplete";
+        if (evidence.FirstPeriod is not { } first || from < first)
+            return "unchecked";
+        return through < due.Start && Shift(through, 1) < to ? "pending" : "verified";
+    }
+
+    /// <summary>
+    /// Expands an explicit history request to complete periods before the monitoring boundary.
+    /// </summary>
+    /// <param name="from">
+    /// First date requested by the administrator.
+    /// </param>
+    /// <param name="first">
+    /// Earliest period already monitored.
+    /// </param>
+    /// <returns>
+    /// New periods to queue, starting with the most recent.
+    /// </returns>
+    public ImmutableArray<DateOnly> History(DateOnly from, DateOnly first)
+    {
+        if (Period == "off" || from.DayNumber < LONGEST_MONTH ||
+            first.DayNumber - from.DayNumber > MAX_HISTORY_DAYS)
+            throw new Rejection("invalid_period");
+        var periods = ImmutableArray.CreateBuilder<DateOnly>();
+        for (var start = first; start > from;)
+        {
+            start = Shift(start, -1);
+            periods.Add(start);
+        }
+        return periods.ToImmutable();
     }
 
     private DateOnly Shift(DateOnly date, int count) => Period == "monthly"
         ? date.AddMonths(count)
         : date.AddDays(Period == "weekly" ? count * DAYS_PER_WEEK : count);
 
+    private const int MAX_HISTORY_DAYS = 731;
+    private const int LONGEST_MONTH = 31;
     private const int MAX_WEEKDAYS = 20;
 
     private const int DAYS_PER_WEEK = 7;

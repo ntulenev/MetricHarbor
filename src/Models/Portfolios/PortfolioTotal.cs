@@ -40,7 +40,7 @@ public sealed record PortfolioTotal(Point? Reading, string? Reason)
         {
             if (metric.Aggregation == MetricDefinition.RATIO)
                 return Ratio(entries);
-            if (!metric.IsAdditive() || IsPercentage(metric.Unit))
+            if (!metric.IsAdditive() || !HasQuantityUnit(metric.Unit))
                 return new(null, "non_additive");
             return new(new(null, null, entries.Sum(e => e.Total.Points[0].Value!.Value)), null);
         }
@@ -50,9 +50,12 @@ public sealed record PortfolioTotal(Point? Reading, string? Reason)
         }
     }
 
-    private static bool IsPercentage(string unit) => unit.Contains('%') ||
-        unit.Contains("percent", StringComparison.OrdinalIgnoreCase) ||
-        unit.Trim().ToLowerInvariant() is "pct" or "bps" or "basis points";
+    // Only canonical quantity units opt into addition. Unknown or derived units stay separate.
+    private static bool HasQuantityUnit(string unit) => unit.Trim().ToLowerInvariant() is
+        "items" or "events" or "orders" or "releases" or "tasks" or "requests" or "incidents" or
+        "cases" or "tickets" or "records" or "rows" or "changes" or "units" or "count" or
+        "bytes" or "kb" or "mb" or "gb" or "seconds" or "minutes" or "hours" or "days" or
+        "usd" or "eur" or "gbp";
 
     private static bool Complete(PortfolioEntry e)
     {

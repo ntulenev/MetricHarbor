@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 using MetricHarbor.Abstractions;
@@ -22,12 +23,11 @@ public sealed class QualityStore : IQualityStore
     }
 
     /// <inheritdoc/>
-    public async Task<(DeliverySchedule Schedule, DateOnly[] Unverified)?> EvidenceAsync(Dataset schema,
-        PortfolioRequest range)
+    public async Task<DeliveryEvidence?> EvidenceAsync(Dataset schema, DateOnly from, DateOnly to)
     {
         // Include the start of any weekly or monthly period crossing the left boundary.
         const int LONGEST_PERIOD_DAYS = 31;
-        var lower = DateOnly.FromDayNumber(Math.Max(0, range.From.DayNumber - LONGEST_PERIOD_DAYS));
+        var lower = DateOnly.FromDayNumber(Math.Max(0, from.DayNumber - LONGEST_PERIOD_DAYS));
         var result = await _db.QueryAsync("""
             select definition, array(
                 select period from quality_issues where project_id=$1 and dataset_id=$2
@@ -36,10 +36,26 @@ public sealed class QualityStore : IQualityStore
                 union all
                 select period from quality_pending where project_id=$1 and dataset_id=$2
                   and period >= $3 and period < $4
-            ) from quality_rules r where project_id=$1 and dataset_id=$2
-            """, r => (JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!,
-                r.GetFieldValue<DateOnly[]>(1)), schema.ProjectId.Value, schema.Id.Value, lower, range.To);
+            ), first_period from quality_rules r where project_id=$1 and dataset_id=$2
+            """, r => new DeliveryEvidence(JsonSerializer.Deserialize<DeliverySchedule>(r.GetString(0))!,
+                r.IsDBNull(2) ? null : r.GetFieldValue<DateOnly>(2), [.. r.GetFieldValue<DateOnly[]>(1)]),
+            schema.ProjectId.Value, schema.Id.Value, lower, to);
         return result.Length == 0 ? null : result.Single();
+    }
+
+    /// <inheritdoc/>
+    public async Task ExtendAsync(Dataset schema, ImmutableArray<DateOnly> periods)
+    {
+        if (periods.IsDefaultOrEmpty)
+            return;
+        await _db.ExecuteAsync("""
+            with extended as (
+                update quality_rules set first_period=$3 where project_id=$1 and dataset_id=$2
+                returning project_id,dataset_id
+            )
+            insert into quality_pending(project_id,dataset_id,period)
+            select project_id,dataset_id,unnest($4::date[]) from extended on conflict do nothing
+            """, schema.ProjectId.Value, schema.Id.Value, periods[^1], periods.ToArray());
     }
 
     /// <inheritdoc/>

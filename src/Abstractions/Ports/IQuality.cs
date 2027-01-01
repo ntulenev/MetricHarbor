@@ -8,6 +8,33 @@ namespace MetricHarbor.Abstractions.Ports;
 public interface IQuality
 {
     /// <summary>
+    /// Extends monitoring under the reviewed rule to include earlier reporting periods.
+    /// </summary>
+    /// <param name="actor">
+    /// Project administrator.
+    /// </param>
+    /// <param name="project">
+    /// Owning project.
+    /// </param>
+    /// <param name="dataset">
+    /// Dataset to check.
+    /// </param>
+    /// <param name="from">
+    /// First requested local date.
+    /// </param>
+    /// <param name="expected">
+    /// Reviewed rule revision.
+    /// </param>
+    /// <param name="token">
+    /// Cancellation signal.
+    /// </param>
+    /// <returns>
+    /// Number of newly queued periods.
+    /// </returns>
+    Task<int> ExtendAsync(Actor actor, ProjectId project, DatasetId dataset, DateOnly from, long expected,
+        CancellationToken token);
+
+    /// <summary>
     /// Opens a specific inbox finding after checking operator access.
     /// </summary>
     /// <param name="actor">

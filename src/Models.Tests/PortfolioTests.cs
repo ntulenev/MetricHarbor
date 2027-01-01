@@ -74,13 +74,35 @@ public sealed class PortfolioTests
         var zone = TimeZoneInfo.Utc;
         var february = rule.Latest(now, zone)!;
         var complete = new DeliveryAssessment(february, "complete", 2, [], null);
-        Assert.True(rule.Verified(range, complete, [new(2028, 1, 1), new(2028, 3, 1)], now, zone));
-        Assert.False(rule.Verified(range, complete, [february.Start], now, zone));
-        Assert.False(rule.Verified(range, complete with { Status = "incomplete" }, [], now, zone));
-        Assert.False(rule.Verified(range, null, [], now, zone));
-        Assert.False(rule.Verified(range, complete, [], now.AddMonths(1), zone));
-        Assert.True(rule.Verified(range with { To = new(2028, 3, 1) }, complete, [], now.AddMonths(1), zone));
-        Assert.True((rule with { Period = "off" }).Verified(range, null, [], now, zone));
+        var schedule = new DeliverySchedule(new(Guid.NewGuid()), 1, rule, complete);
+        var evidence = new DeliveryEvidence(schedule, february.Start, [new(2028, 1, 1), new(2028, 3, 1)]);
+        string State(DeliveryEvidence e) => rule.Coverage(range.From, range.To, e, now, zone);
+        Assert.Equal("verified", State(evidence));
+        Assert.Equal("incomplete", State(evidence with { Unverified = [february.Start] }));
+        Assert.Equal("pending", State(evidence with { Schedule = schedule with { Latest = null } }));
+        Assert.Equal("unchecked", State(evidence with { FirstPeriod = null }));
+        Assert.Equal("unchecked", rule.Coverage(new(2028, 1, 1), range.To,
+            evidence with { Unverified = [] }, now, zone));
+        Assert.Equal("pending", rule.Coverage(range.From, range.To,
+            evidence with { Unverified = [] }, now.AddMonths(1), zone));
+        Assert.Equal("not_due", rule.Coverage(new(2028, 3, 1), range.To, evidence, now, zone));
+        Assert.Equal("off", (rule with { Period = "off" }).Coverage(range.From, range.To, evidence, now, zone));
+        Assert.Equal([new DateOnly(2028, 1, 1), new DateOnly(2027, 12, 1)],
+            rule.History(new(2027, 12, 20), february.Start).ToArray());
+        Assert.Empty(rule.History(february.Start, february.Start));
+        Assert.Throws<Rejection>(() => rule.History(new(2020, 1, 1), february.Start));
+    }
+
+    [Theory]
+    [InlineData("per cent")]
+    [InlineData("pct")]
+    [InlineData("percent")]
+    [InlineData("basis points")]
+    [InlineData("events per minute")]
+    public void RefusesAmbiguousOrDerivedUnits(string unit)
+    {
+        var total = PortfolioTotal.Combine([Entry(62, unit: unit), Entry(62, unit: unit)], true);
+        Assert.Equal("non_additive", total.Reason);
     }
 
     private static PortfolioEntry Entry(decimal value, decimal? denominator = null, int excluded = 0,

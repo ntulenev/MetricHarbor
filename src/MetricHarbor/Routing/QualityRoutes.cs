@@ -23,6 +23,9 @@ internal static class QualityRoutes
             limit ?? DEFAULT_PAGE, t));
         group.MapPost("/check", (Guid projectId, HttpContext c, IQuality quality, CancellationToken t) =>
             quality.CheckAsync(c.Caller(), new(projectId), t));
+        group.MapPost("/rules/{dataset:guid}/history", (Guid projectId, Guid dataset, DateOnly from,
+            HttpContext c, IQuality quality, CancellationToken t) =>
+            quality.ExtendAsync(c.Caller(), new(projectId), new(dataset), from, c.Expected(), t));
         group.MapGet("/issues", (Guid projectId, bool? closed, HttpContext c, IQuality quality,
             CancellationToken t) =>
         {
