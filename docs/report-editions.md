@@ -122,6 +122,9 @@ when periods have different lengths. They are never normalized to a daily rate.
 ### Read the change summary
 
 Counts cover every widget and every comparison row, including later pages.
+The summary, exact values and printout follow the saved grid, keeping tabs together.
+When titles repeat, use the section, tab or filter shown with each title to
+identify the right metric. Charts keep their series keys on the plot’s theme surface.
 Each observation counts once per widget. A zero is a measurement. An explicit
 null and an absent reading both mean no measurement. A transition between them
 counts as unchanged. Adding or removing a zero still counts as a change. A missing

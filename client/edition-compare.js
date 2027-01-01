@@ -1,5 +1,6 @@
 import {readingCalendar} from "./series.js";
 import {changes} from "./edition-data.js";
+import {reviewReadings} from "./edition-layout.js";
 import {Decimal} from "decimal.js";
 
 // A difference can span all 29 integer digits and 28 fractional places of two .NET decimals.
@@ -55,10 +56,10 @@ export function suggestion(current,history){
 export function fixedDates(current,baseline){
   if(current.selection.from===baseline.selection.from&&current.selection.to===baseline.selection.to)return [];
   const previous=new Map(baseline.readings.map((/** @type {Item} */ r)=>[r.widget,r.data]));
-  return current.readings.filter((/** @type {Item} */ r)=>{
+  return reviewReadings(current.readings).filter(r=>{
     const data=/** @type {Item|undefined} */(previous.get(r.widget));
     return data&&r.data.from===data.from&&r.data.to===data.to;
-  }).map((/** @type {Item} */ r)=>r.title);
+  }).map(r=>r.reviewTitle||r.title);
 }
 
 /** @param {Item} calculation */
@@ -159,7 +160,7 @@ export function evidence(before,after){
       relative:percentage(after)||!new Amount(first.before).gt(0)?null:
         new Amount(first.difference).div(new Amount(first.before).abs()).times(100).toFixed(2)
     }:null;
-  return {rows,counts,kpi,title:after.title,widget:after.widget};
+  return {rows,counts,kpi,title:after.reviewTitle||after.title,widget:after.widget};
 }
 
 /** @param {Item} before @param {Item} after @param {Item} [beforeAnalysis] @param {Item} [afterAnalysis] */

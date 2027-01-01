@@ -7,6 +7,7 @@ import {captureState,editionReferences,sameCapture,sameSource,selectionText} fro
 import {appliedScope,captureHelp,usage} from "./edition-context.js";
 import {dashboard as drawDashboard} from "./edition-dashboard.js";
 import {changeSummary} from "./edition-summary.js";
+import {reviewReadings} from "./edition-layout.js";
 import {eligible,compatible,matchingReadings,suggestion,fixedDates,evidence} from "./edition-compare.js";
 import {printReport} from "./edition-print.js";
 import {reading} from "./edition-table.js";
@@ -248,12 +249,12 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     const tab=(choice,text,disabled=false)=>html`<button aria-pressed=${mode===choice} ?disabled=${disabled}
       @click=${()=>load(()=>detail(id,choice,trail,choice==="editions"?captured:undefined))}>${text}</button>`;
     const other=baseline||previous||(compare?current:null);
-    const otherReadings=new Map(other?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
+    const otherReadings=new Map(other?reviewReadings(other.readings).map(r=>[r.widget,r]):[]);
     /** @type {Map<string,(index:number)=>void>} */
     const targets=new Map();
     /** @type {ReturnType<typeof evidence>[]} */
     const comparisons=[];
-    const tables=other?edition.readings.map((/** @type {Item} */ row)=>{
+    const tables=other?reviewReadings(edition.readings).map(row=>{
       const match=/** @type {Item|undefined} */(otherReadings.get(row.widget));
       if(!match)return reading(row,offsets);
       const entry=prior||selecting?evidence(match,row):evidence(row,match);
