@@ -121,13 +121,13 @@ public sealed class Decisions : IDecisions
         _work.RunAsync(Workload.Report, async () =>
         {
             await AuthorizeAsync(actor, project, false);
-            var result = await _store.ListAsync(project, _clock.Now, All, id, window);
+            var result = await _store.ListAsync(project, _clock.Now, _all, id, window);
             return result.Total == 0 ? throw new Rejection("not_found") : result;
         }, false, token, snapshot: true);
 
     private async Task<ReportDecision> CurrentAsync(ProjectId project, DecisionId id, DateTime now)
     {
-        var result = await _store.ListAsync(project, now, All, id, (0, 1));
+        var result = await _store.ListAsync(project, now, _all, id, (0, 1));
         return result.Items.SingleOrDefault() ?? throw new Rejection("not_found");
     }
 
@@ -150,7 +150,7 @@ public sealed class Decisions : IDecisions
         return decision;
     }
 
-    private static readonly DecisionSearch All = new(null, null, null, null);
+    private static readonly DecisionSearch _all = new(null, null, null, null);
     private readonly IWork _work;
     private readonly IAccess _access;
     private readonly IReportStore _reports;

@@ -65,9 +65,9 @@ public sealed class ReviewStore : IReviewStore
                     and coalesce(p.preferences->>'zone','UTC')=s.definition->>'Zone')
             from review_schedules s where s.project_id=$1 and s.due_at is not null order by s.view_id
             """, r => (JsonSerializer.Deserialize<ReviewSchedule>(r.GetString(0))! with
-            {
-                DispatchAt = r.GetDateTime(1)
-            }, r.GetBoolean(2)),
+        {
+            DispatchAt = r.GetDateTime(1)
+        }, r.GetBoolean(2)),
             project.Value);
 
     /// <inheritdoc/>

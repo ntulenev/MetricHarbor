@@ -1,9 +1,30 @@
-# MetricHarbor 4.0.0-rc.3
+# MetricHarbor 4.0.0-rc.4
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.4
+
+- REST refuses unknown batch options and nonpositive schema versions before recording
+  a receipt. Omitting the optional mode still means upsert. For append-only work,
+  supply the REST mode explicitly and check the validation counts before submitting.
+  MCP upserts and REST share receipt and replay rules.
+- Portfolio rejects query options on the read endpoint. Supply selection pins, dates
+  and confirmation in the request body. The API contract documents discovery paging
+  and the required reporting history revision.
+- Portfolio keeps the selected order across membership refreshes. The daily view
+  marks gaps separately from zero and null. Review each published definition and
+  ratio inputs before combining. Leads should describe inclusion rules and weights.
+- The [reporting queue](quality.md#following-historical-checks) shows the first monitored
+  date and outstanding periods. Project setup separates dashboard publication from
+  automation, and standards flag matching definitions on different versions.
+- The three backup views use the same local recovery point. Imported packages remain
+  identifiable even if both installations have the same project ID. The upgrade
+  rehearsal now seeds each earlier ledger using its own schema guard.
+- This candidate uses the same schema 033 as RC.3. No new migration is needed
+  when moving from RC.3.
 
 ## What changed in RC.3
 
@@ -68,17 +89,24 @@ The predecessor checks also require the matching Git tags and local Git history.
 
 ```powershell
 npm ci
+dotnet restore src/MetricHarbor.slnx
+dotnet format src/MetricHarbor.slnx --verify-no-changes --no-restore
 npm run typecheck
 npm test
 node tests/data.mjs
 node tests/access.mjs
-npm run test:e2e -- operations.spec.js portfolio.spec.js workspace.spec.js project-setup.spec.js retention.spec.js standards.spec.js keyboard.spec.js portal.spec.js chart-regressions.spec.js touch.spec.js rate.spec.js report-charts.spec.js
+node tests/workspace.mjs
+node tests/upgrade.mjs
+node tests/legacy.mjs
+npm run test:e2e -- --workers=2
 node tests/portfolio-restore.mjs
 node tests/decision-restore.mjs
 node tests/recovery.mjs
 node tests/predecessor.mjs v3.4.0
 node tests/predecessor.mjs v4.0.0-rc.1
 node tests/predecessor.mjs v4.0.0-rc.2
+node tests/predecessor.mjs v4.0.0-rc.3
+./build/Test-Standards.ps1
 ```
 
 The earlier RC.1 predecessor checks can be repeated separately.

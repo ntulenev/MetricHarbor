@@ -26,7 +26,10 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
     /// <summary>
     /// Extra weekdays after the local period boundary, before clock hours.
     /// </summary>
-    public int GraceBusinessDays { get; init; }
+    public int GraceBusinessDays
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Checks the rule against an active schema.
@@ -186,7 +189,11 @@ public sealed record DeliveryRule(string Period, int GraceHours, FieldKey? Group
             return "off";
         if (Shift(due.Start, 1) <= from)
             return "not_due";
-        bool Intersects(DateOnly start) => start < to && Shift(start, 1) > from;
+        bool Intersects(DateOnly start)
+        {
+            return start < to && Shift(start, 1) > from;
+        }
+
         if (evidence.Schedule.Latest is not { } latest)
             return "pending";
         var through = latest.Window.Start;

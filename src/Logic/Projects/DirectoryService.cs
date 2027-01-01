@@ -52,7 +52,10 @@ public sealed class DirectoryService : IDirectoryService
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
         var account = await _access.AccountAsync(actor);
-        return await _registry.ListAsync(account with { Portal = false }, offset, limit);
+        return await _registry.ListAsync(account with
+        {
+            Portal = false
+        }, offset, limit);
     }, false, token);
 
     /// <inheritdoc/>

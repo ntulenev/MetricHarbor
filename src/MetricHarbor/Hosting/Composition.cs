@@ -225,7 +225,11 @@ internal static class Composition
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
         var tag = "v" + version!.InformationalVersion;
         app.MapGet("/version", (IOptions<BrandingOptions> branding) =>
-            new { tag, branding.Value.CompanyName });
+            new
+            {
+                tag,
+                branding.Value.CompanyName
+            });
         var logger = app.Services.GetRequiredService<ILogger<Program>>();
         ArgumentNullException.ThrowIfNull(logger);
         app.Use((HttpContext context, RequestDelegate next) => HttpApi.ErrorsAsync(context, next, logger));

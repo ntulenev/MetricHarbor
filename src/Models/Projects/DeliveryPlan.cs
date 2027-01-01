@@ -36,12 +36,18 @@ public sealed record DeliveryPlan(DatasetId Target, int Schema, DatasetId? Sourc
     /// <summary>
     /// Rejected batch in this dataset that prompted a manual correction.
     /// </summary>
-    public BatchId? Repair { get; init; }
+    public BatchId? Repair
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Identifies the destination version explicitly reviewed after a schema change.
     /// </summary>
-    public int? ReviewedSchema { get; init; }
+    public int? ReviewedSchema
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Requires the selected refusal and an explicit review of drift or missing schema evidence.
