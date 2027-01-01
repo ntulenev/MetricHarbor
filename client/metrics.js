@@ -315,7 +315,7 @@ export async function metrics(ctx) {
           calculationLabel(m.aggregation),
           m.goal?html`<div>${m.unit}<br><small>${targetLabel(m.goal,m.unit)}</small></div>`:m.unit,
           ...(ctx.me.publicView ? [] : [m.owner]),
-          html`<button aria-haspopup="dialog" @click=${()=>previewMetric(ctx,m)}>Preview</button>
+          html`<button class="preview-metric" aria-haspopup="dialog" @click=${()=>previewMetric(ctx,m)}>Preview</button>
             ${edit && m.version===m.current
               ? html`<button @click=${() => go("metrics/" + m.key)}>
                   Revise

@@ -199,6 +199,7 @@ test("anonymous viewing is opt-in, project-scoped, published only and revocable"
     try {
       await visitor.goto(address);
       await link("Sales overview", visitor).click();
+      await expect(visitor.locator(".nerpa-launch, #nerpa-guide")).toHaveCount(0);
       await expect(visitor.locator(".kpi").first()).toContainText("335");
       await expect(visitor.locator(".plot svg")).toHaveCount(2);
       await expect(

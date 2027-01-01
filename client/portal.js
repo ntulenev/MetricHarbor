@@ -5,6 +5,8 @@ import {publicationDirectory} from "./publication-directory.js";
 import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
 import { boards } from "./boards.js";
+import { connectNerpa } from "./nerpa.js";
+import "./nerpa.css";
 import "./data.css";
 import "./metric-dialog.css";
 import {
@@ -25,6 +27,7 @@ import {
 /** @import {Context,Api,Item} from './ui.js' */
 /** @param {Document} doc @param {typeof fetch} request */
 export async function start(doc, request) {
+  const guide = {open:false};
   const root = /** @type {HTMLElement} */ (doc.getElementById("root"));
   const publicView = new URLSearchParams(location.search).get("view") === "public";
   doc.documentElement.dataset.theme = localStorage.theme === "dark" ? "dark" : "light";
@@ -323,6 +326,7 @@ export async function start(doc, request) {
               ><span class="spacer"></span
               ><small>${role || (account.portal ? "Portal admin" : "")}</small
               ><strong>${account.name}</strong>
+              ${publicView ? "" : html`<div id="nerpa-slot"></div>`}
             </header>
             <div id="alert" role="alert"></div>
             <section id="content"></section>
@@ -374,6 +378,8 @@ export async function start(doc, request) {
           fn().catch(error);
         },
       };
+      if (!publicView) connectNerpa(doc, ctx, guide, project ? projectNav.map(([path])=>path) : [],
+        !project && pid === "admin" && account.portal);
       if (!project) {
         const admin = pid === "admin" && account.portal;
         const users = admin ? await all(api, "/users") : [];
