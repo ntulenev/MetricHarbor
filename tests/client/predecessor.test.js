@@ -17,6 +17,8 @@ test("the upgrade matrix enables only features present in the tagged binary",()=
   }
   assert.equal(profileFor("v2.2.0").schema,19);
   assert.equal(profileFor("v2.12.0").modern,false);
+  assert.equal(profileFor("v3.0.0").schema,targetSchema);
+  assert.equal(profileFor("v3.0.0").modern,true);
   for(const tag of ["main","v2.12.1~1","--help","v2.16.0","v3.0.0-rc.1"])assert.throws(()=>profileFor(tag));
 });
 

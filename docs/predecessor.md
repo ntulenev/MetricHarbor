@@ -12,7 +12,12 @@ no outbound delivery destinations and the trusted local tags below.
 
 ```powershell
 node tests/predecessor.mjs --matrix
+node tests/predecessor.mjs v3.0.0
 ```
+
+The standalone 3.0.0 check starts on schema 030. It verifies an approved v2 link,
+the original report, its correction, personal and team views, a schedule and a pending
+upload across a same-schema update. An independent restore still requires quarantine.
 
 The matrix tests each direct transition independently. To repeat one, pass its
 exact tag in place of `--matrix`. The harness resolves each tag to a commit,

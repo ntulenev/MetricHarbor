@@ -53,6 +53,14 @@ try {
     Assert-FixturePath 'src/App/obj/Release/cache' $true
     Assert-FixturePath 'tests/Suite/obj/cache' $true
 
+    $active = "tests/Suite/bin/TestRuns/.active-$PID.lock"
+    New-FixtureFile $active
+    Assert-CleanupBlocked 'Active test process'
+    Assert-FixturePath $active $true
+    Remove-Item -LiteralPath (Join-Path $checkout $active)
+    Remove-Item -LiteralPath (Join-Path $checkout 'tests/Suite/bin/TestRuns')
+    Remove-Item -LiteralPath (Join-Path $checkout 'tests/Suite/bin')
+
     New-FixtureFile 'External.slnx' '<Solution><Project Path="../external/External.csproj"/></Solution>'
     Assert-CleanupBlocked 'outside the checkout'
     Remove-Item -LiteralPath (Join-Path $checkout 'External.slnx')

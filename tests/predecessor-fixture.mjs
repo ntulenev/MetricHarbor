@@ -21,9 +21,9 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const schema=supported.get(tag);
+  const schema=tag==="v3.0.0"?targetSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
-  return {tag,schema,modern:releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
+  return {tag,schema,modern:schema===targetSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};
 }
 
@@ -91,7 +91,8 @@ export async function seedModern(env,api,profile,source,board){
   if(profile.editions){
     const id=randomUUID();
     const range=new URLSearchParams({...scope,...dates,["filter."+field]:"north"});
-    const draft=await api("/editions/"+id+"?"+range,{body:{}});
+    const status=profile.schema===targetSchema?201:200;
+    const draft=await api("/editions/"+id+"?"+range,{body:{},status});
     assert.equal(draft.status,"draft");
     const approved=await api("/editions/"+id+"/publish",{body:{reason:"Verified delivery"},
       revision:draft.revision});
@@ -99,18 +100,28 @@ export async function seedModern(env,api,profile,source,board){
     fixture.edition=id;
     // Keep a linked replacement without altering the independent live-data control.
     const correction=randomUUID();
-    const next=await api("/editions/"+correction+"?"+range+"&previous="+id,{body:{}});
+    const next=await api("/editions/"+correction+"?"+range+"&previous="+id,{body:{},status});
     assert.equal(next.previous,id);
     await api("/editions/"+correction+"/publish",{body:{reason:"Confirmed scope"},revision:next.revision});
     fixture.correction=correction;
   }
   if(profile.schedules){
     await api("/reviews/notifications?enabled=true",{subject:"reader",body:{}});
+    const pins=profile.schema===targetSchema?{viewRevision:fixture.team.revision,publication:fixture.publication}:{};
     const result=await api("/reviews/"+fixture.team.id,{method:"PUT",revision:1,
-      body:{frequency:"monthly",enabled:true}});
+      body:{frequency:"monthly",enabled:true,...pins}});
     assert.equal(result.cadence.enabled,true);
   }
   const current=await api("");
+  if(profile.schema===targetSchema){
+    const pin={dashboard:board.id,revision:board.revision};
+    const approved=await api("/public-approvals",{method:"PUT",revision:current.revision,
+      body:{publications:[pin]}});
+    fixture.address=approved.publicAddress;
+    fixture.revision=approved.revision;
+    fixture.job=await stage(api,source);
+    return fixture;
+  }
   const shared=await api("/anonymous-viewer",{method:"PUT",revision:current.revision,
     body:{enabled:true}});
   assert.ok(shared.publicAddress);
@@ -197,6 +208,17 @@ export async function verifyRetirement(env,api,fixture){
   await visitor(env,"v2",fixture.address,"",404);
   await api(path,{method:"PUT",revision:approved.revision,body:{publications:[]}});
   await visitor(env,"v2",approved.publicAddress,"",404);
+}
+
+export async function verifyPreserved(env,api,fixture,sql){
+  assert.equal((await api("")).revision,fixture.revision);
+  const boards=await visitor(env,"v2",fixture.address,"/dashboards",200);
+  assert.deepEqual(boards.map(b=>b.id),[fixture.dashboard]);
+  await visitor(env,"v1",fixture.address,"/dashboards",410);
+  await visitor(env,"v2",fixture.address,volume,404);
+  assert.equal(sql("select stage from project_jobs where id='"+fixture.job+"'"),"ready");
+  const receipt=await api(workspace("apply-file"),{body:{job:fixture.job}});
+  assert.equal(receipt.inserted,1);
 }
 
 export async function verifyPending(api,fixture,sql,restored=false){

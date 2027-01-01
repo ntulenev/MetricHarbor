@@ -38,6 +38,11 @@ routine builds. Run performance tests **only on explicit request**, including
 the usage matrix, grouped charts, query timings and capacity diagnostics.
 Restoring full functional coverage does not automatically request load tests.
 
+Stop builds and test runners before merging. The quick suite, isolated fixtures and
+populated upgrade checks register their process under `bin/TestRuns`. Cleanup refuses
+to start while a registered process is active. Once the process exits, retry
+`./build/Clean.ps1 -Apply`. Stale markers from a stopped process are ordinary output.
+
 ## Full release verification
 
 Version 3.0 uses schema version 030. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.

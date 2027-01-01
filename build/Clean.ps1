@@ -80,6 +80,22 @@ function Get-SolutionProjects {
 $projects = @(Get-SolutionProjects | Sort-Object -Unique -CaseSensitive)
 if (!$projects.Count) { throw 'No .NET projects found in a root or src .slnx file.' }
 
+function Assert-NoActiveTests {
+    foreach ($project in $projects) {
+        $runs = Join-Path $project 'bin/TestRuns'
+        if (!(Test-Path -LiteralPath $runs -PathType Container)) { continue }
+        Assert-CheckoutPath $runs
+        foreach ($marker in Get-ChildItem -LiteralPath $runs -File -Force -Filter '.active-*.lock') {
+            if ($marker.Name -match '^\.active-([1-9]\d*)\.lock$' -and
+                (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) {
+                throw "Active test process $($Matches[1]). Wait for it to finish and rerun cleanup."
+            }
+        }
+    }
+}
+
+if ($Apply) { Assert-NoActiveTests }
+
 # Inspect every tree before deleting anything. Never glob for bin or obj across the checkout.
 $targets = @(foreach ($project in $projects) {
     foreach ($leaf in 'bin', 'obj') {
@@ -104,6 +120,7 @@ if ($targets.Count) {
 
 [long]$selected = 0
 [long]$removed = 0
+if ($Apply) { Assert-NoActiveTests }
 foreach ($target in $targets) {
     $selected += $target.Bytes
     Write-Output ('{0,10:N2} MiB  {1}' -f ($target.Bytes / 1MB), $target.Relative)

@@ -98,7 +98,12 @@ export async function boards(ctx) {
             <button aria-pressed=${!favorites} @click=${()=>{favorites=false;drawList();}}>All dashboards <span>${list.length}</span></button>
             <button aria-pressed=${favorites} @click=${()=>{favorites=true;drawList();}}>Favorites <span>${saved.length}</span></button>
           </div>
-          <small>Favorites are private to your account. Published dashboards sync across devices.</small>
+          <small>${mine.synced?"Published favorites sync across devices. Draft favorites stay in this browser.":
+            "Showing favorites saved in this browser. Changes here will stay on this device."}</small>
+          ${!mine.synced&&!project.archived?html`<button @click=${()=>run(async()=>{
+            await mine.sync();
+            if(!signal.aborted)drawList();
+          })}>Retry sync</button>`:""}
         </div>`:""}
         ${visible.length
           ? html`<div class="panel board-list">
@@ -134,7 +139,11 @@ export async function boards(ctx) {
               <h2>No favorites yet</h2>
               <p>Choose Favorite beside a dashboard to save it here.</p>
               <button @click=${()=>{favorites=false;drawList();}}>Browse all dashboards</button>
-            </div>`:html`<p class="empty">No dashboards yet.</p>`}`,
+            </div>`:html`<div class="panel empty" role="status">
+              <p>No dashboards yet.</p>
+              <p>${edit?"Create a dashboard above or start with a template.":
+                ctx.me.publicView?"No dashboards are available at this link.":"A dashboard will appear here once an editor publishes it."}</p>
+            </div>`}`,
       );
     }
     drawList();

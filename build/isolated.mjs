@@ -3,6 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
+import {protectTestRun} from "./test-activity.mjs";
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
 // Keep both loopback ports bound while Docker chooses its own host mapping. Releasing
@@ -16,6 +17,7 @@ async function reservePort(forward) {
   };
 }
 export async function isolated(run, prepare, forwards = {}) {
+  protectTestRun();
   const portal = await reservePort(forwards.portal);
   let identity;
   try {
