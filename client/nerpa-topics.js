@@ -12,6 +12,11 @@ export const topics = {
     ["point","Keep a favorite","Use the star beside a dashboard, then switch to Favorites to see your list. Use the same star to remove it.",".favorite-toggle"],
     ["read","Find your list again","Favorites stays within this project. Check the message beside the switch to see whether your choices sync across devices.",".board-switch"],
   ]},
+  "overview/setup": {name:"Project setup",tips:[
+    ["read","See what’s ready","Each check uses the current project. Refresh progress after another team member makes a change.",".setup-progress"],
+    ["point","Continue setup","Follow the next available step. If a project administrator needs to create a dataset, ask them to complete that step first.",".setup-step[data-next] a"],
+    ["look","Review before publishing","Use the designer to check the period, units, filters and layout. Publishing is always a separate action.",".setup-step:last-child"],
+  ]},
   board: {name:"Reading a dashboard",tips:[
     ["look","Check the time window","Choose a period or open Filters. From includes the first day. Until excludes the end date. A fixed widget keeps its own dates.",".period-tools, #board-period, .report-bar button, .year-select"],
     ["point","Narrow the results","Choose a filter value and apply the selection. Check each widget’s labels for filters that only affect part of the page.","#board-period, .report-bar button"],
@@ -139,7 +144,7 @@ export function guideTopics(paths, portal, active) {
 export function pageTopic(page,id,admin,keys) {
   let topic = admin ? "admin" : page;
   if (topic === "overview" && id) {
-    if (id === "reports") topic = "overview/reports";
+    if (id === "reports" || id === "setup") topic = "overview/" + id;
     else if (id === "report-updates") topic = "updates";
     else topic = ["templates","proposals"].includes(id) ? id : "board";
   }

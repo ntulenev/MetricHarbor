@@ -6,6 +6,8 @@ import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
 import { boards } from "./boards.js";
 import { connectNerpa } from "./nerpa.js";
+import { canSetUp } from "./setup-progress.js";
+import "./setup.css";
 import "./nerpa.css";
 import "./data.css";
 import "./metric-dialog.css";
@@ -249,10 +251,14 @@ export async function start(doc, request) {
       ];
       const canReadReports=role&&!project.archived&&!publicView&&!account.demo;
       const reports=page==="overview"&&id==="reports";
+      const setup=page==="overview"&&id==="setup";
+      const canSetup=canSetUp(role,!!project?.archived,publicView,!!account.demo);
+      if(setup&&(!canSetup||sub))return unavailable();
       const projectNav = [
         ...(role
           ? [
               ["overview", "layout-dashboard", "Dashboards"],
+              ...(canSetup?[["overview/setup","list-checks","Project setup"]]:[]),
               ...(canReadReports?[["overview/reports","file-text","Reports"]]:[]),
               ...(publicView?[]:[["metrics", "chart-no-axes-combined", "Metrics"]]),
             ]
@@ -267,7 +273,7 @@ export async function start(doc, request) {
             ]
           : []),
       ];
-      const section = reports ? "overview/reports" : page === "design" ? "overview" : page;
+      const section = setup ? "overview/setup" : reports ? "overview/reports" : page === "design" ? "overview" : page;
       /** @param {string[][]} list @param {string} prefix */
       const links = (list, prefix) =>
         list.map(
@@ -516,6 +522,11 @@ export async function start(doc, request) {
           );
         };
         search();
+        return;
+      }
+      if(setup){
+        const {projectSetup}=await import("./workspace.js");
+        if(!signal.aborted)await projectSetup(ctx);
         return;
       }
       if(reports){

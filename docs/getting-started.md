@@ -40,6 +40,13 @@ Alternatively, run `docker compose --profile sample run --rm seed` and refresh t
 
 ## Try it
 
+On an active project, editors and project administrators can open **Project setup**.
+The checklist reads the current project when you open it. Choose **Refresh progress**
+after another member makes a change. Each check covers a project milestone, so
+verify that the published widgets use the intended dataset before sharing.
+Administrators define datasets. Editors can take over at the import step.
+Use **Guide** for help or return to **Dashboards** at any time.
+
 1. Open **Online Store → Sales overview**. Set From to 2028-02-29 and Until to 2028-03-01. The orders KPI shows 25. Enter `north` for Store and apply the filters. The linked KPI shows 20 and the unlinked bar chart keeps both stores.
 2. Open **Regions**. Follow the same steps in **Engineering** to see a different calculation for the same `volume` code and separate units.
 3. Sign in as owner in development. Choose **Portal admin** to create a project with an existing user. In **Datasets**, use one required numeric column and a text row key. Observation time in UTC is always part of the key. Add records, then define a sum in **Metrics**.
