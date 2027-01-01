@@ -48,6 +48,11 @@ public sealed class Rejection : Exception
         get;
     }
 
+    /// <summary>
+    /// Individual row failures when a complete batch was validated.
+    /// </summary>
+    public System.Collections.Immutable.ImmutableArray<DeliveryIssue> Issues { get; init; } = [];
+
     private static readonly HashSet<string> _knownCodes = new(StringComparer.Ordinal)
     {
         "archived", "batch_conflict", "dependency",

@@ -288,7 +288,15 @@ async function verifyServiceAccess(origin,token,projectId,store,headers,dataset)
   const send=(identity,data)=>fetch(store+"/datasets/"+dataset.id+"/imports",{
     method:"POST",headers:identity,body:JSON.stringify(data)});
   assert.equal((await send(readerAuth,batch)).status,403);
+  const validate=async data=>(await fetch(store+"/datasets/"+dataset.id+"/imports/validate",{
+    method:"POST",headers:writerAuth,body:JSON.stringify(data)})).json();
+  const invalid=await validate({...batch,rows:[{...batch.rows[0],count:"bad"},{...batch.rows[0],count:"bad"}]});
+  assert.deepEqual(invalid.issues.map(i=>i.row),[1,2]);
+  assert.ok(invalid.issues.every(i=>i.field==="count"));
   for(let i=0;i<2;i++)assert.ok((await send(writerAuth,batch)).ok);
+  const forecast=await validate({...batch,batchId:randomUUID()});
+  assert.equal(forecast.updated,1);
+  assert.equal(forecast.inserted,0);
   const reader=new Client({name:"service-check",version:"0.1.0"});
   await reader.connect(new StreamableHTTPClientTransport(new URL("/mcp/client",origin),{
     requestInit:{headers:{Authorization:"Bearer "+await token("sample-reader","mcp/client")}}

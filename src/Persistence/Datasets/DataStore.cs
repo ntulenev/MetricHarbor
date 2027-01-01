@@ -98,7 +98,16 @@ public sealed class DataStore : IDataStore
                 throw new Rejection("duplicate_key", conflict[0]);
         }
         if (validateOnly)
-            return 0;
+        {
+            if (append)
+                return rows.Length;
+            var matches = await _db.QueryAsync("""
+                select count(*)::int from jsonb_to_recordset($3::jsonb) x(at timestamptz,key text)
+                join observations o on o.observed_at=x.at and o.row_key=x.key
+                where o.project_id=$1 and o.dataset_id=$2
+                """, r => r.GetInt32(0), p, d, payload);
+            return rows.Length - matches.Single();
+        }
         var result = await _db.QueryAsync("""
             insert into observations(project_id,dataset_id,schema_version,observed_at,row_key,id,payload,
             revision,batch_id)

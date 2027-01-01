@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace MetricHarbor.Models;
 
 /// <summary>
@@ -44,4 +46,10 @@ namespace MetricHarbor.Models;
 /// </param>
 public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int Updated, int Rejected,
     string? Code, int? Row, string? Field, DateTime At, string Channel, string Actor, DateTime? Start,
-    DateTime? End);
+    DateTime? End)
+{
+    /// <summary>
+    /// Ordered row diagnostics without original values. Older receipts have an empty list.
+    /// </summary>
+    public ImmutableArray<DeliveryIssue> Issues { get; init; } = [];
+}

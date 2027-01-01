@@ -190,7 +190,8 @@ internal static class HttpApi
                 {
                     ["code"] = code,
                     ["traceId"] = trace,
-                    ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } }
+                    ["errors"] = new[] { new { row = reason?.Row, field = reason?.Field } },
+                    ["issues"] = reason?.Issues
                 }).ExecuteAsync(c);
         }
         finally
