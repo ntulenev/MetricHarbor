@@ -53,10 +53,10 @@ public sealed class LiveViews : ILiveViews
     public Task<LiveView[]> ListAsync(Actor actor, ProjectId project, DashboardId dashboard,
         bool defaultsOnly, CancellationToken token) => _work.RunAsync(async () =>
     {
-        var scope = await AuthorizeAsync(actor, project, false);
+        var owner = await _access.ReadMemberAsync(actor, project);
         if (!await _boards.PublishedAsync(project, [dashboard]))
             throw new Rejection("not_found");
-        var views = await _views.ListAsync(project, Owner(scope), dashboard, defaultsOnly);
+        var views = await _views.ListAsync(project, owner, dashboard, defaultsOnly);
         return views.Select(Resolve).ToArray();
     }, false, token, snapshot: true);
 
@@ -64,8 +64,8 @@ public sealed class LiveViews : ILiveViews
     public Task<LiveView> OpenAsync(Actor actor, ProjectId project, ViewId id, CancellationToken token) =>
         _work.RunAsync(async () =>
         {
-            var scope = await AuthorizeAsync(actor, project, false);
-            var view = Resolve(await FindAsync(scope, id));
+            var owner = await _access.ReadMemberAsync(actor, project);
+            var view = Resolve(await FindAsync(project, owner, id));
             await CheckAsync(project, view);
             return view;
         }, false, token, snapshot: true);
@@ -74,7 +74,7 @@ public sealed class LiveViews : ILiveViews
     public Task<LiveView> SaveAsync(Actor actor, ProjectId project, ViewId? id, ViewInput input,
         long? expected, CancellationToken token) => _work.RunAsync(async () =>
     {
-        var scope = await AuthorizeAsync(actor, project, true);
+        var scope = await AuthorizeWriteAsync(actor, project);
         if (input.Team)
             scope.Demand("admin editor");
         if (input.Dashboard == null || input.Selection == null || input.Page == null)
@@ -82,7 +82,7 @@ public sealed class LiveViews : ILiveViews
         var owner = Owner(scope);
         if (id != null)
         {
-            var current = await FindAsync(scope, id);
+            var current = await FindAsync(project, owner, id);
             Revision.Check(expected ?? throw new Rejection("missing_revision"), current.Revision);
             if (current.Dashboard != input.Dashboard || current.Team != input.Team)
                 throw new Rejection("invalid_request");
@@ -109,8 +109,8 @@ public sealed class LiveViews : ILiveViews
     public Task<LiveView> RemoveAsync(Actor actor, ProjectId project, ViewId id, long expected,
         CancellationToken token) => _work.RunAsync(async () =>
     {
-        var scope = await AuthorizeAsync(actor, project, true);
-        var current = await FindAsync(scope, id);
+        var scope = await AuthorizeWriteAsync(actor, project);
+        var current = await FindAsync(project, Owner(scope), id);
         if (current.Team)
             scope.Demand("admin editor");
         Revision.Check(expected, current.Revision);
@@ -127,15 +127,15 @@ public sealed class LiveViews : ILiveViews
     public Task<DashboardId[]> FavoritesAsync(Actor actor, ProjectId project, CancellationToken token) =>
         _work.RunAsync(async () =>
         {
-            var scope = await AuthorizeAsync(actor, project, false);
-            return await _views.FavoritesAsync(project, Owner(scope));
+            var owner = await _access.ReadMemberAsync(actor, project);
+            return await _views.FavoritesAsync(project, owner);
         }, false, token, snapshot: true);
 
     /// <inheritdoc/>
     public Task<DashboardId[]> FavoriteAsync(Actor actor, ProjectId project, DashboardId dashboard,
         bool selected, CancellationToken token) => _work.RunAsync(async () =>
     {
-        var scope = await AuthorizeAsync(actor, project, true);
+        var scope = await AuthorizeWriteAsync(actor, project);
         if (!await _boards.PublishedAsync(project, [dashboard]))
             throw new Rejection("not_found");
         var owner = Owner(scope);
@@ -154,19 +154,19 @@ public sealed class LiveViews : ILiveViews
             reason, scope.Channel);
     }
 
-    private async Task<Scope> AuthorizeAsync(Actor actor, ProjectId project, bool write)
+    private async Task<Scope> AuthorizeWriteAsync(Actor actor, ProjectId project)
     {
         if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
             throw new Rejection("forbidden");
-        var scope = await _access.EnterAsync(actor, project, write, false);
+        var scope = await _access.EnterAsync(actor, project, true, false);
         scope.Demand("admin editor viewer");
         if (scope.Project.Archived)
             throw new Rejection("forbidden");
         return scope;
     }
 
-    private async Task<LiveView> FindAsync(Scope scope, ViewId id) =>
-        await _views.FindAsync(scope.Project.Id, Owner(scope), id) ?? throw new Rejection("not_found");
+    private async Task<LiveView> FindAsync(ProjectId project, UserId owner, ViewId id) =>
+        await _views.FindAsync(project, owner, id) ?? throw new Rejection("not_found");
 
     private async Task CheckAsync(ProjectId project, LiveView view)
     {

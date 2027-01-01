@@ -60,14 +60,9 @@ public sealed class Alerts : IAlerts
     public Task<AlertMarker[]> MarkersAsync(Actor actor, ProjectId project, DashboardId board,
         CancellationToken token) => _work.RunAsync(async () =>
     {
-        if (actor.Service || actor == Actor.Visitor || actor.Channel == "demo")
-            throw new Rejection("forbidden");
-        var scope = await _access.EnterAsync(actor, project, false, false);
-        scope.Demand("admin editor viewer");
-        if (scope.Allowed != null || scope.Project.Archived)
-            throw new Rejection("forbidden");
+        await _access.ReadMemberAsync(actor, project);
         return await _markers.MarkersAsync(project, board);
-    }, false, token);
+    }, false, token, snapshot: true);
 
     /// <inheritdoc/>
     public Task<AlertWatch[]> ListAsync(Actor actor, ProjectId project, CancellationToken token) =>

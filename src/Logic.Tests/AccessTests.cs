@@ -13,11 +13,12 @@ public sealed class AccessTests
     {
         var project = new ProjectId(Guid.NewGuid());
         var actor = new Actor("issuer", "reader", "Reader", false);
+        var user = new UserId(Guid.NewGuid());
         var registry = new Mock<IRegistry>(MockBehavior.Strict);
         registry.SetupSequence(r => r.MembershipAsync(actor, project))
-            .ReturnsAsync((false, false, "viewer"))
-            .ReturnsAsync((true, false, "viewer"))
-            .ReturnsAsync((false, false, (string?)null));
+            .ReturnsAsync((user, false, false, "viewer"))
+            .ReturnsAsync((user, true, false, "viewer"))
+            .ReturnsAsync((user, false, false, (string?)null));
         var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
             Mock.Of<IClock>());
         var read = await access.ReportAsync(actor, project);
@@ -38,7 +39,8 @@ public sealed class AccessTests
         var project = new ProjectId(Guid.NewGuid());
         var actor = new Actor("issuer", "demo", "Demo", Channel: "demo");
         var registry = new Mock<IRegistry>(MockBehavior.Strict);
-        registry.Setup(r => r.MembershipAsync(actor, project)).ReturnsAsync((false, archived, role));
+        registry.Setup(r => r.MembershipAsync(actor, project))
+            .ReturnsAsync((new UserId(Guid.NewGuid()), false, archived, role));
         var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
             Mock.Of<IClock>());
         var denied = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project));
@@ -52,7 +54,7 @@ public sealed class AccessTests
         var actor = new Actor("issuer", "new", "New");
         var registry = new Mock<IRegistry>(MockBehavior.Strict);
         registry.Setup(r => r.MembershipAsync(actor, project.Id))
-            .ReturnsAsync(((bool, bool, string?)?)null);
+            .ReturnsAsync(((UserId, bool, bool, string?)?)null);
         registry.Setup(r => r.IdentifyAsync(actor, false))
             .ReturnsAsync(new Account(new(Guid.NewGuid()), actor.Name, true, false, 1));
         registry.Setup(r => r.LoadAsync(project.Id, false)).ReturnsAsync(project);
@@ -60,6 +62,48 @@ public sealed class AccessTests
             Mock.Of<IClock>());
         var denied = await Assert.ThrowsAsync<Rejection>(() => access.ReportAsync(actor, project.Id));
         Assert.Equal("not_found", denied.Message);
+        var member = await Assert.ThrowsAsync<Rejection>(() => access.ReadMemberAsync(actor, project.Id));
+        Assert.Equal("not_found", member.Code);
+    }
+
+    [Theory]
+    [InlineData("viewer")]
+    [InlineData("editor")]
+    [InlineData("admin")]
+    public async Task MemberReadsUseTheCurrentOwnerAndRequireAnActiveProjectAsync(string role)
+    {
+        var project = new ProjectId(Guid.NewGuid());
+        var actor = new Actor("issuer", "reader", "Reader");
+        var owner = new UserId(Guid.NewGuid());
+        var registry = new Mock<IRegistry>(MockBehavior.Strict);
+        registry.SetupSequence(r => r.MembershipAsync(actor, project))
+            .ReturnsAsync((owner, false, false, role))
+            .ReturnsAsync((owner, false, true, role))
+            .ReturnsAsync((owner, true, false, role))
+            .ReturnsAsync((owner, false, false, (string?)null));
+        var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
+            Mock.Of<IClock>());
+        Task<UserId> ReadAsync() => access.ReadMemberAsync(actor, project);
+        Assert.Equal(owner, await ReadAsync());
+        Assert.Equal("forbidden", (await Assert.ThrowsAsync<Rejection>(ReadAsync)).Code);
+        Assert.Equal("forbidden", (await Assert.ThrowsAsync<Rejection>(ReadAsync)).Code);
+        Assert.Equal("not_found", (await Assert.ThrowsAsync<Rejection>(ReadAsync)).Code);
+    }
+
+    [Fact]
+    public async Task MemberReadsRejectVisitorsServicesAndDemoBeforeQueryingAsync()
+    {
+        var project = new ProjectId(Guid.NewGuid());
+        var registry = new Mock<IRegistry>(MockBehavior.Strict);
+        var access = new Access(registry.Object, Mock.Of<IBootstrap>(), Mock.Of<IGrantStore>(),
+            Mock.Of<IClock>());
+        var service = new Actor("issuer", "service", "Service", Service: true);
+        var demo = new Actor("issuer", "reader", "Reader", Channel: "demo");
+        foreach (var actor in new[] { Actor.Visitor, service, demo })
+        {
+            var denial = await Assert.ThrowsAsync<Rejection>(() => access.ReadMemberAsync(actor, project));
+            Assert.Equal("forbidden", denial.Code);
+        }
     }
 
     [Fact]
