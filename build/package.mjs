@@ -87,7 +87,7 @@ export async function seal(stream,file,id,key,quota,tick,measurement) {
     assert.equal(source.format,2);
     assert.ok(source.schema>=14);
     assert.equal(counts.buckets||0,source.full?(counts.datasets||0):0);
-    const manifest={format:2,contract,scope:source.scope,sources:source.sources??null,id,counts,sha256:hash.digest("hex"),frames:frame,cutoff:source.cutoff,
+    const manifest={format:2,contract,...(source.scope?{scope:source.scope}:{}),sources:source.sources??null,id,counts,sha256:hash.digest("hex"),frames:frame,cutoff:source.cutoff,
       schema:source.schema,release:source.release,source:source.source,full:source.full};
     await write(Buffer.from(JSON.stringify(manifest)),1);
     const sync=measurement && performance.now();

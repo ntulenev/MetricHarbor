@@ -1,7 +1,7 @@
 // Run manually with --verify for correctness only, or explicitly opt in to --measure.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {isolated} from "../build/isolated.mjs";
 import {catalogCases,checkCatalog,retained,summarizeCatalog} from "./catalog-cases.mjs";
@@ -12,7 +12,10 @@ const mode=process.argv[2];
 if(process.argv.length!==3||!["--verify","--measure"].includes(mode))
   throw new Error("Specify --verify for correctness or --measure for a separate local experiment.");
 delete process.env.HARBOR_DLL;
-await isolated(async({origin,sql,token})=>{
+await isolated(async({origin,sql,token,dll})=>{
+  const build=createHash("sha256").update(readFileSync(dll)).digest("hex");
+  const deployed=await (await fetch(origin+"/version")).json();
+  assert.equal(deployed.tag,versionTag);
   sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
   const root=origin+"/api/v1/projects/"+project;
   const owner=await token("owner"),reader=await token("reader");
@@ -56,14 +59,25 @@ await isolated(async({origin,sql,token})=>{
     return response.arrayBuffer();
   };
   const decode=body=>JSON.parse(new TextDecoder().decode(body));
-  let expected;
-  for(const [index,scenario] of cases.entries()){
-    const ids=checkCatalog(scenario,decode(await read(urls[index])),expected);
-    expected??=ids;
-  }
+  const expected=sql(`select id from report_editions where project_id='${project}'
+    and status='published' order by captured_at desc,id`).split(/\r?\n/);
+  assert.equal(expected.length,retained);
   assert.ok(expected.includes(id));
+  const inventory=createHash("sha256").update(expected.join("")).digest("hex").toUpperCase();
+  for(const [index,scenario] of cases.entries()){
+    const result=decode(await read(urls[index]));
+    checkCatalog(scenario,result,expected);
+    if(!scenario.q)assert.equal(result.inventory,inventory);
+  }
   if(mode==="--verify"){
-    console.log("Verified 200 publications, first and last pages, exact and absent searches.");
+    const page=cases.find(s=>s.name==="first");
+    for(let cursor=0;cursor<retained;cursor+=page.limit){
+      const params=new URLSearchParams({cursor,limit:page.limit});
+      const result=decode(await read(root+"/editions/catalog?"+params));
+      checkCatalog({...page,cursor},result,expected);
+      assert.equal(result.inventory,inventory);
+    }
+    console.log("Verified 200 independent IDs, every page, inventory, exact and absent searches.");
     return;
   }
 
@@ -80,6 +94,7 @@ await isolated(async({origin,sql,token})=>{
     }
   }
   const commit=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
-  console.log(JSON.stringify({version:versionTag,commit,configuration:"Debug",retained,concurrency:1,
+  console.log(JSON.stringify({version:versionTag,workingTreeCommit:commit,assemblySha256:build,
+    dirty:!!execFileSync("git",["status","--porcelain"],{encoding:"utf8"}).trim(),configuration:"Debug",retained,concurrency:1,
     cases:cases.map(({name},index)=>({name,...summarizeCatalog(samples[index])}))},null,2));
 });

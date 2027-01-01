@@ -4,7 +4,7 @@
 
 The stable release is [3.4.0](release-3.4.md). See the [release history](release-history.md) for verification results.
 
-## 3.5 · Retention and recovery in development
+## 3.5 · Retention and recovery · 3.5.0-rc.1
 
 Review the [schedule forecast, backup coverage, restore rehearsal and catalog decision](retention-3.5.md).
 

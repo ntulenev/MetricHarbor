@@ -1,4 +1,4 @@
-# 3.5 development review
+# 3.5.0-rc.1 · Retention and recovery
 
 **Keep the limit at 200 unexpired editions per project for 365 days.** A full
 catalog and narrow searches returned the expected entries in the functional
@@ -9,7 +9,10 @@ still applies to its original workloads.
 ## Review order
 
 These branches build on [3.4.0](release-3.4.md) in order. The fourth includes
-all four changes. The development build uses `3.5.0-dev.1` and schema 031.
+all four changes. This candidate uses schema 031. It also includes optional company
+branding. Schedule previews use server dispatch times and identify similarly named
+views. Package history records selected dashboards and checks expiry again on
+return. The restore rehearsal checks the original content, operators and schedules.
 
 | Phase | Branch | What to check |
 | --- | --- | --- |
