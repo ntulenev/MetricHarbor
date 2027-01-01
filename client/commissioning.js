@@ -1,0 +1,32 @@
+import {html,all,date} from "./ui.js";
+import {projectPath} from "./routes.js";
+import {recoveryCoverage} from "./backup-coverage.js";
+/** @import {Context,Item} from "./ui.js" */
+
+/** @param {Context} ctx @param {Item[]} datasets */
+export async function commissioning(ctx,datasets){
+  if(ctx.project.role!=="admin")return "";
+  const [grants,backups,rules]=await Promise.all([all(ctx.api,"/integrations"),
+    ctx.api("/workspace/backups"),ctx.api("/quality/rules")]);
+  const writers=grants.filter(g=>g.profile==="writer"&&!g.revoked&&Date.parse(g.expires)>Date.now());
+  const full=backups.jobs.find((/** @type {Item} */ j)=>j.operation==="backup"&&recoveryCoverage(j)?.verified);
+  /** @param {string} path */
+  const href=path=>projectPath(ctx.project.slug,path);
+  return html`<details class="panel work-form">
+    <summary>Operator checklist · ${datasets.length} active datasets</summary>
+    <p>To start another project from this one, open <a href=${href("backups")}>Backups</a>,
+      copy the configuration, verify the package and restore a private copy. Open Project setup
+      in the new project. Layouts start as drafts and access must be granted again.</p>
+    <ol><li><a href=${href("members")}>Confirm the team lead and review access</a> · ${ctx.project.admins?.join(", ")}</li>
+      <li><a href=${href("integrations")}>Connect a dedicated data writer</a> · ${writers.length} active</li>
+      <li>Match each source to a dataset, assign an owner and set expected reporting windows in
+        <a href=${href("health")}>Project health</a>.</li>
+      <li><a href=${href("backups")}>Check recovery</a> · ${full?"Verified "+date(full.verified_at):
+        "No verified full backup in recent jobs"} · ${backups.schedule?.due?"Next "+date(backups.schedule.due):"No schedule"}</li>
+    </ol>
+    ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
+      ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
+      ${d.owner_id?"Assigned":"No owner"} · ${rules.find((/** @type {Item} */ r)=>r.dataset===d.id)?.rule.period||"No window"} ·
+      ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>`)}
+  </details>`;
+}

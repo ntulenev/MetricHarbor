@@ -61,6 +61,19 @@ public sealed class DeliveryRuleTests
     }
 
     [Fact]
+    public void MonthlyGraceCrossesTheWeekendAndHandlesLeapDay()
+    {
+        var rule = new DeliveryRule("monthly", 8, null, [], 1) { GraceBusinessDays = 1 };
+        var deadline = new DateTime(2024, 3, 4, 8, 0, 0, DateTimeKind.Utc);
+        var january = rule.Latest(deadline.AddTicks(-1), TimeZoneInfo.Utc)!;
+        Assert.Equal(new DateOnly(2024, 1, 1), january.Start);
+        var february = rule.Next(january, TimeZoneInfo.Utc);
+        Assert.Equal(deadline, february.Due);
+        Assert.Equal(february, rule.Latest(deadline, TimeZoneInfo.Utc));
+        Assert.Equal(new DateOnly(2024, 3, 1), rule.Next(february, TimeZoneInfo.Utc).Start);
+    }
+
+    [Fact]
     public void RefusesInvalidThresholdsAndIncompatibleDimensions()
     {
         var schema = Dataset.Define(new(Guid.NewGuid()), new("events"), "Events", "UTC", "instant",
@@ -68,6 +81,7 @@ public sealed class DeliveryRuleTests
              new(new(Guid.NewGuid()), new("count"), "Count", "number", true, false, [])]);
         var rule = new DeliveryRule("daily", 0, new("team"), ["East"], 1);
         rule.Validate(schema);
+        Assert.Throws<Rejection>(() => (rule with { GraceBusinessDays = 21 }).Validate(schema));
         Assert.Throws<Rejection>(() => (rule with { Period = "other" }).Validate(schema));
         Assert.Throws<Rejection>(() => (rule with { GraceHours = -1 }).Validate(schema));
         Assert.Throws<Rejection>(() => (rule with { MinimumRows = 0 }).Validate(schema));

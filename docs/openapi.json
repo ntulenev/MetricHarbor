@@ -17377,7 +17377,7 @@
         "properties": {
           "period": {
             "type": "string",
-            "description": "Daily, Monday through Sunday, or off."
+            "description": "Daily, Monday through Sunday, calendar month, or off."
           },
           "graceHours": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -17413,6 +17413,15 @@
               "string"
             ],
             "description": "Minimum expected observations per period.",
+            "format": "int32"
+          },
+          "graceBusinessDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Extra weekdays after the local period boundary, before clock hours.",
             "format": "int32"
           }
         },

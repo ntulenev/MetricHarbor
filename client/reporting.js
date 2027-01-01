@@ -6,6 +6,7 @@ export function reportingRule(values){
   if(groups.length>100||groups.some(group=>group.length>160))
     throw Error("Enter at most 100 groups of up to 160 characters each.");
   if(new Set(groups).size!==groups.length)throw Error("Enter each required group only once.");
-  return {period:values.period,graceHours:Number(values.grace),minimumRows:Number(values.minimum),
+  return {period:values.period,...(Number(values.weekdays)?{graceBusinessDays:Number(values.weekdays)}:{}),
+    graceHours:Number(values.grace),minimumRows:Number(values.minimum),
     groupField:values.groupField||null,groups};
 }

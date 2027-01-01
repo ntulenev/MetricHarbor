@@ -11,7 +11,7 @@ const supported=new Map([
 ]);
 const tags=[...supported.keys()];
 export const releaseMatrix=Object.freeze(tags.slice(tags.indexOf("v2.12.1")));
-export const targetSchema=31;
+export const targetSchema=32;
 export const approvalsSchema=30;
 export const project="570e0000-0000-4000-8000-000000000002";
 const dates={from:"2028-02-29",to:"2028-03-01"};
@@ -22,8 +22,9 @@ const members=async api=>(await api("/members")).sort((a,b)=>a.userId.localeComp
 const workspace=(name)=>"/workspace/"+name+"/"+randomUUID();
 
 export function profileFor(tag){
-  const visual=["v3.1.0-rc.1","v3.1.0","v3.2.0","v3.3.0"].includes(tag);
-  const schema=visual||["v3.0.0","v3.0.1"].includes(tag)?approvalsSchema:supported.get(tag);
+  const retention=["v3.4.0","v3.5.0-rc.1"].includes(tag);
+  const visual=retention||["v3.1.0-rc.1","v3.1.0","v3.2.0","v3.3.0"].includes(tag);
+  const schema=retention?31:visual||["v3.0.0","v3.0.1"].includes(tag)?approvalsSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
   return {tag,schema,visual,modern:schema>=approvalsSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};

@@ -1,3 +1,4 @@
+import {commissioning} from "./commissioning.js";
 import {html,heading} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {setupProgress} from "./setup-progress.js";
@@ -43,5 +44,5 @@ export async function projectSetup(ctx){
           ${task.path ? html`<a class=${task===next ? "button" : ""} href=${href(task.path)}>${task.action}</a>` : ""}
         </li>`)}
       </ol>
-    </div>`);
+    </div>${await commissioning(ctx,health.datasets)}`);
 }

@@ -4,7 +4,7 @@
 begin;
 select current_database() = :'restored_database' and current_database() <> 'postgres' as isolated \gset
 \if :isolated
-select min(version)=1 and count(*)=max(version) and max(version) between 5 and 31 as supported,
+select min(version)=1 and count(*)=max(version) and max(version) between 5 and 32 as supported,
        max(version)>=30 as has_approvals,
        max(version)>=29 as has_reviews,
        max(version)>=28 as has_editions,
