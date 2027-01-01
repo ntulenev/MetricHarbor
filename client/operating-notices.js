@@ -15,7 +15,8 @@ export function notices(rows,days,now=Date.now()){
     for(const d of health.datasets){
       if(d.overdue||!d.last_imported_at)add("health/"+d.id,d.name+" · delivery needed",undefined,d.owner_id);
       for(const event of d.issues||[])if(Date.parse(event.at)>=start)
-        add("datasets/"+d.id+"/"+event.batch_id,d.name+" · "+event.status,event.at,d.owner_id);
+        add("datasets/"+d.id+"/"+event.batch_id,d.name+" · "+event.status+" · "+event.rejected+" rejected",
+          event.at,d.owner_id);
     }
     for(const issue of issues)add("health/inbox",issue.evidence.status.replaceAll("_"," ")+" · "+
       issue.evidence.window.start,undefined,issue.assignee);
