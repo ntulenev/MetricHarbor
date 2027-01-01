@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
@@ -37,6 +38,31 @@ public sealed class HostTests
     }
 
     [Theory]
+    [InlineData(null, "")]
+    [InlineData("  ", "")]
+    [InlineData("  My Company  ", "My Company")]
+    [InlineData("Coast & Cove <West>", "Coast & Cove <West>")]
+    public async Task PublicVersionExposesOnlyTheTagAndCompanyNameAsync(string? name, string expected)
+    {
+        await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Identity:Issuer", "https://identity.example.invalid");
+            b.UseSetting("Identity:Origin", "https://portal.example.invalid");
+            b.UseSetting("Identity:Owner", "owner");
+            b.UseSetting("Database:Connection", "Host=127.0.0.1;Port=1;Username=unused");
+            if (name != null)
+                b.UseSetting("Branding:CompanyName", name);
+        });
+        using var client = app.CreateClient();
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/version"));
+        var metadata = document.RootElement;
+        Assert.Equal(expected, metadata.GetProperty("companyName").GetString());
+        Assert.StartsWith("v", metadata.GetProperty("tag").GetString());
+        Assert.Equal(2, metadata.EnumerateObject().Count());
+    }
+
+    [Theory]
+    [InlineData("Branding:CompanyName", "Invalid\nCompany")]
     [InlineData("Database:Connection", "Invalid key=value")]
     [InlineData("Identity:Owner", "")]
     [InlineData("Identity:Issuer", "invalid")]
@@ -56,7 +82,6 @@ public sealed class HostTests
         // Await the real startup task so a test-server wrapper cannot obscure validation failures.
         var error = await Assert.ThrowsAsync<OptionsValidationException>(() =>
             Program.Main(arguments).WaitAsync(TimeSpan.FromSeconds(30)));
-        Assert.Equal(key.StartsWith("Identity:", StringComparison.Ordinal) ? "IdentityOptions" :
-            "DatabaseOptions", error.OptionsType.Name);
+        Assert.Equal(key.Split(':')[0] + "Options", error.OptionsType.Name);
     }
 }

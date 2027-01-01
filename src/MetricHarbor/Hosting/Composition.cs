@@ -41,6 +41,11 @@ internal static class Composition
         });
         builder.Host.UseDefaultServiceProvider(o => { o.ValidateScopes = true; o.ValidateOnBuild = true; });
         var services = builder.Services;
+        const string BRANDING_SECTION = "Branding";
+        services.AddOptions<BrandingOptions>().BindConfiguration(BRANDING_SECTION)
+            .PostConfigure(x => x.CompanyName = x.CompanyName?.Trim() ?? string.Empty)
+            .Validate(x => !x.CompanyName.Any(char.IsControl), "CompanyName must be a single line.")
+            .ValidateOnStart();
         const string DATABASE_SECTION = "Database";
         services.AddOptions<DatabaseOptions>().BindConfiguration(DATABASE_SECTION)
             .Validate(Database.IsConfigured,
@@ -219,7 +224,8 @@ internal static class Composition
         var assembly = typeof(Composition).Assembly;
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
         var tag = "v" + version!.InformationalVersion;
-        app.MapGet("/version", () => new { tag });
+        app.MapGet("/version", (IOptions<BrandingOptions> branding) =>
+            new { tag, branding.Value.CompanyName });
         var logger = app.Services.GetRequiredService<ILogger<Program>>();
         ArgumentNullException.ThrowIfNull(logger);
         app.Use((HttpContext context, RequestDelegate next) => HttpApi.ErrorsAsync(context, next, logger));

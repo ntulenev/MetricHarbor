@@ -44,15 +44,6 @@ export async function start(doc, request) {
       window.dispatchEvent(new Event("harbor-theme"));
     }}
   >${icon("sun-moon")}</button>`;
-  const brand = html`<div class="brand">
-    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      <rect width="36" height="36" rx="10" fill="var(--logo)"/>
-      <path d="M12 24l3-10h6l3 11-7-2zM12 14h12v2H12z" fill="#ecf7ff"/>
-      <path d="M14 13V9l4-3 4 3v4z" fill="#ffb57d"/>
-      <path d="M7 27q5-4 11-1t11-1M8 11l3 .5m14 0 3-.5" stroke="#ecf7ff" stroke-width="2.1" stroke-linecap="round"/>
-    </svg>
-    MetricHarbor
-  </div>`;
   let csrf = "",
     controller = new AbortController();
   /** @type {Api} */
@@ -97,9 +88,24 @@ export async function start(doc, request) {
   let opening=preload(api,location.hash,controller.signal,history.state?.reloadPeriod,false,!publicView);
   let directory=publicView?null:publicationDirectory(api,parseRoute(location.pathname,location.hash,false),controller.signal);
   directory?.catch(()=>{}); // Refresh owns the error if the session and address remain current.
-  // Visitors and older hosts can still read the version independently.
-  const version=()=>request("/version",{priority:"low"}).then(r=>r.json()).then(data=>data.tag).catch(()=>"");
-  const tag=until(sessionRequest?sessionRequest.then(session=>session.tag||version(),version):version(),"");
+  // Share the existing metadata request across the logo and version on every entry path.
+  const version=()=>request("/version",{priority:"low"}).then(r=>r.json()).catch(()=>({tag:""}));
+  const metadata=sessionRequest?sessionRequest.then(session=>session.tag?session:version(),version):version();
+  const tag=until(metadata.then(data=>data.tag),"");
+  const label=metadata.then(({companyName})=>companyName?html`
+    <span class="company-brand">
+      <bdi title=${companyName}>${companyName}</bdi>
+      <span>Metric Harbour</span>
+    </span>`:"MetricHarbor");
+  const brand = html`<div class="brand">
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="var(--logo)"/>
+      <path d="M12 24l3-10h6l3 11-7-2zM12 14h12v2H12z" fill="#ecf7ff"/>
+      <path d="M14 13V9l4-3 4 3v4z" fill="#ffb57d"/>
+      <path d="M7 27q5-4 11-1t11-1M8 11l3 .5m14 0 3-.5" stroke="#ecf7ff" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>
+    ${until(label,"MetricHarbor")}
+  </div>`;
   try {
     if (publicView) {
       me = { name: "Visitor", publicView: true, portal: false };

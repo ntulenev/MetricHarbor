@@ -40,7 +40,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstring"
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndstring"
                 }
               }
             }
@@ -156,7 +156,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring"
+                  "$ref": "#/components/schemas/AnonymousTypeOfstringAndstringAndbooleanAndAccountAndbooleanAndstring"
                 }
               }
             }
@@ -16093,9 +16093,10 @@
           }
         }
       },
-      "AnonymousTypeOfstring": {
+      "AnonymousTypeOfstringAndstring": {
         "required": [
-          "tag"
+          "tag",
+          "companyName"
         ],
         "type": "object",
         "properties": {
@@ -16104,12 +16105,19 @@
               "null",
               "string"
             ]
+          },
+          "companyName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
-      "AnonymousTypeOfstringAndbooleanAndAccountAndbooleanAndstring": {
+      "AnonymousTypeOfstringAndstringAndbooleanAndAccountAndbooleanAndstring": {
         "required": [
           "tag",
+          "companyName",
           "sharingAllowed",
           "account",
           "demo",
@@ -16118,6 +16126,12 @@
         "type": "object",
         "properties": {
           "tag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyName": {
             "type": [
               "null",
               "string"
