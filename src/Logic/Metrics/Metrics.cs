@@ -190,13 +190,14 @@ public sealed class Metrics : IMetrics
                 throw new Rejection("invalid_dimension");
             var series = await _catalog.ReadPageAsync([(metric, total),
                 (metric, total with { Interval = "day" })], now);
-            var evidence = await _quality.EvidenceAsync(metric.Schema, request);
-            var verified = evidence is not { } check || check.Schedule.Rule.Verified(request,
-                check.Schedule.Latest, check.Unverified, now,
-                TimeZoneInfo.FindSystemTimeZoneById(metric.Schema.TimeZone));
+            var evidence = await _quality.EvidenceAsync(metric.Schema, request.From, request.To);
+            var state = evidence?.Schedule.Rule.Coverage(request.From, request.To, evidence, now,
+                TimeZoneInfo.FindSystemTimeZoneById(metric.Schema.TimeZone)) ?? "off";
             result.Add(new(pin, board.Revision, metric, series[0], series[1])
             {
-                QualityVerified = verified
+                QualityVerified = state is "off" or "not_due" or "verified",
+                QualityState = state,
+                MonitoredFrom = evidence?.FirstPeriod
             });
         }
         return result.ToArray();

@@ -111,6 +111,20 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   assert.deepEqual(counts.split(/\s+/),Array(5).fill("1934"));
   const pins=projects.map(p=>p.pin);
   const compare=async(list,extra={})=>send(reader,"/portfolio/read",request(list,extra));
+  const initialRead=await compare(pins);
+  assert.equal(initialRead.combined.reason,"quality");
+  assert.ok(initialRead.rows.every(r=>r.qualityState==="unchecked"&&!r.qualityVerified));
+  const extend=async(p,set,revision)=>{
+    const url=p.path+"/quality/rules/"+p.sets[set].id+"/history?from="+dates.from;
+    await send(reader,url,{},403,revision);
+    await send(p.lead,url,{},412,revision+1);
+    assert.ok(await send(p.lead,url,{},200,revision)>0);
+    assert.equal(await send(p.lead,url,{},200,revision),0);
+  };
+  for(const p of projects){
+    for(const set of [0,1])await extend(p,set,2);
+    await send(p.lead,p.path+"/quality/check",{});
+  }
   const before=await compare(pins);
   assert.deepEqual(before.rows.map(r=>r.total.points[0]?.exactValue),["180","360","540","720","900"]);
   assert.equal((await send(owner,"/portfolio")).length,0);
@@ -136,7 +150,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   assert.deepEqual(affected.rows.map(r=>r.qualityVerified),[false,true,true,true,true]);
   assert.ok(!JSON.stringify(affected).includes("Third"));
   const earlier=await compare(pins,{to:rule.latest.window.start});
-  assert.equal(earlier.combined.reason,null);
+  assert.equal(earlier.combined.reason,"quality");
+  assert.equal(earlier.rows[0].qualityState,"unchecked");
   const browser=await chromium.launch();
   try{
     const page=await browser.newPage({viewport:{width:360,height:800}});
@@ -167,6 +182,15 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   await restart(false);
   assert.equal((await compare(pins)).combined.reason,"quality");
   await send(a.writer,a.delivery,upload([{...a.batch.rows.at(-1),quantity:3,group_name:"Third"}]));
+  await send(a.lead,a.path+"/quality/check",{});
+  assert.equal((await compare(pins)).rows[0].qualityState,"unchecked");
+  await extend(a,0,3);
+  await send(a.lead,a.path+"/quality/check",{});
+  assert.equal((await compare(pins)).rows[0].qualityState,"incomplete");
+  await send(a.lead,a.path+"/quality/rules/"+a.sets[0].id,{
+    period:"monthly",graceBusinessDays:0,graceHours:0,minimumRows:1,
+    groupField:"group_name",groups:["First","Second"]},200,3,"PUT");
+  await extend(a,0,4);
   await send(a.lead,a.path+"/quality/check",{});
   assert.equal((await compare(pins)).combined.reading.exactValue,"2703");
   console.log("Reporting window, reader privacy, restart and verified repair passed");

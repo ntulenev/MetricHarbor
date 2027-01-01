@@ -50,6 +50,27 @@ public sealed class Quality : IQuality
         }, false, token);
 
     /// <inheritdoc/>
+    public Task<int> ExtendAsync(Actor actor, ProjectId project, DatasetId dataset, DateOnly from,
+        long expected, CancellationToken token) => _work.RunAsync(async () =>
+    {
+        var scope = await AuthorizeAsync(actor, project, true);
+        scope.Demand("admin");
+        var schema = await _data.GetAsync(project, dataset);
+        var evidence = await _store.EvidenceAsync(schema, from, from);
+        if (schema.Archived || evidence?.FirstPeriod is not { } first)
+            throw new Rejection("invalid_request");
+        Revision.Check(expected, evidence.Schedule.Revision);
+        var periods = evidence.Schedule.Rule.History(from, first);
+        if (!periods.IsEmpty)
+        {
+            await _store.ExtendAsync(schema, periods);
+            await _registry.AuditAsync(project, scope.Actor, "quality.extend", dataset.ToString(),
+                "ok", scope.Channel);
+        }
+        return periods.Length;
+    }, false, token);
+
+    /// <inheritdoc/>
     public Task<DeliverySchedule> ConfigureAsync(Actor actor, ProjectId project, DatasetId dataset,
         DeliveryRule rule, long expected, CancellationToken token) => _work.RunAsync(async () =>
     {

@@ -27,6 +27,16 @@ public sealed record PortfolioEntry(
     public bool QualityVerified { get; init; } = true;
 
     /// <summary>
+    /// Identifies the monitoring state without exposing group names or operator notes.
+    /// </summary>
+    public string QualityState { get; init; } = "off";
+
+    /// <summary>
+    /// Indicates when the current monitoring scope starts in the dataset calendar.
+    /// </summary>
+    public DateOnly? MonitoredFrom { get; init; }
+
+    /// <summary>
     /// Checks calculation semantics before reporting whether values are comparable.
     /// </summary>
     /// <param name="entries">

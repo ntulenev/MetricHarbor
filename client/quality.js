@@ -37,5 +37,16 @@ export function ruleEditor(ctx,dataset,saved,manage){
       <button>Save reporting rule</button>
     </form><small>Checks the latest period after midnight in ${dataset.timeZone}, plus extra weekdays (Monday to Friday) and grace hours.
       Group names are case-sensitive. The import schedule is independent.</small>`:""}
+    ${manage&&last?html`<form class="row" @submit=${submit(ctx,async (d,form)=>{
+      const output=form.querySelector("output");
+      if(!output)return;
+      output.textContent="";
+      const count=await ctx.api("/quality/rules/"+dataset.id+"/history?from="+d.start,"POST",{},saved?.revision);
+      output.textContent=count?count+" earlier periods queued. Review results in the Quality inbox.":"Already monitored from this date.";
+    })}>
+      <label>Check earlier periods from<input name="start" type="date" required max=${last.window.start}></label>
+      <button>Queue history check</button><output></output>
+      <small>Include the full period containing this date. Check up to 731 earlier days at a time.</small>
+    </form>`:""}
   </details>`;
 }

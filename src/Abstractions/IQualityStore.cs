@@ -13,14 +13,30 @@ public interface IQualityStore
     /// <param name="schema">
     /// Authorized metric source.
     /// </param>
-    /// <param name="range">
-    /// Requested comparison dates.
+    /// <param name="from">
+    /// First local date.
+    /// </param>
+    /// <param name="to">
+    /// Exclusive end date.
     /// </param>
     /// <returns>
     /// Current assessment and periods needing verification, or no schedule.
     /// </returns>
-    Task<(DeliverySchedule Schedule, DateOnly[] Unverified)?> EvidenceAsync(Dataset schema,
-        PortfolioRequest range);
+    Task<DeliveryEvidence?> EvidenceAsync(Dataset schema, DateOnly from, DateOnly to);
+
+    /// <summary>
+    /// Queues earlier periods atomically with the change to the monitoring boundary.
+    /// </summary>
+    /// <param name="schema">
+    /// Authorized dataset.
+    /// </param>
+    /// <param name="periods">
+    /// Consecutive starts before the previous first period.
+    /// </param>
+    /// <returns>
+    /// Completion of the queue update.
+    /// </returns>
+    Task ExtendAsync(Dataset schema, System.Collections.Immutable.ImmutableArray<DateOnly> periods);
 
     /// <summary>
     /// Reads public fields of lifecycle changes after filtering by the current grant.
