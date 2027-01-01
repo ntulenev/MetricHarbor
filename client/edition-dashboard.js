@@ -48,10 +48,10 @@ async function plot(slot,members,ctx,signal){
   }
 }
 
-/** @param {Item[]} members @param {Context} ctx @param {AbortSignal} signal */
-function card(members,ctx,signal){
+/** @param {Item[]} members @param {Context} ctx @param {AbortSignal} signal @param {Item} [layout] */
+function card(members,ctx,signal,layout=members[0].layout){
   const node=document.createElement("div");
-  const {layout,presentation}=members[0];
+  const {presentation}=members[0];
   const panel=presentation.panel;
   const tabs=panel&&!panel.mode;
   const content=document.createElement("div");
@@ -91,11 +91,13 @@ function section(items,ctx,signal){
   const grid=document.createElement("div");
   grid.className="published-grid";
   const tabs=items.filter(item=>item.presentation.tab);
+  // Keep the published series order. The shared card uses the first grid position.
+  const anchor=tabs.slice().sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x)[0];
   function open(){
     if(signal.aborted||grid.childElementCount)return;
     for(const item of items){
       if(!item.presentation.tab)grid.append(card([item],ctx,signal));
-      else if(item===tabs[0])grid.append(card(tabs,ctx,signal));
+      else if(item===anchor)grid.append(card(tabs,ctx,signal,anchor.layout));
     }
   }
   if(!first.collapsed)open();

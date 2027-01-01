@@ -11,7 +11,11 @@ public sealed class ReportTests
     {
         var widget = new Widget(new(Guid.NewGuid()), "bar", "Orders", new(Guid.NewGuid()), 1,
             new(0, 0, 6, 5), "day", Color: "#336699", Tab: "North", Caption: "Orders shipped");
-        var second = widget with { Id = new(Guid.NewGuid()), Tab = "South" };
+        var second = widget with
+        {
+            Id = new(Guid.NewGuid()),
+            Tab = "South"
+        };
         var section = new Section(new(Guid.NewGuid()), "Volume", [widget, second],
             Visibility: "collapsed", Panel: new("Regions", "North"));
         var page = new DashboardPage(new(Guid.NewGuid()), "Summary", [section], Compact: true);
@@ -20,7 +24,10 @@ public sealed class ReportTests
         Assert.True(captured.Compact && captured.Collapsed);
         Assert.Equal("North", captured.Panel!.DefaultTab);
         Assert.Equal(widget.Caption, captured.Caption);
-        var edited = widget with { Color = "#449955" };
+        var edited = widget with
+        {
+            Color = "#449955"
+        };
         Assert.Throws<Rejection>(() => ReportPresentation.From(page, edited));
         Assert.Equal("#336699", captured.Color);
     }

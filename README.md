@@ -10,6 +10,8 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
+**[3.1.0-rc.1](docs/release-3.1.md)** adds [interactive report history](docs/report-editions.md), comparisons across reporting periods, searchable corrections and print or PDF output. Older captures keep their exact values.
+
 **[MetricHarbor 3.0.1](docs/release-3.0.md)** clarifies favorite sync and empty dashboards, improves report recovery and protects active test runs during cleanup. It uses the same database schema as 3.0.0.
 
 **Upgrading from 2.x retires every existing public link.** Before migration 030, inventory clients and back up the database, keys and settings together. Reapprove the dashboards visitors should see and move public API clients to v2. See the [migration guide](docs/public-sharing.md), [release checks](docs/acceptance-3.0.md) and [local performance limits](docs/capacity-diagnostics.md#accepted-local-baseline).
@@ -403,6 +405,18 @@ Expand a section to see the full pages.
 **Dashboards** lists publications and provides the entry point to the designer.
 
 ![Online Store dashboard list with Sales overview published](docs/screenshots/dashboards.png)
+
+</details>
+
+<details>
+<summary>Historical dashboards and report comparisons</summary>
+
+Open **Report editions** on a published page. Readers can inspect saved charts or
+switch to **Exact values**. Choose **Compare editions** to compare reporting periods,
+or **Print / Save PDF** to export every row. See [report editions](docs/report-editions.md)
+for eligibility, permissions and correction history.
+
+![Saved sales report with interactive order charts and export controls](docs/screenshots/report-edition.png)
 
 </details>
 

@@ -9,7 +9,8 @@ let assets;
 async function renderCharts(page,content){
   assets??=await build({
     stdin:{contents:`import "./client/app.css"; import "./client/board.css";
-      import "./client/advanced.css"; export {fill} from "./client/charts.js";
+      import "./client/advanced.css"; import "./client/report.css";
+      export {dashboard} from "./client/edition-dashboard.js"; export {fill} from "./client/charts.js";
       export {reportPlot,combine} from "./client/report-plot.js";`,
       resolveDir:process.cwd()},
     bundle:true,format:"iife",globalName:"chart",write:false,outfile:"synthetic.js"
@@ -20,6 +21,43 @@ async function renderCharts(page,content){
     else await page.addScriptTag({content:file.text});
   }
 }
+
+test("historical panels keep saved tabs, combined values, collapse and a legacy fallback",async({page})=>{
+  await renderCharts(page,'<div id="report"></div><div id="legacy"></div>');
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.evaluate(()=>{
+    const panel={title:"Breakdown",defaultTab:"South"};
+    const items=["North","South"].map((tab,i)=>({
+      widget:String(i),metric:"volume",grouped:false,calculation:{aggregation:"sum",analysis:{}},
+      title:tab+" orders",layout:{x:0,y:i*5,width:12,height:5},
+      presentation:{type:"labelBar",tab,panel,sectionIndex:0,sectionName:"Regions",collapsed:true},
+      data:{unit:"orders",version:1,precision:0,interval:"day",timeZone:"UTC",from:"2028-01-01",
+        to:"2028-01-02",points:[{date:"2028-01-01",value:i+1,exactValue:String(i+1)}]}
+    }));
+    const matrix=items.map((item,i)=>({...item,widget:"matrix"+i,
+      presentation:{...item.presentation,sectionIndex:1,sectionName:"All regions",collapsed:false,
+        panel:{...panel,mode:"matrix",totals:true}}}));
+    const draw=(name,rows)=>window.chart.dashboard(document.getElementById(name),rows,{me:{}},
+      new AbortController().signal,new Map());
+    draw("report",[...items,...matrix]);
+    draw("legacy",[{...items[0],presentation:null}]);
+  });
+  const report=page.locator("#report");
+  await expect(report.locator(".combined-report table")).toContainText("Total");
+  await expect(report.getByRole("button",{name:"South",exact:true})).toHaveCount(0);
+  await report.getByText("Regions",{exact:true}).click();
+  const tabs=report.getByRole("group",{name:"Breakdown",exact:true});
+  await expect(tabs.getByRole("button",{name:"South"})).toHaveAttribute("aria-pressed","true");
+  await tabs.getByRole("button",{name:"North"}).click();
+  await expect(tabs.getByRole("button",{name:"North"})).toHaveAttribute("aria-pressed","true");
+  await expect(report.getByRole("button",{name:"2028-01-01 · orders 1"})).toBeVisible();
+  await report.getByRole("button",{name:"Exact values"}).click();
+  await expect(report.locator(".edition-reading")).toHaveCount(4);
+  await expect(page.locator("#legacy")).toContainText("Chart settings were unavailable");
+  await expect(page.locator("#legacy .edition-reading")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
 
 test("special charts keep category, count, zero and date context through inspection",async({page})=>{
   await renderCharts(page,`<div id="ring"></div><div id="share"></div><div id="count"></div>
