@@ -73,6 +73,7 @@ internal static class MetricRoutes
                 {
                     r.Selection, r.Revision, r.Total, r.Days, r.QualityVerified,
                     r.QualityState, r.MonitoredFrom,
+                    inputDifference = r.InputDifference(rows[0].Definition),
                     definition = Published(r.Definition),
                     r.Definition.Schema.Grain
                 }),

@@ -67,15 +67,37 @@ public sealed record PortfolioEntry(
             if (first.Key != next.Key || first.Name != next.Name || first.Description != next.Description ||
                 first.Precision != next.Precision || first.Schema.Key != next.Schema.Key)
                 return "definition";
-            if (first.ValueField != next.ValueField || first.DenominatorField != next.DenominatorField ||
-                first.WeightField != next.WeightField || first.Condition != next.Condition ||
-                !first.Dimensions.SequenceEqual(next.Dimensions) || !SameFields(first, next))
+            if (item.InputDifference(first) != null)
                 return "fields";
             if (item.Total.Filters.Count > 0 || item.Total.AnyOf?.Count > 0 || item.Total.EmptyIntersection ||
                 item.Total.From != entries[0].Total.From || item.Total.To != entries[0].Total.To)
                 return "filters";
         }
         return null;
+    }
+
+    /// <summary>
+    /// Describes the first differing calculation input without publishing private field values.
+    /// </summary>
+    /// <param name="reference">
+    /// First authorized publication in this comparison.
+    /// </param>
+    /// <returns>
+    /// An explanation code or null for matching input roles.
+    /// </returns>
+    public string? InputDifference(MetricDefinition reference)
+    {
+        if (Definition.ValueField != reference.ValueField)
+            return "measure";
+        if (Definition.DenominatorField != reference.DenominatorField)
+            return "denominator";
+        if (Definition.WeightField != reference.WeightField)
+            return "weights";
+        if (Definition.Condition != reference.Condition)
+            return "condition";
+        if (!Definition.Dimensions.SequenceEqual(reference.Dimensions))
+            return "dimensions";
+        return SameFields(reference, Definition) ? null : "schema";
     }
 
     private static bool SameFields(MetricDefinition first, MetricDefinition next)

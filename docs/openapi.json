@@ -676,7 +676,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndObjectAndstringAndPortfolioTotal"
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -11603,6 +11603,13 @@
             }
           },
           {
+            "name": "rejectedOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Zero-based offset, default 0.",
@@ -16601,7 +16608,7 @@
           }
         }
       },
-      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndObjectAndstringAndPortfolioTotal": {
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal": {
         "required": [
           "rows",
           "combined"
@@ -16614,7 +16621,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndObjectAndstring"
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring"
             }
           },
           "combined": {
@@ -16622,7 +16629,7 @@
           }
         }
       },
-      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndObjectAndstring": {
+      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring": {
         "required": [
           "selection",
           "revision",
@@ -16631,6 +16638,7 @@
           "qualityVerified",
           "qualityState",
           "monitoredFrom",
+          "inputDifference",
           "definition",
           "grain"
         ],
@@ -16668,6 +16676,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "inputDifference": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "definition": {},
           "grain": {

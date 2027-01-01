@@ -12,6 +12,8 @@ public sealed class PortfolioTests
         var a = Entry(1);
         var b = Entry(3);
         Assert.Equal(4m, PortfolioTotal.Combine([a, b], true).Reading!.Value);
+        Assert.Null(a.InputDifference(b.Definition));
+        Assert.Equal("denominator", Entry(1, 2).InputDifference(a.Definition));
         Assert.Equal("unconfirmed", PortfolioTotal.Combine([a, b], false).Reason);
         Assert.Equal("calendar", PortfolioEntry.Difference([a, Entry(3, zone: "Europe/Oslo")]));
         Assert.Equal("version", PortfolioEntry.Difference([a, Entry(3, version: 2)]));

@@ -87,6 +87,10 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         expect((await send(imports,"POST",{...next,batchId:randomUUID()})).updated).toBe(26);
         expect((await send(imports,"POST",race,409,writer)).code).toBe("review_required");
         expect((await send(imports+"/validate","POST",race,409,writer)).code).toBe("review_required");
+        for(let i=0;i<9;i++)await send(imports,"POST",{...race,batchId:randomUUID()},409,writer);
+        const refusals=await send(imports+"?rejectedOnly=true&limit=20");
+        expect(refusals.length).toBeGreaterThan(10);
+        expect(refusals.every(r=>r.status==="rejected")).toBeTruthy();
         expect((await send(imports+"/validate","POST",batch,200,writer)).inserted).toBe(26);
         expect((await send(imports+"/validate","POST",{...batch,rows:changes},409,writer)).code)
           .toBe("batch_conflict");
@@ -111,6 +115,9 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.getByRole("button",{name:"Check receipts"}).click();
     await expect(page.getByText(/Counts match/)).toBeVisible();
     await expect(page.locator("output").filter({hasText:"Counts match"})).toContainText("sample-collector");
+    await page.getByLabel("Source rows").fill("900");
+    await expect(page.getByText("Inputs changed. Check receipts again.")).toBeVisible();
+    await expect(page.getByText(/Counts match/)).toHaveCount(0);
     await page.getByLabel("Batch IDs").fill(deliveryId+" "+overlapId);
     await page.getByLabel("Source rows").fill("52");
     await page.getByLabel("Distinct source keys").fill("26");
@@ -125,6 +132,12 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     expect(contract.datasets.map(d=>d.key)).toEqual(["events"]);
     expect(contract.datasets[0].fields[0].key).toBe("quantity");
     await page.goto(origin);
+    await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
+    await page.getByText("Operator inbox",{exact:false}).press("Enter");
+    await page.getByRole("link",{name:"All rejected imports"}).press("Enter");
+    await expect(page.getByRole("columnheader",{name:"Rejected only"})).toBeVisible();
+    await expect(page.locator("details.receipt").nth(10)).toBeAttached();
+    await page.goBack();
     await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
     await page.getByText("Operator inbox",{exact:false}).press("Enter");
     await page.getByRole("link",{name:/Sample 1 · Events · missing delivery/}).press("Enter");

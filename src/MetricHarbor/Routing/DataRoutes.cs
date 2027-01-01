@@ -91,8 +91,8 @@ internal static class DataRoutes
             IDataService d, CancellationToken t) =>
             (await d.HistoryAsync(c.Caller(), new(projectId), new(id), new(batchId), 0, 1, t)).Single());
         item.MapGet("/imports", (Guid projectId, Guid id, HttpContext c, IDataService d,
-            CancellationToken t) =>
+            bool? rejectedOnly, CancellationToken t) =>
             d.HistoryAsync(c.Caller(), new(projectId), new(id), null, c.Window().Cursor, c.Window().Limit,
-                t));
+                t, rejectedOnly == true));
     }
 }

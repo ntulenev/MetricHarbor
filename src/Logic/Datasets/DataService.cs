@@ -209,14 +209,14 @@ public sealed class DataService : IDataService
 
     /// <inheritdoc/>
     public Task<Receipt[]> HistoryAsync(Actor actor, ProjectId project, DatasetId dataset, BatchId? batch,
-        int cursor, int limit, CancellationToken token)
+        int cursor, int limit, CancellationToken token, bool rejectedOnly = false)
     => _work.RunAsync(async () =>
     {
         var s = await _access.EnterAsync(actor, project, false, false);
         s.Demand(batch == null ? "admin editor" : "admin editor writer", dataset);
         await _store.GetAsync(project, dataset);
         if (batch == null)
-            return await _store.HistoryAsync(project, dataset, cursor, limit);
+            return await _store.HistoryAsync(project, dataset, cursor, limit, rejectedOnly);
         var record = await _store.LookupAsync(project, dataset, batch) ?? throw new Rejection("not_found");
         EnsureOwner(s, record.Receipt);
         return new[] { record.Receipt };

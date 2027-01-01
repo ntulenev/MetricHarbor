@@ -1,5 +1,6 @@
 import {html,all,heading,date} from "./ui.js";
 import {projectPath} from "./routes.js";
+import {bar,formula,mismatch} from "./portfolio-reading.js";
 import "./portfolio.css";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -147,6 +148,8 @@ export async function portfolio(ctx){
     const point=total.points[0];
     const days=/** @type {Item[]} */(row.days.points);
     const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
+    const signed=days.some(day=>day.value<0);
+    const difference=mismatch(row.inputDifference);
     return html`<article class="panel work-form">
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
@@ -161,14 +164,20 @@ export async function portfolio(ctx){
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>
       <details><summary>Definition</summary>
         <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
-        <p>${d.description}</p>
+        <p>${formula(d.aggregation)}</p>
+        ${difference?html`<p><strong>${difference} differs from the first project.</strong></p>`:""}
+        ${d.description?html`<p>${d.description}</p>`:""}
       </details>
       <details><summary>Daily trend · ${d.unit}</summary>
-        <p>Bars show magnitude within this project. Missing dates have no observation.</p>
+        <p>${signed?"Zero is centered. Negative values extend left, positive values right. ":""}Bars use this project’s scale. Missing dates have no observation.</p>
         <div class="portfolio-days" tabindex="0" role="region" aria-label=${source.p.name+" daily values"}>
-          ${days.map(day=>html`<div><time>${day.date}</time>
-            <span>${day.exactValue??"Missing"}</span>
-            <i aria-hidden="true" style=${"width:"+(max?Math.abs(day.value||0)*100/max:0)+"%"}></i></div>`)}
+          ${days.map(day=>{
+            const mark=bar(day.value,max,signed);
+            return html`<div><time>${day.date}</time><span>${day.exactValue??"Missing"}</span>
+              <span class=${"trend-track "+mark.state+(signed?" signed":"")} aria-hidden="true">
+                <i style=${"left:"+mark.left+"%;width:"+mark.width+"%"}></i>
+              </span></div>`;
+          })}
         </div></details>
     </article>`;
   }
@@ -192,13 +201,14 @@ export async function portfolio(ctx){
             <option value="" ?selected=${!x.choice}>${x.options.length?"Choose a metric and dashboard":"No eligible publications"}</option>
             ${x.options.map((/** @type {Item} */ opt,/** @type {number} */ i)=>html`<option value=${String(i)}
               ?selected=${x.choice===String(i)}>${opt.m.name} · ${opt.m.key} v${opt.m.version} · ${opt.m.unit} · ${opt.b.name}</option>`)}
-          </select></label>`)}
+          </select>
+          ${x.choice!==""?html`<small class="portfolio-pin">${x.options[Number(x.choice)].m.name} ·
+            ${x.options[Number(x.choice)].b.name}</small>`:""}</label>`)}
         ${rows.length?html`<div class="row">
           <label>From<input type="date" .value=${from} ?disabled=${waiting}
             @change=${(/** @type {Event} */ e)=>{from=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
           <label>Until (exclusive)<input type="date" .value=${until} ?disabled=${waiting}
             @change=${(/** @type {Event} */ e)=>{until=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
-          <button class="primary" ?disabled=${waiting||!valid} @click=${()=>ctx.run(compare)}>Compare readings</button>
         </div><small>Choose 1 to 731 days. Each period starts at local midnight.</small>`:""}
         ${rows.length>1?html`<label><input type="checkbox" .checked=${disjoint} ?disabled=${waiting}
           @change=${(/** @type {Event} */ e)=>{
@@ -206,6 +216,8 @@ export async function portfolio(ctx){
             response=undefined;
             draw();
           }}>Combine where supported. I confirm these populations do not overlap.</label>`:""}
+        ${rows.length?html`<div><button class="primary" ?disabled=${waiting||!valid}
+          @click=${()=>ctx.run(compare)}>Compare readings</button></div>`:""}
         ${waiting?html`<p role="status">Loading current publications…</p>`:""}
         ${error?html`<p role="alert">${error}</p>`:""}
       </section>

@@ -202,6 +202,7 @@ export async function datasets(ctx) {
   const actorLabel=actor=>writers.has(actor)?writers.get(actor)+" · "+actor:actor;
   const dependencies = admin ? await all(api,"/metrics?dataset="+schema.id) : [];
   let imports = 0;
+  let rejectedOnly=ctx.sub==="rejected";
   let batch = /^[0-9a-f-]{36}$/i.test(ctx.sub) ? ctx.sub : "";
   async function impact() {
     const versions = new Map(dependencies.map((m) => [m.id + "/" + m.version, m.name]));
@@ -251,7 +252,7 @@ export async function datasets(ctx) {
           (receipt) => [receipt],
           (error) => { if (error.status === 404) return []; throw error; },
         )
-      : await api(path + "/imports?cursor=" + imports + "&limit=" + limit);
+      : await api(path + "/imports?cursor=" + imports + "&limit=" + limit+(rejectedOnly?"&rejectedOnly=true":""));
     if (turn !== iteration) return;
     show(
       html`${heading(
@@ -393,25 +394,31 @@ export async function datasets(ctx) {
         >
           Next
         </button>
-        <h2>Import history</h2>
+        <h2 id="import-history" tabindex="-1">Import history</h2>
         ${reconcile(ctx,schema,actorLabel)}
         <form class="row" @submit=${submit(ctx, async (d) => {
           const key = d.batch.trim();
           if (key && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key))
             throw Error("Enter the full batch ID, including hyphens.");
           imports = 0;
+          rejectedOnly=false;
           batch = key;
           await draw(edit);
         })}>
           ${field("Batch ID", "batch", batch, "search", false)}
           <button>Find receipt</button>
-          ${batch ? html`<button type="button" @click=${() => run(async () => {
+          ${!batch&&!rejectedOnly?html`<button type="button" @click=${()=>run(async()=>{
+            imports=0;rejectedOnly=true;await draw(edit);
+          })}>Rejected only</button>`:""}
+          ${batch||rejectedOnly ? html`<button type="button" @click=${() => run(async () => {
+            rejectedOnly=false;
+            imports=0;
             batch = "";
             await draw(edit);
           })}>All imports</button>` : ""}
         </form>
         ${table(
-          ["Received", "Status", "Source", "Row changes", "Receipt"],
+          ["Received", rejectedOnly?"Rejected only":"Status", "Source", "Row changes", "Receipt"],
           history.map((r) => [
             date(r.at),
             html`<span class="receipt-status">${r.status}</span>`,
@@ -490,4 +497,5 @@ export async function datasets(ctx) {
     );
   }
   await draw();
+  if(rejectedOnly||batch)document.getElementById("import-history")?.focus();
 }
