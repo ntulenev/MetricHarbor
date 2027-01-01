@@ -1,6 +1,6 @@
 # MetricHarbor roadmap to 4.0
 
-[Current release notes](release-3.2.md) · [Earlier roadmap](roadmap-3.0.md) · [Working agreements](implementation.md)
+[Stable release](release-3.2.md) · [3.3 candidate](release-3.3.md) · [Earlier roadmap](roadmap-3.0.md) · [Working agreements](implementation.md)
 
 The goal is to take a team from an empty project to a reliable review across several projects. This is a delivery plan. The [release history](release-history.md) records what has shipped.
 

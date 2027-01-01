@@ -29,6 +29,7 @@ export async function projectSetup(ctx){
           <p>${next ? "Continue with your team. These checks cover the whole project." :
             "Check a published metric against your source data. Revisit any step when your project changes."}</p>
           <a href=${href("overview")}>Return to dashboards</a>
+          ${project.role==="admin"?html`<p>Optional · <a href=${href("integrations")}>Check API and MCP access</a></p>`:""}
         </div>
       </section>
       <ol class="setup-steps" aria-label="Setup steps">

@@ -8,6 +8,7 @@ import {
   all,
   date,
 } from "./ui.js";
+import {accessGuide} from "./access-guide.js";
 /** @import {Context} from './ui.js' */
 /** @param {Context} ctx */
 export async function integrations(ctx) {
@@ -16,7 +17,8 @@ export async function integrations(ctx) {
     grants = await all(api, "/integrations"),
     accounts = await all(api, "/users");
   show(
-    html`${heading("Integrations")}
+    html`${heading("Integrations",ctx.project.archived?"":html`<button class="check-access"
+      @click=${()=>run(()=>accessGuide(ctx))}>Check service access</button>`)}
       ${ctx.project.archived ? html`<p>Archived project · Access is read-only.</p>` : html`<p>
         Create a separate service identity at your provider for each connection.
         Set its kind claim to service.
