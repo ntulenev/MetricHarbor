@@ -1,6 +1,7 @@
 import {html,all,heading,date} from "./ui.js";
 import {projectPath} from "./routes.js";
-import {bar,formula,mismatch} from "./portfolio-reading.js";
+import {repeat} from "lit-html/directives/repeat.js";
+import {bar,dailyRows,formula,mismatch} from "./portfolio-reading.js";
 import "./portfolio.css";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -70,9 +71,10 @@ export async function portfolio(ctx){
       const list=await all(api,"/portfolio");
       if(signal.aborted||ticket!==generation)return;
       projects=list.filter(p=>!p.archived);
-      for(const p of projects){
-        const pin=resume.get(p.id);
-        if(!pin)continue;
+      // Keep the comparison baseline stable even if the directory order changed.
+      for(const [id,pin] of resume){
+        const p=projects.find(project=>project.id===id);
+        if(!p)continue;
         const options=await optionsFor(p.id);
         if(signal.aborted||ticket!==generation)return;
         const index=options.findIndex(x=>x.m.key===pin.key&&x.m.version===pin.version&&x.b.dashboard===pin.dashboard);
@@ -146,7 +148,7 @@ export async function portfolio(ctx){
     if(!source)return "";
     const board=source.options[Number(source.choice)].b;
     const point=total.points[0];
-    const days=/** @type {Item[]} */(row.days.points);
+    const days=dailyRows(total.from,total.to,row.days.points);
     const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
     const signed=days.some(day=>day.value<0);
     const difference=mismatch(row.inputDifference);
@@ -164,21 +166,33 @@ export async function portfolio(ctx){
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>
       <details><summary>Definition</summary>
         <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
+        <p><strong>Published definition</strong> ${d.description?.trim()||
+          "No description supplied. Confirm the population with the project lead before combining."}</p>
         <p>${formula(d.aggregation)}</p>
+        ${point?.rate?html`<p>Numerator ${point.rate.numerator??"unavailable"} ·
+          denominator ${point.rate.denominator??"unavailable"} ·
+          ${point.rate.excluded} incomplete pairs excluded</p>`:""}
+        ${d.dimensions?.length?html`<p>Available groups · ${d.dimensions.map((/** @type {string} */ key)=>
+          d.schema.fields.find((/** @type {Item} */ f)=>f.key===key)?.name??key).join(", ")}</p>`:""}
         ${difference?html`<p><strong>${difference} differs from the first project.</strong></p>`:""}
-        ${d.description?html`<p>${d.description}</p>`:""}
       </details>
       <details><summary>Daily trend · ${d.unit}</summary>
-        <p>${signed?"Zero is centered. Negative values extend left, positive values right. ":""}Bars use this project’s scale. Missing dates have no observation.</p>
+        ${row.days.points.length===0?html`<p>No observations in this period.</p>`:html`
+        <p>${signed?"Zero is centered. Negative values extend left, positive values right. ":""}Bars use this project’s scale. Dashed spans mark dates without observations.</p>
         <div class="portfolio-days" tabindex="0" role="region" aria-label=${source.p.name+" daily values"}>
           ${days.map(day=>{
+            if(day.missingDays)return html`<div class="trend-missing">
+              <span><time>${day.date}</time>${day.missingDays>1?html` to <time>${day.through}</time>`:""}</span>
+              <span>${day.missingDays} missing ${day.missingDays===1?"day":"days"}</span>
+              <span class="trend-track gap" aria-hidden="true"></span>
+            </div>`;
             const mark=bar(day.value,max,signed);
-            return html`<div><time>${day.date}</time><span>${day.exactValue??"Missing"}</span>
+            return html`<div><time>${day.date}</time><span>${day.exactValue??"No value"}</span>
               <span class=${"trend-track "+mark.state+(signed?" signed":"")} aria-hidden="true">
                 <i style=${"left:"+mark.left+"%;width:"+mark.width+"%"}></i>
               </span></div>`;
           })}
-        </div></details>
+        </div>`}</details>
     </article>`;
   }
   function draw(error=""){
@@ -195,12 +209,12 @@ export async function portfolio(ctx){
             ?disabled=${waiting||rows.length===5&&!selected.has(p.id)}
             @change=${()=>ctx.run(()=>toggle(p))}>${p.name}</label>`)}</div>`:
           html`<p>No active project memberships.</p>`}
-        ${rows.map(x=>html`<label>${x.p.name}
+        ${repeat(rows,x=>x.p.id,x=>html`<label>${x.p.name}
           <select aria-label=${"Metric for "+x.p.name} ?disabled=${waiting||!x.options.length}
             @change=${(/** @type {Event} */ e)=>{x.choice=/** @type {HTMLSelectElement} */(e.target).value;edited();}}>
-            <option value="" ?selected=${!x.choice}>${x.options.length?"Choose a metric and dashboard":"No eligible publications"}</option>
+            <option value="" .selected=${!x.choice}>${x.options.length?"Choose a metric and dashboard":"No eligible publications"}</option>
             ${x.options.map((/** @type {Item} */ opt,/** @type {number} */ i)=>html`<option value=${String(i)}
-              ?selected=${x.choice===String(i)}>${opt.m.name} · ${opt.m.key} v${opt.m.version} · ${opt.m.unit} · ${opt.b.name}</option>`)}
+              .selected=${x.choice===String(i)}>${opt.m.name} · ${opt.m.key} v${opt.m.version} · ${opt.m.unit} · ${opt.b.name}</option>`)}
           </select>
           ${x.choice!==""?html`<small class="portfolio-pin">${x.options[Number(x.choice)].m.name} ·
             ${x.options[Number(x.choice)].b.name}</small>`:""}</label>`)}
@@ -224,7 +238,7 @@ export async function portfolio(ctx){
       ${response?html`<section class="portfolio" id="portfolio-readings" tabindex="-1">
         <h2>${from} to ${until} exclusive</h2>
         ${summary(response)}
-        <div class="portfolio-results">${response.rows.map(card)}</div>
+        <div class="portfolio-results">${repeat(/** @type {Item[]} */(response.rows),row=>row.selection.project,card)}</div>
       </section>`:""}`);
   }
   document.addEventListener("visibilitychange",()=>{

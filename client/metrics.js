@@ -1,6 +1,7 @@
 import {names,possible,accepts,calculationInputs,countsRows,conditional,calculationHelp} from "./calculations.js";
 import {previewMetric} from "./metric-preview.js";
 import {draftQuery,draftReading,samplePeriod} from "./metric-draft.js";
+import {definitionHint} from "./portfolio-reading.js";
 import {calculationLabel} from "./metric-dialog.js";
 import {rateLabel} from "./rates.js";
 import {goalSummary,targetLabel} from "./goals.js";
@@ -109,6 +110,8 @@ export async function metrics(ctx) {
     }
     const help=form.querySelector(".calculation-help");
     if(help)help.textContent=calculationHelp(kind);
+    const hint=form.querySelector(".definition-hint");
+    if(hint)hint.textContent=definitionHint(kind);
     if(rate&&!unit.readOnly){
       unit.dataset.original=unit.value;
       unit.value="%";
@@ -221,6 +224,8 @@ export async function metrics(ctx) {
                   false,
                 )}
               </div>
+              <small>Readers see the published description. <span class="definition-hint"></span>
+                Leave out private filters and identifiers.</small>
               ${guided?html`<h2>2. Choose the source and calculation</h2>
                 <p>Choose the value field and its unit. Check the calculation rule below before testing.</p>`:""}
               <div class="row">

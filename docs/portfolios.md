@@ -9,7 +9,13 @@ Choose a start date and an exclusive end date. For February 2028, enter
 2028-02-01 and 2028-03-01. The default is the 90 days preceding the current UTC
 date. Dates are evaluated at local midnight in each dataset. A range can include up to
 731 days. **Compare readings** loads current totals and daily values. The daily
-bars use a separate scale per project. For signed data, bars extend left for negative values and right for positive values from a central zero. A dashed track marks a missing reading. Use the exact labels for comparisons across projects.
+bars use a separate scale per project. For signed data, bars extend left for negative values and right for positive values from a central zero. A dashed span groups consecutive dates without observations. A date with observations and a null result shows **No value**. A zero is an actual reading. Use the exact labels for comparisons across projects.
+
+Use the owner’s published description in **Definition** to check the population.
+For a conditional count or sum, describe which events qualify when authoring
+the metric. For a weighted average, name the weight and measure. For a ratio,
+describe both quantities. Readers can inspect paired totals and exclusions.
+Confirm any missing details with the lead before attesting to disjoint data.
 
 ## When a combined reading makes sense
 

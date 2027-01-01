@@ -27,6 +27,12 @@
   row-gap: .35rem;
 }
 .portfolio-days span { text-align: right; }
+.portfolio-days .trend-missing {
+  grid-template-columns: minmax(0,1fr);
+  color: var(--muted);
+}
+.portfolio-days .trend-missing span { text-align: start; }
+.portfolio-days .trend-missing time { white-space: nowrap; }
 .portfolio-days .trend-track {
   position: relative;
   grid-column: 1 / -1;
