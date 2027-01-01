@@ -10,7 +10,9 @@ A self-hosted dashboard builder for project teams. Bring calculated observations
 
 ## Release and operations
 
-**[3.0.0-rc.4](docs/release-3.0.md)** starts dashboard reads earlier, reduces waits during imports and bounds the default database pool. Check the [local performance baseline](docs/capacity-diagnostics.md#accepted-local-baseline) for the measured limits. Read the [public sharing migration guide](docs/public-sharing.md) and [acceptance checklist](docs/acceptance-3.0.md) before upgrading.
+**[MetricHarbor 3.0.0](docs/release-3.0.md)** adds saved team views, report editions, recurring reviews and approval of individual dashboard revisions for visitors.
+
+**Upgrading from 2.x retires every existing public link.** Before migration 030, inventory clients and back up the database, keys and settings together. Reapprove the dashboards visitors should see and move public API clients to v2. See the [migration guide](docs/public-sharing.md), [release checks](docs/acceptance-3.0.md) and [local performance limits](docs/capacity-diagnostics.md#accepted-local-baseline).
 
 **[2.16.0-rc.1](docs/release-2.16.md)** adds the recurring review inbox, report subscriptions and a public sharing inventory.
 
@@ -230,11 +232,11 @@ Every project starts private. In a regular installation that permits public view
 **Upgrading from 2.x** retires all previous addresses. Follow the [public sharing upgrade guide](docs/public-sharing.md) to review scope and move consumers to the [public v2 API](docs/api.md#public-links).
 
 <details>
-<summary>Previous 2.x screens for migration reference</summary>
+<summary>See the approval controls and the visitor’s dashboard</summary>
 
-![Legacy project sharing controls](docs/screenshots/sharing.png)
+![Members shows Sales overview as the approved revision and offers to replace or disable the visitor link](docs/screenshots/sharing.png)
 
-![Legacy visitor navigation including the retired Metrics tab](docs/screenshots/public-viewer.png)
+![A visitor reading the approved Sales overview without private project navigation](docs/screenshots/public-viewer.png)
 
 </details>
 

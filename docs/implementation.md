@@ -40,7 +40,7 @@ Restoring full functional coverage does not automatically request load tests.
 
 ## Full release verification
 
-The 3.0 candidate uses schema version 030. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+Version 3.0 uses schema version 030. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
@@ -95,9 +95,9 @@ Remove-Item Env:HARBOR_DLL
 
 Test-Standards clones the committed HEAD, checks clean CLI and available Visual Studio builds and injects temporary violations there. Test-Clean creates a disposable repository. Browser traces and screenshots are retained only on failure in src/Host.Tests/bin/TestRuns/e2e. The release configuration also supports dotnet test with -c Release.
 
-## Candidate acceptance
+## Release evidence
 
-Keep the [3.0 evidence checklist](acceptance-3.0.md) with the operator review.
+See the [3.0 verification record](acceptance-3.0.md) for the local results and remaining installation checks.
 The default suite checks the upgrade helper logic with synthetic inputs. Starting
 a previous binary, migrating and restoring an installation are separate rehearsals.
 
@@ -213,6 +213,7 @@ performance measurements that require a separate explicit request.
 1. Run `node build/check-release.mjs` to check the application and chart versions.
    Run the candidate cycles from committed source. Preserve raw and normalized manifests.
    The demo checks the version endpoint and the portal browser test checks the displayed tag.
+   Verify the [deployment image](deployment.md#helm-deployment) with `node build/verify-image.mjs` before the disposable cluster test.
 2. Run the analyzer controls and predecessor checks separately. After building, run
    `node tests/query-cost.mjs` for direct, pinned and grant-scoped reads with 121
    versions, 50 revoked grants and concurrent validation and imports. Compare multiple

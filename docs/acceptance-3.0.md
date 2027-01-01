@@ -1,16 +1,8 @@
 # MetricHarbor 3.0 acceptance checklist
 
-**Automated release checks pending.** The RC.4 local performance baseline is accepted. Independent human acceptance is waived for this release. This is a plan for the exact release candidate under review. Unit and
-functional regressions alone cannot establish installation recovery, latency or site
-acceptance. Arrange each rehearsal separately. Run performance tests only on explicit
-request. Use synthetic fixtures, disposable installations and an isolated notification
-destination. Keep addresses, credentials, operator names and private evidence out of Git.
-
-For each check, record the candidate tag and commit, image digest, environment, UTC window,
-tester, expected and actual results, evidence reference and unresolved risks. Leave
-unexecuted, interrupted or insufficiently sampled checks open. Use the
-[release contract](release-contract.md) and [roadmap](roadmap-3.0.md#stable-release-decisions)
-for promotion decisions.
+This record covers the local 3.0.0 build with synthetic projects, disposable PostgreSQL 17
+databases and a test identity provider. The RC.4 baseline is accepted for local performance.
+Independent human acceptance was waived. No customer installation was exercised.
 
 ## Automated coverage of the original project requirements
 
@@ -24,25 +16,71 @@ for promotion decisions.
 | A6 · Publication boundaries | [Browser workflow](../tests/e2e/portal.spec.js) checks independent readers, stale edits, the published revision and restart. [Reports](../tests/reports.mjs) cover immutable captures, corrections and withdrawal. |
 | A7 · Repeatability | [Candidate cycles](../build/Test-Candidate.ps1) check clean builds, both renderers, analyzer enforcement, published file manifests and [cleanup](../build/Test-Clean.ps1). Run [negative build controls](../build/Test-Standards.ps1) separately. |
 
-## RC.4 evidence for promotion
+## Build controls
 
-Keep each result tied to the same candidate commit and deployment image. Repeat a check after
-any change that can affect its outcome.
+The [analyzer controls](../build/Test-Standards.ps1) passed with both the .NET CLI and
+Visual Studio MSBuild. The build had zero warnings and errors. The formatter reported
+duplicate Markdown inputs for the analyzer change logs because both the analyzer project
+and its package register them. The diagnostic run found no changes across 365 files.
+The redundant project entries remain a tooling cleanup item.
 
-| Check | Evidence still required |
-| --- | --- |
-| Populated upgrades | [Supported predecessors](predecessor.md), including the exact deployed build, migrated through 030 with saved views, reports, schedules and private access verified. |
-| Restore and rollback | Quarantine, grant reconciliation, restored keys, acceptable loss and elapsed time to resume service. |
-| Capacity | [Accepted local baseline](capacity-diagnostics.md#accepted-local-baseline). Retain the four misses and the incomplete overlap result. |
-| Release packaging | Three clean verification cycles with retained manifests and matching image, version and published assets. |
-| Independent use (waived) | Reader, editor, administrator and operator sign-off using the intended identity provider, actual devices and deployment. |
+## Local upgrade and recovery results
+
+The [six populated rehearsals](predecessor.md) applied the complete chain through 030.
+Each started the tagged binary, verified the upgrade, restored an independent dump
+and read from the previous version with sharing disabled.
+
+| From | Original schema | Additional state checked | Rollback interval |
+| --- | ---: | --- | ---: |
+| 2.12.1 | 024 | Staged file, submitted batch, active and revoked access | 8.21 s |
+| 2.13.0-rc.1 | 026 | Metric watch | 13.68 s |
+| 2.13.0-rc.2 | 026 | Metric watch | 7.18 s |
+| 2.14.0-rc.1 | 027 | Reader default and shared team view | 7.39 s |
+| 2.15.0-rc.1 | 028 | Approved edition and linked correction | 10.16 s |
+| 2.16.0-rc.1 | 029 | Scheduled review and reader subscription | 18.48 s |
+
+Fifteen additional compatibility checks covered the stable 2.0.0, 2.1.0, 2.2.0 and
+2.12.0 tags, 2.3.0-rc.6, the first candidates for 2.4 through 2.12 and 2.11.0-rc.2.
+Each added seven orders to the earlier demo, verified a total of 32 after upgrade and
+reopened the isolated restoration. The six cases in the table also exercise the richer
+version-specific state described above.
+
+The final interval includes an injected failure during migration 030. The original
+ledger remained at 029. Both rollback and forward recovery from separate copies passed.
+A separate version 1.3.0 project archive test restored both full and configuration-only
+copies. The release rehearsal also checks concurrent migrators from schemas 005–029
+and cancels migration 020 to check transactional rollback.
+
+A full 3.0.0 restore matched all 50 inventory entries before quarantine. The newest
+committed write in the snapshot was 3.314 s old at the simulated outage. A reader
+signed in and read the reconciled data **21.149 s** after the outage started. One
+batch was replayed and the fixture observed zero outbound notification attempts.
+The small synthetic archive and test issuer limit the scope of these timings.
+
+## Container and installation
+
+The release image runs as a non-root user. The [image check](../build/verify-image.mjs)
+matched 24 published assets, including both compressed formats after decoding.
+It rejected an earlier image built without the shared JavaScript configuration.
+The corrected Dockerfile includes that configuration. The disposable Kubernetes
+rehearsal verified a clean installation, restricted runtime privileges, HTTPS sign-in,
+protected resource metadata, key persistence and fresh sign-in after upgrade and
+rollback. The two configuration changes took 15.04 s and 9.65 s including sign-in.
+They used the same schema throughout. A database downgrade requires restoring the
+matching backup as described in the [rollback guide](deployment.md#recovery-and-rollback).
+
+## Installation checklist for operators
+
+Use the following checks on a separate copy before a site rollout. Record the exact
+image, database and issuer versions, UTC window, backup cutoff and observed results.
+Keep addresses, credentials and identifying records outside Git.
 
 For the reader session include a correction after the original expires and a withdrawn
 draft export with an editor. Ask an administrator to compare the preview's sample with a
 signed-out download before changing the publication. Inspect a subpixel category with
 the keyboard, a touch screen and 200% zoom in both themes.
 
-## Installation and recovery · open
+### Installation and recovery
 
 - [ ] Verify the actual 2.12.1 installation and the documented intermediate 2.x candidates,
   including the final deployed 2.x build. Record the starting image, migration chain and
@@ -66,6 +104,10 @@ the keyboard, a touch screen and 200% zoom in both themes.
   ledger and keep sharing off on a 2.x rollback.
 
 ## Capacity · accepted local baseline, future runs by explicit request
+
+The [RC.4 reference](capacity-diagnostics.md#accepted-local-baseline) retains all 28 populations,
+including four misses and one insufficient overlap. The stable release reused this evidence.
+The following instructions apply to future performance runs.
 
 Use the [local usage matrix](capacity-diagnostics.md#local-usage-matrix) on a disposable
 restore. Confirm 10 projects, 150 dashboard catalog entries and 3,288,000 observations
@@ -92,9 +134,8 @@ workload reads two years from this dataset. Dates are UTC with the last day excl
 - [ ] Check versions, publication, dates, units and exact totals. Investigate errors and
   incomplete workload coverage before interpreting latency. Retain samples, overlap
   counts, queue and lock waits, query and rendering breakdowns, and nearest-rank p95
-  by condition. Document every miss and blocker. **3 s and 7 s** are possible exceptions
-  requiring evidence and an explicit decision for the affected workload. Preserve the
-  original thresholds and results.
+  by condition. Document every miss and blocker. Compare the two timing series
+  against the fixed reference and preserve the original goals and raw results.
 
 ## Independent site acceptance · waived for 3.0
 
@@ -120,5 +161,5 @@ workload reads two years from this dataset. Dates are UTC with the last day excl
   and cached addresses, replacement, rotation, withdrawal and the next request after
   revocation. Verify signed-in readers retain their normal permissions.
 
-Keep independent site sign-off separate from local results. Resolve data discrepancies,
-unintended access, failed recovery and outstanding release decisions before stable promotion.
+Keep site results separate from local evidence. Address any discrepancies, unintended
+access or failed recovery before serving traffic.

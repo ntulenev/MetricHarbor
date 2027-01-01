@@ -218,6 +218,9 @@ await isolated(async ({ origin, issuer, sql, restart, token }) => {
     await button("Calculate").click();
     await expect(page.locator("output")).toHaveText("25 orders");
     await capture("metrics");
+    const preview = page.getByRole("dialog", { name: "Orders", exact: true });
+    await preview.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(preview).toHaveCount(0);
     await orders.getByRole("button", { name: "Revise" }).click();
     await button("Save metric").waitFor();
     await capture("metric-editor", 1440, 820);
