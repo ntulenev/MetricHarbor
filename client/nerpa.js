@@ -6,6 +6,7 @@ import {guideTopics,pageTopic,topics} from "./nerpa-topics.js";
 function dialogTopic(dialog) {
   if (dialog.querySelector("output[data-calculation=error]")) return "retry";
   const ready = dialog.querySelector("output[data-calculation=complete]");
+  if (dialog.matches(".access-guide")) return "accessCheck";
   if (dialog.matches(".metric-preview")) return ready ? "result" : "preview";
   if (dialog.matches(".explain")) return "info";
   if (dialog.matches(".metric-comparison")) return ready ? "difference" : "compare";
@@ -27,7 +28,7 @@ export function connectNerpa(doc,ctx,state,paths,admin) {
   const content = region;
   const {signal} = ctx;
   const keys = guideTopics(paths,!!ctx.me.portal,!ctx.project.archived && !ctx.me.demo);
-  const page = pageTopic(ctx.page,ctx.id,admin,keys);
+  const page = pageTopic(ctx.page,ctx.id,admin,keys,ctx.sub);
   const launcher = doc.createElement("button");
   launcher.type = "button";
   launcher.className = "nerpa-launch";

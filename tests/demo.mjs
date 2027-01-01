@@ -269,9 +269,13 @@ async function verifyServiceAccess(origin,token,projectId,store,headers,dataset)
   const writer=grants.find(g=>g.profile==="writer");
   const period={from:"2028-02-29",to:"2028-03-01"};
   const {rest,tool}=accessQuery(projectId,metric,period,new Map([["filter.store",["north"]]]));
-  const [board]=await get("/dashboards");
-  const page=board.design.pages[0];
-  const kpi=page.sections[0].widgets.find(w=>w.type==="kpi"&&w.metricId===metric.id);
+  const publication=published.publications.find(b=>b.name==="Sales overview");
+  assert.ok(publication,"The seeded sales dashboard must publish the volume metric");
+  const board=await get("/dashboards/"+publication.dashboard);
+  const page=board.design.pages.find(p=>p.name==="Overview");
+  const kpi=page.sections.flatMap(s=>s.widgets).find(w=>w.type==="kpi"&&
+    w.metricId===metric.id&&w.metricVersion===metric.version);
+  assert.ok(kpi?.filterField,"The published volume KPI must have a linked store filter");
   const params=new URLSearchParams({...period,publication:board.revision,["filter."+kpi.filterField]:"north"});
   const pageData=await get("/dashboards/"+board.id+"/pages/"+page.id+"/series?"+params);
   const expected=pageData[kpi.id];

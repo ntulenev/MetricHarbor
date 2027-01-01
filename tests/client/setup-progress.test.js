@@ -35,6 +35,8 @@ test("setup follows actual work across accounts, empty datasets and publication"
   assert.equal(setupProgress({...initial,admin:true}).next.path,"datasets/new");
   const defined={...initial,datasets:[{first:null}]};
   assert.equal(setupProgress(defined).next.path,"deliveries");
+  assert.equal(setupProgress({...defined,datasets:[{id:"ledger"}]}).next.path,"deliveries/ledger");
+  assert.equal(setupProgress({...defined,datasets:[{id:"ledger"},{id:"other"}]}).next.path,"deliveries");
   const delivered={...defined,datasets:[...defined.datasets,{first:"2028-02-29"}]};
   assert.equal(setupProgress(delivered).next.path,"metrics/new/guided");
   const metric={...delivered,metric:true};

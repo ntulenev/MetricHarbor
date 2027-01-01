@@ -177,7 +177,8 @@ function* mappingSteps(file,schema,options,positions){
         field=f.key;
         const pos=options["col-"+f.id];
         const value=pos===""||pos===undefined?undefined:values[+pos];
-        if(value===undefined||value===options.nullText){
+        const blankTyped=options.blankTyped==="missing"&&f.type!=="text"&&!f.required&&!f.keyPart&&value==="";
+        if(value===undefined||value===options.nullText||blankTyped){
           if(f.required||f.keyPart)throw Error("Value required.");
           continue;
         }

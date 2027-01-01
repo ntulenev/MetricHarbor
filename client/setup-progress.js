@@ -4,9 +4,10 @@ export function canSetUp(role,archived,visitor,demo){
 }
 
 /** These are independent project milestones, not a claim that one data source feeds every widget.
- * @param {{admin:boolean,datasets:{first?:string|null}[],metric:boolean,draft?:string,published:boolean}} state */
+ * @param {{admin:boolean,datasets:{id?:string,first?:string|null}[],metric:boolean,draft?:string,published:boolean}} state */
 export function setupProgress({admin,datasets,metric,draft,published}){
   const schema = datasets.length > 0;
+  const destination=datasets.length===1&&datasets[0].id?"deliveries/"+datasets[0].id:"deliveries";
   const rows = datasets.some(source=>!!source.first);
   const design = !!draft || published;
   const tasks = [
@@ -18,7 +19,7 @@ export function setupProgress({admin,datasets,metric,draft,published}){
     {title:"Load observations",done:rows,
       detail:rows ? "At least one active dataset contains observations." :
         "Map a CSV file and check the proposed changes before confirming the import.",
-      action:rows ? "Check coverage" : "Import a file",path:rows ? "health" : schema ? "deliveries" : ""},
+      action:rows ? "Check coverage" : "Import a file",path:rows ? "health" : schema ? destination : ""},
     {title:"Create a metric",done:metric,
       detail:metric ? "Open the catalog to check the calculation, unit and preview." :
         "Choose a field, calculation and unit. Test the result for a period with data.",

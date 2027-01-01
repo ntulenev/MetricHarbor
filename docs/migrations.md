@@ -15,6 +15,17 @@ Creating the dataset opens the import workflow. Select the CSV again, verify
 the column mapping and run validation on the complete file before committing it.
 Only the approved schema is sent when you create the dataset.
 
+When two dates qualify, the importer checks the headings against the approved
+fields. If only one date is left over, it can suggest that column as the
+observation time even after a reorder. Review the timestamp and format manually
+when the headings have changed. A saved mapping takes precedence.
+
+For optional numeric, date and Boolean fields, **Also treat blanks as missing**
+lets you use both blank cells and a marker such as `NULL` in the same file.
+Check the setting before validation. A blank text cell still means empty text
+unless the missing value marker itself is blank. Required fields and row keys
+keep their existing validation rules.
+
 ## Validate and import
 
 Open **Imports and migration** as an editor or administrator. Use a UTF-8 CSV with a single header row.

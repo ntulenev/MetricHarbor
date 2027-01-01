@@ -131,6 +131,12 @@ export async function datasets(ctx) {
           ".",
       );
     }
+    /** @param {number} delta */
+    function resizeFields(delta){
+      count+=delta;
+      draw();
+      document.getElementById("dataset-definition")?.dispatchEvent(new Event("input"));
+    }
     const draw = () =>
       show(
         html`${heading("Define dataset")}${suggestions}
@@ -165,20 +171,14 @@ export async function datasets(ctx) {
             ${Array.from({ length: count }, (_, i) => columns(i))}
             <button
               type="button"
-              @click=${() => {
-                count++;
-                draw();
-              }}
+              @click=${() => resizeFields(1)}
             >
               Add field
             </button>
             <button
               type="button"
               ?disabled=${count === 1}
-              @click=${() => {
-                count--;
-                draw();
-              }}
+              @click=${() => resizeFields(-1)}
             >
               Remove last
             </button>

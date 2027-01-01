@@ -20,6 +20,9 @@ For a reproducible example, [load the sample projects](getting-started.md#load-t
 
 For a new project, open **Project setup** as a project administrator or editor.
 Nerpa explains the progress summary and points to the next available task.
+Open **Start from a metric** for tips on the version, filter and draft preview.
+Administrators can open **Integrations → Check service access** for guidance on
+checking the same reading in their own REST and MCP clients.
 The checklist uses saved project data across sessions. It stores no private notes or tokens.
 
 Use **Guide topic** outside a dialog to read ahead. This leaves your page, filters and drafts in place. Select **This page** to return to the current topic. **Show me** appears when the associated control is visible on the current screen.

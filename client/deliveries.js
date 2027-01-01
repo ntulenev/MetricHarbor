@@ -1,6 +1,6 @@
 import {html,field,heading,select,submit,table,all,date} from "./ui.js";
 import {download,identity,parseCsvAsync,planDelivery} from "./csv.js";
-import {suggestSchema} from "./csv-sample.js";
+import {deliveryHints} from "./csv-sample.js";
 /** @import {Context,Item} from "./ui.js" */
 
 /** @param {Context} ctx */
@@ -76,14 +76,13 @@ export async function deliveries(ctx) {
   /** @param {Item} schema @param {string} source @param {{headers:string[],rows:string[][],lines:(string|number)[]}} file */
   function mapping(schema,source,file,previous=/** @type {Item|undefined} */(undefined)){
     const saved=previous??panel.templates.find((/** @type {Item} */ t)=>t.dataset_id===schema.id&&t.schema_version===schema.version)?.settings;
-    const sample=!saved&&ctx.id===schema.id&&file.headers.length<=65
-      ?suggestSchema({headers:file.headers,rows:file.rows.slice(0,100)}):null;
+    const sample=!saved&&ctx.id===schema.id ? deliveryHints(file,schema.fields) : null;
     const columns=file.headers.map((v,i)=>[String(i),v]);
     const choice=(/** @type {string} */ name,/** @type {string} */ code)=>{
       if(sample){
         if(name==="time")return sample.time ? String(sample.time.index) : "";
-        const field=sample.fields.find(item=>item.key===code);
-        if(field)return String(field.index);
+        const index=sample.columns.get(code);
+        if(index!==undefined)return index;
       }
       const index=file.headers.indexOf(saved?.[name]??code);return index>=0?String(index):"";
     };
@@ -106,6 +105,10 @@ export async function deliveries(ctx) {
         ${select("Timestamp format","format",schema.grain==="day"&&schema.timeZone!=="UTC"?[["iso","Local midnight with explicit offset"]]:[["iso","ISO with Z or UTC offset"],["date","YYYY-MM-DD at UTC midnight"]],saved?.format??sample?.time?.format)}
         ${select("Decimal separator","decimal",[[".","Point"],[",","Comma"]],saved?.decimal)}
         ${field("Missing value marker","nullText",saved?.nullText??"NULL","text",false)}
+        ${schema.fields.some((/** @type {Item} */ f)=>!f.required&&f.type!=="text")?
+          select("Blank optional numbers, dates and booleans","blankTyped",
+            [["validate","Use the missing value marker"],["missing","Also treat blanks as missing"]],
+            saved?.blankTyped??(sample?.blankTyped?"missing":"validate")):""}
         ${schema.fields.map((/** @type {Item} */ f)=>select(f.name+" · "+f.type+(f.keyPart?" · key":f.required?" · required":""),
           "col-"+f.id,[["","Unmapped"],...columns],choice("col-"+f.id,f.key)))}
         </div><small>Use explicit offsets for repeated hours. Text preserves leading zeroes. Unmapped optional columns become missing.</small>
