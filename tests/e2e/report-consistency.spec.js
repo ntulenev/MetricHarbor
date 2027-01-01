@@ -53,7 +53,7 @@ async function populate({origin,sql,token}){
 
 test("a reader sees only the latest eligible editions during a concurrent review",async({page})=>{
   await isolated(async host=>{
-    const {capture,send}=await populate(host);
+    const {capture,send,route,pages,project}=await populate(host);
     const feb=await capture(2),march=await capture(3);
     const west=await capture(3,"West");
     const url=host.origin+"/online-store/overview/reports/"+march.id;
@@ -100,13 +100,30 @@ test("a reader sees only the latest eligible editions during a concurrent review
     await picker.selectOption(correction.id);
     await expect(dialog.locator(".change-summary")).toBeVisible();
     const withdraw=entry=>send("/editions/"+entry.id+"/withdraw","POST",{},entry.revision);
-    await withdraw(correction);
+    await button("Compare editions").click();
+    await expect(dialog.locator(".edition-suggestion")).toBeVisible();
+    await page.route("**/editions?dashboard=*",async request=>{
+      await withdraw(correction);
+      await request.continue();
+    },{times:1});
+    await picker.selectOption(correction.id);
+    await expect(dialog).toContainText("no longer available");
+    await expect(dialog.locator(".change-summary")).toHaveCount(0);
     await page.reload();
     await button("Compare editions").click();
     await button("Use previous period").click();
     await expect(dialog).toContainText("different calculations");
     await expect(button("Use previous period")).toHaveCount(0);
     await expect(picker).toHaveCount(0);
+
+    // A cached selected capture must still detect a fresh publication.
+    await page.reload();
+    await expect(button("Compare with live")).toBeEnabled();
+    await send(route+"/draft","PUT",{name:"Current operations",pages,from:"2028-03-01",to:"2028-04-01"},3);
+    await send(route+"/publish?audienceRevision="+project.revision,"POST",{},4);
+    await button("Compare editions").click();
+    await expect(dialog).toContainText("Publication changed");
+    await expect(button("Compare with live")).toBeDisabled();
 
     // Advance the actual server state between the authorized detail and its history.
     await page.route("**/editions?dashboard=*",async route=>{

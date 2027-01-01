@@ -70,6 +70,9 @@ public interface IReportStore
     /// <param name="editor">
     /// Include drafts and withdrawals for editors.
     /// </param>
+    /// <param name="currentPublication">
+    /// Current source revision from the same authorized snapshot.
+    /// </param>
     /// <param name="now">
     /// UTC retention cutoff.
     /// </param>
@@ -77,7 +80,7 @@ public interface IReportStore
     /// Newest editions first.
     /// </returns>
     Task<ReportSummary[]> ListAsync(ProjectId project, DashboardId dashboard, PageId page,
-        bool editor, DateTime now);
+        bool editor, long currentPublication, DateTime now);
 
     /// <summary>
     /// Writes the next editorial state for the same report.

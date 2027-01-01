@@ -155,11 +155,11 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
   /** @type {Set<string>} */
   const incompatible=new Set();
   /** @param {string} id @param {string} [mode] @param {string[]} [trail] @param {Item} [retained]
-   * @param {string} [reference] @param {boolean} [automatic] */
+   * @param {string} [reference] @param {boolean} [automatic] @returns {Promise<void>} */
   async function detail(id,mode="captured",trail=[],retained,reference,automatic=false){
     const path="/"+id;
     const captured=retained??await api(path);
-    const changed=captured.currentPublication!==captured.publication;
+    let changed=captured.currentPublication!==captured.publication;
     const compare=mode==="compare",prior=mode==="original",live=mode==="live";
     if(changed&&(live||compare))mode="captured";
     const current=(live||compare)&&!changed?await api(path+"?live=true"):null;
@@ -181,6 +181,16 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
       row.status===item.status&&row.publication===item.publication&&
       Date.parse(row.capturedAt)===Date.parse(item.capturedAt));
     if(index<0||!visible(captured))throw {status:404};
+    // Only the two comparison controls reuse a captured payload. A new
+    // publication may change the legacy calculation metadata resolved by the server.
+    const publication=history[index].currentPublication;
+    if(retained&&publication!==captured.currentPublication)
+      return detail(id,mode,trail,undefined,reference,automatic);
+    changed=publication!==captured.publication;
+    if(changed&&current){
+      await detail(id,"captured",trail);
+      return;
+    }
     if(previous&&!visible(previous)){
       await detail(id,"captured",trail);
       return;
@@ -223,7 +233,7 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
     const retainPosition=dialog.dataset.edition===id&&!selecting&&!reference;
     /** @param {string} choice @param {string} text @param {boolean} [disabled] */
     const tab=(choice,text,disabled=false)=>html`<button aria-pressed=${mode===choice} ?disabled=${disabled}
-      @click=${()=>load(()=>detail(id,choice,trail))}>${text}</button>`;
+      @click=${()=>load(()=>detail(id,choice,trail,choice==="editions"?captured:undefined))}>${text}</button>`;
     const other=baseline||previous||(compare?current:null);
     const otherReadings=new Map(other?.readings.map((/** @type {Item} */ r)=>[r.widget,r]));
     /** @type {Map<string,(index:number)=>void>} */
@@ -278,14 +288,14 @@ export async function openReports(ctx,dashboard,page,editionId,source,changed,li
         ${notice?html`<p role="status">${notice}</p>`:""}
         ${hint&&!baseline?html`<div class="edition-suggestion">
           <div><strong>Previous period</strong><br>${hint.message}</div>
-          ${hint.item?html`<button class="primary" @click=${()=>load(()=>detail(id,"editions",trail,undefined,hint.item?.id,true))}>
+          ${hint.item?html`<button class="primary" @click=${()=>load(()=>detail(id,"editions",trail,captured,hint.item?.id,true))}>
             Use previous period</button>`:""}</div>`:""}
         ${choices.length?html`<label>Baseline edition
           <select @change=${(/** @type {Event} */ event)=>{
             const target=/** @type {HTMLSelectElement} */(event.currentTarget);
             const next=target.value;
             target.value=baseline?.id||"";
-            load(()=>detail(id,"editions",trail,undefined,next));
+            load(()=>detail(id,"editions",trail,captured,next));
           }}>
             <option value="">Choose a published edition…</option>
             ${choices.map(item=>html`<option value=${item.id}>

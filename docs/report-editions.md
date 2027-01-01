@@ -31,7 +31,10 @@ Copies already downloaded remain with their recipients.
 
 Open **Reports** in a project to search all retained reports available to you.
 **Report updates** is a separate opt-in feed. Search for a dashboard, page,
-team view or edition ID. Dates match reports that overlap the selected range.
+team view, selected filter label or value, or edition ID. Use the short reference
+next to **Captured** to distinguish similar reports. Dashboard and page filters use
+the newest accessible captured names. Older reports retain their original names.
+Dates match reports that overlap the selected range.
 The start is inclusive and **Until** is exclusive. For March, use March 1 to April 1.
 Choose **More filters** to narrow results by dashboard and page, team view,
 completeness or correction status. Editors also have a status filter.
@@ -48,7 +51,9 @@ Open **Report editions** from a published page. Search by date, name, filter val
 or edition ID. Searching for an original ID includes its direct corrections.
 Use **Show** to find corrections or incomplete captures. Editors can also select
 drafts, published or withdrawn editions. **All editions** keeps the search while
-the dialog stays open. **Reset filters** restores the whole list.
+the dialog stays open. When you reach this list from **Reports**, reloading its
+address opens the same dashboard page’s history. Close it to return to the
+library search. **Reset filters** restores the whole list.
 
 **Older edition** and **Newer edition** move through accessible captures for
 the page in capture order, independently of the list filter. **Edition details**
@@ -94,6 +99,9 @@ published match immediately before the selected period. Whole calendar months
 align to the preceding months, including leap February. Other periods look back
 the same number of days. If several editions fit, check the capture time and
 original or correction label before selecting a **Baseline edition**.
+The short reference comes first in the picker. If a correction arrives before
+you confirm, check the new options. An incompatible calculation is removed
+from the choices for that comparison until you close the dialog.
 You can also select an incomplete edition manually and read its explanation.
 Check dates on each widget. Fixed-date widgets can compare the same range twice.
 The picker never fills gaps with live readings.
@@ -105,7 +113,8 @@ It subtracts the baseline from the selected edition before rounding. Each widget
 one scale across its paired bars, including negative values. Dates align by day, Monday
 week or calendar month from the start of each effective range. A missing day never
 shifts the following values. **Unpaired** identifies a period without a calendar
-counterpart. These rows have no delta and are excluded from **Changes only** and
+counterpart, including a weekend or holiday excluded by one reporting
+calendar and an extra day in a longer month. These rows have no delta and are excluded from **Changes only** and
 from the number of comparable rows. A gap within a shared period still counts
 as a change if the other edition contains an observation. Compare totals with care
 when periods have different lengths. They are never normalized to a daily rate.
@@ -220,11 +229,55 @@ returns 422, including during replay. Corrections follow the same rules.
 | Method and suffix | Purpose |
 | --- | --- |
 | `POST /{id}?dashboard=…&page=…&publication=…&from=2028-02-01&to=2028-03-01` | Capture a draft. The last day is excluded. Supply page filters as `filter.{fieldId}` and repeat for alternatives. Add `previous={editionId}` to link a correction. |
-| `GET ?dashboard=…&page=…` | List summaries visible to the caller, newest first. |
+| `GET /catalog` | Search all accessible retained editions in this project. |
+| `GET ?dashboard=…&page=…` | List page summaries newest first. Compare `publication` with `currentPublication` to detect a changed source. |
 | `GET /{id}` | Fetch a retained edition and its ETag. |
 | `GET /{id}?live=true` | Recalculate with the same publication, effective dates and filters. A changed publication returns 412. |
 | `POST /{id}/publish` | Send `{"reason":"Awaiting the final delivery"}` or `{}` for a complete draft. Include the current ETag in `If-Match`. |
 | `POST /{id}/withdraw` | Withdraw a draft or published report using its current `If-Match` value. |
+
+### Search the catalog
+
+For published editions matching “Central” during March, send this request
+with a project member’s authorization.
+
+```http
+GET /api/v1/projects/{projectId}/editions/catalog?q=Central&status=published&from=2028-03-01&to=2028-04-01&limit=20
+```
+
+An example response excerpt with one matching report follows. The
+[OpenAPI schema](openapi.json) describes the complete entries.
+
+```json
+{
+  "total": 1, "cursor": 0, "nextCursor": null,
+  "items": [{
+    "id": "8515a122-1b9f-420f-815d-99d1ca10109e",
+    "dashboardName": "Operations", "title": "Deliveries",
+    "from": "2028-03-01", "to": "2028-04-01", "status": "published",
+    "filters": {"73e41775-ca18-4e88-9ba9-721d67fb211a": ["Central"]},
+    "selectionLabels": {"73e41775-ca18-4e88-9ba9-721d67fb211a": "Area"}
+  }]
+}
+```
+
+- `q` searches captured names, selected page filters and edition or original IDs
+  without regard to case. `view` matches an exact captured team view name.
+  Both accept up to 256 characters. Supply `dashboard` when filtering by `page`.
+- `from` and `to` require `YYYY-MM-DD`. The start is inclusive and the end
+  exclusive. Overlapping periods match. Invalid dates, reversed or empty ranges
+  and duplicate query parameters return HTTP 400.
+- `status` accepts `published`, `draft` or `withdrawn`. `incomplete` and
+  `correction` take `true` or `false`. Readers only see published reports.
+  The `sources` and `views` options reflect authorized editions before filtering.
+- `order` accepts `newest` (default), `oldest` or `period` (latest end first).
+  `cursor` defaults to zero. `limit` accepts 1–200 and defaults to 50.
+  Use `nextCursor` for the next page until it is null. Each request uses a fresh
+  snapshot. Restart from zero after a change to the inventory.
+
+The library opens `/{slug}/overview/reports/{editionId}`. Page history uses
+`/{slug}/overview/reports/history~{dashboardId}~{pageId}`. Reserved slugs
+use `/projects/{slug}` as the project prefix. These addresses require membership.
 
 Use [the regression checks](implementation.md#current-default) with disposable databases.
 The [report scenario](../tests/reports.mjs) covers corrections, role isolation, restart,

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
 
@@ -45,7 +47,9 @@ internal static class ReportRoutes
             DateOnly? from, DateOnly? to, string? status, bool? incomplete, bool? correction,
             string? order, HttpContext c, IReports reports, CancellationToken token) =>
         {
-            if (c.Request.Query.Any(pair => pair.Value.Count > 1))
+            var query = c.Request.Query;
+            if (query.Any(pair => pair.Value.Count > 1) ||
+                !CanonicalDate(query, nameof(from), from) || !CanonicalDate(query, nameof(to), to))
                 throw new Rejection("invalid_request");
             var search = new ReportSearch(q, dashboard is Guid board ? new(board) : null,
                 page is Guid source ? new(source) : null, view, from, to, status, incomplete,
@@ -62,4 +66,8 @@ internal static class ReportRoutes
             return c.Reply(edition, edition.Revision);
         }).Produces<ReportEdition>();
     }
+
+    private static bool CanonicalDate(IQueryCollection query, string name, DateOnly? date) =>
+        !query.TryGetValue(name, out var raw) ||
+        date.HasValue && raw.ToString() == date.Value.ToString("O", CultureInfo.InvariantCulture);
 }
