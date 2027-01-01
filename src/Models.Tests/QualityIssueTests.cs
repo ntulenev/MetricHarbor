@@ -5,6 +5,21 @@ namespace MetricHarbor.Models.Tests;
 public sealed class QualityIssueTests
 {
     [Fact]
+    public void OnlyOutstandingFindingsAcceptNewFollowUps()
+    {
+        var time = DateTime.UtcNow;
+        var issue = Open(time);
+        issue.RequireActive();
+        issue.Change(new("acknowledge", null, null), issue.Revision, time).RequireActive();
+        Assert.Throws<Rejection>(() => issue.Retire(time).RequireActive());
+        var resolved = issue with
+        {
+            State = "resolved"
+        };
+        Assert.Throws<Rejection>(resolved.RequireActive);
+    }
+
+    [Fact]
     public void RechecksPreserveAcknowledgementAndResolveOnlyTheMatchingPeriod()
     {
         var time = DateTime.UtcNow;

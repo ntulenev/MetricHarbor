@@ -65,14 +65,15 @@ Expand **Published corrections** to follow a correction from its original.
 Project editors and administrators share a private queue. Readers can still see the
 published report. They cannot see follow-up counts, notes, owners or history.
 
-1. Open a published edition in **Captured** view and select **Follow-ups**. From
+1. Open a published edition in **As reviewed** view and select **Follow-ups**. From
    **Reports → Follow-ups**, choose a report edition and press **Apply**.
 2. Select **Record decision**, choose a widget and the captured row, and write up to
    1,000 characters. Check the date, group and value. A gap means there was no reading.
    A zero is an observed value. Reports with no rows cannot receive decisions.
 3. If a delivery problem is already tracked, choose **Link an existing quality issue**.
    Only active issues on the widget's dataset are offered. The Quality inbox remains
-   the place to resolve that issue.
+   the place to resolve that issue. If it closes before you save, the form keeps your
+   note so you can select another issue or save without linking one.
 4. Choose **Save decision**. Select an eligible editor or administrator and a due date,
    then **Assign**. You can change either field or **Unassign** to clear both.
 5. In **Reports → Follow-ups**, filter by edition, owner, inclusive due date and

@@ -76,8 +76,11 @@ editor or administrator. [OpenAPI](openapi.json) describes the request bodies.
 | `GET /decisions/{id}/history` | Read revisions newest first. Both lists accept `limit` and `cursor`. |
 | `PUT /decisions/{id}` | Send `If-Match` with the current quoted revision. Use `{"action":"assign","owner":"<user UUID>","due":"2028-03-05"}` or supply only `action` with `release`, `close` or `reopen`. |
 
-An unassigned item has no due date. A due date filter excludes it. Missing revisions
-return 428 and stale revisions return 412. Reload before editing again. A hidden
+An unassigned item has no due date. A due date filter excludes it. Send `through`
+as `YYYY-MM-DD` and supply each filter or pagination parameter once. Missing revisions
+return 428 and stale revisions return 412. A linked issue must be open or acknowledged
+when the decision is saved. A resolved or retired issue returns 412 and leaves
+existing links intact. Reload before editing again. A hidden
 source disappears from the count and returns 404 for direct reads and changes.
 The [review workflow](report-editions.md#follow-up-on-a-reading) describes retention.
 

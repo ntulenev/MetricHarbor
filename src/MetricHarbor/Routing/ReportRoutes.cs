@@ -67,7 +67,22 @@ internal static class ReportRoutes
         }).Produces<ReportEdition>();
     }
 
-    private static bool CanonicalDate(IQueryCollection query, string name, DateOnly? date) =>
+    /// <summary>
+    /// Requires an unambiguous ISO calendar date when a report filter is present.
+    /// </summary>
+    /// <param name="query">
+    /// Original query parameters.
+    /// </param>
+    /// <param name="name">
+    /// Date parameter to check.
+    /// </param>
+    /// <param name="date">
+    /// Bound calendar day.
+    /// </param>
+    /// <returns>
+    /// True for an omitted filter or an exact calendar date.
+    /// </returns>
+    internal static bool CanonicalDate(IQueryCollection query, string name, DateOnly? date) =>
         !query.TryGetValue(name, out var raw) ||
         date.HasValue && raw.ToString() == date.Value.ToString("O", CultureInfo.InvariantCulture);
 }

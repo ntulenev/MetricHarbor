@@ -29,11 +29,21 @@ export function capturedRow(edition,source){
 /** @param {Item} reading @param {Item} point @param {boolean|null} [grouped] */
 export function pointText(reading,point,grouped=hasGroups(reading)){
   const value=point.exactValue??point.value;
-  return [point.date,reportGroup(grouped,point),
+  const period=point.date||(reading.data.from&&reading.data.to?
+    reading.data.from+" to "+reading.data.to+" (exclusive)":"Entire period");
+  return [period,reportGroup(grouped,point),
     value==null?"No value":[value,reading.data.unit].filter(v=>v!=null&&v!=="").join(" ")].join(" · ");
 }
 
 /** @param {Item[]} members @param {string} id */
 export function memberName(members,id){
   return id?members.find(m=>m.id===id)?.name||"Former member":"Unassigned";
+}
+
+/** Preserve an applied owner filter after removal without making that user assignable.
+ * @param {Item[]} members @param {string} [selected] */
+export function ownerFilters(members,selected){
+  const choices=[["","All owners"],...members.map(m=>[m.id,m.name])];
+  if(selected&&!members.some(m=>m.id===selected))choices.push([selected,"Former member"]);
+  return choices;
 }

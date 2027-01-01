@@ -1,7 +1,7 @@
 import {html,render,date,field,select} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {editionReferences,reportTitle,selectionText} from "./edition-data.js";
-import {canFollow,capturedRow,pointText,queueQuery,memberName,pageSize} from "./decision-data.js";
+import {canFollow,capturedRow,pointText,queueQuery,memberName,ownerFilters,pageSize} from "./decision-data.js";
 import {decisionForm} from "./decision-form.js";
 import "./decisions.css";
 /** @import {Context,Item,Api} from "./ui.js" */
@@ -62,7 +62,9 @@ export function followUps(ctx,edition){
     }finally{
       dialog.removeAttribute("aria-busy");
       content?.removeAttribute("inert");
-      dialog.querySelector("h2")?.focus({preventScroll:true});
+      const notice=/** @type {HTMLElement|null} */(dialog.querySelector(".decision-retry"));
+      if(notice)notice.focus();
+      else dialog.querySelector("h2")?.focus({preventScroll:true});
     }
   }
 
@@ -91,12 +93,14 @@ export function followUps(ctx,edition){
     }
     show("Report follow-ups",html`
       <form class="follow-filters" @submit=${apply} @input=${()=>{
-        dialog.querySelector(".follow-record")?.setAttribute("disabled","");
+        for(const control of dialog.querySelectorAll(".follow-record,.follow-pages button")){
+          control.setAttribute("disabled","");
+        }
         const status=dialog.querySelector(".follow-pending");
         if(status)status.textContent="Apply your filters to update these results.";
       }}>
         ${select("Report edition","edition",[["","All published editions"],...options],filters.edition)}
-        ${select("Owner","owner",[["","All owners"],...members.map(m=>[m.id,m.name])],filters.owner)}
+        ${select("Owner","owner",ownerFilters(members,filters.owner),filters.owner)}
         ${field("Due on or before","through",filters.through,"date",false)}
         ${select("Status","closed",[["false","Open"],["true","Closed"],["","All"]],filters.closed)}
         <div class="row"><button>Apply</button><button type="button" @click=${()=>{
@@ -104,6 +108,7 @@ export function followUps(ctx,edition){
         }}>Reset</button></div>
       </form>
       <small role="status" class="follow-pending"></small>
+      ${selected?html`<small class="follow-selection">Applied edition · ${label(selected)}</small>`:""}
       <div class="row"><strong role="status">${page.total} ${page.total===1?"follow-up":"follow-ups"}</strong>
         ${selected?html`<button class="primary follow-record" @click=${()=>load(()=>compose(selected.id))}>Record decision</button>`:
           html`<small>To record a decision, select a published edition and apply the filter.</small>`}</div>
@@ -118,7 +123,7 @@ export function followUps(ctx,edition){
           <button @click=${()=>load(()=>review(item.id))}>Open reading</button>
         </article>`;
       })}
-      ${offset||page.nextCursor!=null?html`<div class="row">
+      ${offset||page.nextCursor!=null?html`<div class="row follow-pages">
         <button ?disabled=${!offset} @click=${()=>move(-pageSize)}>Previous</button>
         <span>${offset+1}–${offset+page.items.length} of ${page.total}</span>
         <button ?disabled=${page.nextCursor==null} @click=${()=>move(pageSize)}>Next</button></div>`:""}`,false);
@@ -128,8 +133,13 @@ export function followUps(ctx,edition){
   async function compose(id){
     const capture=await api("/editions/"+id);
     if(capture.status!=="published")throw {status:404};
-    show("Record decision",decisionForm(capture,api,body=>load(async()=>{
-      const item=await api("/decisions","POST",body);
+    show("Record decision",decisionForm(capture,api,(body,stale)=>load(async()=>{
+      let item;
+      try{item=await api("/decisions","POST",body);}
+      catch(error){
+        if(body.issue&&/** @type {Item} */(error).status===412)return stale();
+        throw error;
+      }
       filters={closed:"false",edition:id};
       offset=0;
       await review(item.id);

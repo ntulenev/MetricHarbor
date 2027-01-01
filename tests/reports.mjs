@@ -294,6 +294,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   await deliver("Remote");
   await send(health+"/check","POST",{});
   const after=(await inbox()).get(affected.id);
+  await send(work.root,"POST",{...correctedWork,issue:signal.issue},412);
+  assert.equal((await send(work.root+"/"+operational.id)).issue,signal.issue);
   assert.equal(after.incomplete,true);
   assert.equal(after.hasIssues,false);
   assert.equal(after.hasAlerts,true);

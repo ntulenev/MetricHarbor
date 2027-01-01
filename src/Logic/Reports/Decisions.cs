@@ -78,6 +78,7 @@ public sealed class Decisions : IDecisions
                     version: reading.Data.Version)).SingleOrDefault();
                 if (metric == null || metric.Id != reading.Metric || metric.Schema.Id != issue.Dataset)
                     throw new Rejection("invalid_request");
+                issue.RequireActive();
             }
             return await SaveAsync(scope, decision);
         }, false, token);

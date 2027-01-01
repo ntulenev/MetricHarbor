@@ -31,6 +31,10 @@ export async function decisions({base,send,sql,owner,editor,reader,edition,widge
   assert.equal((await send(root+"?closed=true")).total,1);
   assert.equal((await change({action:"reopen"},4)).closed,false);
   const history=await send(path+"/history?limit=2");
+  await send(path+"/history?cursor=0&cursor=1","GET",undefined,400);
+  await send(root+"?through=03%2F05%2F2028","GET",undefined,400);
+  await send(root+"?through=","GET",undefined,400);
+  await send(root+"?closed=true&closed=false","GET",undefined,400);
   assert.deepEqual(history.items.map(r=>r.action),["reopen","close"]);
   assert.equal(history.total,5);
   assert.equal(history.nextCursor,2);

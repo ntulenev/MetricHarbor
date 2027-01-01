@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {canFollow,capturedRow,memberName,pointText,queueQuery} from "../../client/decision-data.js";
+import {canFollow,capturedRow,memberName,ownerFilters,pointText,queueQuery} from "../../client/decision-data.js";
+
+test("a departed owner stays selected in filters without becoming eligible for assignment",()=>{
+  const members=[{id:"current",name:"Reviewer"}];
+  assert.deepEqual(ownerFilters(members,"old"),[["","All owners"],["current","Reviewer"],["old","Former member"]]);
+  assert.deepEqual(ownerFilters(members,"current"),ownerFilters(members));
+  assert.equal(members.length,1);
+});
 
 test("follow-up actions are limited to active project editors and administrators",()=>{
   for(const role of ["viewer","reader",undefined])assert.equal(canFollow({role},{}),false);
@@ -25,6 +32,8 @@ test("a decision opens only the original row of a visible edition",()=>{
   assert.equal(capturedRow(edition,{...source,widget:"two"}),null);
   for(const point of [-1,0.5,2,null])assert.equal(capturedRow(edition,{...source,point}),null);
   assert.equal(pointText(reading,data.points[0]),"2028-02-28 · All · 0 orders");
+  assert.equal(pointText({...reading,data:{...data,from:"2028-02-01",to:"2028-03-01"}},{value:47}),
+    "2028-02-01 to 2028-03-01 (exclusive) · All · 47 orders");
   assert.equal(pointText(reading,data.points[1]),"2028-02-29 · (Calendar gap) · No value");
   assert.match(pointText(reading,{value:10,exactValue:"10.00000000000000001"}),/10\.00000000000000001 orders/);
 });

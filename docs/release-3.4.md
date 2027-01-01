@@ -1,7 +1,7 @@
-# MetricHarbor 3.4.0-rc.1
+# MetricHarbor 3.4.0
 
-This candidate adds [follow-ups on report readings](report-editions.md#follow-up-on-a-reading).
-The latest stable release is [3.3.0](release-3.3.md).
+This stable release adds [follow-ups on report readings](report-editions.md#follow-up-on-a-reading).
+It upgrades [3.3.0](release-3.3.md) to schema 031.
 
 ## What changed
 
@@ -33,15 +33,29 @@ ledger. To roll back, restore the pre-upgrade backup and matching image together
 and reconcile subsequent writes. Follow [deployment guidance](deployment.md)
 and [private decision recovery](backups.md#private-report-decisions).
 
-## Candidate checks
+## Changes since RC.1
 
-Type checking, 193 .NET tests, 228 client tests and all four standard integration
+Follow-ups preserve the selected owner filter after a member leaves. A quality
+issue that closes before submission can no longer be linked. The form keeps the
+unsaved note so the editor can choose again. The API rejects ambiguous dates and
+repeated filter parameters. For totals, the row selector shows the covered period.
+Narrow screens show the applied edition and the selected reading as wrapping text.
+
+## Release checks
+
+Type checking, 194 .NET tests, 229 client tests and all four standard integration
 workflows passed with synthetic fixtures and disposable PostgreSQL databases.
 The report regression covers the new queue contract and an assignment race where
 one editor succeeds and the other receives a stale revision. It verifies the
 original value stays at 20 while the correction reads 22. Withdrawing the original
 hides its work and keeps the independent correction available.
 
-Browser, performance, deployment and populated [upgrade and restore rehearsals](predecessor.md)
-remain outside this run. Before stable promotion, walk through the queue with a keyboard
-and on narrow screens, then verify quarantine and reapproval on a restored copy.
+The [report library browser check](../tests/e2e/report-library.spec.js) covers keyboard
+navigation, mobile widths, reader visibility and focus restoration. The
+[isolated restore check](../tests/decision-restore.mjs) verifies that quarantine
+hides the queue until an editor explicitly approves the restored edition. The
+linked correction remains private. The assigned owner, history and captured
+readings survive reapproval. The [populated upgrade rehearsal](predecessor.md)
+applied migration 031 to a 3.3.0 fixture and verified an independent rollback
+copy with the 3.3.0 binary on schema 030. Performance and deployment checks
+remain outside this run.
