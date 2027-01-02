@@ -293,6 +293,35 @@ timeouts.
 The local notification rehearsal checked redaction, retry and deduplication against a loopback receiver.
 Performance, live notification delivery and deployment acceptance were outside this run.
 
+## RC.6 verification
+
+Three clean builds of `75e8c62` used .NET SDK 10.0.404, Node 24.22.1 and disposable
+PostgreSQL 17 databases. Each cycle passed 219 .NET tests, 244 client tests, type checking,
+formatting, integration tests, 52 Chromium tests and 28 migration paths from 005 through 032.
+Each installation restore reached schema 033 with one replay and zero notification attempts.
+The CLI and Visual Studio MSBuild analyzer controls and the cleanup checks passed separately.
+
+- Each of the three copied distributions passed the demo and nine browser checks. All 78 files
+  matched after normalizing generated HTTP timestamps. The comparison SHA-256 was
+  `5d974e3ff641a93ea2b1ec0dc85fdcd1f3624d9937072ed2153e7051a5e58a9b`.
+- The five-lead rehearsal used five scoped writers, REST and MCP for 60 synthetic datasets.
+  Missing numeric input withheld the total. Filling it with zero produced 2,699. Restoring the
+  original observation returned 2,700. The mobile dashboard and both APIs flagged the partial sum of 179.
+  The inspected point and values table also identified the affected day.
+- The independent restore preserved 9,671 observations, 70 receipts, ten dashboards and the
+  final reading of 2,710. All five previous writers were denied. The queue drained from 89 to
+  57 to 25 to zero. In a separate two-project comparison on the restored copy, a missing team
+  delivery passed the monthly rule at 1,257. Daily monitoring withheld the total until repair
+  restored 1,260. The source inventory stayed unchanged.
+- Report recovery compared 85 observations, two editions and two decision revisions. Access
+  was revoked, public links disabled and schedules paused. Both legacy 1.3.0 formats passed.
+  Populated upgrades from 3.4.0 applied 032 and 033. RC.1 and RC.2 applied 033. RC.3 through
+  RC.5 required no migration. Each predecessor reopened its own pre-upgrade backup.
+
+Complete the [per-project commissioning checks](team-operations.md#commission-five-projects)
+with each lead before unattended delivery. The local rehearsals used synthetic identities
+and data. They exclude live agent delivery, team notifications and deployment acceptance.
+
 ## Before stable promotion
 
 Keep the provisional limit of 25 real changes per automated upsert. A team lead
