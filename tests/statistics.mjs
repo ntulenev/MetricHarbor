@@ -144,7 +144,13 @@ export async function statistics(origin,token,projectId,root,headers){
     assert.equal((await api(path("sumIf")+range)).goalMet,null);
     assert.deepEqual(partial.structuredContent.points,await get("sumIf"));
     assert.deepEqual((await api(series))[widgets[8].id].points,partial.structuredContent.points);
+    const trendQuery={projectId,dashboardId:board.id,widgetId:rolling.id,from:period.from,to:"2028-03-03"};
+    const readTrend=async()=>client.callTool({name:"get_widget_data",arguments:trendQuery});
+    const incomplete=await api(widgetUrl+"&from=2028-02-29&to=2028-03-03");
+    assert.equal(incomplete.points.at(-1).missingSummand,true);
+    assert.deepEqual((await readTrend()).structuredContent.points,incomplete.points);
     await send([rows[0]]);
+    assert.deepEqual((await readTrend()).structuredContent.points,single.points);
   }finally{await client.close();}
   await send([{...rows[3],amount:20}]);
   assert.equal((await api(series))[widgets[3].id].points[0].value,14);

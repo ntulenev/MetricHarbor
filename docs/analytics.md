@@ -95,6 +95,11 @@ After publishing, check the project in a private window with a viewer account.
 
 ## Interpret a reading
 
+A running total stays partial after a missing numeric input in that group. A moving
+average stays partial until the last affected day leaves its calendar window.
+An observed day with only missing summands carries the warning without adding a
+number to the average. A gap contributes no value. A measured zero counts normally.
+
 Open **Info** for the selected widget. The flow shows available source information,
 the metric version and its destination. On the Metrics page expand Details to
 find published dashboards. Readers see only the information permitted by the

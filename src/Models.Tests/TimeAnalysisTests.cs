@@ -39,6 +39,35 @@ public sealed class TimeAnalysisTests
         Assert.Throws<Rejection>(() => analysis.Reference(query with { To = query.From }));
     }
 
+    [Theory]
+    [InlineData("rolling7", 7)]
+    [InlineData("rolling30", 30)]
+    [InlineData("rolling90", 90)]
+    [InlineData("cumulative", 90)]
+    public void PartialInputsRemainVisibleOnlyWithinTheAffectedGroupAndWindow(string mode, int days)
+    {
+        var start = new DateOnly(2028, 2, 28);
+        string Day(int offset) => start.AddDays(offset).ToString("yyyy-MM-dd");
+        var source = new Series(new("value"), 1, "items", 2, start, start.AddDays(days + 2),
+            "UTC", "day", ImmutableDictionary<string, string>.Empty,
+            [new(Day(0), "a", 8) { MissingSummand = true }, new(Day(0), "b", 0),
+                new(Day(1), "a", 13), new(Day(1), "b", 2), new(Day(1), "c", null) { MissingSummand = true },
+                new(Day(days - 1), "a", 0), new(Day(days), "a", 2), new(Day(days), "c", 1),
+                new(Day(days + 1), "c", 3)], null, false, null);
+        var points = new TimeAnalysis(mode).Transform(source).Points;
+        var cumulative = mode == "cumulative";
+        Assert.Equal(cumulative ? 21m : 10.5m, points[2].Value);
+        Assert.True(points[2].MissingSummand);
+        Assert.False(points[3].MissingSummand);
+        Assert.Null(points[4].Value);
+        Assert.True(points[5].MissingSummand);
+        Assert.Equal(cumulative, points[6].MissingSummand);
+        Assert.True(points[7].MissingSummand);
+        Assert.Equal(1m, points[7].Value);
+        Assert.Equal(cumulative, points[8].MissingSummand);
+        Assert.False(source.Points[2].MissingSummand);
+    }
+
     [Fact]
     public void WindowsUseElapsedDaysAndKeepGroupsAndNullsSeparate()
     {
