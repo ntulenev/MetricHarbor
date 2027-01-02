@@ -1,6 +1,6 @@
 import {notices} from "./operating-notices.js";
 import {html,heading,date,all} from "./ui.js";
-import {projectPath} from "./routes.js";
+import {projectPath,projectLabels} from "./routes.js";
 import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -11,7 +11,7 @@ export async function operations(ctx){
   const projects=(await all(ctx.api,"/projects")).filter(p=>!p.archived&&["admin","editor"].includes(p.role));
   /** @type {Item[]} */
   const rows=[];
-  for(const p of projects){
+  for(const p of projectLabels(projects)){
     if(ctx.signal.aborted)return;
     const admin=p.role==="admin";
     /** @param {string} path */
