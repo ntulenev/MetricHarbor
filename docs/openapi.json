@@ -3010,23 +3010,12 @@
             }
           },
           {
-            "name": "from",
-            "in": "query",
-            "description": "First included day.",
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted schedule revision. Use 1 for the first preview.",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "First excluded day.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
+              "type": "string"
             }
           }
         ],
@@ -13858,7 +13847,6 @@
         "tags": [
           "MetricHarbor"
         ],
-        "description": "Use lowercase filter.<key>=<value>. Repeat the exact key for alternatives.",
         "parameters": [
           {
             "name": "projectId",
@@ -13867,35 +13855,6 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "description": "Quoted revision returned in ETag.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "description": "First included day.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "First excluded day.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
             }
           }
         ],
@@ -13912,14 +13871,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "headers": {
-              "ETag": {
-                "description": "Quoted resource revision.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -13979,6 +13930,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Quoted audienceRevision from template preview.",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],

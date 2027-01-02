@@ -113,19 +113,26 @@ internal static class ApiContract
         var list = get && leaf is "users" or "members" or "projects" or "audit" or "datasets"
             or "metrics" or "dashboards" or "names" or "integrations" or "rows" or "imports" or "proposals";
         var extendHistory = method == HttpMethod.Post && resource == "quality" && leaf == "history";
+        var template = resource == "dashboards" && segments.Contains("templates");
+        var reviewPreview = resource == "reviews" && leaf == "preview";
         var calculation = leaf is "values" or "data" or "series" or "{field}" ||
-            resource != "public-approvals" && leaf == "preview" ||
+            resource != "public-approvals" && !template && !reviewPreview && leaf == "preview" ||
             method == HttpMethod.Post && resource == "editions" && leaf == "{id}";
         var revision = method == HttpMethod.Put || method == HttpMethod.Patch ||
             method == HttpMethod.Delete ||
             method == HttpMethod.Post && (leaf is "archive" or "restore" or "revoke" or "publish" or
                 "schema-versions"
             or "{replacement}" || resource == "editions" && leaf == "withdraw" ||
-                resource == "dashboards" && leaf == "preview" ||
+                resource == "dashboards" && leaf == "preview" && !template ||
+                template && leaf == "apply" || reviewPreview ||
                 resource == "proposals" && leaf == "review" || resource == "public-approvals");
         if (revision || extendHistory)
-            Parameter(op, "If-Match", "Quoted revision returned in ETag.", true, null,
-                ParameterLocation.Header);
+        {
+            var revisionSource = template ? "Quoted audienceRevision from template preview." :
+                reviewPreview ? "Quoted schedule revision. Use 1 for the first preview." :
+                "Quoted revision returned in ETag.";
+            Parameter(op, "If-Match", revisionSource, true, null, ParameterLocation.Header);
+        }
         if (list || get && leaf is "portfolio" or "metric-discovery" ||
             resource == "editions" && leaf == "catalog" ||
             get && resource == "decisions" && leaf is "decisions" or "history" ||
@@ -271,7 +278,7 @@ internal static class ApiContract
             if (schema != null && (!list || catalog || leaf == "metric-discovery" ||
                 resource is "metrics" or "members"))
                 response.Content = Content(schema);
-            if (!visitor && (created || revision || get && !list &&
+            if (!visitor && !template && !reviewPreview && (created || revision || get && !list &&
                 leaf is not ("portfolio" or "metric-discovery") &&
                 resource is not ("me" or "workspace" or "quality" or "alerts" or "views" or "reviews") &&
                 !calculation && leaf is not ("{batchId}" or "editions" or "catalog" or "decisions")

@@ -42,6 +42,8 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql,origi
   assert.equal((await get(root+"/inbox")).total,0);
   assert.equal((await get(root+"/capacity")).annual,0);
   await send(url+"/preview","POST",enable,403,1,editor);
+  await send(url+"/preview","POST",enable,428);
+  await send(url+"/preview","POST",enable,412,2);
   const projected=await send(url+"/preview","POST",enable,200,1);
   assert.equal(projected.plan.constraint,null);
   assert.equal(projected.plan.pauses[0].view,team.id);
