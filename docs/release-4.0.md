@@ -1,9 +1,24 @@
-# MetricHarbor 4.0.0-rc.7
+# MetricHarbor 4.0.0-rc.8
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.8
+
+- Running totals and rolling averages retain warnings while a partial sum contributes to the result.
+  Corrected live readings are recalculated. Existing captured editions keep their original evidence.
+- [REST and MCP](api.md) reject more than 50 filter values before deduplication. Use increasing
+  dates even for fixed widgets. Put report selections in the URL. Send an empty body or `{}`.
+- [Delivery settings](team-operations.md) protect existing assignments against concurrent changes.
+  External callers editing an existing assignment must include the last reviewed owner and hours
+  in `expected`. Editors get an administrator handoff. Reload open portal tabs after upgrading.
+- Portfolios prefer an unmodified source and explain custom calendars, calculations and visibility.
+  [Agent validation](api.md) distinguishes a fresh forecast from a replay and returns the live
+  schema version. Download updated writer instructions before the next unattended run.
+- RC.7 and RC.8 share schema 034. Keep a pre-upgrade backup and matching application and keys.
+  Use the [release checklist](implementation.md#full-release-verification) for qualification.
 
 ## What changed in RC.7
 
@@ -309,6 +324,40 @@ timeouts.
 
 The local notification rehearsal checked redaction, retry and deduplication against a loopback receiver.
 Performance, live notification delivery and deployment acceptance were outside this run.
+
+## RC.8 verification
+
+Application commit `fe87d6d` passed three complete local candidate cycles. The release
+merge adds this record. Each cycle used a clean build with .NET SDK 10.0.404 and Node 24.22.1.
+
+| Check | Cycle 1 | Cycle 2 | Cycle 3 |
+| --- | --- | --- | --- |
+| .NET tests | 233 | 233 | 233 |
+| Client tests | 246 | 246 | 246 |
+| Chromium tests | 54 | 54 | 54 |
+| Staged application browser checks | 12 | 12 | 12 |
+| Migration paths from 005 through 033 | 29 | 29 | 29 |
+| Files per staged publish | 78 | 78 | 78 |
+
+The normalized SHA-256 matched in all three publishes after removing generated HTTP timestamps.
+The digest was `0d3a34f721c6520dc967820ddef60487faaa828f549cb4bde2e4740b171bd3be`.
+
+- Formatting, type checking, API and MCP contract checks, access, workspace, data, demo,
+  quality, report and proposal regressions passed. CLI and Visual Studio analyzer controls
+  and the independent cleanup checks passed.
+- Each installation recovery reached schema 034, replayed one batch and attempted no notifications.
+  Report recovery compared 85 observations, two editions and two decision revisions.
+  Public links stayed disabled, schedules paused and old access revoked.
+- Each five-project restore retained 60 datasets, 9,671 observations, ten published dashboards
+  and 70 receipts. The combined reading remained 2,710. All five old writers were denied.
+  Missing daily coverage withheld the combined value until repair restored 1,260.
+  The source inventory stayed unchanged.
+- The populated 3.4.0 rehearsal applied 032, 033 and 034. RC.7 needed no migration.
+  Both previous binaries opened their respective pre-upgrade backups. Both legacy
+  1.3.0 package formats restored.
+
+The checks used synthetic data. Performance, external notification delivery, real project
+commissioning and deployment acceptance were outside this qualification.
 
 ## RC.7 verification
 

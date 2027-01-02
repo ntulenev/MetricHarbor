@@ -40,7 +40,11 @@ internal static class WorkspaceParameters
                 dataset = o.Dataset.Value,
                 owner = o.Owner?.Value,
                 o.Hours,
-                expected = o.Expected is { } state ? new { owner = state.Owner?.Value, state.Hours } : null
+                expected = o.Expected is { } state ? new
+                {
+                    owner = state.Owner?.Value,
+                    state.Hours
+                } : null
             },
             JobTransition o => new { job = o.Job.Value, o.Reason },
             RowSearch o => new

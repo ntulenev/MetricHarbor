@@ -4,6 +4,8 @@
 
 ## 4.x
 
+**[4.0.0-rc.8](release-4.0.md)** preserves partial-input warnings through derived readings, identifies historical validation counts, protects owner handovers and explains source widgets. Report capture rejects populated bodies. The database remains on schema 034.
+
 **[4.0.0-rc.7](release-4.0.md)** withholds decisions on partial sums, validates filters across the API and MCP and carries compared dates to the published source. Schema 034 separates feed ownership from hourly delivery checks.
 
 **[4.0.0-rc.6](release-4.0.md)** carries partial-sum warnings through charts, exports, REST and MCP. It pins manual deliveries to a dataset, preserves drafts after concurrent edits and helps readers recover from invalid portfolio selections. Schema 033 is unchanged.

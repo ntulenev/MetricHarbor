@@ -23,10 +23,20 @@ public sealed class PortfolioTests
         Assert.True(PortfolioSource.Locate(design, metric).CustomCalendar);
         var hidden = new Section(new(Guid.NewGuid()), "More", [total], Visibility: "collapsed");
         var other = new DashboardPage(new(Guid.NewGuid()), "Detail", [hidden]);
-        var extended = design with { Pages = [page, other] };
+        var extended = design with
+        {
+            Pages = [page, other]
+        };
         Assert.Equal("collapsed", PortfolioSource.Locate(extended, metric).Visibility);
-        var visible = other with { Id = new(Guid.NewGuid()), Sections = [hidden with { Visibility = null }] };
-        var all = extended with { Pages = [page, other, visible] };
+        var visible = other with
+        {
+            Id = new(Guid.NewGuid()),
+            Sections = [hidden with { Visibility = null }]
+        };
+        var all = extended with
+        {
+            Pages = [page, other, visible]
+        };
         Assert.Equal(visible.Id, PortfolioSource.Locate(all, metric).Page);
         Assert.Throws<Rejection>(() => PortfolioSource.Locate(all, Entry(2).Definition));
     }

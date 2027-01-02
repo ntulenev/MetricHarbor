@@ -21,9 +21,19 @@ public sealed class FilterTests
             ImmutableDictionary<string, string>.Empty, AnyOf: ImmutableDictionary<string,
                 ImmutableArray<string>>.Empty.Add("service", ["Web", "Queue"]).Add("region", ["A", "B"]));
         Assert.Equal(2, widget.Bind(metric, query).AnyOf!["region"].Length);
-        var pinned = widget with { From = query.From, To = query.To };
-        var simple = query with { AnyOf = null };
-        Assert.Equal(query.From, pinned.Bind(metric, simple with { From = query.From.AddDays(1) }).From);
+        var pinned = widget with
+        {
+            From = query.From,
+            To = query.To
+        };
+        var simple = query with
+        {
+            AnyOf = null
+        };
+        Assert.Equal(query.From, pinned.Bind(metric, simple with
+        {
+            From = query.From.AddDays(1)
+        }).From);
         foreach (var until in new[] { query.From, query.From.AddDays(-1) })
         {
             var error = Assert.Throws<Rejection>(() => pinned.Bind(metric, simple with { To = until }));

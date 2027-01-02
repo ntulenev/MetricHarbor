@@ -17,7 +17,10 @@ public sealed record DeliveryExpectation(DatasetId Dataset, UserId? Owner, int H
     /// <summary>
     /// Settings the operator reviewed before submitting this change.
     /// </summary>
-    public DeliveryExpectationSnapshot? Expected { get; init; }
+    public DeliveryExpectationSnapshot? Expected
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Prevents another operator's assignment or timer change from being overwritten.

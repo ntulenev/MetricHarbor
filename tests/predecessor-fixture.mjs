@@ -25,8 +25,9 @@ export function profileFor(tag){
   const retention=["v3.4.0","v3.5.0-rc.1"].includes(tag);
   const monthly=["v3.6.0-rc.1","v3.7.0-rc.1","v3.8.0-rc.1","v4.0.0-rc.1","v4.0.0-rc.2"].includes(tag);
   const receipts=["v4.0.0-rc.3","v4.0.0-rc.4","v4.0.0-rc.5","v4.0.0-rc.6"].includes(tag);
-  const visual=receipts||monthly||retention||["v3.1.0-rc.1","v3.1.0","v3.2.0","v3.3.0"].includes(tag);
-  const schema=receipts?33:monthly?32:retention?31:visual||["v3.0.0","v3.0.1"].includes(tag)?approvalsSchema:supported.get(tag);
+  const ownership=tag==="v4.0.0-rc.7";
+  const visual=ownership||receipts||monthly||retention||["v3.1.0-rc.1","v3.1.0","v3.2.0","v3.3.0"].includes(tag);
+  const schema=ownership?34:receipts?33:monthly?32:retention?31:visual||["v3.0.0","v3.0.1"].includes(tag)?approvalsSchema:supported.get(tag);
   assert.ok(schema,"Choose a supported predecessor tag");
   return {tag,schema,visual,modern:schema>=approvalsSchema||releaseMatrix.includes(tag),alerts:schema>=26,views:schema>=27,
     editions:schema>=28,schedules:schema>=29};

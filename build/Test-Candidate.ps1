@@ -19,7 +19,7 @@ try {
         for ($cycle=1; $cycle -le $Cycles; $cycle++) {
             $env:HARBOR_DLL = $null
             node build/check-release.mjs
-            npm ci
+            npm ci --prefer-offline --no-audit --no-fund
             dotnet restore src/MetricHarbor.slnx
             dotnet build src/MetricHarbor.slnx --no-restore -v:q
             dotnet format src/MetricHarbor.slnx --no-restore --verify-no-changes
@@ -36,7 +36,9 @@ try {
             node tests/upgrade.mjs
             npx playwright install chromium --only-shell
             node tests/recovery.mjs
-            npm run test:e2e
+            node tests/decision-restore.mjs
+            node tests/portfolio-restore.mjs
+            npm run test:e2e -- --workers=2 --reporter=list
             dotnet publish src/MetricHarbor -c Release --no-restore
             $stage = Join-Path $checkout ".git/published-$cycle"
             $output = 'src/MetricHarbor/bin/Release/net10.0/publish'
@@ -48,7 +50,7 @@ try {
             if ($baseline -and $identity -ne $baseline) { throw 'Published file set changed between cycles' }
             $baseline = $identity
             node tests/demo.mjs
-            npx playwright test timeline.spec.js chart-regressions.spec.js page-consistency.spec.js comparison.spec.js
+            npx playwright test timeline.spec.js chart-regressions.spec.js page-consistency.spec.js comparison.spec.js project-setup.spec.js --workers=2 --reporter=list
             if (git status --porcelain) { throw 'Unexpected changes after verification' }
             $files = Get-ChildItem src -Recurse -File | Measure-Object Length -Sum
             Write-Output "Cycle $cycle passed with $($files.Count) files and $($files.Sum) bytes under src."
