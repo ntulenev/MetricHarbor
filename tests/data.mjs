@@ -273,6 +273,10 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.equal(readings[widget.id].points[0].value,27);
   assert.equal(readings[widget.id].link??null,null);
   assert.deepEqual(Object.keys(await api(previewPage+"&start=1&count=1",pair,200,"POST",1)),[second.id]);
+  const sibling=structuredClone(pair);
+  sibling.pages[0].sections[0].widgets[1].filterField=null;
+  const slice=await api(previewPage+"&start=1&count=1&filter.store=north",sibling,200,"POST",1);
+  assert.equal(slice[second.id].points[0].value,27);
   await api(previewPage,pair,412,"POST",2);
   await api(previewPage,pair,428,"POST");
   assert.equal((await api(path + "/draft")).revision, 1);
@@ -303,6 +307,17 @@ await isolated(async ({ origin, token, restart, sql }) => {
   assert.deepEqual(await api(pagePath+"&publication=3&start=1&count=1"),{});
   assert.deepEqual((await api(pagePath+"&publication=3"))[widget.id],await api(widgetPath));
   assert.equal((await api(pagePath+"&publication=3&filter.store=north"))[widget.id].points[0].value,22);
+  for(const scope of [widgetPath,pagePath+"&publication=3",preview]){
+    const get=(options,status)=>scope===preview?api(scope+options,design,status,"POST",4):
+      api(scope+options,undefined,status);
+    for(const options of ["&filters.store=north","&interval=day","&from=2028-02-29"])
+      await get(options,400);
+    for(const options of ["&filter.Store=north","&filter.unknown=x",
+      "&filter.store=north&filter."+widget.filterField+"=south"])
+      await get(options,422);
+    const all=await get("&filter.store=north&filter.store=south",200);
+    assert.equal((all[widget.id]??all).points[0].value,27);
+  }
   await api(widgetPath + "&publication=1", undefined, 412);
   assert.equal((await api(widgetPath)).points[0].value, 27);
   const previous=(await api(widgetPath)).previous;

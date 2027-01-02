@@ -109,10 +109,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       const params = new URLSearchParams({
         from: w.from || period.from,
         to: w.to || period.to,
-        version: String(w.metricVersion),
-        interval: w.interval,
       });
-      if (w.groupBy) params.set("groupBy", w.groupBy);
       /** @param {string} id */
       const key = (id) =>
         m.schema.fields.find((/** @type {Item} */ f) => f.id === id)?.key;

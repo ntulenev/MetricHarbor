@@ -147,7 +147,20 @@ async function exerciseContract(api,origin,token) {
   const read=await fetch(origin+"/api/v1/portfolio/read",{method:"POST",headers:{...auth,"content-type":"application/json"},
     body:JSON.stringify({from:"2028-02-29",to:"2028-03-01",selections:[selection],disjoint:false})});
   assert.equal(read.status,200);
-  assert.deepEqual((await read.json()).rows[0].selection,selection);
+  const portfolioRow=(await read.json()).rows[0];
+  assert.deepEqual(portfolioRow.selection,selection);
+  const schemas=api.components.schemas;
+  const resolveSchema=s=>schemas[s.$ref.split("/").at(-1)];
+  const envelope=resolveSchema(api.paths["/api/v1/portfolio/read"].post.responses[200]
+    .content["application/json"].schema);
+  const definition=resolveSchema(envelope.properties.rows.items).properties.definition;
+  assert.equal(definition.$ref,"#/components/schemas/ReaderDefinition");
+  for(const [sample,type] of [[portfolioRow.definition,"ReaderDefinition"],
+      [portfolioRow.definition.schema,"ReaderSchema"],
+      ...portfolioRow.definition.schema.fields.map(field=>[field,"ReaderDimension"])]){
+    for(const key of schemas[type].required)assert.ok(key in sample,type+"."+key);
+    for(const key of Object.keys(sample))assert.ok(key in schemas[type].properties,type+"."+key);
+  }
   for(const endpoint of ["health","access-review","migration-panel"]){
     const route=root+"/workspace/"+endpoint;
     const def=api.paths[route].get.responses[200].content["application/json"].schema;

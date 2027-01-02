@@ -51,6 +51,8 @@ await isolated(async ({origin,token,sql,restart})=>{
   const selected=range+"&filter."+widget.filterField+"=Central";
   const spec=await (await fetch(origin+"/openapi/v1.json")).json();
   const readEdition=status=>responseReader(spec,"/api/v1/projects/{projectId}/editions/{id}","post",status);
+  await send(path+selected.replace("filter.","filters."),"POST",{},400);
+  await send(path+selected+"&previousId="+randomUUID(),"POST",{},400);
   await send(path+selected.replace("filter.","Filter."),"POST",{},422);
   await send(path+selected+"&FILTER."+widget.filterField+"=East","POST",{},422);
   await send(path+selected,"POST",{},403,reader);

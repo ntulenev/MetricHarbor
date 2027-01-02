@@ -687,7 +687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal"
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -16693,7 +16693,7 @@
           }
         }
       },
-      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal": {
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal": {
         "required": [
           "rows",
           "combined"
@@ -16706,7 +16706,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring"
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring"
             }
           },
           "combined": {
@@ -16714,7 +16714,7 @@
           }
         }
       },
-      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring": {
+      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring": {
         "required": [
           "selection",
           "revision",
@@ -16772,7 +16772,9 @@
               "string"
             ]
           },
-          "definition": {},
+          "definition": {
+            "$ref": "#/components/schemas/ReaderDefinition"
+          },
           "grain": {
             "type": [
               "null",
@@ -20622,6 +20624,167 @@
           }
         },
         "description": "Paired source totals for auditing one percentage without disclosing individual rows."
+      },
+      "ReaderDefinition": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "category",
+          "version",
+          "aggregation",
+          "unit",
+          "precision",
+          "dimensions",
+          "freshnessHours",
+          "schema",
+          "goal",
+          "owner",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable metric identity.",
+            "$ref": "#/components/schemas/MetricId"
+          },
+          "key": {
+            "description": "Lookup key.",
+            "$ref": "#/components/schemas/MetricKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional catalog group."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pinned version.",
+            "format": "int32"
+          },
+          "aggregation": {
+            "type": "string",
+            "description": "Calculation applied to observations."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Display unit."
+          },
+          "precision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Decimal places shown.",
+            "format": "int32"
+          },
+          "dimensions": {
+            "type": "array",
+            "description": "Reporting dimensions."
+          },
+          "freshnessHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Optional freshness target in hours.",
+            "format": "int32"
+          },
+          "schema": {
+            "description": "Visible schema.",
+            "$ref": "#/components/schemas/ReaderSchema"
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Optional performance goal.",
+                "$ref": "#/components/schemas/MetricGoal"
+              }
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "description": "Responsible team."
+          },
+          "description": {
+            "type": "string",
+            "description": "Explanation of this metric."
+          }
+        },
+        "description": "Describes the visible metric definition for signed-in readers."
+      },
+      "ReaderDimension": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "type",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable field identity.",
+            "$ref": "#/components/schemas/FieldId"
+          },
+          "key": {
+            "description": "Filter key.",
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "type": {
+            "type": "string",
+            "description": "Value type."
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Published choices."
+          }
+        },
+        "description": "Describes one published reporting field without its ingestion settings."
+      },
+      "ReaderSchema": {
+        "required": [
+          "timeZone",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "description": "Reporting time zone."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderDimension"
+            },
+            "description": "Exposed dimension fields."
+          }
+        },
+        "description": "Contains the calendar and reporting dimensions available to a reader."
       },
       "Receipt": {
         "required": [

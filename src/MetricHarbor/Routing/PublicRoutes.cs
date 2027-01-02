@@ -45,18 +45,19 @@ internal static class PublicRoutes
             async (Guid projectId, Guid id, Guid page, long publication, int? start, int? count,
                 HttpContext c, IBoards boards, CancellationToken token) =>
                 (await boards.PageAsync(Actor.Visitor, new(projectId), new(id), new(page),
-                    MetricRoutes.Query(c.Request), token, publication, start, count))
+                    MetricRoutes.Query(c.Request, "publication", "start", "count"), token,
+                    publication, start, count))
                     .ToDictionary(pair => pair.Key.ToString(), pair => pair.Value));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/data",
             (Guid projectId, Guid id, Guid widgetId, long? publication, HttpContext c, IBoards boards,
                 CancellationToken token) =>
                 boards.WidgetAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
-                    MetricRoutes.Query(c.Request), token, publication));
+                    MetricRoutes.Query(c.Request, "publication"), token, publication));
         group.MapGet("/dashboards/{id:guid}/widgets/{widgetId:guid}/choices/{field:guid}",
             async (Guid projectId, Guid id, Guid widgetId, Guid field, long publication, HttpContext c,
                 IBoards boards, CancellationToken token) =>
                 (await boards.VisitorChoicesAsync(Actor.Visitor, new(projectId), new(id), new(widgetId),
-                    new(field), publication, MetricRoutes.Query(c.Request), token)).Values);
+                    new(field), publication, MetricRoutes.Query(c.Request, "publication"), token)).Values);
         group.MapGet("/metrics", async (Guid projectId, Guid? dashboard, HttpContext c, IMetrics metrics,
             CancellationToken token) =>
         {

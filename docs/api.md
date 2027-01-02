@@ -231,6 +231,16 @@ Filter names use the lowercase prefix `filter.`. Repeat the same key with the ex
 same casing for alternative values. Differently cased prefixes, empty keys and mixed
 spellings of the same key return HTTP 422 before calculation or report capture.
 This rule also covers widget, page, preview, report replay and visitor queries.
+Use either a linked field ID or its exact key for a widget. A page accepts links
+from the whole visible page, including readings outside a requested slice. Sending
+both aliases for one field or an unknown field fails with HTTP 422. Unsupported
+options such as `filters.store` fail with HTTP 400. A widget uses its pinned
+interval, grouping and version. Send only dates, filters and the publication
+revision on a published widget read.
+
+Validation checks timestamp syntax even for an accepted batch ID. A fractional
+point requires digits. An old accepted write remains replayable under its original
+fingerprint. A validation refusal does not change the stored receipt.
 
 Define `volume` as sum of count with unit orders and dimension store. Publish a dashboard using that metric. The path `/metrics/volume/values?from=2028-02-29&to=2028-03-01&interval=day&filter.store=north` returns 20 for the sample. The start is inclusive and the end exclusive, in the dataset's time zone. Use version to request an older published definition. The catalog offers sum, countRows, avg, min, max, last, prepared and [statistical calculations](analytics.md). A prepared value requires exactly one non-null value per group.
 
