@@ -75,6 +75,15 @@ async function exerciseContract(api,origin,token) {
   for(const [,kind,id] of JSON.stringify(api).matchAll(/"#\/components\/(\w+)\/([^"]+)"/g))
     assert.ok(api.components[kind]?.[id],"Unresolved "+kind+"/"+id);
   const headers=(suffix,method="get")=>api.paths[root+suffix][method].responses[200].headers??{};
+  for(const [suffix,required] of [
+    ["/dashboards/templates/preview",[]],["/dashboards/templates/apply",["If-Match"]],
+    ["/reviews/{view}/preview",["If-Match"]],["/metrics/preview",["from","to"]],
+    ["/dashboards/{id}/pages/{page}/preview",["If-Match","from","to"]]]){
+    const op=api.paths[root+suffix].post;
+    assert.deepEqual(op.parameters.filter(p=>p.required&&p.in!=="path").map(p=>p.name).sort(),required,suffix);
+    if(required.includes("If-Match"))assert.ok(op.parameters.some(p=>p.in==="header"&&p.name==="If-Match"));
+    if(!required.includes("from"))assert.ok(!headers(suffix,"post").ETag);
+  }
   const extend=api.paths[root+"/quality/rules/{dataset}/history"].post.parameters;
   assert.ok(extend.some(p=>p.name==="If-Match"&&p.in==="header"&&p.required));
   assert.ok(!extend.some(p=>["cursor","limit"].includes(p.name)));

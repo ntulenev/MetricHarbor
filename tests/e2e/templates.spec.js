@@ -32,6 +32,7 @@ test("reuse a publication with destination readings, cancellation, audience chec
     broken.template.pages[0].sections[0].widgets[1].layout.y=0;
     await api(apply,broken,destination.revision,"POST",422);
     const sample=await api(preview,plan);
+    expect((await api(apply,plan,null,"POST",428)).code).toBe("missing_revision");
     expect(sample.readings[0].points[0].value).toBe(expected);
     expect(sample.dashboard.publishedAt).toBeNull();
     expect(sample.dashboard.design.pages[0].sections[0].widgets[1].detail.dashboard).toBe(sample.dashboard.id);

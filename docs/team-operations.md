@@ -20,6 +20,9 @@ and definition data.
 
 **Operator inbox** shows current work and a rolling 24-hour or seven-day summary of failures.
 Project cards show how many reporting periods are waiting for evaluation. Follow a pending dataset to review its reporting window. Refresh queue updates both the latest result and the remaining work while preserving edits to the rule.
+If another operator saves or disables the rule while you edit it, compare their settings
+with your draft. **Use saved settings** discards your edits. **Keep my draft** restores
+the form for review. Save again to apply the draft to the current revision.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,
 plus recent backup jobs. The summary checks the latest ten failures per dataset.

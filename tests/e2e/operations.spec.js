@@ -236,6 +236,55 @@ test("five active workspaces reconcile delivery windows and operator visibility"
   });
 });
 
+test("a reporting revision conflict preserves the draft through review, reapply and disable",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const headers={authorization:"Bearer "+await token("owner"),"content-type":"application/json"};
+    const project=sql("select project_id from projects where slug='engineering'");
+    const root=origin+"/api/v1/projects/"+project;
+    const [feed]=await (await fetch(root+"/datasets",{headers})).json();
+    const url=root+"/quality/rules/"+feed.id;
+    const update=async(revision,minimumRows,period="daily")=>{
+      const response=await fetch(url,{headers:{...headers,"if-match":String(revision)},method:"PUT",
+        body:JSON.stringify({period,minimumRows,graceHours:0,groupField:null,groups:[]})});
+      expect(response.status).toBe(200);
+      return (await response.json()).revision;
+    };
+    const first=await update(1,1);
+    await page.goto(origin);
+    for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
+    await page.waitForURL(origin+"/");
+    await page.goto(origin+"/engineering/health");
+    const editor=page.locator("details.quality-rule").first();
+    await editor.locator("summary").click();
+    const minimum=editor.getByLabel("Minimum rows");
+    const button=name=>editor.getByRole("button",{name,exact:true});
+    await minimum.fill("88");
+    const second=await update(first,5);
+    await button("Refresh queue").press("Enter");
+    await expect(editor.getByRole("alert")).toContainText("Another session changed");
+    await expect(minimum).toHaveValue("88");
+    await expect(button("Refresh queue")).toBeFocused();
+    await expect(button("Save reporting rule")).toBeDisabled();
+    await button("Keep my draft").click();
+    await expect(minimum).toHaveValue("88");
+    const applied=page.waitForResponse(r=>r.url()===url&&r.request().method()==="PUT");
+    await button("Save reporting rule").click();
+    const result=await (await applied).json();
+    expect(result.rule.minimumRows).toBe(88);
+    expect(result.revision).toBe(second+1);
+    await expect(editor.locator(".window-period")).toContainText("of 88");
+    await minimum.fill("33");
+    await update(result.revision,1,"off");
+    await button("Save reporting rule").click();
+    await expect(editor.getByRole("alert")).toContainText("Another session changed");
+    await expect(minimum).toHaveValue("33");
+    await button("Use saved settings").click();
+    await expect(editor.getByLabel("Report period")).toHaveValue("off");
+    await expect(button("Refresh queue")).toHaveCount(0);
+  });
+});
+
 test("a verified transfer never signals local backup coverage",async({page})=>{
   await isolated(async({origin,sql})=>{
     sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
