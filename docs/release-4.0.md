@@ -1,9 +1,23 @@
-# MetricHarbor 4.0.0-rc.8
+# MetricHarbor 4.0.0-rc.9
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.9
+
+- [Project setup](team-operations.md) tracks verified writer receipts separately from configuration.
+  Checks last for the current visit. Repeat them after rotating a writer or changing a schema.
+- Open a pending count in Operations to inspect that dataset's reporting window. Editors can
+  refresh progress. Administrators can queue earlier periods and adjust the rule.
+  The mobile checklist gives each feed its own section and the batch ID a full row.
+- [Portfolio rates](portfolios.md) show excluded pairs beside project totals and daily readings.
+  No complete pairs, zero denominators and measured zero have distinct labels.
+- Download fresh writer instructions to use the [offline decision example](../examples/writer-decision.mjs).
+  Match the grant ID and batch ID before relying on counts. A replay requires a status check.
+- RC.8 and RC.9 share schema 034. Preserve the pre-upgrade backup and matching application and keys.
+  See [local verification](implementation.md#full-release-verification) for the release checks.
 
 ## What changed in RC.8
 

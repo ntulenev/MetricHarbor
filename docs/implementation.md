@@ -47,7 +47,7 @@ to start while a registered process is active. Once the process exits, retry
 
 ## Full release verification
 
-Versions 3.4 and 3.5 use schema version 031. Versions 3.6 through 4.0.0-rc.2 use schema 032. Versions 4.0.0-rc.3 through 4.0.0-rc.6 use schema 033. Versions 4.0.0-rc.7 and 4.0.0-rc.8 use schema 034 for independent ownership and delivery timers. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+Versions 3.4 and 3.5 use schema version 031. Versions 3.6 through 4.0.0-rc.2 use schema 032. Versions 4.0.0-rc.3 through 4.0.0-rc.6 use schema 033. Versions 4.0.0-rc.7 through 4.0.0-rc.9 use schema 034 for independent ownership and delivery timers. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 
@@ -96,7 +96,7 @@ node tests/predecessor.mjs --matrix
 # Populated upgrade from the previous stable release and independent rollback.
 node tests/predecessor.mjs v3.1.0
 node tests/predecessor.mjs v3.4.0
-node tests/predecessor.mjs v4.0.0-rc.7
+node tests/predecessor.mjs v4.0.0-rc.8
 npm run test:e2e
 dotnet publish src/MetricHarbor/MetricHarbor.csproj -c Release --no-restore
 $env:HARBOR_DLL = 'src/MetricHarbor/bin/Release/net10.0/publish/MetricHarbor.dll'
