@@ -26,6 +26,14 @@ public static class Wire
             if (type.Type == typeof(PortfolioRequest) || type.Type == typeof(PortfolioSelection) ||
                 type.Type == typeof(BatchInput))
                 type.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+            if (type.Type == typeof(ReviewSchedule))
+            {
+                var dispatch = type.Properties.FirstOrDefault(p =>
+                    p.AttributeProvider is System.Reflection.PropertyInfo property &&
+                    property.Name == nameof(ReviewSchedule.DispatchAt));
+                if (dispatch != null)
+                    type.Properties.Remove(dispatch);
+            }
             if (type.Type == typeof(Dashboard))
             {
                 foreach (var property in type.Properties.Where(p => p.PropertyType == typeof(TemplateId)))

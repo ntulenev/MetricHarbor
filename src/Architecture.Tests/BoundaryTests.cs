@@ -25,6 +25,13 @@ public sealed class BoundaryTests
     }
 
     [Fact]
+    public void DomainUsesNeitherJsonAttributesNorSerialization()
+    {
+        Assert.DoesNotContain(typeof(ProjectId).Assembly.GetReferencedAssemblies(),
+            reference => reference.Name is "System.Text.Json" or "Newtonsoft.Json");
+    }
+
+    [Fact]
     public void DatasetCannotStandInForProject()
     {
         var code = """

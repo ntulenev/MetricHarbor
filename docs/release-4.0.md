@@ -1,9 +1,26 @@
-# MetricHarbor 4.0.0-rc.6
+# MetricHarbor 4.0.0-rc.7
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.7
+
+- Goals and alerts with incomplete sums stay undecided. An open incident remains open until
+  complete evidence supports a change. Measured zero still counts.
+- Comparisons flag incomplete current or prior values. Review affected captures before publishing.
+  Existing editions retain their original evidence. Check the source before relying on old baselines.
+- The [query contract](api.md) rejects unsupported options, unknown linked fields and conflicting aliases.
+  Validation checks timestamps on accepted replays while the original receipt stays intact.
+  OpenAPI describes the visible portfolio definition and source widget.
+- The [portfolio](portfolios.md) opens a matching published page at the compared dates.
+  Duplicate names have distinct labels. A changed publication requires review.
+- Apply migration 034 before starting this version. Back up the database, keys and previous
+  application together. Roll back with a matching pre-upgrade backup and image.
+  [Delivery settings](team-operations.md) retain ownership with the hourly timer off.
+  Check for previously removed owners and reassign ineligible members.
+- Worker dispatch timing stays private to the scheduler. The domain no longer depends on JSON attributes.
 
 ## What changed in RC.6
 

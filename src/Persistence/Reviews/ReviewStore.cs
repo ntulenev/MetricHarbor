@@ -36,7 +36,7 @@ public sealed class ReviewStore : IReviewStore
         if (state.Cadence.Enabled)
             throw new Rejection("invalid_request");
         if (await _db.ExecuteAsync("""
-            update review_schedules set revision=$3,definition=$4::jsonb,due_at=null
+            update review_schedules set revision=$3,definition=$4::jsonb - 'DispatchAt',due_at=null
             where project_id=$1 and view_id=$2 and revision=$3-1
             """, project.Value, state.View.Value, state.Revision, JsonSerializer.Serialize(state)) != 1)
             throw new Rejection("stale_revision");
@@ -102,7 +102,7 @@ public sealed class ReviewStore : IReviewStore
     {
         await _db.ExecuteAsync("""
             insert into review_schedules(project_id,view_id,owner_id,revision,definition,due_at)
-            values ($1,$2,$3,$4,$5::jsonb,$6::timestamptz)
+            values ($1,$2,$3,$4,$5::jsonb - 'DispatchAt',$6::timestamptz)
             on conflict(project_id,view_id) do update set owner_id=excluded.owner_id,
               revision=excluded.revision,definition=excluded.definition,due_at=excluded.due_at
             """, project.Value, state.View.Value, owner.Value, state.Revision,
