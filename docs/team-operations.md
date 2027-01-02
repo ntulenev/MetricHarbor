@@ -89,10 +89,43 @@ absent group within its window.
 
 Each team lead grants one dedicated **Data writer** access to only the
 intended datasets. Download **Writer instructions** from Integrations. The JSON file
-contains the project and subject, allowed field definitions, endpoint URLs and MCP tool
+contains the project, grant ID and subject, allowed field definitions, endpoint URLs and MCP tool
 names. Treat it as internal configuration. Supply the short-lived token separately.
 Check the live schema at run time. Keep the run ID, source row count, distinct source key count
 and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
+
+### Check a writer decision
+
+The [offline agent example](../examples/writer-decision.mjs) accepts a fresh writer export,
+a batch plan and a decoded response. It makes no requests. Download a new export after rotating
+a grant or changing a schema. Use the same project and dataset endpoint for every step.
+Prepare the plan from the source before validating. Keep the payload and ID together.
+
+```js
+const plan = {
+  projectId, datasetId, batchId, schemaVersion,
+  sourceRows: 30, distinctKeys: 30, inserts: 2, updates: 25,
+  transport: "mcp", mode: "upsert"
+};
+const decision = reviewValidation(kit, plan, validation);
+```
+
+Use the REST body or MCP `structuredContent`. The counters in this example leave three
+unchanged rows. The agent must establish the expected counts independently. If it cannot,
+stop and request review. Keep `mode` in the plan for MCP and omit it from the tool arguments.
+
+| Decision | Agent action |
+| --- | --- |
+| `submit` | Send the exact validated payload and ID. Check the returned receipt with `reviewReceipt`. |
+| `check_status` | Read the recorded receipt by ID. Pass it to `reviewReceipt` before proceeding. |
+| `counts_match` | Reconcile source keys, group coverage and time range. Check the live schema before the next batch. |
+| `review` | Pause and contact the lead. Check an uncertain submission by ID before any retry. |
+
+A successful validation reserves no data. Another writer can change the stored rows
+between preview and submission. A previous receipt can match the original counts after
+a schema change. It confirms the earlier delivery only.
+
+### Delivery and recovery
 
 1. Validate each batch of up to 1,000 records. Only a `validationBasis` of `forecast`
    predicts inserts and changes at read time. Check `currentSchemaVersion` against

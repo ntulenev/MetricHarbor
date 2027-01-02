@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import {writerContract} from "../../client/writer-contract.js";
 
 test("a writer handoff includes only active granted datasets and no private metadata",()=>{
-  const grant={subject:"collector",profile:"writer",expires:"2030-01-01",datasets:["one","two"]};
+  const grant={id:"grant",subject:"collector",profile:"writer",expires:"2030-01-01",datasets:["one","two"]};
   const exportFor=(change={})=>writerContract({id:"project",slug:"sample"},{...grant,...change},
     [{id:"one",version:2,fields:[],note:"private"},{id:"two",archived:true},{id:"three"}],"https://example.invalid",0);
   const kit=exportFor();
+  assert.equal(kit.grantId,"grant");
   assert.deepEqual(kit.datasets.map(d=>d.id),["one"]);
   assert.deepEqual(kit.mcp.modes,["upsert"]);
   assert.deepEqual(kit.delivery.rest.modes,["append","upsert"]);
