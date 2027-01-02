@@ -14,6 +14,9 @@ test("a writer handoff includes only active granted datasets and no private meta
   assert.equal(kit.delivery.rest.queryOptions,false);
   assert.equal(kit.delivery.maxAutomatedChanges,25);
   assert.equal(kit.delivery.maxRows,1000);
+  assert.equal(kit.replacement.missingOptional,"clear");
+  assert.equal(kit.replacement.example.retain.notes,kit.replacement.example.original.notes);
+  assert.equal(kit.replacement.example.clear.notes,null);
   assert.equal(kit.mcp.arguments.projectId,"project");
   assert.equal(kit.datasets[0].manualReview,"https://example.invalid/sample/deliveries/one");
   assert.equal(kit.validationFailure.receipt,false);

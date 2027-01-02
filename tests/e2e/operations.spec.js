@@ -211,6 +211,12 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await proof.fill(deliveryId);
     await page.getByRole("button",{name:"Verify writer receipt"}).click();
     await expect(page.getByText(/Confirmed · sample-collector/)).toBeVisible();
+    const update=await fetch(origin+"/api/v1/projects/"+contract.project+"/datasets/"+contract.datasets[0].id+"/schema-versions",{
+      method:"POST",headers:{authorization:"Bearer "+owner,"content-type":"application/json","if-match":"1"},
+      body:JSON.stringify({key:"notes",name:"Notes",type:"text",required:false,keyPart:false})});
+    expect(update.status).toBe(200);
+    await page.getByRole("button",{name:"Verify writer receipt"}).click();
+    await expect(page.getByText(/Submitted schema v1 · Current v2.*Validate a new batch/)).toBeVisible();
     await proof.fill(randomUUID());
     await expect(page.getByText(/Confirmed · sample-collector/)).toHaveCount(0);
     await page.getByRole("button",{name:"Verify writer receipt"}).click();
@@ -277,6 +283,8 @@ test("a manual correction stays with its rejected receipt and destination",async
     const feed=n=>create(base,{key:"feed_"+n,name:"Feed "+n,grain:"instant",timeZone:"UTC",
       fields:[{key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false}]});
     const first=await feed(0),last=await feed(9);
+    await create(base,{key:"other",name:"Feed 9",grain:"instant",timeZone:"UTC",
+      fields:[{key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false}]});
     const rows=Array.from({length:26},(_,i)=>({observedAt:new Date(Date.UTC(2026,0,i+1)).toISOString(),quantity:1}));
     const path=base+"/"+last.id+"/imports";
     await create(path,{mode:"upsert",batchId:randomUUID(),schemaVersion:1,rows},200);
@@ -295,6 +303,19 @@ test("a manual correction stays with its rejected receipt and destination",async
     await workflow.selectOption("");
     await expect(page.locator(".migration-help")).toBeHidden();
     await expect(page.locator(".delivery-help")).toBeVisible();
+    const destination=page.getByLabel("Destination dataset");
+    await destination.selectOption(first.id);
+    const file=page.locator("input[type=file]");
+    await file.setInputFiles({name:"sample.csv",mimeType:"text/csv",buffer:Buffer.from("observedAt,quantity\n")});
+    await destination.selectOption(last.id);
+    expect(await file.evaluate(e=>e.files.length)).toBe(0);
+    await page.goto(prefix+"deliveries/"+last.id);
+    await expect(destination.locator("option")).toHaveCount(1);
+    await expect(destination).toHaveValue(last.id);
+    await expect(workflow).toHaveCount(0);
+    await expect(page.getByText(/Destination · Sample repair .*feed_9 · v1/)).toBeVisible();
+    await page.getByRole("link",{name:"Start a separate import or migration"}).click();
+    await expect(workflow).toBeVisible();
     await page.goto(prefix+"datasets/"+last.id+"/"+batchId);
     await page.locator("details.receipt summary").press("Enter");
     await button("Review manual import options").press("Enter");

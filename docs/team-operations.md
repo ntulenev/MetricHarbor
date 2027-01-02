@@ -39,7 +39,7 @@ view. Use the existing [monitor feed](quality.md) for off-site notifications.
    dates, without a holiday calendar. Grace hours then advance by elapsed hours. For example,
    a Friday midnight boundary plus one weekday and eight hours is Monday at 08:00 on a
    normal clock day. The import interval remains a separate check.
-4. Under **Operator checklist**, enter an accepted batch ID for each automated dataset and select **Verify writer receipt**. Confirm the expected subject, time and channel. Repeat after grant rotation. A configured dataset can include a manual seed. A receipt proves a past delivery, so check the reporting window and alert channel separately.
+4. Under **Operator checklist**, enter an accepted batch ID for each automated dataset and select **Verify writer receipt**. Confirm the expected subject, time and channel. Repeat after grant rotation. If the receipt uses an older or unknown schema, validate a new batch with the current schema. A configured dataset can include a manual seed. A receipt proves a past delivery, so check the reporting window and alert channel separately.
 5. Verify the dashboard and local backup. Review weekly and rotate credentials before expiry.
 
 Version 3.6.0-rc.1 adds migration 032 for the calendar-month correction queue. Back up
@@ -63,10 +63,13 @@ and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
    Use [the failure notice example](../examples/validation-notice.mjs) to prepare
    a notice from the downloaded contract. The external agent must deliver it
    through the team's existing channel and deduplicate by project, dataset and
-   run ID. The `manualReview` URL opens the dataset in the import wizard. Check
+   run ID. The `manualReview` URL opens the import wizard for the specified dataset only. Use **Start a separate import or
+   migration** to choose another target. Selecting another target clears the chosen file. Check
    the current schema and destination. A preview refusal has no receipt. Do not
    submit a rejected payload just to create one. Omit row values and credentials.
-2. Submit the same content and ID. Check the receipt after a timeout. Retry the
+2. Upsert replaces the full row. An omitted or null optional field clears the stored value.
+   Include every value you intend to retain. Stop if the agent has only a partial update.
+   Submit the same content and ID. Check the receipt after a timeout. Retry the
    **identical** payload and ID for a transient failure. For different content use a
    fresh ID. A run with multiple batches can have partial success. Resolve uncertain
    batches before planned rotation. After emergency revocation, ask the lead to check
