@@ -386,6 +386,35 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
         assert.equal((await progress()).monitoredFrom,reset.latest.window.start);
         assert.equal((await progress()).pendingPeriods,0);
         console.log("PASS historical queue 89, 57, 25, 0 and monitoring reset");
+
+        // A monthly rule proves that each group appeared sometime in the month.
+        // Lose one group's entire delivery for one day in the quarantined copy.
+        const feed=projects[2], pair=[feed.pin,projects[3].pin];
+        const rows=feed.path+"/datasets/"+feed.sets[0].id+"/rows";
+        const missing=feed.batch.rows[81];
+        const original=(await send(feed.lead,rows+"?limit=200")).find(row=>
+          Date.parse(row.observedAt)===Date.parse(missing.observedAt)&&row.values.group_name.text===missing.group_name);
+        assert.ok(original);
+        await send(feed.lead,rows+"/"+original.id,undefined,200,original.revision,"DELETE");
+        const checkFeed=()=>send(feed.lead,feed.path+"/quality/check",{});
+        await checkFeed();
+        const monthly=await compare(pair);
+        assert.equal(monthly.rows[0].qualityState,"verified");
+        assert.equal(monthly.combined.reading.exactValue,"1257");
+        const dailyRule=await send(feed.lead,feed.path+"/quality/rules/"+feed.sets[0].id,
+          {...daily,groupField:"group_name",groups:["First","Second"]},200,2,"PUT");
+        await extend(feed,0,dailyRule.revision);
+        for(let pass=0;pass<4;pass++)await checkFeed();
+        const gap=await compare(pair);
+        assert.equal(gap.rows[0].qualityVerified,false);
+        assert.equal(gap.combined.reason,"quality");
+        assert.equal(gap.combined.reading,null);
+        await send(feed.lead,feed.delivery,upload([missing]));
+        await checkFeed();
+        const fixed=await compare(pair);
+        assert.equal(fixed.rows[0].qualityState,"verified");
+        assert.equal(fixed.combined.reading.exactValue,"1260");
+        console.log("PASS missing daily team: monthly 1257, daily withheld, repaired 1260");
       }finally{await stop();}
     });
   }finally{
