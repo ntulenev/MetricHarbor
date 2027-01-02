@@ -214,7 +214,7 @@ export function reportRows(edition,live,captured=edition){
         mode,calculation?.aggregation,calculation?.groupBy,calculation?.wholeMonths,
         analysis?.weekdays?.join(", "),analysis?.holidays?.join(", "),previous?.from,previous?.to,
         previous?.exactValue,previous?.change,previous?.relativePercent,previous?.percentagePoints,
-        data.goal?.direction,data.goal?.target,data.goalMet,JSON.stringify(trend),JSON.stringify(point.rate),
+        data.goal?.direction,data.goal?.target,point.missingSummand?null:data.goalMet,JSON.stringify(trend),JSON.stringify(point.rate),
         JSON.stringify(edition.selectionLabels),point.missingSummand?"Yes":""]);
     }
   }

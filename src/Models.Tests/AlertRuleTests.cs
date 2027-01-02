@@ -29,6 +29,35 @@ public sealed class AlertRuleTests
         }).State);
     }
 
+    [Theory]
+    [InlineData("above")]
+    [InlineData("target")]
+    [InlineData("missing")]
+    [InlineData("change")]
+    [InlineData("baseline")]
+    public void PartialDaysNeverStartOrResolveAnIncident(string kind)
+    {
+        var day = new DateOnly(2028, 3, 1);
+        var yesterday = day.AddDays(-1);
+        var rule = new AlertRule(kind, 10, "warning", true, 1, 1, 1);
+        var values = new Dictionary<DateOnly, decimal?> { [day] = 8, [yesterday] = 12 };
+        var goal = new MetricGoal("atMost", "10");
+        var reading = AlertReading.Evaluate(rule, goal, day, values, new HashSet<DateOnly> { day });
+        Assert.Null(reading.Violation);
+        Assert.Null(reading.Value);
+        Assert.Equal(0, reading.Streak);
+        Assert.True(reading.Active(rule, true));
+        Assert.False(reading.Active(rule, false));
+        var prior = AlertReading.Evaluate(rule, goal, day, values, new HashSet<DateOnly> { yesterday });
+        if (kind is "change" or "baseline")
+        {
+            Assert.Null(prior.Reference);
+            Assert.Null(prior.Violation);
+        }
+        else
+            Assert.False(prior.Violation);
+    }
+
     [Fact]
     public void MovingMeanExcludesTodayAndGapsInterruptStreaks()
     {

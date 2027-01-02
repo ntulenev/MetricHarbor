@@ -92,7 +92,8 @@ public sealed record Series(
     /// <summary>
     /// Verdict for a single total, absent when there is no numeric reading.
     /// </summary>
-    public bool? GoalMet => Points is [{ Date: null, Group: null } point] ? Goal?.Meets(point.Value) : null;
+    public bool? GoalMet => Points is [{ Date: null, Group: null, MissingSummand: false } point]
+        ? Goal?.Meets(point.Value) : null;
 
     /// <summary>
     /// Maximum combined readings in a single dashboard response.

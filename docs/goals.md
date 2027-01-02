@@ -18,6 +18,10 @@ the metric with **No target** and a blank value. Switch the intended widgets to
 that version. Selecting a different version clears the previous display choice.
 Personal comparisons and private notes remain independent.
 
+A partial sum shows the known subtotal. Its target is undetermined. A missing numeric
+input also interrupts an alert streak without resolving an open incident. Correct the
+input and recheck the closed day. An observed zero is a valid measurement.
+
 ### API and access
 
 Use the existing metric create, revision and preview operations. Supply a

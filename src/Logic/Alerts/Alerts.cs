@@ -215,8 +215,10 @@ public sealed class Alerts : IAlerts
             var series = results[index];
             var values = series.Points.ToDictionary(
                 p => DateOnly.Parse(p.Date!, CultureInfo.InvariantCulture), p => p.Value);
+            var partial = series.Points.Where(p => p.MissingSummand)
+                .Select(p => DateOnly.Parse(p.Date!, CultureInfo.InvariantCulture)).ToHashSet();
             var reading = AlertReading.Evaluate(watch.Rule, queries[index].metric.Goal, series.To.AddDays(-1),
-                values);
+                values, partial);
             var next = watch.Observe(reading);
             var kind = watch.Since == null && next.Since != null ? "raised" :
                 watch.Since != null && next.Since == null ? "recovered" : null;
