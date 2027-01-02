@@ -33,7 +33,7 @@ export function metricRows(project,dashboard,revision,w,m,data,limit){
         JSON.stringify({...data.filters,...data.anyOf}),data.emptyIntersection,
         ...(w.analysis?[JSON.stringify(w.analysis)]:[]),p.date||"Total",p.group,w.groupBy&&p.group==null?"Yes":"No",
         groupState(w.groupBy,p.group),data.unit,p.exactValue??p.value,
-        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit).slice(1)]:[]),
+        data.lastImportedAt,data.lastChangedAt,...(data.goal?[data.goal.direction,data.goal.target,...pointGoal(data.goal,p.exactValue,data.unit,p.missingSummand).slice(1)]:[]),
         ...previousColumns(p.previous??data.previous),
         ...(p.rate?[p.rate.numerator,p.rate.denominator,p.rate.excluded]:[]),p.missingSummand?"Yes":""])
   ];

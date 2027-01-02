@@ -41,7 +41,7 @@ export async function statistics(origin,token,projectId,root,headers){
   const cases=[
     ["countDistinct",3,{valueField:"asset"}],["median",10],["p50",10],["p75",13],
     ["p90",14.8],["p95",15.4],["p99",15.88],["weightedAvg",8,{weightField:"weight"}],
-    ["sumIf",12,{condition}],["countIf",2,{condition,valueField:null}],
+    ["sumIf",12,{condition,goal:{direction:"atMost",target:"12"}}],["countIf",2,{condition,valueField:null}],
     ["percentOfTotal",100,{unit:"%"}]
   ];
   const widgets=[],metrics=[];
@@ -50,6 +50,7 @@ export async function statistics(origin,token,projectId,root,headers){
     const definition={...base,key,aggregation,...options};
     const proposed=await api("/metrics/preview?"+range,definition);
     assert.equal(proposed.points[0]?.value,value,aggregation);
+    if(aggregation==="sumIf")assert.equal(proposed.goalMet,true);
     const metric=await api("/metrics",definition,201);
     metrics.push(metric);
     const i=widgets.length;
@@ -139,6 +140,8 @@ export async function statistics(origin,token,projectId,root,headers){
     await send([{...rows[0],amount:null}]);
     const partial=await client.callTool({name:"query_metric",arguments:{projectId,metricKey:"sample_sumif",...period}});
     assert.equal(partial.structuredContent.points[0].missingSummand,true);
+    assert.equal(partial.structuredContent.goalMet,null);
+    assert.equal((await api(path("sumIf")+range)).goalMet,null);
     assert.deepEqual(partial.structuredContent.points,await get("sumIf"));
     assert.deepEqual((await api(series))[widgets[8].id].points,partial.structuredContent.points);
     await send([rows[0]]);

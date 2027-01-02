@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {pointGoal,goalSummary} from "../../client/goals.js";
 import {rateLabel} from "../../client/rates.js";
+import {metricRows} from "../../client/metric-export.js";
 import {scale} from "../../client/timeline-scale.js";
 
 test("goal gaps preserve decimal digits, inclusive bounds and absence",()=>{
@@ -13,6 +14,19 @@ test("goal gaps preserve decimal digits, inclusive bounds and absence",()=>{
   assert.equal(pointGoal(minimum,"9007199254740992","runs")[2],"-1");
   assert.equal(goalSummary({goal:maximum,unit:"h",goalMet:null}),"Target ≤ 4.00 h");
   assert.equal(goalSummary({goal:maximum,unit:"h",goalMet:false}),"Target ≤ 4.00 h · Missed");
+});
+
+test("partial totals retain their amount without a target decision or a numeric gap",()=>{
+  for(const direction of ["atMost","atLeast"]){
+    const goal={direction,target:"10"};
+    const data={points:[{value:8,exactValue:"8",missingSummand:true}],goal,unit:"items",goalMet:true};
+    assert.match(goalSummary(data),/Undetermined/);
+    const [header,row]=metricRows("Example","Daily",1,{title:"Items",metricVersion:1},{name:"Count"},data);
+    assert.equal(row[header.indexOf("Target status")],"Undetermined");
+    assert.equal(row[header.indexOf("Actual − target")],"");
+    assert.equal(row[header.indexOf("Partial sum")],"Yes");
+    assert.equal(row[header.indexOf("Exact value")],"8");
+  }
 });
 
 test("signed targets outside the observed domain stay on the plot",()=>{

@@ -36,12 +36,18 @@ public sealed record AlertReading(DateOnly Day, decimal? Value, decimal? Referen
     /// <param name="values">
     /// Daily readings keyed by calendar day.
     /// </param>
+    /// <param name="partial">
+    /// Known incomplete sums. They count as neither a pass nor a breach, even for a missing-data rule.
+    /// </param>
     /// <returns>
     /// Current observation and bounded streak.
     /// </returns>
     public static AlertReading Evaluate(AlertRule rule, MetricGoal? goal, DateOnly day,
-        IReadOnlyDictionary<DateOnly, decimal?> values)
+        IReadOnlyDictionary<DateOnly, decimal?> values, IReadOnlySet<DateOnly>? partial = null)
     {
+        decimal? Complete(DateOnly date) =>
+            partial?.Contains(date) == true ? null : values.GetValueOrDefault(date);
+
         decimal? Reference(DateOnly end)
         {
             if (rule.Kind is not ("change" or "baseline"))
@@ -49,22 +55,23 @@ public sealed record AlertReading(DateOnly Day, decimal? Value, decimal? Referen
             decimal total = 0;
             for (var index = 1; index <= rule.WindowDays; index++)
             {
-                if (values.GetValueOrDefault(end.AddDays(-index)) is not decimal item)
+                if (Complete(end.AddDays(-index)) is not decimal item)
                     return null;
                 total += item / rule.WindowDays;
             }
             return total;
         }
 
-        var value = values.GetValueOrDefault(day);
+        var value = Complete(day);
         var reference = Reference(day);
-        var violation = rule.Breach(value, reference, goal);
+        var violation = partial?.Contains(day) == true ? null : rule.Breach(value, reference, goal);
         var streak = violation.HasValue ? 1 : 0;
         var limit = violation == true ? rule.Consecutive : rule.Recovery;
         while (streak > 0 && streak < limit)
         {
             var prior = day.AddDays(-streak);
-            if (rule.Breach(values.GetValueOrDefault(prior), Reference(prior), goal) != violation)
+            if (partial?.Contains(prior) == true ||
+                rule.Breach(Complete(prior), Reference(prior), goal) != violation)
                 break;
             streak++;
         }

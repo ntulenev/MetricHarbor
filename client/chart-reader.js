@@ -50,7 +50,7 @@ export function reader(node,graph,state,data,pointFor,signal,action,channel,key)
       ${visible.map(({s,i})=>{
         const point=total?pointFor(label,""):pointFor(s.name,label);
         const value=point?.exactValue??s.data[index];
-        const result=data.goal&&value!=null?pointGoal(data.goal,String(value),data.unit):null;
+        const result=data.goal&&value!=null&&!point?.missingSummand?pointGoal(data.goal,String(value),data.unit):null;
         return html`<span class="reading-line">
           <span class="reading-label"><i class=${s.type==="bar"?"bar-key":"line-key"} data-series=${i} style=${"color:"+palette[i]}></i>${s.name}</span>
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}

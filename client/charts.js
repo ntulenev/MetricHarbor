@@ -224,7 +224,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
           p.gap?"No observation":format(p.exactValue ?? p.value, data.precision)+(p.missingSummand?" · Partial sum":""),
           ...(ranking?[format(p.previous?.exactValue,data.precision),
             changeCell(p,data.precision,w.ranking.highlight)]:[]),
-          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(showActions?[actions[i]]:[])
+          ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit,p.missingSummand):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(showActions?[actions[i]]:[])
         ]))}`,slot);
     }
     const enhanced=isAdvanced(w.type)||reportTypes.includes(w.type);
@@ -266,7 +266,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         ${!numeric&&!chart&&points.length&&w.emptyDisplay?html`<small>${emptyMessage(data,w)}</small>`:""}
         ${data.goal?html`<div class="goal-line">
           ${chart?html`<i class="goal-sample" aria-hidden="true"></i>`:""}
-          ${w.type!=="kpi"||data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
+          ${w.type==="kpi"&&points.some(p=>p.missingSummand)?html`<strong>Undetermined</strong>`:
+            w.type!=="kpi"||data.goalMet==null?"":html`<strong class=${data.goalMet?"met":"missed"}>
             <span aria-hidden="true">${data.goalMet?"✓":"!"}</span> ${verdict(data.goalMet)}</strong>`}
           <span>${targetLabel(data.goal,data.unit)}</span></div>`:""}
         ${w.type==="kpi"&&points[0]?.rate?html`<div class="goal-line">${rateLabel(points[0].rate)}</div>`:""}

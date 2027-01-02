@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 export async function alerts({send,base,reader,editor,user,foreign,restart}){
   const source=await send(base+"/datasets","POST",{key:"counters",name:"Daily counters",grain:"instant",
     timeZone:"UTC",fields:[{key:"zone",name:"Area",type:"text",required:true,keyPart:true},
-    {key:"amount",name:"Amount",type:"number",required:true,keyPart:false}]},201);
+    {key:"amount",name:"Amount",type:"number",required:false,keyPart:false}]},201);
   const yesterday=new Date();
   yesterday.setUTCDate(yesterday.getUTCDate()-1);
   yesterday.setUTCHours(12,0,0,0);
@@ -55,7 +55,18 @@ export async function alerts({send,base,reader,editor,user,foreign,restart}){
     assert.deepEqual(Object.keys(entry).sort(),["day","evaluatedDay","kind","metric","severity","version"]);
     assert.equal(entry.metric,metric.id);
   }
-  await record(1);
+  const other=amount=>send(base+"/datasets/"+source.id+"/imports","POST",{batchId:randomUUID(),
+    schemaVersion:1,mode:"upsert",rows:[{observedAt:yesterday.toISOString(),zone:"Other",amount}]});
+  await other(null);
+  await record(8);
+  const uncertain=await scan();
+  assert.equal(uncertain.reading.violation,null);
+  assert.equal(uncertain.since,commented.since);
+  assert.equal(uncertain.reading.streak,0);
+  await restart(false);
+  assert.deepEqual(await scan(),uncertain);
+  assert.equal((await send(path+"/history"))[0].kind,"comment");
+  await other(0);
   assert.equal((await scan()).state,"healthy");
   assert.deepEqual((await visible()).map(m=>m.kind).sort(),["raised","recovered"]);
   await send(path+"/history","GET",undefined,403,null,reader);
