@@ -7,7 +7,7 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
   if(!sets.length||project.archived||grant.revoked||!(Date.parse(grant.expires)>now)||grant.profile!=="writer")
     throw Error("Refresh Integrations and select an active writer with live datasets.");
   return {
-    project:project.id,subject:grant.subject,expires:grant.expires,
+    project:project.id,grantId:grant.id,subject:grant.subject,expires:grant.expires,
     authentication:"Use separate short-lived bearer tokens for REST and MCP. Never put tokens in this file.",
     delivery:{maxRows:1000,maxAutomatedChanges:25,reviewUnexpectedChanges:true,
       observedAt:"UTC with a literal Z and zero to six fractional digits",
@@ -28,6 +28,7 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
       action:"Notify the lead once per dataset and run. Use the manual review URL. Never submit to create a refusal."
     },
     workflow:["Confirm the project and read the current schema before every run.",
+      "Match batchId and actor to your batch and grantId. Check expected inserts, updates and unchanged counts.",
       "Agree append or upsert with the lead. Append requires REST. Set mode explicitly in the REST body.",
       "Use only the validation endpoint or validate_batch for a preview. Never put options in the URL.",
       "Only validationBasis forecast predicts changes. For receipt, check status and reconcile the prior run.",

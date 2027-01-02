@@ -1,6 +1,8 @@
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {isolated,withDatabase} from "../build/isolated.mjs";
+import {writerContract} from "../client/writer-contract.js";
+import {reviewValidation,reviewReceipt} from "../examples/writer-decision.mjs";
 import {starterPlan} from "../client/starter-design.js";
 import {randomUUID} from "node:crypto";
 import {Client} from "@modelcontextprotocol/sdk/client/index.js";
@@ -66,8 +68,9 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
         {key:"quantity",name:"Quantity",type:"number",required:n!==0,keyPart:false},
         {key:"notes",name:"Notes",type:"text",required:false,keyPart:false}]},201));
     }
-    await send(lead,path+"/integrations",{subject,profile:"writer",
+    const grant=await send(lead,path+"/integrations",{subject,profile:"writer",
       datasets:sets.map(d=>d.id),expires:iso(now.getTime()+day*6)},201);
+    const kit=writerContract(created,grant,sets,origin);
     const p={lead,path,writer,subject,id,sets,admin};
     projects.push(p);
     for(const n of sets.keys()){
@@ -90,18 +93,25 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
         }
         if(n===9)for(const row of rows)row.notes=null;
         const batch=upload(rows);
+        const plan={projectId:id,datasetId:d.id,schemaVersion:1,batchId:batch.batchId,sourceRows:rows.length,
+          distinctKeys:rows.length,inserts:rows.length,updates:0,transport:n%2===0?"rest":"mcp",mode:"upsert"};
         if(n===0){p.batch=batch;p.delivery=dpath+"/imports"}
         if(n%2===0){
-          assert.equal((await send(writer,dpath+"/imports/validate",batch)).inserted,rows.length);
+          const validation=await send(writer,dpath+"/imports/validate",batch);
+          assert.equal(validation.inserted,rows.length);
+          assert.deepEqual(reviewValidation(kit,plan,validation),{action:"submit"});
           const receipt=await send(writer,dpath+"/imports",batch);
           assert.equal(receipt.inserted,rows.length);
+          assert.deepEqual(reviewReceipt(kit,plan,receipt),{action:"counts_match"});
           assert.deepEqual(await send(writer,dpath+"/imports",batch),receipt);
         }else{
           const args={projectId:id,datasetId:d.id,schemaVersion:1,batchId:batch.batchId,rows};
           const dry=await tool("validate_batch",args);
           assert.equal(dry.inserted,rows.length,JSON.stringify(dry).slice(0,180));
+          assert.deepEqual(reviewValidation(kit,plan,dry),{action:"submit"});
           const receipt=await tool("upsert_rows",args);
           assert.equal(receipt.inserted,rows.length);
+          assert.deepEqual(reviewReceipt(kit,plan,receipt),{action:"counts_match"});
           assert.deepEqual(await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId}),receipt);
         }
         if(i===0&&n<2){
@@ -114,6 +124,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           assert.equal((await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId})).status,"accepted");
           const replay=await send(writer,dpath+"/imports/validate",batch);
           assert.equal(replay.status,"valid");
+          assert.deepEqual(reviewValidation(kit,plan,replay),{action:"check_status"});
           assert.equal(replay.validationBasis,"receipt");
           assert.equal(replay.currentSchemaVersion,1);
           const fresh=await send(writer,dpath+"/imports/validate",{...batch,batchId:randomUUID()});
