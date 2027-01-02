@@ -1,9 +1,28 @@
-# MetricHarbor 4.0.0-rc.5
+# MetricHarbor 4.0.0-rc.6
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.6
+
+- A numeric sum can have a value and still be incomplete. REST and MCP mark affected points with
+  `missingSummand: true`. Readers see a warning in the dashboard, chart details, reports and exports.
+  Review previously captured editions against the source if completeness matters. An upgrade cannot
+  reconstruct missing evidence in old snapshots.
+- Published metric reads and previews reject unknown query options and repeated scalar parameters.
+  Repeat the same filter key for alternatives. OpenAPI now documents the preconditions for templates
+  and review previews. Use the [API guide](api.md) when updating clients.
+- The [writer handoff](team-operations.md#agent-deliveries) explains full-row replacement and receipt
+  checks against the current schema. A fallback link fixes the dataset. Changing destinations in a new
+  import clears the file. Timestamps with a decimal point require fractional digits.
+- Portfolio and project controls distinguish matching names by slug. Keyboard users can keep selecting
+  projects. A negative weight identifies the affected selection after membership checks. Readers can
+  remove it and review the reduced selection before comparing again.
+- Reporting rules retain the operator's draft through a conflicting edit or disable. Review the saved
+  settings before deciding whether to reapply a draft.
+- RC.3 through RC.5 already use schema 033. Retain the matching application, backup and recovery keys.
 
 ## What changed in RC.5
 

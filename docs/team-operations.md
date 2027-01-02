@@ -48,6 +48,27 @@ view. Use the existing [monitor feed](quality.md) for off-site notifications.
 Version 3.6.0-rc.1 adds migration 032 for the calendar-month correction queue. Back up
 before upgrade and use an isolated pre-upgrade restore to roll back. Weekday grace defaults to zero.
 
+## Commission five projects
+
+Repeat the following for **each** project before allowing unattended deliveries. Keep the results
+in the team's private operating record. A successful test on one project covers only that project.
+
+| Check | Evidence to keep |
+| --- | --- |
+| Identity and ownership | Unique project slug, assigned lead, dedicated writer subject, permitted dataset keys and expiry. Check a neighbouring project refuses access. |
+| Feed contract | Dataset key, current schema, key fields, time zone, required groups, cadence, minimum rows, grace period and lead responsible for exceptions. Check every feed. |
+| Delivery | Validate with the live schema. Record the run ID, batch IDs, accepted and changed counts, receipt and reconciliation result. Repeat the same request after a simulated timeout. |
+| Failure notice | Have the agent send a synthetic refusal through the agreed channel. Confirm the right lead received one redacted notice and can open the pinned fallback. |
+| Recovery | Verify a local full backup and recovery keys, restore to an isolated database and compare counts and a known reading. Verify old grants are inactive. |
+
+Choose the rule that matches the delivery promise. If both teams must send data **every day**,
+require both groups on a daily rule. A monthly rule can pass when one team skips a day because
+the team appeared elsewhere in the month. Set the rule, extend monitoring to the start of the
+comparison and let the queue finish. Test one missing day and its repair before trusting a total.
+Use monthly rules for monthly obligations. A partial numeric field and an absent row are different
+problems. The sum warning detects missing inputs on existing rows. The reporting rule detects an
+absent group within its window.
+
 ## Agent deliveries
 
 Each team lead grants one dedicated **Data writer** access to only the
