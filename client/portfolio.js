@@ -194,7 +194,7 @@ export async function portfolio(ctx){
       ${guidance?html`<div><strong>Portfolio · Base metric across all groups and dates</strong>
         <p>${row.source.title} · ${guidance}</p></div>`:
         html`<small>${row.source.title} · Opens the compared dates without saved filters.</small>`}
-      <small>A newer publication requires review.</small>
+      <small>If the dashboard changes, review the new publication.</small>
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard+"/"+row.source.page)+
         fragment({from:total.from,to:total.to},row.source.page,row.revision)} target="_blank" rel="noopener">
         ${board.name} · r${row.revision} · ${projectPath(source.p.slug)} <small>(opens in a new tab)</small></a>
