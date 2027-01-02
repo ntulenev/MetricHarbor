@@ -42,7 +42,10 @@ public sealed class ComparisonTests
     public void PartialOperandsWithholdBothTotalAndRankedChanges()
     {
         var complete = Total(13);
-        var partial = Total(8) with { Points = [new(null, null, 8) { MissingSummand = true }] };
+        var partial = Total(8) with
+        {
+            Points = [new(null, null, 8) { MissingSummand = true }]
+        };
         var comparison = PeriodComparison.Between(complete, partial);
         Assert.True(comparison.MissingSummand);
         Assert.Equal("8", comparison.ExactValue);

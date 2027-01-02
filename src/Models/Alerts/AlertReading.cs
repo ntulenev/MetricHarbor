@@ -45,8 +45,10 @@ public sealed record AlertReading(DateOnly Day, decimal? Value, decimal? Referen
     public static AlertReading Evaluate(AlertRule rule, MetricGoal? goal, DateOnly day,
         IReadOnlyDictionary<DateOnly, decimal?> values, IReadOnlySet<DateOnly>? partial = null)
     {
-        decimal? Complete(DateOnly date) =>
-            partial?.Contains(date) == true ? null : values.GetValueOrDefault(date);
+        decimal? Complete(DateOnly date)
+        {
+            return partial?.Contains(date) == true ? null : values.GetValueOrDefault(date);
+        }
 
         decimal? Reference(DateOnly end)
         {
