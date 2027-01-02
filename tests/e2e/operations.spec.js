@@ -124,6 +124,9 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         expect((await send(imports,"POST",{...next,batchId:randomUUID()})).updated).toBe(26);
         expect((await send(imports,"POST",race,409,writer)).code).toBe("review_required");
         expect((await send(imports+"/validate","POST",race,409,writer)).code).toBe("review_required");
+        // The uploads predate the current window. Settle the finding before the periodic worker runs.
+        const checked=await send(base+"/quality/check","POST",{});
+        expect(checked.find(r=>r.dataset===d.id).latest.status).toBe("old_observations");
         for(let i=0;i<9;i++)await send(imports,"POST",{...race,batchId:randomUUID()},409,writer);
         const refusals=await send(imports+"?rejectedOnly=true&limit=20");
         expect(refusals.length).toBeGreaterThan(10);
@@ -152,8 +155,8 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await expect(page.getByText(/last 168 hours/)).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.getByRole("heading",{name:"Sample 1",exact:true}).getByRole("link").click();
-    await expect(page.getByText("Reporting window · Missing delivery")).toBeVisible();
-    await page.getByText("Reporting window · Missing delivery").press("Enter");
+    await expect(page.getByText("Reporting window · Only older data delivered")).toBeVisible();
+    await page.getByText("Reporting window · Only older data delivered").press("Enter");
     await expect(page.getByText(/Monitoring from/)).toContainText("No pending checks");
     const start=await page.getByLabel("Check earlier periods from").getAttribute("max");
     await page.getByLabel("Check earlier periods from").fill(start);
@@ -221,7 +224,7 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.goBack();
     await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
     await page.getByText("Operator inbox",{exact:false}).press("Enter");
-    await page.getByRole("link",{name:/Sample 1 · Events · missing delivery/}).press("Enter");
+    await page.getByRole("link",{name:/Sample 1 · Events · old observations/}).press("Enter");
     await expect(page.locator(".quality-card")).toHaveCount(1);
     await expect(page.getByText(/Month starting/)).toBeVisible();
   });
