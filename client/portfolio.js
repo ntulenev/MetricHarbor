@@ -1,6 +1,7 @@
 import {html,all,heading,date} from "./ui.js";
 import {projectPath,projectLabels,routeNames} from "./routes.js";
 import {fragment} from "./explore.js";
+import {rateWarning} from "./rates.js";
 import {repeat} from "lit-html/directives/repeat.js";
 import {bar,dailyRows,formula,mismatch,periodError,sourceGuidance,validDate} from "./portfolio-reading.js";
 import "./portfolio.css";
@@ -164,6 +165,7 @@ export async function portfolio(ctx){
     if(!source)return "";
     const board=source.options[Number(source.choice)].b;
     const point=total.points[0];
+    const warning=rateWarning(point?.rate);
     const guidance=sourceGuidance(row.source);
     const days=dailyRows(total.from,total.to,row.days.points);
     const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
@@ -175,6 +177,7 @@ export async function portfolio(ctx){
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
       <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
+      ${warning?html`<strong>${warning}</strong>`:""}
       ${row.missingInputs?html`<strong>Partial sum · missing numeric values</strong>`:""}
       ${row.qualityVerified===false?html`<strong>Provisional · ${unchecked?
         "history outside monitoring":pending?"assessment pending":"delivery check incomplete"}</strong>
@@ -209,7 +212,7 @@ export async function portfolio(ctx){
       </details>
       <details><summary>Daily trend · ${d.unit}</summary>
         ${row.days.points.length===0?html`<p>No observations in this period.</p>`:html`
-        <p>${signed?"Zero is centered. Negative values extend left, positive values right. ":""}Bars use this project’s scale. Dashed spans mark dates without observations.</p>
+        <p>${signed?"Zero is centered. Negative values extend left, positive values right. ":""}Bars use this project’s scale. Dashed spans mark gaps or unavailable values.</p>
         <div class="portfolio-days" tabindex="0" role="region" aria-label=${source.p.name+" daily values"}>
           ${days.map(day=>{
             if(day.missingDays)return html`<div class="trend-missing">
@@ -218,7 +221,9 @@ export async function portfolio(ctx){
               <span class="trend-track gap" aria-hidden="true"></span>
             </div>`;
             const mark=bar(day.value,max,signed);
+            const note=rateWarning(day.rate);
             return html`<div><time>${day.date}</time><span>${day.exactValue??"No value"}${day.missingSummand?" · Partial sum":""}</span>
+              ${note?html`<small class="trend-note">${note}</small>`:""}
               <span class=${"trend-track "+mark.state+(signed?" signed":"")} aria-hidden="true">
                 <i style=${"left:"+mark.left+"%;width:"+mark.width+"%"}></i>
               </span></div>`;

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {pointGoal,goalSummary} from "../../client/goals.js";
-import {rateLabel} from "../../client/rates.js";
+import {rateLabel,rateWarning} from "../../client/rates.js";
 import {metricRows} from "../../client/metric-export.js";
 import {scale} from "../../client/timeline-scale.js";
 
@@ -34,6 +34,15 @@ test("signed targets outside the observed domain stay on the plot",()=>{
     const axis=scale([-3,2,7,goal],180);
     assert.ok(axis.position(goal)>=0&&axis.position(goal)<=180);
   }
+});
+
+test("portfolio rate warnings distinguish exclusions, unavailable readings and measured zero",()=>{
+  assert.equal(rateWarning(undefined),"");
+  assert.equal(rateWarning({numerator:"0",denominator:"8",excluded:0}),"");
+  assert.equal(rateWarning({numerator:"0",denominator:"8",excluded:1}),"1 incomplete pair excluded");
+  assert.equal(rateWarning({numerator:null,denominator:null,excluded:2}),"No complete pairs · 2 incomplete pairs excluded");
+  assert.equal(rateWarning({numerator:"5",denominator:"0.00",excluded:0}),"Zero denominator");
+  assert.equal(rateWarning({numerator:"1",denominator:"0",excluded:1}),"Zero denominator · 1 incomplete pair excluded");
 });
 
 test("rate labels distinguish empty pairs and zero denominators",()=>{

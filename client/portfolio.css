@@ -36,6 +36,7 @@
   row-gap: .35rem;
 }
 .portfolio-days span { text-align: right; }
+.portfolio-days .trend-note { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .portfolio-days .trend-missing {
   grid-template-columns: minmax(0,1fr);
   color: var(--muted);

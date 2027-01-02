@@ -5,6 +5,17 @@ import {randomUUID} from "node:crypto";
 import {metricSpec,schemaSpec} from "../../client/project-standard.js";
 import {starterPlan} from "../../client/starter-design.js";
 
+function projectWriter(root,project,owner){
+  return async(path,data,revision)=>{
+    const r=await fetch(root+"/projects/"+project+path,{method:"POST",
+      headers:{authorization:"Bearer "+owner,"content-type":"application/json",...(revision?{"If-Match":String(revision)}:{})},
+      body:JSON.stringify(data)});
+    const result=await r.json();
+    expect(r.ok,path+" "+result.code).toBe(true);
+    return result;
+  };
+}
+
 test("portfolio reads pins, protects membership and clears revoked results",async({page})=>{
   await isolated(async({origin,sql,token})=>{
     sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
@@ -62,13 +73,7 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     await query(selections,403,service);
     // Apply the same standard to a third project with a different event population.
     const example=await get("/projects/"+list[1].id+"/metrics/volume?version=1",owner);
-    const post=async(path,data,revision)=>{
-      const r=await fetch(root+"/projects/"+hidden.id+path,{method:"POST",
-        headers:{...headers(owner),...(revision?{"If-Match":String(revision)}:{})},body:JSON.stringify(data)});
-      const result=await r.json();
-      expect(r.ok,path+" "+result.code).toBe(true);
-      return result;
-    };
+    const post=projectWriter(root,hidden.id,owner);
     const source=await post("/datasets",schemaSpec(example.schema));
     await post("/datasets/"+source.id+"/imports",{batchId:randomUUID(),schemaVersion:source.version,
       mode:"append",rows:[{observedAt:"2028-02-29T08:00:00Z",store:"west",region:"Hills",count:7,revenue:210}]});
@@ -218,5 +223,53 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     expect(await get("/portfolio")).toEqual([]);
     await button("Recheck membership").press("Enter");
     await expect(page.getByText("No active project memberships.")).toBeVisible();
+  });
+});
+
+test("a reader sees excluded pairs, missing rates and measured zero without opening the definition",async({page})=>{
+  await isolated(async({origin,sql,token})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const project=sql("select project_id from projects where slug='online-store'");
+    const post=projectWriter(origin+"/api/v1",project,await token("owner"));
+    const dataset=await post("/datasets",{name:"Dispatch",key:"dispatch",timeZone:"UTC",grain:"instant",fields:[
+      {name:"Route",key:"route",type:"text",required:true,keyPart:true},
+      {name:"On time",key:"within",type:"number",required:false,keyPart:false},
+      {name:"Total",key:"total",type:"number",required:false,keyPart:false}
+    ]});
+    const entry=(date,route,within,total)=>({observedAt:"2028-02-"+date+"T09:00:00Z",route,within,total});
+    await post("/datasets/"+dataset.id+"/imports",{batchId:randomUUID(),schemaVersion:1,mode:"append",rows:[
+      entry(26,"east",5,5),entry(26,"west",null,3),entry(27,"east",null,2),
+      entry(28,"east",0,0),entry(29,"east",0,5)
+    ]});
+    const metric=await post("/metrics",{key:"on_time",name:"On time",datasetId:dataset.id,
+      owner:"Lead",description:"Dispatch rate",valueField:"within",denominatorField:"total",
+      aggregation:"ratioOfSums",unit:"%",precision:1,dimensions:["route"]});
+    const from="2028-02-26",to="2028-03-01";
+    const plan=starterPlan(metric,{name:"Dispatch rates",dimension:dataset.fields.find(f=>f.key==="route").id,from,to},randomUUID());
+    const {audienceRevision}=await post("/dashboards/templates/preview",plan);
+    const {dashboard}=await post("/dashboards/templates/apply",plan,audienceRevision);
+    await post("/dashboards/"+dashboard.id+"/publish?audienceRevision="+audienceRevision,{},dashboard.revision);
+    await page.setViewportSize({width:320,height:780});
+    await page.goto(origin);
+    for(const name of ["Sign in","reader"])await page.getByRole("link",{name,exact:true}).click();
+    await page.getByRole("button",{name:"Project portfolio"}).press("Enter");
+    await page.getByRole("checkbox",{name:"Online Store",exact:true}).press("Space");
+    const select=page.getByLabel("Metric for Online Store");
+    await select.selectOption(await select.locator("option").filter({hasText:"on_time v1"}).first().getAttribute("value"));
+    await page.getByLabel("From",{exact:true}).fill(from);
+    await page.getByLabel("Until (exclusive)").fill(to);
+    await page.getByRole("button",{name:"Compare readings"}).press("Enter");
+    await expect(page.locator(".portfolio-value")).toHaveText("50 %");
+    await expect(page.getByText("2 incomplete pairs excluded",{exact:true})).toBeVisible();
+    await page.getByText("Daily trend · %").press("Enter");
+    const trend=page.getByRole("region",{name:"Online Store daily values"});
+    const day=date=>trend.locator("div").filter({hasText:"2028-02-"+date});
+    await expect(day(26)).toContainText("1 incomplete pair excluded");
+    await expect(day(27)).toContainText("No complete pairs");
+    await expect(day(28)).toContainText("Zero denominator");
+    await expect(day(29).locator(".trend-track.zero")).toBeVisible();
+    await expect(day(29).locator(".trend-note")).toHaveCount(0);
+    expect(await trend.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 });

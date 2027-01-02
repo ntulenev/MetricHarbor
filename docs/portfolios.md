@@ -62,8 +62,11 @@ case folding. It includes `items`, `events`, `orders`, `releases`, `tasks`,
 `units`, `count`, `bytes`, `kb`, `mb`, `gb`, `seconds`, `minutes`, `hours`,
 `days`, `usd`, `eur` and `gbp`. Both sources must still use identical unit text.
 Unclassified units stay separate. Do not relabel a rate to enable addition. Rates use the sum of paired numerators divided
-by the sum of paired denominators, multiplied by 100. Incomplete pairs and zero
-denominators suppress the result. Plain percentages, prepared readings and
+by the sum of paired denominators, multiplied by 100. Individual rates use complete pairs.
+The project card and daily trend show how many incomplete pairs were excluded.
+A day with no complete pairs or a zero denominator has no rate. A zero numerator
+with a nonzero denominator is a measured zero. Incomplete pairs, unavailable
+daily rates and a zero combined denominator prevent a combined result. Plain percentages, prepared readings and
 percentiles stay separate. Use the published dashboard for grouped shares.
 The comparison covers all groups and all local dates in the interval.
 A sum that skips a missing numeric input carries `missingInputs` even when its reporting window is verified.
