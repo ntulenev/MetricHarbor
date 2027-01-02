@@ -1,9 +1,23 @@
-# MetricHarbor 4.0.0-rc.4
+# MetricHarbor 4.0.0-rc.5
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.5
+
+- [REST](api.md) rejects query options on import and validation before writing or reserving a receipt.
+  Use the JSON mode for append. The writer download distinguishes REST from MCP upserts and includes
+  a synthetic envelope. OpenAPI describes discovery results, batch fields and portfolio selection limits.
+- [Operations](team-operations.md) lists outstanding reporting periods per dataset. Refresh queue updates
+  the latest result and counts together. Leads can verify an accepted receipt against a live writer.
+  The CSV wizard displays migration prerequisites only for migrations.
+- [Portfolio](portfolios.md) flags partial sums when any matched row lacks its numeric input and
+  withholds the combined result. Prepared readings identify the failing selection after authorization.
+  Open the source in another tab or retry without the affected project. Narrow screens show the full
+  selection and explain invalid dates.
+- No migration is required from RC.3 or RC.4. Keep a verified pre-upgrade backup and matching keys.
 
 ## What changed in RC.4
 
@@ -106,6 +120,7 @@ node tests/predecessor.mjs v3.4.0
 node tests/predecessor.mjs v4.0.0-rc.1
 node tests/predecessor.mjs v4.0.0-rc.2
 node tests/predecessor.mjs v4.0.0-rc.3
+node tests/predecessor.mjs v4.0.0-rc.4
 ./build/Test-Standards.ps1
 ```
 
@@ -226,6 +241,38 @@ The follow-up commit only records these results. The local run used .NET SDK
 The full regression suite ran once. The repeated publishes checked distribution
 consistency. No performance tests, live agent notifications or site acceptance
 checks were run.
+
+## RC.5 verification
+
+Three clean build cycles used .NET SDK 10.0.404, Node 24.22.1 and disposable PostgreSQL 17 databases.
+The first used `d4c5245`. The second and third used `760ed1a`, which only changed the Operations test.
+Each cycle passed 219 .NET tests, 243 client tests, type checking, formatting, the integration suites,
+28 migration paths from 005 through 032 and installation recovery. CLI and Visual Studio MSBuild
+analyzer controls passed separately.
+
+The final Chromium run passed all 51 tests with two workers. Two earlier runs each passed 50 on the
+first attempt. One fixture expected a missing delivery even after the background worker had checked
+older data. The test now evaluates the reporting window explicitly. In the next run one public-viewer
+host missed its startup deadline. Both cases passed separately and in the final suite with unchanged
+timeouts.
+
+- Synthetic writers delivered through REST and MCP for five projects with 60 datasets.
+  A partial numeric sum withheld the combined result. Replacing the missing value with zero
+  produced 2,699. Restoring the original value returned 2,700.
+- The independent restore preserved 9,671 observations, 70 receipts, ten dashboards and the final
+  reading of 2,710. All five old grants were refused. Historical checks drained from 89 to 57 to 25
+  to zero. The source inventory stayed unchanged.
+- The report restore compared 85 observations, two editions and two revisions with credentials revoked,
+  links disabled and schedules paused. Each installation recovery reached schema 033 with one replay
+  and zero notification attempts. Legacy 1.3.0 full and configuration packages also passed.
+- Populated rehearsals applied 032 and 033 from 3.4.0, and 033 from RC.1 and RC.2.
+  RC.3 and RC.4 required no new migration. Each previous binary reopened its own pre-upgrade backup.
+- Three staged distributions passed the demo and nine browser checks each. All 78 files matched after
+  normalizing generated HTTP timestamps. The comparison SHA-256 was
+  `5f6d3eba6be0a35b9895c746657b4cd11707a19426c516f41bd395fa33463939`.
+
+The local notification rehearsal checked redaction, retry and deduplication against a loopback receiver.
+Performance, live notification delivery and deployment acceptance were outside this run.
 
 ## Before stable promotion
 

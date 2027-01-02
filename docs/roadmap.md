@@ -6,7 +6,7 @@ The stable release is [3.4.0](release-3.4.md). See the [release history](release
 
 ## 4.0 · Member portfolios
 
-[4.0.0-rc.4](portfolios.md) compares live published versions across up to five member projects.
+[4.0.0-rc.5](portfolios.md) compares live published versions across up to five member projects.
 It distinguishes queued assessments, unresolved delivery issues and unmonitored history.
 All three withhold a combined reading.
 [Release qualification](release-4.0.md) covers the candidate and the remaining work before stable.
