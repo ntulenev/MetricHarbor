@@ -15,6 +15,7 @@ function summary(result){
     definition:"Metric definitions differ.",fields:"Fields or conditions differ.",
     filters:"Filters or date windows differ.",unconfirmed:"Confirm the populations are disjoint to combine them.",
     quality:"A required delivery check is incomplete. Review the flagged projects before combining.",
+    missing_inputs:"Some observations have no numeric value. Review the partial sums below.",
     coverage:"At least one day has missing data.",freshness:"A delivery is missing or overdue.",
     non_additive:"This calculation cannot be summed.",incomplete_pairs:"Some ratio inputs are missing.",
     zero_denominator:"The combined denominator is zero.",range:"The combined result is out of range."
@@ -130,7 +131,12 @@ export async function portfolio(ctx){
     }catch(error){
       if(ticket!==generation)return;
       const code=/** @type {Item} */(error).code;
-      if(["incompatible_grain","invalid_period","too_large","negative_weight"].includes(code)){
+      const detail=/** @type {Item} */(error).detail;
+      if(code==="incompatible_grain"&&detail?.field==="selections"&&choices[detail.row-1]){
+        waiting=false;
+        draw("",choices[detail.row-1]);
+        document.getElementById("portfolio-refusal")?.focus();
+      }else if(["incompatible_grain","invalid_period","too_large","negative_weight"].includes(code)){
         waiting=false;
         draw("Choose a shorter period or a metric that supports ungrouped totals.");
       }else unavailable();
@@ -158,6 +164,7 @@ export async function portfolio(ctx){
       <h3>${source.p.name}</h3>
       <div>${d.name} · v${d.version}</div>
       <strong class="portfolio-value">${point?.exactValue==null?"No reading":point.exactValue+" "+d.unit}</strong>
+      ${row.missingInputs?html`<strong>Partial sum · missing numeric values</strong>`:""}
       ${row.qualityVerified===false?html`<strong>Provisional · ${unchecked?
         "history outside monitoring":pending?"assessment pending":"delivery check incomplete"}</strong>
         <small>${unchecked?"Monitoring starts "+(row.monitoredFrom||"on the first assessed date")+
@@ -202,7 +209,22 @@ export async function portfolio(ctx){
         </div>`}</details>
     </article>`;
   }
-  function draw(error=""){
+  /** @param {Item} source */
+  function refused(source){
+    const {m,b}=source.options[Number(source.choice)];
+    return html`<div id="portfolio-refusal" role="alert" tabindex="-1">
+      <p><strong>${source.p.name} · ${m.name}</strong> needs one prepared value for the whole period.
+        The selected data cannot produce an ungrouped total.</p>
+      <div class="row"><a href=${projectPath(source.p.slug,"overview/"+b.dashboard)}
+        target="_blank" rel="noopener">Open ${b.name} in a new tab</a>
+        ${selected.size>1?html`<button @click=${()=>ctx.run(async()=>{
+          selected.delete(source.p.id);
+          disjoint=false;
+          await compare();
+        })}>Retry without ${source.p.name}</button>`:""}</div></div>`;
+  }
+  /** @param {string} [error] @param {Item} [failed] */
+  function draw(error="",failed){
     const rows=Array.from(selected.values());
     const valid=rows.length&&rows.every(x=>x.choice!=="")&&from&&until&&
       until>from&&(Date.parse(until)-Date.parse(from))/86400000<=731;
@@ -240,6 +262,7 @@ export async function portfolio(ctx){
         ${rows.length?html`<div><button class="primary" ?disabled=${waiting||!valid}
           @click=${()=>ctx.run(compare)}>Compare readings</button></div>`:""}
         ${waiting?html`<p role="status">Loading current publications…</p>`:""}
+        ${failed?refused(failed):""}
         ${error?html`<p role="alert">${error}</p>`:""}
       </section>
       ${response?html`<section class="portfolio" id="portfolio-readings" tabindex="-1">

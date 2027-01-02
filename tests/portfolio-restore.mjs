@@ -63,7 +63,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     for(let n=0;n<12;n++){
       sets.push(await send(lead,path+"/datasets",{key:"events_"+n,name:"Feed "+n,timeZone:"UTC",grain:"instant",fields:[
         {key:"group_name",name:"Team",type:"text",required:true,keyPart:true},
-        {key:"quantity",name:"Quantity",type:"number",required:true,keyPart:false},
+        {key:"quantity",name:"Quantity",type:"number",required:n!==0,keyPart:false},
         {key:"notes",name:"Notes",type:"text",required:false,keyPart:false}]},201));
     }
     await send(lead,path+"/integrations",{subject,profile:"writer",
@@ -165,6 +165,21 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   const [a]=projects;
   assert.equal(before.combined.reading.exactValue,"2700");
   assert.equal((await compare(projects.map(p=>p.month))).combined.reason,"coverage");
+  // A verified row count does not prove that every group delivered a value.
+  const firstObservation=a.batch.rows[0];
+  const replaceFirst=async row=>{
+    await send(a.writer,a.delivery,upload([row]));
+    await send(a.lead,a.path+"/quality/check",{});
+    return compare(pins);
+  };
+  const partial=await replaceFirst({...firstObservation,quantity:null});
+  assert.equal(partial.rows[0].qualityState,"verified");
+  assert.equal(partial.rows[0].missingInputs,true);
+  assert.equal(partial.rows[0].total.points[0].exactValue,"179");
+  assert.equal(partial.combined.reason,"missing_inputs");
+  assert.equal(partial.combined.reading,null);
+  assert.equal((await replaceFirst({...firstObservation,quantity:0})).combined.reading.exactValue,"2699");
+  assert.equal((await replaceFirst(firstObservation)).combined.reading.exactValue,"2700");
   const rule=await send(a.lead,a.path+"/quality/rules/"+a.sets[0].id,{
     period:"monthly",graceBusinessDays:0,graceHours:0,minimumRows:1,
     groupField:"group_name",groups:["First","Second","Third"]},200,2,"PUT");
@@ -298,7 +313,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     (select count(*) from integration_grants where not revoked),
     (select count(*) from dashboards where published is not null),(select count(*) from import_batches))`;
   const initial=sql(inventory);
-  assert.deepEqual(JSON.parse(initial),[5,60,9671,10,10,5,10,67]);
+  assert.deepEqual(JSON.parse(initial),[5,60,9671,10,10,5,10,70]);
   console.log("source",initial);
   const old=env.Database__Connection;
   const archive=execFileSync("docker",["exec",container,"pg_dump","-U","postgres","-Fc","postgres"],
@@ -317,7 +332,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
       console.log("restored",read(inventory));
       read("\\set restored_database rehearsal\n"+readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
       const quarantined=JSON.parse(read(inventory));
-      assert.deepEqual(quarantined,[5,60,9671,10,10,0,10,67]);
+      assert.deepEqual(quarantined,[5,60,9671,10,10,0,10,70]);
       console.log("quarantined",quarantined.join(", "));
       env.Database__Connection="Host=127.0.0.1;Port="+target.port+";Username=postgres;Database=rehearsal";
       try {

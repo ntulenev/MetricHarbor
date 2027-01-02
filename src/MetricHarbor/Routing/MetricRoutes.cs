@@ -78,6 +78,7 @@ internal static class MetricRoutes
                     r.Total,
                     r.Days,
                     r.QualityVerified,
+                    r.MissingInputs,
                     r.QualityState,
                     r.MonitoredFrom,
                     inputDifference = r.InputDifference(rows[0].Definition),

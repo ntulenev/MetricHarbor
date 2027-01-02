@@ -22,6 +22,12 @@ public sealed record PortfolioEntry(
     PortfolioSelection Selection, long Revision, MetricDefinition Definition, Series Total, Series Days)
 {
     /// <summary>
+    /// Whether an aggregated sum omitted a matching value in this comparison.
+    /// </summary>
+    public bool MissingInputs => Total.Points.Any(p => p.MissingSummand) ||
+        Days.Points.Any(p => p.MissingSummand);
+
+    /// <summary>
     /// Indicates whether the applicable delivery checks allow combination.
     /// </summary>
     public bool QualityVerified { get; init; } = true;

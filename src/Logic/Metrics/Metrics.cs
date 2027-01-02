@@ -173,6 +173,7 @@ public sealed class Metrics : IMetrics
             throw new Rejection("forbidden");
         request.Validate();
         var result = new List<PortfolioEntry>();
+        var authorized = new List<(PortfolioSelection Pin, MetricDefinition Metric, long Revision)>();
         var now = _clock.Now;
         var total = new MetricQuery(request.From, request.To, "total", null,
             System.Collections.Immutable.ImmutableDictionary<string, string>.Empty);
@@ -186,14 +187,27 @@ public sealed class Metrics : IMetrics
             var metric = metrics.SingleOrDefault() ?? throw new Rejection("not_found");
             var board = (await _boards.ListAsync(pin.Project, true, pin.Dashboard)).SingleOrDefault()
                 ?? throw new Rejection("not_found");
+            authorized.Add((pin, metric, board.Revision));
+        }
+        // Resolve every membership and pin before disclosing a selection-specific refusal.
+        foreach (var (pin, metric, revision) in authorized)
+        {
             if (metric.Aggregation == MetricDefinition.PERCENT_OF_TOTAL)
                 throw new Rejection("invalid_dimension");
-            var series = await _catalog.ReadPageAsync([(metric, total),
-                (metric, total with { Interval = "day" })], now);
+            Series[] series;
+            try
+            {
+                series = await _catalog.ReadPageAsync([(metric, total),
+                    (metric, total with { Interval = "day" })], now);
+            }
+            catch (Rejection failure) when (failure.Code == "incompatible_grain")
+            {
+                throw new Rejection(failure.Code, result.Count + 1, "selections");
+            }
             var evidence = await _quality.EvidenceAsync(metric.Schema, request.From, request.To);
             var state = evidence?.Schedule.Rule.Coverage(request.From, request.To, evidence, now,
                 TimeZoneInfo.FindSystemTimeZoneById(metric.Schema.TimeZone)) ?? "off";
-            result.Add(new(pin, board.Revision, metric, series[0], series[1])
+            result.Add(new(pin, revision, metric, series[0], series[1])
             {
                 QualityVerified = state is "off" or "not_due" or "verified",
                 QualityState = state,
