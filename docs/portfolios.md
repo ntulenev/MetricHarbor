@@ -81,7 +81,10 @@ Refresh membership to recheck selected versions. When the tab is hidden, the
 portal clears readings. On return it checks membership and publication pins
 before restoring choices. An unavailable pin rejects the whole comparison.
 No portfolio readings or selections are written to browser storage. A source
-link opens the normal dashboard under its current permissions.
+link opens the published dashboard in a separate tab under its current permissions.
+Returning from a hidden tab rechecks the selections. Review the dates and confirm
+disjoint populations again before combining. Comparisons accept 1 to 731 days,
+with an exclusive end date.
 
 ## API
 

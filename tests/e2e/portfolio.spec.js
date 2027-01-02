@@ -116,6 +116,23 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     await choose("volume");
     await button("Refresh membership").press("Enter");
     await expect(button("Compare readings")).toBeEnabled();
+    await expect(button("Refresh membership")).toBeFocused();
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:800});
+      const dates=page.locator(".portfolio-dates input");
+      expect((await dates.nth(1).boundingBox()).y).toBeGreaterThan((await dates.first().boundingBox()).y);
+      await expect(page.locator(".portfolio-pin").filter({hasText:"Releases"})).toContainText("v1 · releases");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    const until=page.getByLabel("Until (exclusive)");
+    await until.fill("2031-04-04");
+    await expect(button("Compare readings")).toBeDisabled();
+    await expect(page.locator("#portfolio-period")).toContainText("Shorten");
+    await expect(until).toHaveAttribute("aria-invalid","true");
+    await until.fill("2028-02-28");
+    await expect(page.locator("#portfolio-period")).toContainText("after");
+    await until.fill("2028-03-01");
+    await expect(until).toHaveAttribute("aria-invalid","false");
     await button("Compare readings").press("Enter");
     await expect(page.locator("#portfolio-readings")).toBeFocused();
     await expect(page.getByText("25 orders",{exact:true})).toBeVisible();
@@ -123,6 +140,14 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     await page.getByText("Daily trend · orders").press("Enter");
     await expect(page.getByRole("region",{name:"Online Store daily values"})).toContainText("2028-02-29");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const sourceLink=page.locator("#portfolio-readings a[target=_blank]").first();
+    const [opened]=await Promise.all([page.waitForEvent("popup"),sourceLink.click()]);
+    await expect(opened.locator("main")).toContainText("Sales overview");
+    await opened.close();
+    await page.bringToFront();
+    await expect(button("Compare readings")).toBeEnabled();
+    await expect(page.getByLabel("Metric for Online Store")).not.toHaveValue("");
+    await expect(page.getByLabel("Metric for Engineering")).not.toHaveValue("");
     revoke("reader",list[1].id);
     await button("Compare readings").press("Enter");
     await expect(button("Recheck membership")).toBeVisible();

@@ -1,3 +1,20 @@
+/** @param {string} value */
+export function validDate(value){
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)&&
+    !value.startsWith("0000")&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+}
+
+/** @param {string} from @param {string} until */
+export function periodError(from,until){
+  const day=86400000,maxDays=731;
+  if(!validDate(from))return "Choose a valid start date.";
+  if(!validDate(until))return "Choose a valid end date.";
+  const days=(Date.parse(until)-Date.parse(from))/day;
+  if(days<1)return "Choose an end date after the start date.";
+  if(days>maxDays)return "This period spans "+days+" days. Shorten it to "+maxDays+" days or fewer.";
+  return "";
+}
+
 /** @param {string} calculation */
 export function formula(calculation){
   const meanings=/** @type {Record<string,string>} */({
