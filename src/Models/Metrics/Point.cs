@@ -27,7 +27,6 @@ public sealed record Point(string? Date, string? Group, decimal? Value, RateInpu
     /// <summary>
     /// Whether a sum skipped at least one matched observation without a numeric value.
     /// </summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public bool MissingSummand
     {
         get; init;

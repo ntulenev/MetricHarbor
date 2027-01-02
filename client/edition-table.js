@@ -64,12 +64,12 @@ export function reading(item,offsets,other,original=false,editions=false,rows,ta
     min=Math.min(min,Number(row.before??0),Number(row.after??0));
     max=Math.max(max,Number(row.before??0),Number(row.after??0));
   }
-  /** @param {any} exact @param {boolean} second @param {Item} [rate] */
-  function bar(exact,second,rate){
+  /** @param {any} exact @param {boolean} second @param {Item} [rate] @param {boolean} [partial] */
+  function bar(exact,second,rate,partial){
     const range=max-min||1;
     const start=(Math.min(0,Number(exact))-min)*100/range;
     const width=Math.abs(Number(exact))*100/range;
-    return html`<div class="edition-measure">${value(exact,data)}
+    return html`<div class="edition-measure">${value(exact,data)}${partial?" · Partial sum":""}
       ${rate?html`<small>${rateLabel(rate)}</small>`:""}
       ${exact==null?"":html`<div aria-hidden="true" class=${second?"after":"before"}
         style=${"--begin:"+start+"%;--length:"+width+"%;--zero:"+(-min*100/range)+"%"}></div>`}</div>`;
@@ -89,12 +89,12 @@ export function reading(item,offsets,other,original=false,editions=false,rows,ta
     const rows=comparisons?
       comparisons.slice(offset,offset+limit).map(r=>[
         !r.earlier&&!r.later?"Total":r.earlier===r.later?r.earlier:html`${r.earlier||"—"} → ${r.later||"—"}`,
-        reportGroup(grouped,r.point||{}),bar(r.before,false,r.beforeRate),bar(r.after,true,r.afterRate),
+        reportGroup(grouped,r.point||{}),bar(r.before,false,r.beforeRate,r.beforePartial),bar(r.after,true,r.afterRate,r.afterPartial),
         r.state==="Unchanged"?r.state:html`<span class="edition-delta"><strong>${r.state}</strong>
           ${r.difference==null?"":html`<small>${differenceText(item,r.difference)}</small>`}</span>`]):
       data.points.slice(offset,offset+limit).map((/** @type {Item} */ p)=>
         [p.date||"Total",reportGroup(grouped,p),p.rate?html`<div>${value(p.exactValue,data)}
-          <small>${rateLabel(p.rate)}</small></div>`:value(p.exactValue,data)]);
+          <small>${rateLabel(p.rate)}</small></div>`:p.missingSummand?html`${value(p.exactValue,data)} · Partial sum`:value(p.exactValue,data)]);
     render(html`<h3>${item.reviewTitle||title} <small>${data.metricKey} v${data.version}</small></h3>
       <p>${editions?html`Baseline · ${left.data.from} to ${left.data.to} (exclusive)<br>Selected · `:""}${data.from} to ${data.to} (exclusive) · ${data.timeZone} · ${data.interval}
         ${effective?html`<br>${effective}`:""}</p>

@@ -38,7 +38,7 @@ function ring(node,points,data,palette,detail){
     const share=Number(exact);
     const item={point,share,offset,...samples[index],
       label:groupLabel(point.group),percent:exact==null?"Zero total":percentLabel(exact),
-      value:format(point.exactValue??point.value,data.precision)+" "+data.unit};
+      value:format(point.exactValue??point.value,data.precision)+" "+data.unit+(point.missingSummand?" · Partial sum":"")};
     offset+=share;
     return item;
   });
@@ -143,7 +143,7 @@ export function combine(node,panel,members,data,color,signal){
     render(html`<div class="matrix">
         ${table([columns[0],...columns.slice(1).map((text,i)=>html`<button @click=${()=>sort(i)}>
           ${text} ${order===i?descending?"↓":"↑":"↕"}</button>`)],
-          [...sorted.slice(0,limit).map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision))]),
+          [...sorted.slice(0,limit).map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision)+(r.cells[i]?.missingSummand?" · Partial sum":""))]),
             ...(totals&&limit>=rows.length?[totals]:[])])}
         ${limit<rows.length?html`<button @click=${()=>{limit+=30;list();}}>Show more</button>`:""}
       </div>${panel.help?html`<small>${panel.help}</small>`:""}`,node);
@@ -155,7 +155,7 @@ export function combine(node,panel,members,data,color,signal){
     k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim());
   const colors=positions.map((c,i)=>positions.indexOf(c)===i?c:palette[i%palette.length]);
   render(html`<div class="report-plot"></div><details><summary>View values</summary>
-    ${table(columns,rows.map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision))]))}
+    ${table(columns,rows.map(r=>[r.label,...series.map((s,i)=>format(r.cells[i]?.exactValue??r.cells[i]?.value??null,s.precision)+(r.cells[i]?.missingSummand?" · Partial sum":""))]))}
     </details>`,node);
   draw(/** @type {HTMLElement} */(node.querySelector(".report-plot")),panel.mode,rows,names,colors,
     Math.max(...series.map(s=>s.precision)),series[0].unit,()=>"",signal,series[0].interval);
@@ -174,10 +174,10 @@ function draw(node,type,rows,names,colors,precision,unit,detail,signal,interval)
   const value=p=>sla?percentLabel(p.exactValue??p.value):shares?
     p.exactShare==null?"Zero total":percentLabel(p.exactShare):format(p.exactValue??p.value,precision);
   /** @param {Item} p */
-  const exact=p=>sla?readingNumber(p).toFixed()+"%":value(p);
+  const exact=p=>(sla?readingNumber(p).toFixed()+"%":value(p))+(p.missingSummand?" · Partial sum":"");
   /** @param {Item} p */
   const stackValue=p=>{
-    const amount=format(p.exactValue??p.value,precision)+" "+unit;
+    const amount=format(p.exactValue??p.value,precision)+" "+unit+(p.missingSummand?" · Partial sum":"");
     return !shares||p.exactShare==null?amount:unit==="%"?value(p):value(p)+" · "+amount;
   };
   const max=rows.reduce((largest,r)=>{

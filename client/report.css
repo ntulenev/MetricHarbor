@@ -62,6 +62,12 @@
 .report-mode .published-grid > div:has(.panel-tabs) { min-height:375px; }
 .report-mode .published-grid > div:has(.chart-reading:not([hidden])) { min-height:330px; }
 .grid-stack-item-content.featured { background:color-mix(in srgb,var(--active) 13%,var(--panel)); border-inline-start:4px solid var(--active); }
+.partial-reading {
+  font-size: 13px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--active);
+  overflow-wrap: anywhere;
+}
 .reading-caption { font-size:13px; color:var(--muted); }
 .record-dialog { width:min(940px,94vw); max-height:85dvh; }
 .record-dialog .widget-body { max-height:64dvh; }

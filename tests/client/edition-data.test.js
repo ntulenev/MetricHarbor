@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import {metricRows} from "../../client/metric-export.js";
 import {captureState,sameCapture,sameSource,selectionText,unapplied,captureProblems,captureQuery,changes,
   editionReferences,hasGroups,reportGroup,reportRows,reviewLabel,revisionQuery} from "../../client/edition-data.js";
+
+test("partial sums stay visible in exports and changes with equal totals",()=>{
+  const point={date:"2028-02-29",exactValue:"20"};
+  const partial={...point,missingSummand:true};
+  const data={points:[partial,{...point,date:"2028-03-01"}]};
+  for(const [keys,first,second] of [reportRows({readings:[{data}]},false),metricRows("Sales","Orders",1,{}, {},data)]){
+    assert.equal(first[keys.indexOf("Partial sum")],"Yes");
+    assert.equal(second[keys.indexOf("Partial sum")],"");
+  }
+  assert.equal(changes([point],[partial])[0].state,"Changed");
+  assert.equal(changes([partial],[partial])[0].state,"Unchanged");
+});
 
 test("short IDs distinguish same-prefix reports, including shared original references",()=>{
   const first="abcdef01-0000-4000-8000-000000000001";

@@ -221,6 +221,12 @@ The request limit is 2 MiB including the full JSON or MCP envelope. Send at most
 
 ## Published read
 
+Published metric values and metric previews reject unknown query options and repeated singleton options.
+Use `from`, `to`, optional `interval`, `groupBy` and dimension filters. Only published values accept `version`.
+For a partial sum or conditional sum, `missingSummand: true` on a point means at least one included
+row had no numeric value. REST and MCP keep the known subtotal. Check this flag before using it.
+Older saved editions can lack this evidence. New incomplete captures require review.
+
 Filter names use the lowercase prefix `filter.`. Repeat the same key with the exact
 same casing for alternative values. Differently cased prefixes, empty keys and mixed
 spellings of the same key return HTTP 422 before calculation or report capture.

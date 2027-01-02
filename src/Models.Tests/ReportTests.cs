@@ -395,6 +395,15 @@ public sealed class ReportTests
         var data = new Series(new("orders"), 1, "orders", 0, from, query.To, "UTC", "day",
             filters, [new("2028-02-28", null, 0)], null, false, null);
         var row = new ReportReading(new(Guid.NewGuid()), "Daily", new(Guid.NewGuid()), new(0, 0, 4, 5), data);
+        var partial = row with
+        {
+            Data = data with
+            {
+                Points = [data.Points[0] with { MissingSummand = true }]
+            }
+        };
+        Assert.True(partial.RequiresReview());
+        Assert.False(row.RequiresReview());
         var filled = row.WithGaps(query);
         Assert.True(filled.RequiresReview());
         Assert.Equal(0m, filled.Data.Points[0].Value);
