@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 
 using MetricHarbor.Abstractions.Ports;
 using MetricHarbor.Models;
+
+using Microsoft.AspNetCore.Http.Features;
 
 namespace MetricHarbor;
 
@@ -22,6 +25,14 @@ internal static class ReportRoutes
         g.MapPost("/{id:guid}", async (Guid projectId, Guid id, Guid dashboard, Guid page, long publication,
             Guid? previous, HttpContext c, IReports reports, CancellationToken token) =>
         {
+            // Selection belongs to the URL. Existing browser clients also send an empty JSON object.
+            if (c.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+            {
+                using var body = await JsonDocument.ParseAsync(c.Request.Body, cancellationToken: token);
+                if (body.RootElement.ValueKind != JsonValueKind.Object ||
+                    body.RootElement.EnumerateObject().Any())
+                    throw new Rejection("invalid_request");
+            }
             if (c.Request.Query["interval"].Count > 1 || c.Request.Query["groupBy"].Count > 1)
                 throw new Rejection("invalid_period");
             var (edition, created) = await reports.DraftAsync(c.Caller(), new(projectId), new(id),

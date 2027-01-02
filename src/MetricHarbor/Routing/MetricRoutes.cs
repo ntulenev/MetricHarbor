@@ -29,7 +29,11 @@ internal static class MetricRoutes
         foreach (var (name, values) in request.Query)
         {
             if (name.StartsWith(FILTER_PREFIX, StringComparison.OrdinalIgnoreCase))
+            {
+                if (values.Count > MetricDefinition.MAX_SELECTIONS)
+                    throw new Rejection("invalid_request");
                 continue;
+            }
             if (values.Count != 1 || name is not ("from" or "to") && !options.Contains(name))
                 throw new Rejection("invalid_request");
         }

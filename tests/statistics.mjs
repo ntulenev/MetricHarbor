@@ -82,7 +82,7 @@ export async function statistics(origin,token,projectId,root,headers){
   const trend=analyzed({mode:"previousYear",sparkline:true,weekdays:[2]},0);
   const closed={...analyzed({holidays:[period.from]},4),emptyDisplay:"guidance"};
   const rolling={...analyzed({mode:"rolling7"},8),type:"line",interval:"day"};
-  const month=analyzed({mode:"previousMonth"},0);
+  const month={...analyzed({mode:"previousMonth"},0),...period};
   month.layout.y=22;
   const stack={...widgets[9],id:randomUUID(),type:"stackedBar",interval:"day",groupBy:"area",
     layout:{x:4,y:22,width:8,height:5}};
@@ -125,6 +125,22 @@ export async function statistics(origin,token,projectId,root,headers){
     requestInit:{headers:{Authorization:"Bearer "+await token(subject,"mcp/client")}}
   }));
   try{
+    const fixed={projectId,dashboardId:board.id,widgetId:month.id};
+    for(const to of [period.from,"2028-02-28"]){
+      const invalid={...period,to};
+      const fixedUrl=url+"/widgets/"+month.id+"/data?"+new URLSearchParams(invalid);
+      assert.equal((await api(fixedUrl,undefined,422)).code,"invalid_period");
+      const rejected=await client.callTool({name:"get_widget_data",arguments:{...fixed,...invalid}});
+      assert.equal(rejected.structuredContent.code,"invalid_period");
+    }
+    for(const count of [1,50,51]){
+      const filters={area:Array(count).fill("West")};
+      const args={projectId,metricKey:"sample_sumif",...period,filters};
+      const reply=await client.callTool({name:"query_metric",arguments:args});
+      const rest=await api(path("sumIf")+range+"&filter.area=West".repeat(count),undefined,count>50?400:200);
+      if(count>50)assert.equal(reply.structuredContent.code,rest.code);
+      else assert.deepEqual(reply.structuredContent.points,rest.points);
+    }
     for(const q of ["filters.area=East","group=area","interval=day&interval=total",
       "groupBy=area&groupBy=asset","groupBy=asset&groupBy=area","filter.area=East&filters.area=West"]){
       assert.equal((await api(path("p75")+range+"&"+q,undefined,400)).code,"invalid_request");

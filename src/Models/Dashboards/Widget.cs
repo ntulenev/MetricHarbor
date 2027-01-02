@@ -281,6 +281,8 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
             local = local.Add(key, LocalValue);
             filters = filters.SetItem(key, LocalValue);
         }
+        if (query.To <= query.From)
+            throw new Rejection("invalid_period");
         var from = From ?? query.From;
         var to = To ?? query.To;
         if (WholeMonths)
