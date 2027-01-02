@@ -403,6 +403,10 @@ public sealed class ReportTests
             }
         };
         Assert.True(partial.RequiresReview());
+        var previous = PeriodComparison.Between(data, partial.Data);
+        Assert.True((row with { Data = data with { Previous = previous } }).RequiresReview());
+        Assert.True((row with { Data = PeriodComparison.ByGroup(data, partial.Data) }).RequiresReview());
+        Assert.True((row with { Data = data with { Sparkline = partial.Data.Points } }).RequiresReview());
         Assert.False(row.RequiresReview());
         var filled = row.WithGaps(query);
         Assert.True(filled.RequiresReview());

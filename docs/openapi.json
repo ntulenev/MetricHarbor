@@ -19049,6 +19049,10 @@
           "percentagePoints": {
             "type": "boolean",
             "description": "Whether the change compares two percentages."
+          },
+          "missingSummand": {
+            "type": "boolean",
+            "description": "Whether the earlier value omitted at least one numeric input."
           }
         },
         "description": "Exact comparison of two totals from one version, filter set and database snapshot."

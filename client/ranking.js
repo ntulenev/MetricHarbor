@@ -37,6 +37,8 @@ export function ranked(points,sort){
 /** @param {Item} point @param {number} precision @param {boolean} highlight */
 export function changeCell(point,precision,highlight){
   const delta=point.previous?.change;
+  if(point.previous?.missingSummand)return "Previous sum incomplete";
+  if(point.missingSummand)return "Current sum incomplete";
   if(delta==null)return "No comparison";
   const sign=new Decimal(delta).cmp(0);
   const label=sign>0?"+":"";

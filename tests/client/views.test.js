@@ -66,6 +66,10 @@ test("convert retained page identifiers and layout without altering labels",()=>
 });
 
 test("exact comparisons preserve missing observations and distinguish conflicting constraints",()=>{
+  const partial=[{exactValue:"8",missingSummand:true}];
+  for(const item of [compare(partial,13,"5"),compare([{value:13}],partial,"5")]){
+    for(const key of ["delta","ratio","percent","met"])assert.equal(item[key],null);
+  }
   assert.equal(compare([{value:null}],3).total,null);
   assert.equal(compare([{value:0}],0).total,"0");
   assert.equal(compare([{exactValue:"0.3"},{exactValue:"-0.2"}],2,"0.1").met,true);

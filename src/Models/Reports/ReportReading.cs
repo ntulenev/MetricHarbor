@@ -90,7 +90,9 @@ public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metri
     /// Whether approval requires an explanation.
     /// </returns>
     public bool RequiresReview() => Data.Stale || Data.Points.IsDefaultOrEmpty ||
-        Data.Points.Any(point => point.Value == null || point.MissingSummand);
+        Data.Previous?.MissingSummand == true || Data.Sparkline?.Any(p => p.MissingSummand) == true ||
+        Data.Points.Any(point => point.Value == null || point.MissingSummand ||
+            point.Previous?.MissingSummand == true);
 
     private const int DAYS_IN_WEEK = 7;
     private const int DAYS_BEFORE_SUNDAY = DAYS_IN_WEEK - 1;

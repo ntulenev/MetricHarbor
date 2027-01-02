@@ -7,6 +7,7 @@ const Exact=Decimal.clone({precision:60});
 
 /** @param {Item[]} points */
 function sum(points){
+  if(points.some(p=>p.missingSummand))return null;
   const values=points.map(p=>p.exactValue??p.value).filter(v=>v!=null);
   return values.length ? values.reduce((n,x)=>n.plus(x),new Exact(0)) : null;
 }
@@ -19,7 +20,7 @@ export function compare(points,denominator,threshold){
   return {total:value?.toFixed()??null,ratio:quotient?.toDecimalPlaces(12).toFixed()??null,
     percent:quotient?.times(100).toFixed(2)??null,
     delta:value&&base?value.minus(base).toFixed():null,
-    met:value&&threshold?value.gte(threshold):null};
+    met:value&&base&&threshold?value.gte(threshold):null};
 }
 
 /** @param {Item} metric */
@@ -48,6 +49,11 @@ export function compareMetric(ctx,widget,metric,data,metrics,filters,store){
   const options=references(metric,metrics);
   let useMetric=!!note?.reference;
   let loaded=false;
+  if(data.points.some((/** @type {Item} */ p)=>p.missingSummand)){
+    render(html`<p role="status" class="partial-reading">Partial sum · The widget has missing numeric inputs.
+      Compare totals after the missing values are supplied.</p>`,body);
+    return;
+  }
   const total=sum(data.points);
   if(!total){
     render(html`<p>No observed values to compare in this period.</p>`,body);
@@ -73,6 +79,8 @@ export function compareMetric(ctx,widget,metric,data,metrics,filters,store){
         if(current.aborted||!dialog.open)return;
         if(result.unit!==data.unit||result.metricKey!==selected.key||result.version!==selected.version)
           throw Error("The reference changed. Reopen the comparison.");
+        if(result.points.some((/** @type {Item} */ p)=>p.missingSummand))
+          throw Error("The reference is a partial sum. Choose a complete reference or check its inputs.");
         const number=sum(result.points);
         if(!number)throw Error("No reference values in this period. Try a different filter.");
         base=number.toFixed();

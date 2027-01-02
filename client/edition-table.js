@@ -37,11 +37,11 @@ function context(item,label){
     <small> · Last delivery ${date(data.lastImportedAt)} ${data.stale?"· Stale":""}</small>
     ${excluded?.length?html`<details><summary>Excluded dates</summary>${excluded.join(", ")}</details>`:""}
     ${data.goal?html`<p>${goalSummary(data)}</p>`:""}
-    ${previous?html`<p>Reference · ${previous.from} to ${previous.to} (exclusive) · ${value(previous.exactValue,data)}
+    ${previous?html`<p>Reference · ${previous.from} to ${previous.to} (exclusive) · ${value(previous.exactValue,data)}${previous.missingSummand?" · Partial sum":""}
       ${previous.change==null?"":" · Change "+previous.change+" "+(previous.percentagePoints?"percentage points":data.unit)}
       ${previous.relativePercent==null?"":" ("+previous.relativePercent+"%)"}</p>`:""}
     ${data.sparkline?html`<details><summary>Daily trend · ${data.sparkline.length} readings</summary>
-      ${table(["Date","Value"],data.sparkline.map((/** @type {Item} */ p)=>[p.date,value(p.exactValue,data)]))}</details>`:""}
+      ${table(["Date","Value"],data.sparkline.map((/** @type {Item} */ p)=>[p.date,html`${value(p.exactValue,data)}${p.missingSummand?" · Partial sum":""}`]))}</details>`:""}
   </div>`;
 }
 

@@ -189,7 +189,7 @@ export function reportRows(edition,live,captured=edition){
     "Capture explanation","Selection from","Selection until exclusive","Selection filters","Page filters",
     "Widget filters","Group state","No matching filters","Result incomplete",
     "Calculation","Aggregation","Group by","Whole months","Reporting weekdays","Excluded dates",
-    "Previous from","Previous until exclusive","Previous exact value","Change","Relative percent","Percentage points",
+    "Previous from","Previous until exclusive","Previous exact value","Previous partial sum","Change","Relative percent","Percentage points",
     "Target direction","Target","Target met","Daily trend","Rate","Selection labels","Partial sum"]];
   const selection=edition.selection||{};
   const selected=JSON.stringify({...selection.filters,...selection.anyOf});
@@ -213,7 +213,7 @@ export function reportRows(edition,live,captured=edition){
         selection.from,selection.to,selected,page,local,group,data.emptyIntersection,edition.incomplete,
         mode,calculation?.aggregation,calculation?.groupBy,calculation?.wholeMonths,
         analysis?.weekdays?.join(", "),analysis?.holidays?.join(", "),previous?.from,previous?.to,
-        previous?.exactValue,previous?.change,previous?.relativePercent,previous?.percentagePoints,
+        previous?.exactValue,previous?.missingSummand?"Yes":"",previous?.change,previous?.relativePercent,previous?.percentagePoints,
         data.goal?.direction,data.goal?.target,point.missingSummand?null:data.goalMet,JSON.stringify(trend),JSON.stringify(point.rate),
         JSON.stringify(edition.selectionLabels),point.missingSummand?"Yes":""]);
     }
