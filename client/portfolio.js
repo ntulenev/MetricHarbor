@@ -203,7 +203,7 @@ export async function portfolio(ctx){
               <span class="trend-track gap" aria-hidden="true"></span>
             </div>`;
             const mark=bar(day.value,max,signed);
-            return html`<div><time>${day.date}</time><span>${day.exactValue??"No value"}</span>
+            return html`<div><time>${day.date}</time><span>${day.exactValue??"No value"}${day.missingSummand?" · Partial sum":""}</span>
               <span class=${"trend-track "+mark.state+(signed?" signed":"")} aria-hidden="true">
                 <i style=${"left:"+mark.left+"%;width:"+mark.width+"%"}></i>
               </span></div>`;

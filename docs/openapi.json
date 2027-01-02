@@ -19152,6 +19152,10 @@
             "description": "True only for a synthetic empty calendar bucket, never for a measured category with a null key.",
             "default": false
           },
+          "missingSummand": {
+            "type": "boolean",
+            "description": "Whether a sum skipped at least one matched observation without a numeric value."
+          },
           "exactValue": {
             "type": [
               "null",

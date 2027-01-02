@@ -215,13 +215,13 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
         ${pair?table(["Period",...pair.series.map(s=>s.name)],pair.labels.slice(start,end).map(label=>
           [periodLabel(label,data),...pair.series.map(s=>{
             const point=s.byDate.get(label);
-            return format(point?.exactValue??point?.value??null,s.data.precision);
+            return format(point?.exactValue??point?.value??null,s.data.precision)+(point?.missingSummand?" · Partial sum":"");
           })])):table([ranking?"Rank":heading("Period","date"),
           ...labels.map((title,i)=>heading(title,String(i))),heading(data.unit,"value"),...(ranking?["Previous","Change"]:[]),...(data.goal?["Target","Status","Actual − target"]:[]),
           ...(rates?["Paired inputs"]:[]),...(showActions?["Explore"]:[])], subset.map((p,i) => [
           ranking?start+i+1:periodLabel(p.date,data),
           ...(w.columns?recordParts(p.group,w.columns.length):[w.groupBy ? p.gap?p.name:groupLabel(p.group) : "All"]),
-          p.gap?"No observation":format(p.exactValue ?? p.value, data.precision),
+          p.gap?"No observation":format(p.exactValue ?? p.value, data.precision)+(p.missingSummand?" · Partial sum":""),
           ...(ranking?[format(p.previous?.exactValue,data.precision),
             changeCell(p,data.precision,w.ranking.highlight)]:[]),
           ...(data.goal?pointGoal(data.goal,p.exactValue,data.unit):[]),...(rates?[p.rate?rateLabel(p.rate):"—"]:[]),...(showActions?[actions[i]]:[])
@@ -232,6 +232,8 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     render(
       html`${w.incidents?.map((/** @type {Item} */m)=>html`<span class="incident-count">
           ${m.severity} alert · since ${m.day} · all groups</span>`)}
+        ${points.some(p=>p.missingSummand)||right?.points.some((/** @type {Item} */ p)=>p.missingSummand)?
+          html`<strong class="partial-reading">Partial sum · missing numeric values</strong>`:""}
         ${separateRates?html`<small>Showing grouped bars. Independent rates have separate denominators.</small>`:""}
         ${!points.length&&!right?.points.length
           ? html`<p>
@@ -324,7 +326,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
       }
     })();
     if(!model)return;
-    const { labels:allLabels, series: groups, exact } = model;
+    const { labels:allLabels, series: groups } = model;
     const whole=data.precision===0&&points.every(p=>p.value==null||Number.isInteger(p.value));
     const eventIndex=/** @type {HTMLElement|null} */(target.querySelector(".event-index"));
     /** @type {import("./event-range.js").EventSpan[]} */
@@ -626,7 +628,7 @@ export async function fill(target, w, m, ctx, period, draft, revision, signal, p
     await Promise.resolve();
     if(signal.aborted)return;
     const graph=engine?engine.initialize(node,initial):timeline(node);
-    const clear=reader(node,graph,()=>({series,labels,hidden,palette,events}),data,exact,signal,
+    const clear=reader(node,graph,()=>({series,labels,hidden,palette,events}),data,model.point,signal,
       linked?(group,date)=>detail(model.point(group,date)):undefined,
       ctx.explore?ctx.signal:undefined,highlightKey(data,m,w));
     signal.addEventListener("abort",()=>graph.dispose(),{once:true});

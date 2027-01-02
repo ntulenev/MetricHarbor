@@ -46,6 +46,19 @@ internal static class MetricRoutes
             AnyOf: Alternatives(q));
     }
 
+    private static MetricQuery MetricValues(HttpRequest request, bool published)
+    {
+        foreach (var (name, values) in request.Query)
+        {
+            if (name.StartsWith(FILTER_PREFIX, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (values.Count != 1 || name is not ("from" or "to" or "groupBy" or "interval") &&
+                !(published && name == "version"))
+                throw new Rejection("invalid_request");
+        }
+        return Query(request);
+    }
+
     private static ImmutableDictionary<string, ImmutableArray<string>>? Alternatives(IQueryCollection q)
     {
         var repeated = q.Where(x => x.Key.StartsWith(FILTER_PREFIX, StringComparison.Ordinal) &&
@@ -112,7 +125,7 @@ internal static class MetricRoutes
         });
         g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request), t));
+            m.PreviewAsync(c.Caller(), new(projectId), input, MetricValues(c.Request, false), t));
         g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" +
@@ -125,7 +138,7 @@ internal static class MetricRoutes
             }, c.Expected(), t), c.Expected() + 1));
         g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.QueryAsync(c.Caller(), new(projectId), new(key), version, Query(c.Request), t));
+            m.QueryAsync(c.Caller(), new(projectId), new(key), version, MetricValues(c.Request, true), t));
     }
     /// <summary>
     /// Builds a compact, audience-specific catalog without returning dataset schemas.

@@ -84,13 +84,13 @@ public sealed record ReportReading(WidgetId Widget, string Title, MetricId Metri
     }
 
     /// <summary>
-    /// Detects a stale result, an empty range or a missing calendar bucket after gap insertion.
+    /// Detects partial sums, stale readings, empty ranges and calendar gaps.
     /// </summary>
     /// <returns>
     /// Whether approval requires an explanation.
     /// </returns>
     public bool RequiresReview() => Data.Stale || Data.Points.IsDefaultOrEmpty ||
-        Data.Points.Any(point => point.Value == null);
+        Data.Points.Any(point => point.Value == null || point.MissingSummand);
 
     private const int DAYS_IN_WEEK = 7;
     private const int DAYS_BEFORE_SUNDAY = DAYS_IN_WEEK - 1;

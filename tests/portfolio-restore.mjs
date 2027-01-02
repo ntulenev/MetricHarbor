@@ -175,6 +175,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
   const partial=await replaceFirst({...firstObservation,quantity:null});
   assert.equal(partial.rows[0].qualityState,"verified");
   assert.equal(partial.rows[0].missingInputs,true);
+  assert.equal(partial.rows[0].days.points[0].missingSummand,true);
+  assert.ok(!partial.rows[0].days.points[1].missingSummand);
   assert.equal(partial.rows[0].total.points[0].exactValue,"179");
   assert.equal(partial.combined.reason,"missing_inputs");
   assert.equal(partial.combined.reading,null);

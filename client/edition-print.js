@@ -37,7 +37,7 @@ function trend(item,label){
   </thead><tbody>
     ${data.sparkline.map((/** @type {Item} */ point)=>html`<tr>
       <td>${point.date}</td>
-      <td>${point.exactValue??"No value"}${point.rate?html`<div>${rateLabel(point.rate)}</div>`:""}</td>
+      <td>${point.exactValue??"No value"}${point.missingSummand?" · Partial sum":""}${point.rate?html`<div>${rateLabel(point.rate)}</div>`:""}</td>
     </tr>`)}
   </tbody></table>`;
 }
@@ -50,7 +50,7 @@ function section(item,baseline,delta){
   const dates=item.calculation?.analysis?.holidays;
   /** @type {Item[]} */
   const rows=delta??data.points.map((/** @type {Item} */ point)=>
-    ({point,after:point.exactValue,later:point.date,afterRate:point.rate}));
+    ({point,after:point.exactValue,later:point.date,afterRate:point.rate,afterPartial:point.missingSummand}));
   let min=0,max=0;
   for(const row of rows){
     min=Math.min(min,Number(row.before??0),Number(row.after??0));
@@ -84,8 +84,8 @@ function section(item,baseline,delta){
       ${rows.map(r=>html`<tr>
         <td>${baseline&&r.earlier!==r.later?html`${r.earlier||"—"} → ${r.later||"—"}`:r.later||"Total"}</td>
         <td>${reportGroup(grouped,r.point)}</td>
-        ${baseline?html`<td>${mark(r.before,true)}${r.beforeRate?html`<div>${rateLabel(r.beforeRate)}</div>`:""}</td>`:""}
-        <td>${mark(r.after)}${r.afterRate?html`<div>${rateLabel(r.afterRate)}</div>`:""}</td>
+        ${baseline?html`<td>${mark(r.before,true)}${r.beforePartial?" · Partial sum":""}${r.beforeRate?html`<div>${rateLabel(r.beforeRate)}</div>`:""}</td>`:""}
+        <td>${mark(r.after)}${r.afterPartial?" · Partial sum":""}${r.afterRate?html`<div>${rateLabel(r.afterRate)}</div>`:""}</td>
         ${baseline?html`<td>${r.difference==null?r.state:differenceText(item,r.difference)}</td>`:""}
       </tr>`)}
     </tbody></table>`:html`<p>${data.emptyIntersection?"Filters do not overlap.":"No measurements in this period."}</p>`}

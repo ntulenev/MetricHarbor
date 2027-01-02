@@ -31,6 +31,13 @@ export async function statistics(origin,token,projectId,root,headers){
   const condition={field:"area",equalsValue:"West"};
   const period={from:"2028-02-29",to:"2028-03-01"};
   const range=new URLSearchParams(period);
+  const previewSum=async (aggregation,more={},query="")=>(await api("/metrics/preview?"+range+query,
+    {...base,key:"check_sum",aggregation,...more})).points;
+  assert.deepEqual((await previewSum("sum",{},"&groupBy=area")).map(p=>[p.group,p.value,!!p.missingSummand]),
+    [["East",28,true],["West",12,false]]);
+  assert.ok(!(await previewSum("sumIf",{condition}))[0].missingSummand);
+  assert.equal((await previewSum("sumIf",{condition:{...condition,equalsValue:"East"}}))[0].missingSummand,true);
+  await api("/metrics/preview?"+range+"&filters.area=West",{...base,key:"check_sum",aggregation:"sum"},400);
   const cases=[
     ["countDistinct",3,{valueField:"asset"}],["median",10],["p50",10],["p75",13],
     ["p90",14.8],["p95",15.4],["p99",15.88],["weightedAvg",8,{weightField:"weight"}],
@@ -117,6 +124,10 @@ export async function statistics(origin,token,projectId,root,headers){
     requestInit:{headers:{Authorization:"Bearer "+await token(subject,"mcp/client")}}
   }));
   try{
+    for(const q of ["filters.area=East","group=area","interval=day&interval=total",
+      "groupBy=area&groupBy=asset","groupBy=asset&groupBy=area","filter.area=East&filters.area=West"]){
+      assert.equal((await api(path("p75")+range+"&"+q,undefined,400)).code,"invalid_request");
+    }
     for(const [i,[kind,expected]] of cases.entries()){
       const rest=await get(kind);
       assert.equal(rest[0].value,expected);
@@ -125,6 +136,12 @@ export async function statistics(origin,token,projectId,root,headers){
       assert.ok(!result.isError,kind);
       assert.deepEqual(result.structuredContent.points,rest);
     }
+    await send([{...rows[0],amount:null}]);
+    const partial=await client.callTool({name:"query_metric",arguments:{projectId,metricKey:"sample_sumif",...period}});
+    assert.equal(partial.structuredContent.points[0].missingSummand,true);
+    assert.deepEqual(partial.structuredContent.points,await get("sumIf"));
+    assert.deepEqual((await api(series))[widgets[8].id].points,partial.structuredContent.points);
+    await send([rows[0]]);
   }finally{await client.close();}
   await send([{...rows[3],amount:20}]);
   assert.equal((await api(series))[widgets[3].id].points[0].value,14);

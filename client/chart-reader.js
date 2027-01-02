@@ -6,10 +6,10 @@ import {format,periodLabel} from "./series.js";
 
 /** @param {HTMLElement} node @param {import("echarts/core").ECharts|ReturnType<typeof import("./timeline.js").timeline>} graph
  * @param {()=>{labels:string[],series:Item[],hidden:Set<string>,palette:string[],events:import("./event-range.js").EventSpan[]}} state
- * @param {Item} data @param {(group:string,date:string)=>any} exact @param {AbortSignal} signal
+ * @param {Item} data @param {(group:string,date:string)=>any} pointFor @param {AbortSignal} signal
  * @param {(group:string,date:string)=>any} [action] @param {AbortSignal} [channel]
  * @param {string|null} [key] */
-export function reader(node,graph,state,data,exact,signal,action,channel,key){
+export function reader(node,graph,state,data,pointFor,signal,action,channel,key){
   let remote=false;
   /** @param {string|null} label */
   function announce(label){
@@ -48,12 +48,13 @@ export function reader(node,graph,state,data,exact,signal,action,channel,key){
     render(html`<b>${column}</b>
       ${data.goal?html`<b>${targetLabel(data.goal,data.unit)}</b>`:""}
       ${visible.map(({s,i})=>{
-        const value=(total?exact(label,""):exact(s.name,label))??s.data[index];
+        const point=total?pointFor(label,""):pointFor(s.name,label);
+        const value=point?.exactValue??s.data[index];
         const result=data.goal&&value!=null?pointGoal(data.goal,String(value),data.unit):null;
         return html`<span class="reading-line">
           <span class="reading-label"><i class=${s.type==="bar"?"bar-key":"line-key"} data-series=${i} style=${"color:"+palette[i]}></i>${s.name}</span>
           <strong>${format(value,data.precision)}${!total&&value!=null?" "+data.unit:""}
-            ${result?html`<br>${result[1]} · Gap ${result[2]}`:""}</strong>
+            ${point?.missingSummand?html`<br>Partial sum`:""}${result?html`<br>${result[1]} · Gap ${result[2]}`:""}</strong>
           ${pinned&&action?action(total?label:s.name,total?"":label):""}
         </span>`;
       })}

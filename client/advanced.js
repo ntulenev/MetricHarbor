@@ -79,7 +79,7 @@ export function advanced(stage,widget,metric,data,palette,signal,detail,pair){
         const point=model.point(row.name,label);
         const reading=pair?.series[row.slot].data??data;
         return html`<span class="advanced-value">${swatch(row)}<span>${row.name}</span>
-          <b>${format(point?.exactValue??point?.value??null,reading.precision)} ${reading.unit}</b>
+          <b>${format(point?.exactValue??point?.value??null,reading.precision)} ${reading.unit}${point?.missingSummand?" · Partial sum":""}</b>
           ${!pair&&pinned&&point?detail(point):""}</span>`;
       })}
       ${events.filter(e=>e.first<=focus&&focus<=e.last).map(e=>html`<span>${eventCaption(e.note)} · ${e.note.text}</span>`)}

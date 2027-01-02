@@ -37,10 +37,10 @@ export function previewMetric(ctx,metric,reading,widget){
         const results=document.createElement('div');
         out.replaceChildren(results);
         render(html`${table(["Period","Group",metric.unit],rows.slice(0,100).map(p=>[
-          p.date||"Total",grouping.groupBy?groupLabel(p.group):"All",format(p.exactValue??p.value,result.precision)]))}
+          p.date||"Total",grouping.groupBy?groupLabel(p.group):"All",format(p.exactValue??p.value,result.precision)+(p.missingSummand?" · Partial sum":"")]))}
           ${rows.length>100?"Showing the first 100 results. Narrow the period or filters.":""}`,results);
       }else if(out)out.textContent=value==null?"No observations in this selection":
-        format(value,result.precision)+" "+metric.unit+(result.goal?" · "+goalSummary(result):"");
+        format(value,result.precision)+" "+metric.unit+(point?.missingSummand?" · Partial sum":"")+(result.goal?" · "+goalSummary(result):"");
     });
   }
   function updateRange(){

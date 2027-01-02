@@ -163,7 +163,10 @@ export function changes(before,after){
     // An explicit null and an absent row both lack a measurement. Zero is a value.
     const state=was==null?(now==null?"Unchanged":"Added"):
       now==null?"Missing":readingNumber({exactValue:was}).eq(now)?"Unchanged":"Changed";
-    return {point:left??right,before:was,after:now,state,beforeRate:left?.rate,afterRate:right?.rate};
+    const beforePartial=!!left?.missingSummand,afterPartial=!!right?.missingSummand;
+    return {point:left??right,before:was,after:now,beforePartial,afterPartial,
+      state:state==="Unchanged"&&beforePartial!==afterPartial?"Changed":state,
+      beforeRate:left?.rate,afterRate:right?.rate};
   }
   const aligned=before.filter(keep).map(p=>{
     const key=pointKey(p);
@@ -187,7 +190,7 @@ export function reportRows(edition,live,captured=edition){
     "Widget filters","Group state","No matching filters","Result incomplete",
     "Calculation","Aggregation","Group by","Whole months","Reporting weekdays","Excluded dates",
     "Previous from","Previous until exclusive","Previous exact value","Change","Relative percent","Percentage points",
-    "Target direction","Target","Target met","Daily trend","Rate","Selection labels"]];
+    "Target direction","Target","Target met","Daily trend","Rate","Selection labels","Partial sum"]];
   const selection=edition.selection||{};
   const selected=JSON.stringify({...selection.filters,...selection.anyOf});
   for(const reading of edition.readings){
@@ -212,7 +215,7 @@ export function reportRows(edition,live,captured=edition){
         analysis?.weekdays?.join(", "),analysis?.holidays?.join(", "),previous?.from,previous?.to,
         previous?.exactValue,previous?.change,previous?.relativePercent,previous?.percentagePoints,
         data.goal?.direction,data.goal?.target,data.goalMet,JSON.stringify(trend),JSON.stringify(point.rate),
-        JSON.stringify(edition.selectionLabels)]);
+        JSON.stringify(edition.selectionLabels),point.missingSummand?"Yes":""]);
     }
   }
   return rows;
