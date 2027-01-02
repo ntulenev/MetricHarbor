@@ -66,14 +66,11 @@ export async function commissioning(ctx,datasets,owners){
         autocomplete="off"></label><button>Verify writer receipt</button><output></output>
     </form>`;
   }
-  return html`<details class="panel work-form">
+  return html`<details class="panel work-form operator-setup">
     <summary>Operator checklist · ${configured.length} of ${datasets.length} datasets configured</summary>
     <p>Automated sources need a writer, an owner, a reporting window and a first delivery.
       A manual upload or an earlier writer can satisfy the delivery count. Check recovery separately.</p>
-    <p>${datasets.length-connected.length} without a writer · ${connected.length-configured.length} connected with setup remaining</p>
-    <p>To start another project from this one, open <a href=${href("backups")}>Backups</a>,
-      copy the configuration, verify the package and restore a private copy. Open Project setup
-      in the new project. Layouts start as drafts and access must be granted again.</p>
+    <p><strong>${datasets.length-connected.length} without a writer · ${connected.length-configured.length} connected with setup remaining</strong></p>
     <ol><li><a href=${href("members")}>Confirm the team lead and review access</a> · ${ctx.project.admins?.join(", ")}</li>
       <li><a href=${href("integrations")}>Connect a dedicated data writer</a> · ${writers.length} active</li>
       <li>Match each source to a dataset, assign an owner and set expected reporting windows in
@@ -82,15 +79,25 @@ export async function commissioning(ctx,datasets,owners){
         "No verified local full backup"} · ${backups.schedule?.due?"Next "+date(backups.schedule.due):"No schedule"}</li>
     </ol>
     ${keyed(confirmed,html`
-    ${connected.length?html`<p role="status" aria-atomic="true">Writer receipts verified this visit ·
-      <span class="receipt-count">0</span> of ${connected.length} connected datasets</p>
+    ${connected.length?html`<p role="status" aria-atomic="true"><strong>Writer receipts verified this visit ·
+      <span class="receipt-count">0</span> of ${connected.length} connected datasets</strong></p>
       <p>Check one accepted batch from an active writer on the current schema for each connected dataset.
         Refreshing clears these checks. Repeat after changing a writer or schema.</p>`:""}
-    ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
-      ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
-      ${eligible.get(d.owner_id)||html`<a href=${href("health/"+d.id+"/delivery")}>${d.owner_id?"Reassign owner":"Assign owner"}</a>`} ·
-      <a href=${href("health/"+d.id+"/window")}>${windowFor(d)&&windowFor(d)!=="off"?windowFor(d):"Set reporting window"}</a> ·
-      ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>
-      ${connected.includes(d)?proof(d):""}`)}`)}
+    ${datasets.map(d=>html`<section class="setup-feed">
+      <h3><a href=${href("datasets/"+d.id)}>${d.name}</a></h3>
+      <p>Writer · ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"}</p>
+      <div class="row">
+        ${eligible.has(d.owner_id)?html`<span>Owner · ${eligible.get(d.owner_id)}</span>`:
+          html`<a href=${href("health/"+d.id+"/delivery")}>${d.owner_id?"Reassign owner":"Assign owner"}</a>`}
+        <a href=${href("health/"+d.id+"/window")}>${windowFor(d)&&windowFor(d)!=="off"?
+          "Reporting · "+windowFor(d):"Set reporting window"}</a>
+      </div>
+      <small>${d.last_imported_at?"Last upload · "+date(d.last_imported_at):"Awaiting data"}</small>
+      ${connected.includes(d)?proof(d):""}
+    </section>`)}`)}
+    <details class="setup-copy"><summary>Start another project from this one</summary>
+      <p>Open <a href=${href("backups")}>Backups</a>, copy the configuration, verify the package and restore a private copy.
+        Open Project setup in the new project. Layouts start as drafts and access must be granted again.</p>
+    </details>
   </details>`;
 }

@@ -52,3 +52,8 @@ dialog::backdrop {
   margin-block: 4px;
 }
 .work-form h2 { margin: 0; }
+@media (max-width:620px) {
+  .quality-rule > form.row > label:has(select[name=period],select[name=groupField],textarea[name=groups]) {
+    flex-basis:100%;
+  }
+}

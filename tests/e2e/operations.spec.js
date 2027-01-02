@@ -223,6 +223,8 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.goto(origin+"/sample-1/overview/setup");
     await page.getByText(/Operator checklist/).click();
     const proof=page.getByLabel("Batch ID for Events");
+    await expect(page.getByRole("link",{name:"Reporting · monthly"})).toHaveAttribute("href",/\/window$/);
+    expect(await proof.evaluate(el=>el.clientWidth>=el.closest("form").clientWidth*0.9)).toBe(true);
     const verified=page.getByRole("status").filter({hasText:"Writer receipts verified this visit"});
     await expect(verified).toContainText("0 of 1");
     await proof.fill(deliveryId);
