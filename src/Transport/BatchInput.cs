@@ -32,8 +32,7 @@ public sealed record BatchInput(Guid BatchId, int SchemaVersion, JsonElement[] R
     {
         if (Rows == null || SchemaVersion < 1)
             throw new Rejection("invalid_request");
-        const int MAXIMUM_ROWS = 1000;
-        if (Rows.Length > MAXIMUM_ROWS)
+        if (Rows.Length > ImportBatch.MAX_BATCH_ROWS)
             throw new Rejection("too_large");
         return new(new(BatchId), SchemaVersion, Mode, [.. Rows.Select(ParseRow)]);
     }

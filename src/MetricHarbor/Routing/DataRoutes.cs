@@ -82,7 +82,11 @@ internal static class DataRoutes
         foreach (var validate in new[] { true, false })
             item.MapPost(validate ? "/imports/validate" : "/imports", (Guid projectId, Guid id,
                 BatchInput input, HttpContext c, IDataService d, CancellationToken t) =>
-                d.ImportAsync(c.Caller(), new(projectId), new(id), input.Parse(), validate, t));
+            {
+                if (c.Request.Query.Count != 0)
+                    throw new Rejection("invalid_request");
+                return d.ImportAsync(c.Caller(), new(projectId), new(id), input.Parse(), validate, t);
+            });
         item.MapPost("/imports/reconcile", (Guid projectId, Guid id, Guid[] batches, HttpContext c,
             IDataService d, CancellationToken t) =>
             d.ReconcileAsync(c.Caller(), new(projectId), new(id),

@@ -46,6 +46,20 @@ internal static class ApiContract
                     Minimum = "1",
                     Description = "Current positive dataset schema version."
                 };
+                if (fields["rows"] is OpenApiSchema rows)
+                {
+                    rows.Items = DeliveryRow();
+                    rows.MinItems = 1;
+                    rows.MaxItems = ImportBatch.MAX_BATCH_ROWS;
+                }
+                if (fields["mode"] is OpenApiSchema mode)
+                    mode.Enum = ["append", "upsert"];
+            }
+            if (name == nameof(PortfolioRequest) &&
+                definition.Properties?["selections"] is OpenApiSchema selections)
+            {
+                selections.MinItems = 1;
+                selections.MaxItems = PortfolioRequest.MAX_PROJECTS;
             }
             if (definition is OpenApiSchema scalar &&
                 scalar.Type == (JsonSchemaType.String | JsonSchemaType.Null) &&
@@ -246,13 +260,16 @@ internal static class ApiContract
         {
             var schema = leaf == "series" ? null : resource == "workspace" ? WorkspaceResponse(segments[3]) :
                 ResultSchema(doc, resource, leaf, get, list, method);
+            if (get && leaf == "metric-discovery")
+                schema = ArrayOf(DiscoveryItem());
             if (visitor && resource == "projects")
                 schema = RequiredFields(("id", Text("uuid"), true), ("name", Text(), true),
                     ("role", Text(), true));
             var catalog = (visitor || resource == "public-approvals") && leaf == "metrics";
             if (catalog)
                 schema = ArrayOf(new OpenApiSchemaReference("PublishedMetric", doc));
-            if (schema != null && (!list || catalog || resource is "metrics" or "members"))
+            if (schema != null && (!list || catalog || leaf == "metric-discovery" ||
+                resource is "metrics" or "members"))
                 response.Content = Content(schema);
             if (!visitor && (created || revision || get && !list &&
                 leaf is not ("portfolio" or "metric-discovery") &&
@@ -564,6 +581,30 @@ internal static class ApiContract
         ("result", ObjectOf(("loaded", Integer()), ("position", Integer()), ("changed", Integer()),
             ("inserted", Integer()), ("differences", Integer()), ("source", Report()), ("target", Report()),
             ("project", Text("uuid"))), true));
+
+    private static OpenApiSchema DeliveryRow()
+    {
+        var instant = Text("date-time");
+        instant.Pattern = @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$";
+        var row = RequiredFields(("observedAt", instant, true));
+        row.Description = "Use the current dataset schema for fields, key parts and required values.";
+        row.AdditionalProperties = NullableField(JsonSchemaType.String | JsonSchemaType.Boolean |
+            JsonSchemaType.Number);
+        return row;
+    }
+
+    private static OpenApiSchema DiscoveryItem() => RequiredFields(
+        ("key", Text(), true), ("name", Text(), true), ("version", Integer(), true),
+        ("current", BooleanField(), true), ("category", NullableField(JsonSchemaType.String), false),
+        ("unit", Text(), true), ("precision", Integer(), true), ("aggregation", Text(), true),
+        ("grain", Text(), true), ("timeZone", Text(), true),
+        ("dimensions", ArrayOf(RequiredFields(("name", Text(), true), ("key", Text(), true),
+            ("type", Text(), true))), true),
+        ("freshnessHours", NullableField(JsonSchemaType.Integer), false),
+        ("delivered", NullableField(JsonSchemaType.String), false),
+        ("publications", ArrayOf(RequiredFields(("dashboard", Text("uuid"), true),
+            ("name", Text(), true))), true),
+        ("owner", Text(), false), ("goal", NullableField(JsonSchemaType.Object), false));
 
     private static OpenApiSchema RequiredFields(
         params (string Name, OpenApiSchema Schema, bool Needed)[] fields)

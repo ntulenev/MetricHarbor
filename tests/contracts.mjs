@@ -85,6 +85,19 @@ async function exerciseContract(api,origin,token) {
   const batchSchema=api.components.schemas.BatchInput;
   assert.equal(batchSchema.additionalProperties,false);
   assert.equal(batchSchema.properties.schemaVersion.minimum,1);
+  const {mode,rows}=batchSchema.properties;
+  assert.deepEqual(mode.enum,["append","upsert"]);
+  assert.equal(mode.default,"upsert");
+  assert.deepEqual([rows.minItems,rows.maxItems],[1,1000]);
+  assert.deepEqual(rows.items.required,["observedAt"]);
+  const instant=new RegExp(rows.items.properties.observedAt.pattern);
+  assert.ok(instant.test("2028-02-29T12:00:00.123456Z"));
+  assert.ok(!instant.test("2028-02-29T12:00:00.1234567Z"));
+  const pins=api.components.schemas.PortfolioRequest.properties.selections;
+  assert.deepEqual([pins.minItems,pins.maxItems],[1,5]);
+  const discovery=api.paths[root+"/metric-discovery"].get.responses[200].content["application/json"].schema;
+  for(const key of ["key","version","publications"])assert.ok(discovery.items.required.includes(key));
+  assert.equal(discovery.items.properties.publications.items.properties.dashboard.format,"uuid");
   assert.ok(headers("/views/{id}").ETag);
   assert.ok(headers("/public-approvals/preview","post").ETag);
   assert.ok(headers("/editions/{id}","post").ETag);
@@ -117,6 +130,15 @@ async function exerciseContract(api,origin,token) {
   const auth = {authorization:"Bearer "+await token("owner")};
   const projects = await (await fetch(origin+"/api/v1/projects",{headers:auth})).json();
   const projectId=projects.find(p=>p.slug==="store").id;
+  const catalog=await (await fetch(origin+root.replace("{projectId}",projectId)+"/metric-discovery",{headers:auth})).json();
+  const published=catalog.find(m=>m.publications.length&&m.key==="volume");
+  for(const field of discovery.items.required)assert.ok(field in published,field);
+  const selection=Object.fromEntries(pins.items.$ref?api.components.schemas.PortfolioSelection.required.map(
+    key=>[key,{project:projectId,dashboard:published.publications[0].dashboard,...published}[key]]):[]);
+  const read=await fetch(origin+"/api/v1/portfolio/read",{method:"POST",headers:{...auth,"content-type":"application/json"},
+    body:JSON.stringify({from:"2028-02-29",to:"2028-03-01",selections:[selection],disjoint:false})});
+  assert.equal(read.status,200);
+  assert.deepEqual((await read.json()).rows[0].selection,selection);
   for(const endpoint of ["health","access-review","migration-panel"]){
     const route=root+"/workspace/"+endpoint;
     const def=api.paths[route].get.responses[200].content["application/json"].schema;

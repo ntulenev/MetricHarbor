@@ -9,7 +9,13 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
   return {
     project:project.id,subject:grant.subject,expires:grant.expires,
     authentication:"Use separate short-lived bearer tokens for REST and MCP. Never put tokens in this file.",
-    mcp:{endpoint:origin+"/mcp/admin",arguments:{projectId:project.id},tools:["get_dataset_schema","validate_batch","upsert_rows","get_import_status"]},
+    delivery:{maxRows:1000,maxAutomatedChanges:25,reviewUnexpectedChanges:true,
+      observedAt:"UTC with a literal Z and zero to six fractional digits",
+      rest:{modes:["append","upsert"],defaultMode:"upsert",queryOptions:false,
+        example:{batchId:"00000000-0000-4000-8000-000000000001",schemaVersion:1,mode:"append",
+          rows:[{observedAt:"2028-02-29T12:00:00.123456Z",quantity:1}]}},
+      exampleUse:"Replace the example ID, schema version and row fields with values for this delivery."},
+    mcp:{modes:["upsert"],endpoint:origin+"/mcp/admin",arguments:{projectId:project.id},tools:["get_dataset_schema","validate_batch","upsert_rows","get_import_status"]},
     validationFailure:{
       receipt:false,
       fields:["projectId","datasetId","schemaVersion","runId","batchId","sourceRows","distinctKeys","code"],
@@ -17,6 +23,9 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
       action:"Notify the lead once per dataset and run. Use the manual review URL. Never submit to create a refusal."
     },
     workflow:["Confirm the project and read the current schema before every run.",
+      "Agree append or upsert with the lead. Append requires REST. Set mode explicitly in the REST body.",
+      "Use only the validation endpoint or validate_batch for a preview. Never put options in the URL.",
+      "Stop on unexpected updates or count differences. Never send mode to an MCP tool.",
       "Use UTC observedAt. Keep row keys unique. Split into batches of at most 1000 rows.",
       "Omit missing optional fields. Explicit null has the same effect. Empty text is distinct. Keep retries identical.",
       "Validate each batch first. Stop and report rejected rows or review requests to the team lead.",
