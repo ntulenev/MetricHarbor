@@ -89,6 +89,17 @@ export async function checkTools({
     };
     const base = { datasetId: dataset.id };
     const batch = { ...base, rows, batchId: randomUUID(), schemaVersion: 1 };
+    for(const fraction of ["",".",".1",".123456",".1234567"]){
+      const observedAt="2028-02-29T04:00:00"+fraction+"Z";
+      const input={...batch,batchId:randomUUID(),rows:[{...rows[0],observedAt}]};
+      const invalid=fraction==="."||fraction===".1234567";
+      const checked=await call(admin,"validate_batch",input);
+      assert.equal(!!checked.isError,invalid);
+      const {datasetId,...data}=input;
+      const result=await api(p+"/datasets/"+datasetId+"/imports/validate",data,invalid?422:200);
+      if(invalid)assert.equal(result.code,"invalid_field_type");
+      else assert.equal(result.status,"valid");
+    }
     const q = {
       metricKey: "volume",
       from: "2028-02-29",

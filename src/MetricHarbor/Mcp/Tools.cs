@@ -110,9 +110,12 @@ internal static class Tools
         else if (context.Request.Path.StartsWithSegments("/mcp/admin"))
         {
             Add("get_dataset_schema", "Read ingestion fields and key.", "datasetId");
-            Add("validate_batch", "Check a delivery without reserving the batch ID.",
+            Add("validate_batch", "Preview full-row upserts without reserving the batch ID. " +
+                "Stop if any replacement is incomplete. Omitted optional fields are cleared.",
                 "datasetId batchId schemaVersion rows");
-            Add("upsert_rows", "Apply an atomic upsert.", "datasetId batchId schemaVersion rows");
+            Add("upsert_rows", "Submit complete rows. Keep unchanged fields. " +
+                "Omitted or null optional fields clear existing values.",
+                "datasetId batchId schemaVersion rows");
             Add("get_import_status", "Read an authorized import receipt.", "datasetId batchId");
         }
         else

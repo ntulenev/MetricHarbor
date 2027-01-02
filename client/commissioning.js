@@ -30,13 +30,19 @@ export async function commissioning(ctx,datasets){
       output.textContent="Checking delivery…";
       try{
         const receipt=await ctx.api("/datasets/"+dataset.id+"/imports/"+encodeURIComponent(values.batch.trim()));
-        const live=await all(ctx.api,"/integrations");
+        const [live,current]=await Promise.all([all(ctx.api,"/integrations"),ctx.api("/datasets/"+dataset.id)]);
         if(attempt!==ticket||ctx.signal.aborted)return;
         const writer=live.find(g=>g.id===receipt.actor&&g.profile==="writer"&&!g.revoked&&
           Date.parse(g.expires)>Date.now()&&g.datasets.includes(dataset.id));
-        output.textContent=writer&&receipt.status==="accepted"?
-          "Confirmed · "+writer.subject+" · "+date(receipt.at)+" · "+receipt.channel:
-          "This batch has no accepted receipt from an active writer for this dataset.";
+        if(!writer||receipt.status!=="accepted"){
+          output.textContent="This batch has no accepted receipt from an active writer for this dataset.";
+          return;
+        }
+        const matches=receipt.schemaVersion===current.version&&!current.archived;
+        const submitted=receipt.schemaVersion?"v"+receipt.schemaVersion:"unknown";
+        output.textContent=(matches?"Confirmed":"Past delivery")+" · "+writer.subject+" · "+date(receipt.at)+
+          " · "+receipt.channel+" · Submitted schema "+submitted+" · Current v"+current.version+
+          (matches?"":current.archived?". Dataset archived.":". Validate a new batch with the current schema.");
       }catch{
         if(attempt===ticket)output.textContent="Could not verify this batch. Check the dataset and batch ID.";
       }

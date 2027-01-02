@@ -134,8 +134,10 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
             n++;
             try
             {
-                if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at)
-                   || schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
+                // Historical fingerprints still normalize the legacy empty fraction for replay.
+                if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at) ||
+                    time.Text.EndsWith(EMPTY_UTC_FRACTION, StringComparison.Ordinal) ||
+                    schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
                        zone).TimeOfDay != TimeSpan.Zero)
                     throw new Rejection("invalid_field_type", n, "observedAt");
                 var values = row.Remove("observedAt");
@@ -185,5 +187,6 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
     /// </summary>
     public const int MAX_BATCH_ROWS = 1000;
 
+    private const string EMPTY_UTC_FRACTION = ".Z";
     private const int MAX_AUTOMATED_REPLACEMENTS = 25;
 }

@@ -1,5 +1,6 @@
 import {html,field,heading,select,submit,table,all,date} from "./ui.js";
 import {download,identity,parseCsvAsync,planDelivery} from "./csv.js";
+import {projectPath} from "./routes.js";
 import {deliveryHints} from "./csv-sample.js";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -32,7 +33,11 @@ export async function deliveries(ctx) {
     <br>${link(target.id,repair)}
     ${drift?html`<strong role="alert">${original?"Submitted with v"+original:"Original version unavailable"}.
       Review the mapping for current schema v${target.version} before staging.</strong>`:""}</p>`:"";
-  const choices=(repair&&target?[target]:datasets).map(d=>[d.id,d.name+" · v"+d.version]);
+  /** @param {Item} d */
+  const label=d=>d.name+" · "+d.key+" · v"+d.version;
+  /** @param {Item} d */
+  const destinationLabel=d=>ctx.project.name+" / "+label(d)+" · /"+ctx.project.slug;
+  const choices=(target?[target]:datasets).map(d=>[d.id,label(d)]);
   /** @param {string} command @param {Item} values @param {string} [key] */
   const post=(command,values,key=crypto.randomUUID().toString())=>
     ctx.api("/workspace/"+command+"/"+key,"POST",values);
@@ -47,7 +52,7 @@ export async function deliveries(ctx) {
       if(action==="apply-file"){
         const destination=datasets.find(d=>d.id===job.options.target);
         if(!destination||destination.version!==job.options.schema)return unavailable();
-        if(!confirm("Apply validated rows to "+ctx.project.name+" / "+destination.name+" · v"+destination.version+
+        if(!confirm("Apply validated rows to "+destinationLabel(destination)+
           (job.options.repair?" for rejected batch "+job.options.repair:"")+"?"))return;
       }
       if(action==="takeover"&&!confirm("Take responsibility for this migration? This action is recorded."))return;
@@ -59,7 +64,7 @@ export async function deliveries(ctx) {
     const target=datasets.find(d=>d.id===job.options.target);
     return html`<div class="panel work-form">
       <div><small>${date(job.updated_at)} · ${job.operation} · ${job.stage}</small>
-      <h2>${target?.name||"Retired destination"}</h2>
+      <h2>${target?destinationLabel(target):"Retired destination"}</h2>
       ${job.options.repair?html`<p>${ctx.project.name} · ${link(job.options.target,job.options.repair)}</p>`:""}</div>
       <progress max="100" value=${job.progress} aria-label="Upload progress"></progress>
       <span>${job.progress}% · ${job.options.count} rows · ${job.result.loaded??job.options.count} processed</span>
@@ -117,7 +122,7 @@ export async function deliveries(ctx) {
     ctx.guard(()=>confirm("Leave the delivery preview? Saved checkpoints are retained."));
     const back=()=>{ctx.guard(()=>true);ctx.refresh();};
     ctx.show(html`${heading("Map file columns")}${context}
-      <p>${file.rows.length} rows · ${schema.name} · schema ${schema.version} · ${schema.timeZone} · ${schema.grain}</p>
+      <p>${file.rows.length} rows · ${destinationLabel(schema)} · ${schema.timeZone} · ${schema.grain}</p>
       <form class="panel work-form" @submit=${submit(ctx,async (d,form)=>{
         const work=preparation(form);
         const mapped=await planDelivery(file,schema,d,work.signal,
@@ -210,12 +215,12 @@ export async function deliveries(ctx) {
     let paused=false,started=false;
     const safeErrors=(limit=errors.length)=>errors.slice(0,limit).map((/** @type {Item} */ e)=>[e.row,e.field,e.error]);
     ctx.show(html`${heading("Review file delivery")}${context}
-      <p>${schema.name} · ${mapped.count} mapped rows · ${errors.length} validation issues</p>
+      <p>${destinationLabel(schema)} · ${mapped.count} mapped rows · ${errors.length} validation issues</p>
       ${errors.length?html`<div role="alert">Fix the input before staging. Check each listed row and column.</div>
         ${table(["Row","Field","Issue"],safeErrors(20))}
         <button @click=${()=>download("issues.csv",[["Row","Field","Issue"],...safeErrors()])}>Download issues</button>`:
         html`<div class="panel work-form"><p>${totals.inserted} new · ${totals.changed} changed · ${totals.unchanged} unchanged</p>
-        <p>Matching keys update existing rows. No observations change until you apply the validated rows.</p>
+        <p>Matching keys replace full rows. Unmapped optional fields clear existing values. No observations change until you apply the validated rows.</p>
         ${table(["Time",...schema.fields.map((/** @type {Item} */ f)=>f.name)],
           mapped.batch(0,5).map((/** @type {Item} */ r)=>[r.observedAt,
             ...schema.fields.map((/** @type {Item} */ f)=>String(r[f.key]??"Missing"))]))}
@@ -274,12 +279,12 @@ export async function deliveries(ctx) {
     }};
   }
   const maxRows=600000,partBytes=16*1024*1024,totalBytes=6*partBytes;
-  const checkpoints=()=>repair?jobs.filter(j=>j.options.target===ctx.id&&j.options.repair===repair):jobs;
+  const checkpoints=()=>target?jobs.filter(j=>j.options.target===target.id&&(!repair||j.options.repair===repair)):jobs;
   const draw=()=>ctx.show(html`${heading("Imports and migration")}
     ${!active?"Archived project":!choices.length?html`<a href=${"#"+ctx.project.id+"/datasets"}>Create a dataset first</a>`:
     html`<form class="panel work-form" @submit=${submit(ctx,async (values,form)=>{
       const source=values.source||"";
-      if(repair&&(source||values.target!==ctx.id))return unavailable();
+      if(target&&(source||values.target!==target.id))return unavailable();
       if(source===values.target)throw Error("Choose a separate destination.");
       if(source&&!panel.verified)throw Error("Create and verify a full backup first.");
       const files=Array.from(/** @type {HTMLInputElement} */(form.elements.namedItem("delivery")).files||[]);
@@ -313,20 +318,23 @@ export async function deliveries(ctx) {
       });
     })}>
     <h2>Load a UTF-8 CSV file</h2>${context}
+    ${target?html`<p>Destination · ${destinationLabel(target)}<br>
+      <a href=${projectPath(ctx.project.slug,"deliveries")}>Start a separate import or migration</a></p>`:""}
     ${repair&&checkpoints().length?html`<p>Repair history on this page ·
       ${checkpoints().map(j=>j.stage+" ("+j.options.count+" rows)").join(", ")}.
       Check coverage before repeating a repair.</p>`:""}
     <p>Up to 600,000 rows · 16 MiB per file · 96 MiB total. Select all CSV parts with identical headings together.</p>
       <div class="work-fields" @change=${(/** @type {Event} */ event)=>{
         const select=event.target;
-        if(!(select instanceof HTMLSelectElement)||select.name!=="source")return;
+        if(!(select instanceof HTMLSelectElement)||!["source","target"].includes(select.name))return;
         const id=select.value;
         const form=select.form;
         if(!form)return;
-        form.querySelector(".migration-help")?.toggleAttribute("hidden",!id);
-        form.querySelector(".delivery-help")?.toggleAttribute("hidden",!!id);
         const file=form.querySelector("input[type=file]");
         if(file instanceof HTMLInputElement)file.value="";
+        if(select.name==="target")return;
+        form.querySelector(".migration-help")?.toggleAttribute("hidden",!id);
+        form.querySelector(".delivery-help")?.toggleAttribute("hidden",!!id);
         const size=document.getElementById("source-size");
         if(!size)return;
         size.textContent=id?"Counting source rows…":"";
@@ -336,7 +344,7 @@ export async function deliveries(ctx) {
             (info.sourceRows>maxRows?"Over the migration limit":"Within the row limit");
         });
       }}>
-        ${admin&&!repair?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+d.name])]):""}
+        ${admin&&!target?select("Workflow","source",[["","Recurring delivery"],...datasets.map(d=>[d.id,"Migrate "+label(d)])]):""}
     ${select("Destination dataset","target",choices,ctx.id)}
     ${select("Delimiter","delimiter",[[",","Comma"],[";","Semicolon"],["\t","Tab"]])}
     <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" multiple required></label></div>
