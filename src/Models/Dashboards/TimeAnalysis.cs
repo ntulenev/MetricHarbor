@@ -121,22 +121,26 @@ public sealed record TimeAnalysis(string? Mode = null, bool Sparkline = false,
             {
                 var history = new Queue<(int Day, decimal Value)>();
                 var sum = 0m;
+                int? latestPartialDay = null;
                 foreach (var (point, index) in group)
                 {
+                    var day = Window == 0 ? 0 : DateOnly.ParseExact(point.Date!, "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture).DayNumber;
+                    if (point.MissingSummand)
+                        latestPartialDay = day;
                     if (point.Value is not { } value)
                         continue;
-                    sum += value;
                     if (Window > 0)
                     {
-                        var day = DateOnly.ParseExact(point.Date!, "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture).DayNumber;
-                        history.Enqueue((day, value));
-                        while (history.Peek().Day <= day - Window)
+                        while (history.TryPeek(out var oldest) && oldest.Day <= day - Window)
                             sum -= history.Dequeue().Value;
+                        history.Enqueue((day, value));
                     }
+                    sum += value;
                     points[index] = point with
                     {
-                        Value = Window == 0 ? sum : sum / history.Count
+                        Value = Window == 0 ? sum : sum / history.Count,
+                        MissingSummand = latestPartialDay is { } last && (Window == 0 || last > day - Window)
                     };
                 }
             }
