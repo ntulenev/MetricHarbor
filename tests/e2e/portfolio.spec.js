@@ -99,6 +99,11 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
       expect(error.errors[0]).toMatchObject({row:pins.indexOf(invalid)+1,field:"selections"});
     }
     await query([invalid,selections[0]],404,reader);
+    const duplicate=starterPlan(metric,{name:"Regional volumes",dimension:source.fields.find(f=>f.key==="store").id,
+      from:"2028-02-29",to:"2028-03-01"},randomUUID());
+    const approval=await post("/dashboards/templates/preview",duplicate);
+    const copy=(await post("/dashboards/templates/apply",duplicate,approval.audienceRevision)).dashboard;
+    await post("/dashboards/"+copy.id+"/publish?audienceRevision="+approval.audienceRevision,{},copy.revision);
     const adminPage=await page.context().browser().newPage({viewport:{width:320,height:820}});
     try{
       await adminPage.goto(origin);
@@ -111,6 +116,15 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
         const select=adminPage.getByLabel("Metric for "+label);
         await expect(select).toBeEnabled();
         await expect(checkbox).toBeFocused();
+        if(slug==="private-third"){
+          const choices=select.locator("option").filter({hasText:"Regional volumes"});
+          await expect(choices).toHaveCount(2);
+          expect(new Set(await choices.allTextContents()).size).toBe(2);
+          await select.selectOption(await choices.last().getAttribute("value"));
+          const label=await adminPage.locator(".portfolio-pin").innerText();
+          await adminPage.getByRole("button",{name:"Refresh membership"}).press("Enter");
+          await expect(adminPage.locator(".portfolio-pin")).toHaveText(label);
+        }
         await select.selectOption(await select.locator("option").filter({hasText:key+" v1"}).first().getAttribute("value"));
       }
       await adminPage.getByLabel("From",{exact:true}).fill("2028-02-29");
@@ -185,6 +199,8 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     const sourceLink=page.locator("#portfolio-readings a[target=_blank]").first();
     const [opened]=await Promise.all([page.waitForEvent("popup"),sourceLink.click()]);
     await expect(opened.locator("main")).toContainText("Sales overview");
+    await expect(opened.locator("#share-result")).toHaveText("Shared filters applied.");
+    await expect(opened.locator('input[type=date]').first()).toHaveValue("2028-02-29");
     await opened.close();
     await page.bringToFront();
     await expect(button("Compare readings")).toBeEnabled();

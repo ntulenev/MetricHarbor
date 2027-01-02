@@ -5,6 +5,13 @@ Projects are checked in sequence on demand. A failed request produces an unavail
 Refresh after changing membership. Administrator-only checks cover full backup verification,
 service expiry and edition retention. No service credentials are required for these checks.
 
+Open **Project health → Delivery settings** to assign an active administrator or editor.
+Set **Hours between imports** to 0 for a monthly feed without a fixed hourly timer.
+The owner and calendar reporting window remain active. Refresh setup after a role
+change. **Reassign owner** identifies feeds whose former lead is no longer eligible.
+Owners removed before schema 034 must be assigned again. A configuration copy
+requires fresh assignments and credentials.
+
 **First dashboard published** marks the end of dashboard setup. Open **Operator checklist**
 for automated delivery. Its count covers active datasets with an assigned owner, an active
 writer, a reporting window and a first delivery. Review manual feeds, delivery quality and

@@ -68,7 +68,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     }
     await send(lead,path+"/integrations",{subject,profile:"writer",
       datasets:sets.map(d=>d.id),expires:iso(now.getTime()+day*6)},201);
-    const p={lead,path,writer,subject,id,sets};
+    await send(lead,path+"/workspace/expect/"+randomUUID(),{owner:admin,hours:0,dataset:sets[0].id});
+    const p={lead,path,writer,subject,id,sets,admin};
     projects.push(p);
     for(const n of [0,1]){
       await send(lead,path+"/quality/rules/"+sets[n].id,{period:"monthly",graceBusinessDays:0,
@@ -351,6 +352,11 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
       env.Database__Connection="Host=127.0.0.1;Port="+target.port+";Username=postgres;Database=rehearsal";
       try {
         await restart(false);
+        for(const p of projects){
+          const h=await send(p.lead,p.path+"/workspace/health");
+          const feed=h.datasets.find(d=>d.id===p.sets[0].id);
+          assert.deepEqual([feed.owner_id,feed.hours,feed.overdue],[p.admin,null,false]);
+        }
         const after=await compare(pins);
         assert.equal(after.combined.reading.exactValue,"2710");
         const restored=await run();

@@ -20,6 +20,16 @@ export async function daily({send,sql,read,id,source}){
   sql("update datasets set last_imported_at=now()-interval '2 hours' where id='"+dataset+"'");
   assert.equal((await send("health")).datasets.find(d=>d.id===dataset).overdue,true);
   assert.equal(sql("select count(*) from missed_deliveries where project_id='"+id+"'"),"1");
+  await send("expect",{dataset,owner:randomUUID(),hours:0},400);
+  for(const settings of [{dataset,hours:0},{dataset,owner,hours:0}]){
+    await send("expect",settings);
+    const paused=(await send("health")).datasets.find(d=>d.id===dataset);
+    assert.equal(paused.owner_id,owner);
+    assert.equal(paused.hours,null);
+    assert.equal(paused.overdue,false);
+  }
+  await send("expect",{dataset,owner,hours:1});
+  assert.equal((await send("health")).datasets.find(d=>d.id===dataset).overdue,true);
   const {rows,stamp}=await send("find-rows",{dataset,date:"2028-02-29",term:"north"});
   assert.equal(rows.length,2);
   const next=await send("find-rows",{dataset,date:"2028-02-29",term:"north",dimension:"store",cursor:rows[0].id});

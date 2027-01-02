@@ -22,6 +22,11 @@ public sealed record PortfolioEntry(
     PortfolioSelection Selection, long Revision, MetricDefinition Definition, Series Total, Series Days)
 {
     /// <summary>
+    /// Matching published page and restrictions for dashboard navigation.
+    /// </summary>
+    public PortfolioSource? Source { get; init; }
+
+    /// <summary>
     /// Whether an aggregated sum omitted a matching value in this comparison.
     /// </summary>
     public bool MissingInputs => Total.Points.Any(p => p.MissingSummand) ||

@@ -11,6 +11,9 @@ test("links keep filter values out of the request path and validate the current 
   const hash=fragment(selected,"page");
   assert.equal(parseRoute("/demo/sales/report",hash,false).alias,"sales");
   assert.deepEqual(restoreFilters(hash,"page",fields),selected);
+  const pinned=fragment(dates,"page",7);
+  assert.deepEqual(restoreFilters(pinned,"page",fields,7),dates);
+  assert.equal(restoreFilters(pinned,"page",fields,8),null);
   assert.equal(restoreFilters(hash,"other",fields),null);
   assert.equal(restoreFilters(hash,"page",new Map()),null);
   for(const period of [{...dates,from:"2028-02-30"},{...dates,"filter.zone":[null]},

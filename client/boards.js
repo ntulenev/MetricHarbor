@@ -1018,7 +1018,7 @@ export async function boards(ctx) {
         }
       }
     if(sharedHash){
-      const restored=restoreFilters(sharedHash,tab?.id,fields);
+      const restored=restoreFilters(sharedHash,tab?.id,fields,revision);
       sharedHash="";
       if(!restored)return reviewSelection();
       period=restored;

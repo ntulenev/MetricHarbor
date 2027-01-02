@@ -313,7 +313,7 @@ A service token, demo account or anonymous address cannot enter these operations
 | POST recover | admin | id:id slug:text name:text | id:id |
 | POST history | admin editor | dashboard:id before?:int | items:list |
 | POST revoke-selected | admin | grants:grants | revoked:int |
-| POST expect | admin | dataset:id owner?:id hours:int | id:id |
+| POST expect | admin | dataset:id owner?:id hours:int (0 disables only the timer and preserves the owner if omitted) | id:id |
 | POST label-field | admin | dataset:id field:id revision:int label:text | id:id field:id previous:text label:text |
 | POST find-rows | admin editor | dataset:id row?:id batch?:id cursor?:id term?:text dimension?:text date?:text offset?:int | rows:list stamp:stamp |
 | POST correct | admin editor | dataset:id field:text changes:changes reason:text stamp:stamp | id:id count:int reason:text |

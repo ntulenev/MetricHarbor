@@ -1,5 +1,6 @@
 import {html,all,heading,date} from "./ui.js";
-import {projectPath,projectLabels} from "./routes.js";
+import {projectPath,projectLabels,routeNames} from "./routes.js";
+import {fragment} from "./explore.js";
 import {repeat} from "lit-html/directives/repeat.js";
 import {bar,dailyRows,formula,mismatch,periodError,validDate} from "./portfolio-reading.js";
 import "./portfolio.css";
@@ -52,8 +53,14 @@ export async function portfolio(ctx){
   /** @param {string} id */
   async function optionsFor(id){
     const metrics=await all(api,"/projects/"+id+"/metric-discovery");
-    return metrics.filter(m=>m.aggregation!=="percentOfTotal")
-      .flatMap(m=>m.publications.map((/** @type {Item} */ b)=>({m,b})));
+    return metrics.filter(m=>m.aggregation!=="percentOfTotal").flatMap(m=>{
+      const publications=/** @type {Item[]} */(m.publications);
+      const names=routeNames(publications.map(b=>({id:b.dashboard,name:b.name})));
+      return publications.map(b=>{
+        const suffix=names.get(b.dashboard)?.split("~")[1];
+        return {m,b:suffix?{...b,name:b.name+" · Board "+suffix}:b};
+      });
+    });
   }
   /** @type {Map<string,Item>} */
   const resume=new Map();
@@ -180,7 +187,13 @@ export async function portfolio(ctx){
           "Reporting period not yet due":"Due periods verified"}</small>`}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
-      <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)} target="_blank" rel="noopener">
+      <small>${row.source.title} · Opens the compared dates without saved filters.
+        ${row.source.fixedPeriod?"This widget uses fixed dates.":""}
+        ${row.source.wholeMonths?"This widget uses whole months.":""}
+        ${row.source.filtered?"This widget keeps its local filter.":""}
+        A newer publication requires review.</small>
+      <a href=${projectPath(source.p.slug,"overview/"+board.dashboard+"/"+row.source.page)+
+        fragment({from:total.from,to:total.to},row.source.page,row.revision)} target="_blank" rel="noopener">
         ${board.name} · r${row.revision} · ${projectPath(source.p.slug)} <small>(opens in a new tab)</small></a>
       <details><summary>Definition</summary>
         <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
@@ -220,6 +233,7 @@ export async function portfolio(ctx){
       <p><strong>${source.p.name} · ${m.name}</strong>
         ${code==="negative_weight"?"has a negative weight. Ask the project lead to correct the weight and compare again.":
           "needs one prepared value for the whole period. The selected data cannot produce an ungrouped total."}</p>
+      <small>This source opens with dashboard defaults because the comparison failed.</small>
       <div class="row"><a href=${projectPath(source.p.slug,"overview/"+b.dashboard)}
         target="_blank" rel="noopener">Open ${b.name} · ${projectPath(source.p.slug)} in a new tab</a>
         ${selected.size>1?html`<button @click=${()=>ctx.run(async()=>{

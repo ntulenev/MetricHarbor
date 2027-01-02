@@ -47,7 +47,7 @@ to start while a registered process is active. Once the process exits, retry
 
 ## Full release verification
 
-Versions 3.4 and 3.5 use schema version 031. Versions 3.6 through 4.0.0-rc.2 use schema 032. Versions 4.0.0-rc.3 through 4.0.0-rc.6 use schema 033. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
+Versions 3.4 and 3.5 use schema version 031. Versions 3.6 through 4.0.0-rc.2 use schema 032. Versions 4.0.0-rc.3 through 4.0.0-rc.6 use schema 033. Version 4.0.0-rc.7 uses schema 034 for independent ownership and delivery timers. Full candidate verification runs three clean-checkout cycles. Each cycle starts a separately copied publish directory with its own working directory, tests both renderers and records the relative paths, sizes and SHA-256 digests of all published files. Keep the raw manifest with the commit and runtime versions to identify the exact distribution.
 
 The comparison digest must agree across the three builds in the same checkout. It normalizes the generated Last-Modified header values in MetricHarbor.staticwebassets.endpoints.json. The raw identity includes these timestamps. A different checkout path can also change assemblies and debugging symbols.
 

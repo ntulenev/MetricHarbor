@@ -1,21 +1,21 @@
 /** @import {Item} from "./ui.js" */
 const maxSize=8192;
 
-/** @param {Item} period @param {string} page */
-export function fragment(period,page){
+/** @param {Item} period @param {string} page @param {number} [publication] */
+export function fragment(period,page,publication){
   const payload=Object.fromEntries(Object.entries(period).filter(([key,value])=>
     key==="from"||key==="to"||key.startsWith("filter.")&&value&&value.length));
-  const result="#view="+encodeURIComponent(JSON.stringify({page,period:payload}));
+  const result="#view="+encodeURIComponent(JSON.stringify({page,period:payload,publication}));
   if(result.length>maxSize)throw Error("Select fewer values to share a link.");
   return result;
 }
 
-/** @param {string} hash @param {string} page @param {Map<string,Item>} fields */
-export function restoreFilters(hash,page,fields){
+/** @param {string} hash @param {string} page @param {Map<string,Item>} fields @param {number} [publication] */
+export function restoreFilters(hash,page,fields,publication){
   if(!hash.startsWith("#view=")||hash.length>maxSize)return null;
   try{
     const view=JSON.parse(decodeURIComponent(hash.slice(6)));
-    if(view.page!==page)return null;
+    if(view.page!==page||view.publication!==undefined&&view.publication!==publication)return null;
     const {from,to}=view.period;
     if(![from,to].every(d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&
       !d.startsWith("0000")&&new Date(d).toISOString().slice(0,10)===d)||

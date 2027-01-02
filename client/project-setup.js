@@ -48,5 +48,5 @@ export async function projectSetup(ctx){
           ${task.path ? html`<a class=${task===next ? "button" : ""} href=${href(task.path)}>${task.action}</a>` : ""}
         </li>`)}
       </ol>
-    </div>${await commissioning(ctx,health.datasets)}`);
+    </div>${await commissioning(ctx,health.datasets,health.owners)}`);
 }
