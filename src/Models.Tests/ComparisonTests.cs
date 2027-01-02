@@ -38,6 +38,21 @@ public sealed class ComparisonTests
         Assert.Equal("25.00", PeriodComparison.Between(Total(5), Total(4)).RelativePercent);
     }
 
+    [Fact]
+    public void PartialOperandsWithholdBothTotalAndRankedChanges()
+    {
+        var complete = Total(13);
+        var partial = Total(8) with { Points = [new(null, null, 8) { MissingSummand = true }] };
+        var comparison = PeriodComparison.Between(complete, partial);
+        Assert.True(comparison.MissingSummand);
+        Assert.Equal("8", comparison.ExactValue);
+        Assert.Null(comparison.Change);
+        Assert.Null(comparison.RelativePercent);
+        Assert.Null(PeriodComparison.Between(partial, complete).Change);
+        Assert.True(PeriodComparison.ByGroup(complete, partial).Points[0].Previous!.MissingSummand);
+        Assert.Null(PeriodComparison.ByGroup(partial, complete).Points[0].Previous!.Change);
+    }
+
     private static Series Total(decimal? value, string unit = "orders") =>
         new(new("orders"), 1, unit, 0, new(2028, 2, 1), new(2028, 3, 1), "Europe/Oslo", "total",
             ImmutableDictionary<string, string>.Empty, [new(null, null, value)], null, false, null);

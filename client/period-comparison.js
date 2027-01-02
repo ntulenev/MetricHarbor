@@ -12,6 +12,9 @@ function signed(value,precision){
 export function comparison(data){
   const prior=data.previous;
   if(!prior)return "";
+  if(prior.missingSummand||data.points[0]?.missingSummand)return html`<div class="period-change">
+    <strong>${prior.missingSummand?"Previous period has a partial sum":"Current period has a partial sum"}</strong>
+    <span>Change unavailable</span></div>`;
   const delta=prior.change;
   const unit=prior.percentagePoints?"pp":data.unit;
   const change=delta==null?prior.exactValue==null?"No previous reading":"No current reading":
@@ -34,9 +37,9 @@ export function comparisonDetails(data){
       <dt>Current · ${data.from} to ${data.to}</dt>
       <dd>${actual==null?"No reading":actual+" "+data.unit}</dd>
       <dt>Previous · ${prior.from} to ${prior.to}</dt>
-      <dd>${prior.exactValue==null?"No reading":prior.exactValue+" "+data.unit}</dd>
+      <dd>${prior.exactValue==null?"No reading":prior.exactValue+" "+data.unit}${prior.missingSummand?" · Partial sum":""}</dd>
       <dt>Change</dt>
-      <dd>${prior.change==null?"Both periods need a reading":
+      <dd>${prior.missingSummand||data.points[0]?.missingSummand?"Both periods need complete inputs":prior.change==null?"Both periods need a reading":
         prior.change+(prior.percentagePoints?" percentage points":" "+data.unit)}</dd>
       ${prior.change!=null&&!prior.percentagePoints?html`
         <dt>Relative change</dt><dd>${prior.relativePercent!=null?prior.relativePercent+"%":

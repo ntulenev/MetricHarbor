@@ -25,7 +25,7 @@ function source(item,label){
     · ${data.stale?"Stale · ":""}Last delivery ${date(data.lastImportedAt)}</div>
     ${data.goal?html`<div>${goalSummary(data)}</div>`:""}
     ${data.previous?html`<div>Reference · ${data.previous.from} to ${data.previous.to} (exclusive)
-      · ${data.previous.exactValue??"No value"} ${data.unit}</div>`:""}`;
+      · ${data.previous.exactValue??"No value"} ${data.unit}${data.previous.missingSummand?" · Partial sum":""}</div>`:""}`;
 }
 
 /** @param {Item} item @param {string} label */

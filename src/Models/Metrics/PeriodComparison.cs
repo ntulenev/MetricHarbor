@@ -27,6 +27,11 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
     string? RelativePercent, bool PercentagePoints)
 {
     /// <summary>
+    /// Whether the earlier value omitted at least one numeric input.
+    /// </summary>
+    public bool MissingSummand { get; init; }
+
+    /// <summary>
     /// Compares the exact aggregates and preserves missing values.
     /// </summary>
     /// <param name="current">
@@ -40,8 +45,8 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
     /// </returns>
     public static PeriodComparison Between(Series current, Series prior)
     {
-        return Compare(current, prior, current.Points.SingleOrDefault()?.Value,
-            prior.Points.SingleOrDefault()?.Value);
+        return Compare(current, prior, current.Points.SingleOrDefault(),
+            prior.Points.SingleOrDefault());
     }
 
     /// <summary>
@@ -58,21 +63,23 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
     /// </returns>
     public static Series ByGroup(Series current, Series prior)
     {
-        var before = prior.Points.ToDictionary(point => (point.Group != null, point.Group), p => p.Value);
+        var before = prior.Points.ToDictionary(point => (point.Group != null, point.Group));
         return current with
         {
             Points = [.. current.Points.Select(point => point with
             {
-                Previous = Compare(current, prior, point.Value,
+                Previous = Compare(current, prior, point,
                     before.GetValueOrDefault((point.Group != null, point.Group)))
             })]
         };
     }
 
-    private static PeriodComparison Compare(Series current, Series prior, decimal? after, decimal? before)
+    private static PeriodComparison Compare(Series current, Series prior, Point? measured, Point? reference)
     {
         const decimal PERCENT = 100m;
-        var diff = after - before;
+        var before = reference?.Value;
+        var incomplete = reference?.MissingSummand == true || measured?.MissingSummand == true;
+        var diff = incomplete ? null : measured?.Value - before;
         var percentage = current.Unit == "%";
         decimal? relative = null;
         if (!percentage && before is decimal baseline && baseline != 0 && diff is decimal delta)
@@ -92,6 +99,9 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
             return value?.ToString(CultureInfo.InvariantCulture);
         }
 
-        return new(prior.From, prior.To, Exact(before), Exact(diff), Exact(relative), percentage);
+        return new(prior.From, prior.To, Exact(before), Exact(diff), Exact(relative), percentage)
+        {
+            MissingSummand = reference?.MissingSummand == true
+        };
     }
 }

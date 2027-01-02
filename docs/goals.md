@@ -37,6 +37,11 @@ catalog and direct metric reads omit the goal. The published widget controls wha
 visitors see. The nullable `goalMet` field describes a single total. An absent
 verdict is never a failure. No grant acquires edit or publication rights.
 
+Both operands need complete inputs. When a previous period has missing summands,
+the earlier subtotal remains visible with a warning and the change is withheld.
+A new report containing that baseline requires review. Older saved reports can
+lack this evidence. Personal comparisons also require complete widget and reference totals.
+
 ## Compare a KPI with its preceding period
 
 Under **Display**, enable **Compare with previous period** on a KPI, apply and
