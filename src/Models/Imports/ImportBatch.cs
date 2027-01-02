@@ -123,7 +123,6 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
             throw new Rejection("schema_conflict");
         if (BatchId == null || Rows.IsDefaultOrEmpty || Mode is not ("append" or "upsert"))
             throw new Rejection("invalid_request");
-        const int MAX_BATCH_ROWS = 1000;
         if (Rows.Length > MAX_BATCH_ROWS)
             throw new Rejection("too_large");
         var seen = new HashSet<(DateTime, string)>();
@@ -180,6 +179,11 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         }
         return output.ToImmutable();
     }
+
+    /// <summary>
+    /// Maximum number of observations accepted in a single delivery.
+    /// </summary>
+    public const int MAX_BATCH_ROWS = 1000;
 
     private const int MAX_AUTOMATED_REPLACEMENTS = 25;
 }

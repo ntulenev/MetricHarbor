@@ -8,6 +8,12 @@ test("a writer handoff includes only active granted datasets and no private meta
     [{id:"one",version:2,fields:[],note:"private"},{id:"two",archived:true},{id:"three"}],"https://example.invalid",0);
   const kit=exportFor();
   assert.deepEqual(kit.datasets.map(d=>d.id),["one"]);
+  assert.deepEqual(kit.mcp.modes,["upsert"]);
+  assert.deepEqual(kit.delivery.rest.modes,["append","upsert"]);
+  assert.equal(kit.delivery.rest.example.mode,"append");
+  assert.equal(kit.delivery.rest.queryOptions,false);
+  assert.equal(kit.delivery.maxAutomatedChanges,25);
+  assert.equal(kit.delivery.maxRows,1000);
   assert.equal(kit.mcp.arguments.projectId,"project");
   assert.equal(kit.datasets[0].manualReview,"https://example.invalid/sample/deliveries/one");
   assert.equal(kit.validationFailure.receipt,false);

@@ -53,6 +53,15 @@ test("five active workspaces reconcile delivery windows and operator visibility"
         const initial=stamp();
         const changed=[{...rows[0],quantity:39}];
         const unnamed={batchId:randomUUID(),rows:changed,schemaVersion:1};
+        const pending=async()=>(await send(base+"/quality/rules"))[0].pendingPeriods;
+        const beforePending=await pending();
+        for(const query of ["mode=append","dryRun=true","mod=append","mode=append&mode=upsert"]){
+          for(const url of [imports+"/validate",imports]){
+            const body=query==="mode=append"?unnamed:{...unnamed,mode:"upsert"};
+            expect((await send(url+"?"+query,"POST",body,400,writer)).code).toBe("invalid_request");
+          }
+        }
+        expect(await pending()).toBe(beforePending);
         const malformed=[{...unnamed,writeMode:"append"},{...unnamed,schemaVersion:0},
           {...unnamed,schemaVersion:-1},{...unnamed,schemaVersion:undefined}];
         for(const invalid of malformed){

@@ -45,8 +45,7 @@ internal static class Tools
                             type = "object"
                         },
                         minItems = 1,
-                        maxItems =
-                        1000
+                        maxItems = ImportBatch.MAX_BATCH_ROWS
                     },
                     "filters" => new
                     {

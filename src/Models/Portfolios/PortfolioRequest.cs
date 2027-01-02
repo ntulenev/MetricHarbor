@@ -33,6 +33,9 @@ public sealed record PortfolioRequest(
             throw new Rejection("invalid_period");
     }
 
-    private const int MAX_PROJECTS = 5;
+    /// <summary>
+    /// Maximum number of distinct projects in one comparison.
+    /// </summary>
+    public const int MAX_PROJECTS = 5;
     private const int MAX_DAYS = 731;
 }

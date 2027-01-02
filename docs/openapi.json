@@ -775,7 +775,120 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array"
+                  "type": "array",
+                  "items": {
+                    "required": [
+                      "key",
+                      "name",
+                      "version",
+                      "current",
+                      "unit",
+                      "precision",
+                      "aggregation",
+                      "grain",
+                      "timeZone",
+                      "dimensions",
+                      "publications"
+                    ],
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer"
+                      },
+                      "current": {
+                        "type": "boolean"
+                      },
+                      "category": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "precision": {
+                        "type": "integer"
+                      },
+                      "aggregation": {
+                        "type": "string"
+                      },
+                      "grain": {
+                        "type": "string"
+                      },
+                      "timeZone": {
+                        "type": "string"
+                      },
+                      "dimensions": {
+                        "type": "array",
+                        "items": {
+                          "required": [
+                            "name",
+                            "key",
+                            "type"
+                          ],
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "freshnessHours": {
+                        "type": [
+                          "null",
+                          "integer"
+                        ]
+                      },
+                      "delivered": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "publications": {
+                        "type": "array",
+                        "items": {
+                          "required": [
+                            "dashboard",
+                            "name"
+                          ],
+                          "type": "object",
+                          "properties": {
+                            "dashboard": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "owner": {
+                        "type": "string"
+                      },
+                      "goal": {
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -16941,10 +17054,38 @@
             "description": "Current positive dataset schema version."
           },
           "rows": {
+            "maxItems": 1000,
+            "minItems": 1,
             "type": "array",
+            "items": {
+              "required": [
+                "observedAt"
+              ],
+              "type": "object",
+              "properties": {
+                "observedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": {
+                "type": [
+                  "null",
+                  "boolean",
+                  "number",
+                  "string"
+                ]
+              },
+              "description": "Use the current dataset schema for fields, key parts and required values."
+            },
             "description": "Flat JSON rows."
           },
           "mode": {
+            "enum": [
+              "append",
+              "upsert"
+            ],
             "type": "string",
             "description": "Write mode.",
             "default": "upsert"
@@ -19037,6 +19178,8 @@
             "format": "date"
           },
           "selections": {
+            "maxItems": 5,
+            "minItems": 1,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PortfolioSelection"
