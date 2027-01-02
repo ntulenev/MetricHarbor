@@ -206,6 +206,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
       const label="Region "+i;
       await page.getByRole("checkbox",{name:label,exact:true}).press("Space");
       const select=page.getByLabel("Metric for "+label);
+      await select.waitFor();
+      assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("type")),"checkbox");
       const option=await select.locator("option").filter({hasText:"volume v1"}).first().getAttribute("value");
       await select.selectOption(option);
     }

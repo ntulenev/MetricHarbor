@@ -7,6 +7,19 @@ export function projectPath(slug,path=""){
   return !path||path==="overview"?root:root+"/"+path;
 }
 
+/** Disambiguate only names in the caller's current directory. Keep route IDs unchanged.
+ * @param {import("./ui.js").Item[]} projects */
+export function projectLabels(projects){
+  const names=new Set(),duplicates=new Set();
+  for(const p of projects){
+    const key=p.name.trim().toLowerCase();
+    if(names.has(key))duplicates.add(key);
+    names.add(key);
+  }
+  return projects.map(p=>duplicates.has(p.name.trim().toLowerCase())?
+    {...p,name:p.name+" · "+projectPath(p.slug)}:p);
+}
+
 /** @param {string} value */
 function normalize(value){
   return value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-")

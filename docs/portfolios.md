@@ -5,6 +5,11 @@ to pick up to five projects. For each, choose a published metric version and the
 dashboard that publishes it. The same key can mean releases on one dashboard and
 orders on another. Check **Definition** and follow the publication link for context.
 
+When projects share a name, use the displayed project path to tell them apart.
+If a weighted average has a negative weight, ask the lead to check the source value.
+Retry without that project to inspect the remaining readings. Confirm disjoint populations
+again before combining the new selection.
+
 Choose a start date and an exclusive end date. For February 2028, enter
 2028-02-01 and 2028-03-01. The default is the 90 days preceding the current UTC
 date. Dates are evaluated at local midnight in each dataset. A range can include up to

@@ -18,7 +18,7 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     };
     const admin=sql("select id from users where subject='owner'");
     const create=await fetch(root+"/projects",{method:"POST",headers:headers(owner),
-      body:JSON.stringify({name:"Private third",slug:"private-third",admin})});
+      body:JSON.stringify({name:"Online Store",slug:"private-third",admin})});
     expect(create.status).toBe(201);
     const hidden=await create.json();
     const list=await get("/portfolio");
@@ -83,6 +83,47 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     expect(joined.combined.reason).toBeFalsy();
     expect(joined.combined.reading.exactValue).toBe("32");
     await query(pair,404,reader);
+    const weighted=await post("/metrics",{...metricSpec(example),key:"weighted",name:"Weighted volume",
+      datasetId:source.id,owner:"Lead",aggregation:"weightedAvg",weightField:"revenue"});
+    const second=starterPlan(weighted,{name:"Regional weights",dimension:source.fields.find(f=>f.key==="store").id,
+      from:"2028-02-29",to:"2028-03-01"},randomUUID());
+    const preview=await post("/dashboards/templates/preview",second);
+    const weightedBoard=(await post("/dashboards/templates/apply",second,preview.audienceRevision)).dashboard;
+    await post("/dashboards/"+weightedBoard.id+"/publish?audienceRevision="+preview.audienceRevision,{},weightedBoard.revision);
+    await post("/datasets/"+source.id+"/imports",{batchId:randomUUID(),schemaVersion:source.version,
+      mode:"upsert",rows:[{observedAt:"2028-02-29T08:00:00Z",store:"west",region:"Hills",count:7,revenue:-1}]});
+    const invalid={...pair[1],key:weighted.key,dashboard:weightedBoard.id};
+    for(const pins of [[invalid,...selections],[selections[0],invalid,selections[1]],[...selections,invalid]]){
+      const error=await query(pins,422,owner);
+      expect(error.code).toBe("negative_weight");
+      expect(error.errors[0]).toMatchObject({row:pins.indexOf(invalid)+1,field:"selections"});
+    }
+    await query([invalid,selections[0]],404,reader);
+    const adminPage=await page.context().browser().newPage({viewport:{width:320,height:820}});
+    try{
+      await adminPage.goto(origin);
+      for(const name of ["Sign in","owner"])await adminPage.getByRole("link",{name,exact:true}).click();
+      await adminPage.getByRole("button",{name:"Project portfolio"}).click();
+      for(const [slug,key] of [["private-third","weighted"],["online-store","volume"]]){
+        const label="Online Store · /"+slug;
+        const checkbox=adminPage.getByRole("checkbox",{name:label,exact:true});
+        await checkbox.press("Space");
+        const select=adminPage.getByLabel("Metric for "+label);
+        await expect(select).toBeEnabled();
+        await expect(checkbox).toBeFocused();
+        await select.selectOption(await select.locator("option").filter({hasText:key+" v1"}).first().getAttribute("value"));
+      }
+      await adminPage.getByLabel("From",{exact:true}).fill("2028-02-29");
+      await adminPage.getByLabel("Until (exclusive)").fill("2028-03-01");
+      await adminPage.getByRole("checkbox",{name:/Combine where/}).check();
+      await adminPage.getByRole("button",{name:"Compare readings"}).click();
+      await expect(adminPage.locator("#portfolio-refusal")).toContainText("negative weight");
+      await adminPage.getByRole("button",{name:"Retry without Online Store · /private-third"}).press("Enter");
+      const remaining=adminPage.locator("#portfolio-readings");
+      await expect(remaining).toContainText("Online Store · /online-store");
+      await expect(remaining).toContainText("25 orders");
+      expect(await adminPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }finally{await adminPage.close();}
     const revoke=(subject,project)=>sql("delete from memberships where project_id='"+project+
       "' and user_id=(select id from users where subject='"+subject+"')");
     revoke("owner",list[0].id);
@@ -98,6 +139,7 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
       await page.getByRole("checkbox",{name:p.name,exact:true}).press("Space");
       const select=page.getByLabel("Metric for "+p.name);
       await expect(select).toBeEnabled();
+      await expect(page.getByRole("checkbox",{name:p.name,exact:true})).toBeFocused();
       const option=await select.locator("option").filter({hasText:"volume v1"}).first().getAttribute("value");
       await select.selectOption(option);
     }

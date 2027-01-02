@@ -1,5 +1,5 @@
 import {html,all,heading,date} from "./ui.js";
-import {projectPath} from "./routes.js";
+import {projectPath,projectLabels} from "./routes.js";
 import {repeat} from "lit-html/directives/repeat.js";
 import {bar,dailyRows,formula,mismatch,periodError,validDate} from "./portfolio-reading.js";
 import "./portfolio.css";
@@ -71,7 +71,7 @@ export async function portfolio(ctx){
     try{
       const list=await all(api,"/portfolio");
       if(signal.aborted||ticket!==generation)return;
-      projects=list.filter(p=>!p.archived);
+      projects=projectLabels(list.filter(p=>!p.archived));
       // Keep the comparison baseline stable even if the directory order changed.
       for(const [id,pin] of resume){
         const p=projects.find(project=>project.id===id);
@@ -91,10 +91,11 @@ export async function portfolio(ctx){
     reset();
     show(html`${title}<p role="alert">Access or a publication changed, or the request failed.
       Recheck membership to choose current sources.</p>
-      <button @click=${()=>ctx.run(load)}>Recheck membership</button>`);
+      <button id="portfolio-recheck" @click=${()=>ctx.run(load)}>Recheck membership</button>`);
+    document.getElementById("portfolio-recheck")?.focus();
   }
-  /** @param {Item} p */
-  async function toggle(p){
+  /** @param {Item} p @param {HTMLInputElement} trigger */
+  async function toggle(p,trigger){
     if(waiting)return;
     response=undefined;
     disjoint=false;
@@ -109,6 +110,7 @@ export async function portfolio(ctx){
       selected.set(p.id,{p,options,choice:""});
       waiting=false;
       draw();
+      if(document.activeElement===document.body&&trigger.isConnected)trigger.focus({preventScroll:true});
     }catch{if(ticket===generation)unavailable();}
   }
   async function compare(){
@@ -133,9 +135,9 @@ export async function portfolio(ctx){
       if(ticket!==generation)return;
       const code=/** @type {Item} */(error).code;
       const detail=/** @type {Item} */(error).detail;
-      if(code==="incompatible_grain"&&detail?.field==="selections"&&choices[detail.row-1]){
+      if(["incompatible_grain","negative_weight"].includes(code)&&detail?.field==="selections"&&choices[detail.row-1]){
         waiting=false;
-        draw("",choices[detail.row-1]);
+        draw(code,choices[detail.row-1]);
         document.getElementById("portfolio-refusal")?.focus();
       }else if(["incompatible_grain","invalid_period","too_large","negative_weight"].includes(code)){
         waiting=false;
@@ -179,7 +181,7 @@ export async function portfolio(ctx){
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)} target="_blank" rel="noopener">
-        ${board.name} · r${row.revision} <small>(opens in a new tab)</small></a>
+        ${board.name} · r${row.revision} · ${projectPath(source.p.slug)} <small>(opens in a new tab)</small></a>
       <details><summary>Definition</summary>
         <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
         <p><strong>Published definition</strong> ${d.description?.trim()||
@@ -211,14 +213,15 @@ export async function portfolio(ctx){
         </div>`}</details>
     </article>`;
   }
-  /** @param {Item} source */
-  function refused(source){
+  /** @param {Item} source @param {string} code */
+  function refused(source,code){
     const {m,b}=source.options[Number(source.choice)];
     return html`<div id="portfolio-refusal" role="alert" tabindex="-1">
-      <p><strong>${source.p.name} · ${m.name}</strong> needs one prepared value for the whole period.
-        The selected data cannot produce an ungrouped total.</p>
+      <p><strong>${source.p.name} · ${m.name}</strong>
+        ${code==="negative_weight"?"has a negative weight. Ask the project lead to correct the weight and compare again.":
+          "needs one prepared value for the whole period. The selected data cannot produce an ungrouped total."}</p>
       <div class="row"><a href=${projectPath(source.p.slug,"overview/"+b.dashboard)}
-        target="_blank" rel="noopener">Open ${b.name} in a new tab</a>
+        target="_blank" rel="noopener">Open ${b.name} · ${projectPath(source.p.slug)} in a new tab</a>
         ${selected.size>1?html`<button @click=${()=>ctx.run(async()=>{
           selected.delete(source.p.id);
           disjoint=false;
@@ -238,7 +241,10 @@ export async function portfolio(ctx){
         ${projects.length?html`<div class="row">${projects.map(p=>html`<label>
           <input type="checkbox" .checked=${selected.has(p.id)}
             ?disabled=${waiting||rows.length===5&&!selected.has(p.id)}
-            @change=${()=>ctx.run(()=>toggle(p))}>${p.name}</label>`)}</div>`:
+            @change=${(/** @type {Event} */ event)=>{
+              const trigger=/** @type {HTMLInputElement} */(event.currentTarget);
+              ctx.run(()=>toggle(p,trigger));
+            }}>${p.name}</label>`)}</div>`:
           html`<p>No active project memberships.</p>`}
         ${repeat(rows,x=>x.p.id,x=>html`<label>${x.p.name}
           <select aria-label=${"Metric for "+x.p.name} ?disabled=${waiting||!x.options.length}
@@ -268,8 +274,8 @@ export async function portfolio(ctx){
         ${rows.length?html`<div><button class="primary" ?disabled=${waiting||!valid}
           @click=${()=>ctx.run(compare)}>Compare readings</button></div>`:""}
         ${waiting?html`<p role="status">Loading current publications…</p>`:""}
-        ${failed?refused(failed):""}
-        ${error?html`<p role="alert">${error}</p>`:""}
+        ${failed?refused(failed,error):""}
+        ${!failed&&error?html`<p role="alert">${error}</p>`:""}
       </section>
       ${response?html`<section class="portfolio" id="portfolio-readings" tabindex="-1">
         <h2>${from} to ${until} exclusive</h2>

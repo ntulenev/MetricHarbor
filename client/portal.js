@@ -1,6 +1,6 @@
 import {sharing} from "./public-sharing.js";
 import {rememberLink,consumeLink} from "./explore.js";
-import {parseRoute,projectPath} from "./routes.js";
+import {parseRoute,projectPath,projectLabels} from "./routes.js";
 import {publicationDirectory} from "./publication-directory.js";
 import { preload } from "./page-query.js";
 import { harbour } from "./harbour.js";
@@ -395,6 +395,7 @@ export async function start(doc, request) {
       if (!project) {
         const admin = pid === "admin" && account.portal;
         const users = admin ? await all(api, "/users") : [];
+        const directory=projectLabels(projects);
         const search = () => {
           const q =
             /** @type {HTMLInputElement} */ (
@@ -456,8 +457,8 @@ export async function start(doc, request) {
                       "Status",
                       "",
                     ],
-                    projects
-                      .filter((p) => p.name.toLowerCase().includes(q))
+                    directory
+                      .filter((p) => p.name.toLowerCase().includes(q)||p.slug.includes(q))
                       .map((p) => [
                         html`<a
                           href=${projectPath(p.slug,p.role?p.landing?"overview/"+p.landing:"":"members")}

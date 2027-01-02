@@ -200,7 +200,7 @@ public sealed class Metrics : IMetrics
                 series = await _catalog.ReadPageAsync([(metric, total),
                     (metric, total with { Interval = "day" })], now);
             }
-            catch (Rejection failure) when (failure.Code == "incompatible_grain")
+            catch (Rejection failure) when (failure.Code is "incompatible_grain" or "negative_weight")
             {
                 throw new Rejection(failure.Code, result.Count + 1, "selections");
             }
