@@ -13,10 +13,10 @@ export function finding(code){
   })[code]||code;
 }
 
-/** @param {Context} ctx @param {Item} dataset @param {Item|undefined} saved @param {boolean} manage */
-export function ruleEditor(ctx,dataset,saved,manage){
+/** @param {Context} ctx @param {Item} dataset @param {Item|undefined} saved @param {boolean} manage @param {boolean} [open] */
+export function ruleEditor(ctx,dataset,saved,manage,open=false){
   return html`<div ${ref(element=>{
-    if(element instanceof HTMLDivElement)renderRule(element,ctx,dataset,saved,manage);
+    if(element instanceof HTMLDivElement)renderRule(element,ctx,dataset,saved,manage,open);
   })}></div>`;
 }
 
