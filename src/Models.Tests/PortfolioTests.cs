@@ -7,6 +7,31 @@ namespace MetricHarbor.Models.Tests;
 public sealed class PortfolioTests
 {
     [Fact]
+    public void NavigationPrefersTheVisibleBaseReadingAndExplainsOtherSources()
+    {
+        var metric = Entry(1).Definition;
+        var total = new Widget(new(Guid.NewGuid()), "kpi", "Total", metric.Id, metric.Version,
+            new(0, 0, 4, 3), "total");
+        var restricted = total with
+        {
+            Id = new(Guid.NewGuid()),
+            Analysis = new(Holidays: [new(2028, 2, 29)])
+        };
+        var section = new Section(new(Guid.NewGuid()), "Events", [restricted]);
+        var page = new DashboardPage(new(Guid.NewGuid()), "Summary", [section]);
+        var design = new Design("Review", [page]);
+        Assert.True(PortfolioSource.Locate(design, metric).CustomCalendar);
+        var hidden = new Section(new(Guid.NewGuid()), "More", [total], Visibility: "collapsed");
+        var other = new DashboardPage(new(Guid.NewGuid()), "Detail", [hidden]);
+        var extended = design with { Pages = [page, other] };
+        Assert.Equal("collapsed", PortfolioSource.Locate(extended, metric).Visibility);
+        var visible = other with { Id = new(Guid.NewGuid()), Sections = [hidden with { Visibility = null }] };
+        var all = extended with { Pages = [page, other, visible] };
+        Assert.Equal(visible.Id, PortfolioSource.Locate(all, metric).Page);
+        Assert.Throws<Rejection>(() => PortfolioSource.Locate(all, Entry(2).Definition));
+    }
+
+    [Fact]
     public void RefusesUnconfirmedIncompatibleAndIncompleteResults()
     {
         var a = Entry(1);

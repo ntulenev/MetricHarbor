@@ -19,6 +19,8 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
     replacement:{semantics:"fullRow",missingOptional:"clear",
       example:{original:{quantity:5,notes:"Keep"},retain:{quantity:6,notes:"Keep"},clear:{quantity:6,notes:null}},
       exampleUse:"Illustrative fields only. Include the same observedAt and every key field for each correction."},
+    validation:{forecast:"Current counts for an unsent batch.",receipt:"Recorded counts. Reconcile by batch ID.",
+      version:"Compare currentSchemaVersion to schemaVersion before submitting."},
     validationFailure:{
       receipt:false,
       fields:["projectId","datasetId","schemaVersion","runId","batchId","sourceRows","distinctKeys","code"],
@@ -28,7 +30,8 @@ export function writerContract(project,grant,datasets,origin,now=Date.now()){
     workflow:["Confirm the project and read the current schema before every run.",
       "Agree append or upsert with the lead. Append requires REST. Set mode explicitly in the REST body.",
       "Use only the validation endpoint or validate_batch for a preview. Never put options in the URL.",
-      "Stop on unexpected updates or count differences. Never send mode to an MCP tool.",
+      "Only validationBasis forecast predicts changes. For receipt, check status and reconcile the prior run.",
+      "Stop on unexpected updates, schema changes or count differences. Never send mode to an MCP tool.",
       "Use UTC observedAt. Keep row keys unique. Split into batches of at most 1000 rows.",
       "Upsert replaces the full row. Include unchanged values. Omission and null clear optional fields. Empty text is distinct.",
       "Stop if the complete replacement row is unavailable. Check every intended clear before submitting.",

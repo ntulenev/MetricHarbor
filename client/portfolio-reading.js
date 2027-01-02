@@ -1,3 +1,23 @@
+/** @param {import("./ui.js").Item} source */
+export function sourceGuidance(source){
+  const modes=/** @type {Record<string,string>} */({
+    rolling7:"7-day average",rolling30:"30-day average",rolling90:"90-day average",
+    cumulative:"running total",previousWeek:"previous week",previousMonth:"previous month",previousYear:"previous year"
+  });
+  const notes=[];
+  if(source.fixedPeriod)notes.push("This widget uses fixed dates.");
+  if(source.wholeMonths)notes.push("Dates expand to whole months.");
+  if(source.filtered)notes.push("A local filter narrows the data.");
+  if(source.customCalendar)notes.push("The widget calendar may exclude dates.");
+  if(source.analysis)notes.push("Time analysis · "+modes[source.analysis]+".");
+  if(source.grouped)notes.push("Values are split by group.");
+  if(source.year)notes.push("Select "+source.year+".");
+  if(source.visibility==="collapsed")notes.push("Expand the section.");
+  if(source.visibility==="records")notes.push("Show tables.");
+  if(source.tab)notes.push("Select the “"+source.tab+"” tab.");
+  return notes.join(" ");
+}
+
 /** @param {string} value */
 export function validDate(value){
   return /^\d{4}-\d{2}-\d{2}$/.test(value)&&

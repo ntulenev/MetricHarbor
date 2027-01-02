@@ -75,7 +75,12 @@ Prepared values require exactly one measurement per ungrouped output bucket. Whe
 HTTP 422 `incompatible_grain` identifies the one-based selection in `errors[0].row` after
 all access and publication checks. Open the published dashboard or explicitly retry without
 that selection. The server never returns a partial comparison.
-Widget selections, dashboard filters and custom business calendars are excluded.
+The portfolio uses the base measure across all groups and dates. It excludes
+widget selections, dashboard filters and custom business calendars. Source links
+prefer a visible, unrestricted reading. Check the note above the link for any
+calendar exclusions, local filters, date overrides, time calculations or grouped
+values. It also identifies the relevant chart tab, planning year or hidden section.
+These settings can cause the dashboard to show different values for the same dates.
 
 ## Access and refresh
 

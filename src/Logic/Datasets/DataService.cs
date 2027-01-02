@@ -146,7 +146,9 @@ public sealed class DataService : IDataService
                 return validateOnly && earlier.Receipt.Status == "accepted"
                     ? earlier.Receipt with
                     {
-                        Status = "valid"
+                        Status = "valid",
+                        ValidationBasis = "receipt",
+                        CurrentSchemaVersion = schema.Version
                     }
                     : earlier.Receipt;
             }
@@ -188,7 +190,9 @@ public sealed class DataService : IDataService
             }
             receipt = receipt with
             {
-                SchemaVersion = batch.SchemaVersion
+                SchemaVersion = batch.SchemaVersion,
+                ValidationBasis = validateOnly ? "forecast" : null,
+                CurrentSchemaVersion = validateOnly ? schema.Version : null
             };
             if (!validateOnly)
             {

@@ -92,8 +92,11 @@ names. Treat it as internal configuration. Supply the short-lived token separate
 Check the live schema at run time. Keep the run ID, source row count, distinct source key count
 and batch IDs in the agent. See [REST and MCP](api.md) for wire examples.
 
-1. Validate each batch of up to 1,000 records. A successful preview forecasts inserts
-   and actual changes at read time. Unchanged rows count as accepted inputs. It reserves neither an ID nor a write. Row validation
+1. Validate each batch of up to 1,000 records. Only a `validationBasis` of `forecast`
+   predicts inserts and changes at read time. Check `currentSchemaVersion` against
+   `schemaVersion`. A `receipt` result repeats historical counts, even after a schema
+   change. Check status and reconcile the earlier run before proceeding. Never change
+   a batch ID to retry an uncertain submission. Unchanged rows count as accepted inputs. It reserves neither an ID nor a write. Row validation
    reports the first error per bad row in `issues`. Structure and append conflicts may
    stop at the first error. Validation alone produces no failure receipt. Configure
    the agent to notify the lead separately on a failed run, including project,

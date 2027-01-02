@@ -111,7 +111,8 @@ internal static class Tools
         {
             Add("get_dataset_schema", "Read ingestion fields and key.", "datasetId");
             Add("validate_batch", "Preview full-row upserts without reserving the batch ID. " +
-                "Stop if any replacement is incomplete. Omitted optional fields are cleared.",
+                "Only validationBasis forecast predicts changes. Receipt counts are historical. " +
+                "Check currentSchemaVersion. Omitted optional fields are cleared.",
                 "datasetId batchId schemaVersion rows");
             Add("upsert_rows", "Submit complete rows. Keep unchanged fields. " +
                 "Omitted or null optional fields clear existing values.",

@@ -19,6 +19,8 @@ test("a writer handoff includes only active granted datasets and no private meta
   assert.equal(kit.replacement.example.clear.notes,null);
   assert.equal(kit.mcp.arguments.projectId,"project");
   assert.equal(kit.datasets[0].manualReview,"https://example.invalid/sample/deliveries/one");
+  assert.match(kit.validation.version,/currentSchemaVersion/);
+  assert.match(kit.validation.receipt,/Reconcile/);
   assert.equal(kit.validationFailure.receipt,false);
   assert.deepEqual(kit.validationFailure.deduplicateBy,["projectId","datasetId","runId"]);
   assert.doesNotMatch(JSON.stringify(kit),/private/);

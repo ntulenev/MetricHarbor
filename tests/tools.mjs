@@ -135,7 +135,11 @@ export async function checkTools({
     assert.equal(receipt.updated, 1);
     assert.equal(receipt.unchanged, 1);
     const replay = (await call(admin, "validate_batch", batch)).structuredContent;
-    assert.deepEqual(replay, {...receipt, status:"valid"});
+    assert.deepEqual(replay, {...receipt,status:"valid",validationBasis:"receipt",currentSchemaVersion:1});
+    const forecast=(await call(admin,"validate_batch",{...batch,batchId:randomUUID()})).structuredContent;
+    assert.equal(forecast.validationBasis,"forecast");
+    assert.equal(forecast.currentSchemaVersion,1);
+    assert.equal(forecast.unchanged,rows.length);
     assert.equal(
       (
         await call(admin, "get_import_status", {

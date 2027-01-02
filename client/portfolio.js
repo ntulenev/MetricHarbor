@@ -2,7 +2,7 @@ import {html,all,heading,date} from "./ui.js";
 import {projectPath,projectLabels,routeNames} from "./routes.js";
 import {fragment} from "./explore.js";
 import {repeat} from "lit-html/directives/repeat.js";
-import {bar,dailyRows,formula,mismatch,periodError,validDate} from "./portfolio-reading.js";
+import {bar,dailyRows,formula,mismatch,periodError,sourceGuidance,validDate} from "./portfolio-reading.js";
 import "./portfolio.css";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -164,6 +164,7 @@ export async function portfolio(ctx){
     if(!source)return "";
     const board=source.options[Number(source.choice)].b;
     const point=total.points[0];
+    const guidance=sourceGuidance(row.source);
     const days=dailyRows(total.from,total.to,row.days.points);
     const max=Math.max(0,...days.map(p=>Math.abs(p.value||0)));
     const signed=days.some(day=>day.value<0);
@@ -187,11 +188,10 @@ export async function portfolio(ctx){
           "Reporting period not yet due":"Due periods verified"}</small>`}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
-      <small>${row.source.title} · Opens the compared dates without saved filters.
-        ${row.source.fixedPeriod?"This widget uses fixed dates.":""}
-        ${row.source.wholeMonths?"This widget uses whole months.":""}
-        ${row.source.filtered?"This widget keeps its local filter.":""}
-        A newer publication requires review.</small>
+      ${guidance?html`<div><strong>Portfolio · Base metric across all groups and dates</strong>
+        <p>${row.source.title} · ${guidance}</p></div>`:
+        html`<small>${row.source.title} · Opens the compared dates without saved filters.</small>`}
+      <small>A newer publication requires review.</small>
       <a href=${projectPath(source.p.slug,"overview/"+board.dashboard+"/"+row.source.page)+
         fragment({from:total.from,to:total.to},row.source.page,row.revision)} target="_blank" rel="noopener">
         ${board.name} · r${row.revision} · ${projectPath(source.p.slug)} <small>(opens in a new tab)</small></a>
