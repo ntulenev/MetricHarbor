@@ -206,6 +206,7 @@ public sealed class Boards : IBoards, IDraftPreview
             ?? throw new Rejection("not_found");
         var m = metrics.Single(x => x.Id == w.MetricId && x.Version == w.MetricVersion);
         s.Demand("admin editor viewer", m.Schema.Id);
+        Widget.ValidateFilters(query, [w], [m]);
         var series = (await ReadWidgetsAsync(_catalog, [w], [(m, w.Bind(m, query))],
             _clock.Now)).Single();
         return series with
@@ -242,6 +243,7 @@ public sealed class Boards : IBoards, IDraftPreview
             ?? throw new Rejection("not_found");
         var widgets = selected.Sections.SelectMany(s => s.Widgets)
             .SelectMany(w => w.Readings()).ToArray();
+        Widget.ValidateFilters(query, widgets, metrics);
         if (start is < 0 || count is < 1 or > WIDGET_LIMIT)
             throw new Rejection("invalid_request");
         if (start.HasValue || count.HasValue)
@@ -288,6 +290,7 @@ public sealed class Boards : IBoards, IDraftPreview
         var source = board.Widgets.SingleOrDefault(w => w.Id == widget && w.LinkedFields().Contains(field))
             ?? throw new Rejection("not_found");
         var metric = (await _catalog.PinnedAsync(scope.ProjectId, [source])).Single();
+        Widget.ValidateFilters(query, [source], [metric]);
         var dimension = metric.Schema.Fields.Single(f => f.Id == field);
         var bound = source.Bind(metric, query) with
         {

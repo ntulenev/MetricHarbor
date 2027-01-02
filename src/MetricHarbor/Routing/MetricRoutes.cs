@@ -18,11 +18,21 @@ internal static class MetricRoutes
     /// <param name="request">
     /// Original query string and decoded HTTP parameters.
     /// </param>
+    /// <param name="options">
+    /// Additional scalar options supported by this operation.
+    /// </param>
     /// <returns>
     /// Metric query.
     /// </returns>
-    internal static MetricQuery Query(HttpRequest request)
+    internal static MetricQuery Query(HttpRequest request, params string[] options)
     {
+        foreach (var (name, values) in request.Query)
+        {
+            if (name.StartsWith(FILTER_PREFIX, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (values.Count != 1 || name is not ("from" or "to") && !options.Contains(name))
+                throw new Rejection("invalid_request");
+        }
         // QueryCollection combines differently cased keys. Check every occurrence before binding.
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var exact = new HashSet<string>(StringComparer.Ordinal);
@@ -44,19 +54,6 @@ internal static class MetricRoutes
             q.Where(x => exact.Contains(x.Key) && x.Value.Count == 1)
                 .ToImmutableDictionary(x => x.Key[FILTER_PREFIX.Length..], x => x.Value.ToString()),
             AnyOf: Alternatives(q));
-    }
-
-    private static MetricQuery MetricValues(HttpRequest request, bool published)
-    {
-        foreach (var (name, values) in request.Query)
-        {
-            if (name.StartsWith(FILTER_PREFIX, StringComparison.OrdinalIgnoreCase))
-                continue;
-            if (values.Count != 1 || name is not ("from" or "to" or "groupBy" or "interval") &&
-                !(published && name == "version"))
-                throw new Rejection("invalid_request");
-        }
-        return Query(request);
     }
 
     private static ImmutableDictionary<string, ImmutableArray<string>>? Alternatives(IQueryCollection q)
@@ -95,7 +92,7 @@ internal static class MetricRoutes
                     r.QualityState,
                     r.MonitoredFrom,
                     inputDifference = r.InputDifference(rows[0].Definition),
-                    definition = Published(r.Definition),
+                    definition = ReaderDefinition.From(r.Definition),
                     r.Definition.Schema.Grain
                 }),
                 combined = PortfolioTotal.Combine(rows, input.Disjoint)
@@ -125,7 +122,7 @@ internal static class MetricRoutes
         });
         g.MapPost("/preview", (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.PreviewAsync(c.Caller(), new(projectId), input, MetricValues(c.Request, false), t));
+            m.PreviewAsync(c.Caller(), new(projectId), input, Query(c.Request, "interval", "groupBy"), t));
         g.MapPost("", async (Guid projectId, Calculation input, HttpContext c, IMetrics m,
             CancellationToken t) =>
             c.Reply(await m.SaveAsync(c.Caller(), new(projectId), input, 0, t), 1, c.Request.Path + "/" +
@@ -138,7 +135,8 @@ internal static class MetricRoutes
             }, c.Expected(), t), c.Expected() + 1));
         g.MapGet("/{key}/values", (Guid projectId, string key, int? version, HttpContext c, IMetrics m,
             CancellationToken t) =>
-            m.QueryAsync(c.Caller(), new(projectId), new(key), version, MetricValues(c.Request, true), t));
+            m.QueryAsync(c.Caller(), new(projectId), new(key), version,
+                Query(c.Request, "interval", "groupBy", "version"), t));
     }
     /// <summary>
     /// Builds a compact, audience-specific catalog without returning dataset schemas.
@@ -213,6 +211,8 @@ internal static class MetricRoutes
     /// </returns>
     internal static object Published(MetricDefinition metric, bool visitor = false)
     {
+        if (!visitor)
+            return ReaderDefinition.From(metric);
         var view = new Dictionary<string, object?>
         {
             ["id"] = metric.Id,
@@ -235,16 +235,10 @@ internal static class MetricRoutes
                         field.Key,
                         field.Name,
                         field.Type,
-                        allowed = visitor ? [] : field.Allowed
+                        allowed = Array.Empty<string>()
                     })
             }
         };
-        if (!visitor)
-        {
-            view["goal"] = metric.Goal;
-            view["owner"] = metric.Owner;
-            view["description"] = metric.Description;
-        }
         return view;
     }
 

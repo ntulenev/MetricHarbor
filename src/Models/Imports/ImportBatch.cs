@@ -79,6 +79,19 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
         return (start, end);
     }
 
+    /// <summary>
+    /// Enforces current timestamp syntax on validation while preserving historical write fingerprints.
+    /// </summary>
+    public void CheckReplayTimestamps()
+    {
+        for (var index = 0; index < Rows.Length; index++)
+            if (!Rows[index].TryGetValue("observedAt", out var time) || !CurrentInstant(time, out _))
+                throw new Rejection("invalid_field_type", index + 1, "observedAt");
+    }
+
+    private static bool CurrentInstant(FieldValue time, out DateTime at) =>
+        TryInstant(time, out at) && !time.Text.EndsWith(EMPTY_UTC_FRACTION, StringComparison.Ordinal);
+
     private static bool TryInstant(FieldValue time, out DateTime at)
     {
         at = default;
@@ -135,8 +148,7 @@ public sealed record ImportBatch(BatchId BatchId, int SchemaVersion, string Mode
             try
             {
                 // Historical fingerprints still normalize the legacy empty fraction for replay.
-                if (!row.TryGetValue("observedAt", out var time) || !TryInstant(time, out var at) ||
-                    time.Text.EndsWith(EMPTY_UTC_FRACTION, StringComparison.Ordinal) ||
+                if (!row.TryGetValue("observedAt", out var time) || !CurrentInstant(time, out var at) ||
                     schema.Grain == "day" && TimeZoneInfo.ConvertTimeFromUtc(at,
                        zone).TimeOfDay != TimeSpan.Zero)
                     throw new Rejection("invalid_field_type", n, "observedAt");

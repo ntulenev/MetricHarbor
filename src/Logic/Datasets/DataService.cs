@@ -139,6 +139,8 @@ public sealed class DataService : IDataService
             if (earlier != null)
             {
                 EnsureOwner(s, earlier.Receipt);
+                if (validateOnly && earlier.Receipt.Status == "accepted")
+                    batch.CheckReplayTimestamps();
                 if (!batch.Matches(earlier.Fingerprint, fingerprint))
                     throw new Rejection("batch_conflict");
                 return validateOnly && earlier.Receipt.Status == "accepted"

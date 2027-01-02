@@ -103,6 +103,16 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           assert.equal(receipt.inserted,rows.length);
           assert.deepEqual(await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId}),receipt);
         }
+        if(i===0&&n<2){
+          const malformed=rows.map(row=>({...row,observedAt:row.observedAt.replace(".000Z",".Z")}));
+          assert.notEqual(malformed[0].observedAt,rows[0].observedAt);
+          const invalid=await send(writer,dpath+"/imports/validate",{...batch,rows:malformed},422);
+          assert.equal(invalid.code,"invalid_field_type");
+          const args={projectId:id,datasetId:d.id,schemaVersion:1,batchId:batch.batchId};
+          assert.equal((await tool("validate_batch",{...args,rows:malformed})).code,"invalid_field_type");
+          assert.equal((await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId})).status,"accepted");
+          assert.equal((await send(writer,dpath+"/imports/validate",batch)).status,"valid");
+        }
         if(i===0&&(n===8||n===9)){
           // Cross transports with opposite missing-value encodings. Identical IDs remain strict.
           const swapped=rows.map(({observedAt,quantity,group_name})=>

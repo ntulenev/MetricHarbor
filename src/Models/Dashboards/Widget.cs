@@ -103,6 +103,43 @@ public sealed record Widget(WidgetId Id, string Type, string Title, MetricId Met
     string? EmptyDisplay = null)
 {
     /// <summary>
+    /// Checks incoming filters against the complete visible page or the requested widget before paging.
+    /// </summary>
+    /// <param name="query">
+    /// Calendar selection and requested filters.
+    /// </param>
+    /// <param name="widgets">
+    /// Readings whose links define the filter scope.
+    /// </param>
+    /// <param name="metrics">
+    /// Pinned definitions for those readings.
+    /// </param>
+    public static void ValidateFilters(MetricQuery query, IEnumerable<Widget> widgets,
+        IReadOnlyCollection<MetricDefinition> metrics)
+    {
+        var supplied = query.Filters.Keys.Concat(query.AnyOf?.Keys ?? []).ToHashSet(StringComparer.Ordinal);
+        if (supplied.Count == 0)
+            return;
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var widget in widgets)
+        {
+            var metric = metrics.Single(m => m.Id == widget.MetricId && m.Version == widget.MetricVersion);
+            foreach (var field in widget.LinkedFields())
+            {
+                var key = metric.Schema.Fields.SingleOrDefault(f => f.Id == field)?.Key.Value
+                    ?? throw new Rejection("invalid_dimension");
+                var id = field.ToString();
+                if (supplied.Contains(id) && supplied.Contains(key))
+                    throw new Rejection("invalid_dimension");
+                allowed.Add(key);
+                allowed.Add(id);
+            }
+        }
+        if (!supplied.IsSubsetOf(allowed))
+            throw new Rejection("invalid_dimension");
+    }
+
+    /// <summary>
     /// Enumerates the original filter and the remaining linked dimensions.
     /// </summary>
     /// <returns>

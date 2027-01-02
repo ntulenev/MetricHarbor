@@ -316,6 +316,12 @@ export async function checkTools({
       ).structuredContent.points[0].value,
       20,
     );
+    for (const filters of [{ Store:"north" }, { store:"north", [widget.filterField]:"south" }]) {
+      const bad=await call(reader,"get_widget_data",{
+        dashboardId:board.id,widgetId:widget.id,from:q.from,to:q.to,filters,
+      });
+      assert.equal(bad.structuredContent.code,"invalid_dimension");
+    }
     assert.equal((await call(reader, "upsert_rows", batch)).isError, true);
     const elevated = await connect("client", "owner");
     assert.equal((await call(elevated, "upsert_rows", batch)).isError, true);
