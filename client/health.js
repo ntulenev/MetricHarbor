@@ -1,4 +1,5 @@
 import {html,render,field,heading,select,submit,table,all,date} from "./ui.js";
+import {projectPath} from "./routes.js";
 import {inbox} from "./inbox.js";
 import {ruleEditor} from "./quality.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -9,6 +10,23 @@ export async function health(ctx){
   if(ctx.id==="alerts")return (await import("./alerts.js")).alerts(ctx);
   if(ctx.id==="inbox")return inbox(ctx);
   const admin=ctx.project.role==="admin", active=!ctx.project.archived;
+  if(ctx.sub==="window"&&ctx.id){
+    const [dataset,rules]=await Promise.all([
+      ctx.api("/datasets/"+encodeURIComponent(ctx.id)),ctx.api("/quality/rules")
+    ]);
+    if(ctx.signal.aborted)return;
+    const saved=rules.find((/** @type {Item} */ r)=>r.dataset===dataset.id);
+    ctx.show(html`${heading("Reporting window")}
+      <section class="panel work-form"><h2>${dataset.name}</h2>
+        ${!active||dataset.archived?html`<p>Reporting is unavailable for archived projects and datasets.</p>`:
+          html`${admin?"":html`<p>Ask a project administrator to change the rule or queue earlier periods.</p>
+            <button type="button" @click=${ctx.refresh}>Refresh progress</button>`}
+            ${ruleEditor(ctx,dataset,saved,admin,true)}`}
+        <div class="row"><a href=${projectPath(ctx.project.slug,"health")}>Project health</a>
+          ${admin&&active?html`<a href=${projectPath(ctx.project.slug,"overview/setup")}>Project setup</a>`:""}</div>
+      </section>`);
+    return;
+  }
   const [report,impact,sets,review,rules]=await Promise.all([
     ctx.api("/workspace/health"),ctx.api("/workspace/migration-panel"+(ctx.id?"?dataset="+ctx.id:"")),all(ctx.api,"/datasets"),
     admin?ctx.api("/workspace/access-review"):null,ctx.api("/quality/rules")

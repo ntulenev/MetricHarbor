@@ -43,7 +43,7 @@ export async function operations(ctx){
       <p>${datasets.length} datasets · ${missing.length} overdue or never delivered
         ${missing.map(d=>html`<a href=${link("health/"+d.id)}>${d.name} </a>`)}</p>
       <div class="row"><span>Pending reporting periods · ${queue.reduce((sum,r)=>sum+r.pendingPeriods,0)}</span>
-        ${queue.map(r=>html`<a href=${link("health/"+r.dataset)}>
+        ${queue.map(r=>html`<a href=${link("health/"+r.dataset+"/window")}>
           ${datasets.find(d=>d.id===r.dataset)?.name||"Dataset"} · ${r.pendingPeriods} pending</a>`)}</div>
       <div class="row"><a href=${link("health/inbox")}>${issues.length>20?"20+":issues.length} unresolved issues</a>
         <a href=${link("health/alerts")}>${incidents.length} active alerts</a>

@@ -30,6 +30,8 @@ Project cards show how many reporting periods are waiting for evaluation. Follow
 If another operator saves or disables the rule while you edit it, compare their settings
 with your draft. **Use saved settings** discards your edits. **Keep my draft** restores
 the form for review. Save again to apply the draft to the current revision.
+Open a pending count in **Operations** to review that dataset's reporting window and queue.
+Administrators can change the rule or queue earlier periods. Editors can refresh the progress.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,
 plus recent backup jobs. The summary checks the latest ten failures per dataset.
@@ -56,7 +58,7 @@ timer and keeps the selected owner.
    dates, without a holiday calendar. Grace hours then advance by elapsed hours. For example,
    a Friday midnight boundary plus one weekday and eight hours is Monday at 08:00 on a
    normal clock day. The import interval remains a separate check.
-4. Under **Operator checklist**, enter an accepted batch ID for each automated dataset and select **Verify writer receipt**. Confirm the expected subject, time and channel. Repeat after grant rotation. If the receipt uses an older or unknown schema, validate a new batch with the current schema. A configured dataset can include a manual seed. A receipt proves a past delivery, so check the reporting window and alert channel separately.
+4. Under **Operator checklist**, enter an accepted batch ID for each automated dataset and select **Verify writer receipt**. Confirm the expected subject, time and channel. Repeat after grant rotation. If the receipt uses an older or unknown schema, validate a new batch with the current schema. A configured dataset can include a manual seed. **Writer receipts verified this visit** counts each connected dataset once after a successful check. Editing the batch ID clears that check. Refreshing or leaving the page clears all checks. Keep your evidence in the rollout record. A receipt proves a past delivery, so check the reporting window and alert channel separately.
 5. Verify the dashboard and local backup. Review weekly and rotate credentials before expiry.
 
 Version 3.6.0-rc.1 adds migration 032 for the calendar-month correction queue. Back up

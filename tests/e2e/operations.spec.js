@@ -145,7 +145,22 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       await route.fulfill({response,json:[{...rule,pendingPeriods:3}]});
     },{times:1});
     await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
-    await expect(page.getByRole("link",{name:"Events · 3 pending"})).toHaveAttribute("href",/^\/sample-1\/health\//);
+    const queue=page.getByRole("link",{name:"Events · 3 pending"});
+    await expect(queue).toHaveAttribute("href",/^\/sample-1\/health\/[^/]+\/window$/);
+    const focused=await page.context().newPage();
+    try{
+      const lookups=[];
+      focused.on("request",request=>{
+        if(/find-rows|migration-panel/.test(request.url()))lookups.push(request.url());
+      });
+      await focused.goto(new URL(await queue.getAttribute("href"),origin).href);
+      await expect(focused.getByRole("heading",{name:"Events",exact:true})).toBeVisible();
+      await expect(focused.locator("details.quality-rule[open] .monitoring")).toContainText("No pending checks");
+      await focused.getByRole("button",{name:"Refresh queue"}).press("Enter");
+      await expect(focused.getByLabel("Report period")).toHaveValue("monthly");
+      expect(lookups).toEqual([]);
+      expect(await focused.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }finally{await focused.close();}
     await page.getByRole("button",{name:"Refresh checks"}).click();
     await expect(page.getByText("Events · 3 pending")).toHaveCount(0);
     await expect(page.getByRole("heading",{name:"Operations",exact:true})).toBeVisible();
@@ -208,15 +223,33 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.goto(origin+"/sample-1/overview/setup");
     await page.getByText(/Operator checklist/).click();
     const proof=page.getByLabel("Batch ID for Events");
+    const verified=page.getByRole("status").filter({hasText:"Writer receipts verified this visit"});
+    await expect(verified).toContainText("0 of 1");
     await proof.fill(deliveryId);
     await page.getByRole("button",{name:"Verify writer receipt"}).click();
     await expect(page.getByText(/Confirmed · sample-collector/)).toBeVisible();
+    await expect(verified).toContainText("1 of 1");
+    await page.getByRole("button",{name:"Verify writer receipt"}).click();
+    await expect(page.getByText(/Confirmed · sample-collector/)).toBeVisible();
+    await expect(verified).toContainText("1 of 1");
+    await proof.fill(randomUUID());
+    await expect(verified).toContainText("0 of 1");
+    await proof.fill(deliveryId);
+    await page.getByRole("button",{name:"Verify writer receipt"}).click();
+    await expect(verified).toContainText("1 of 1");
+    await page.getByRole("button",{name:"Refresh progress"}).click();
+    await expect(proof).toHaveValue("");
+    if(!await proof.evaluate(el=>el.closest("details").open))await page.getByText(/Operator checklist/).click();
+    await expect(verified).toContainText("0 of 1");
+    await expect(page.getByText(/Confirmed · sample-collector/)).toHaveCount(0);
+    await proof.fill(deliveryId);
     const update=await fetch(origin+"/api/v1/projects/"+contract.project+"/datasets/"+contract.datasets[0].id+"/schema-versions",{
       method:"POST",headers:{authorization:"Bearer "+owner,"content-type":"application/json","if-match":"1"},
       body:JSON.stringify({key:"notes",name:"Notes",type:"text",required:false,keyPart:false})});
     expect(update.status).toBe(200);
     await page.getByRole("button",{name:"Verify writer receipt"}).click();
     await expect(page.getByText(/Submitted schema v1 · Current v2.*Validate a new batch/)).toBeVisible();
+    await expect(verified).toContainText("0 of 1");
     await proof.fill(randomUUID());
     await expect(page.getByText(/Confirmed · sample-collector/)).toHaveCount(0);
     await page.getByRole("button",{name:"Verify writer receipt"}).click();

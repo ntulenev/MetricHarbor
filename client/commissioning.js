@@ -1,4 +1,5 @@
 import {html,all,date,submit} from "./ui.js";
+import {keyed} from "lit-html/directives/keyed.js";
 import {projectPath} from "./routes.js";
 import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -17,22 +18,34 @@ export async function commissioning(ctx,datasets,owners){
   const full=localBackup(backups);
   /** @param {string} path */
   const href=path=>projectPath(ctx.project.slug,path);
+  const confirmed=new Set();
+  /** @param {HTMLFormElement} form @param {string} id @param {boolean} verified */
+  function mark(form,id,verified){
+    if(ctx.signal.aborted||!form.isConnected)return;
+    if(verified)confirmed.add(id);
+    else confirmed.delete(id);
+    const count=form.closest("details")?.querySelector(".receipt-count");
+    if(count)count.textContent=String(confirmed.size);
+  }
   /** @param {Item} dataset */
   function proof(dataset){
     let ticket=0;
     return html`<form class="row" @input=${(/** @type {Event} */ event)=>{
       ticket++;
-      const output=/** @type {HTMLFormElement} */(event.currentTarget).querySelector("output");
+      const form=/** @type {HTMLFormElement} */(event.currentTarget);
+      mark(form,dataset.id,false);
+      const output=form.querySelector("output");
       if(output)output.textContent="";
     }} @submit=${submit(ctx,async(values,form)=>{
       const output=form.querySelector("output");
       if(!output)return;
       const attempt=++ticket;
+      mark(form,dataset.id,false);
       output.textContent="Checking delivery…";
       try{
         const receipt=await ctx.api("/datasets/"+dataset.id+"/imports/"+encodeURIComponent(values.batch.trim()));
         const [live,current]=await Promise.all([all(ctx.api,"/integrations"),ctx.api("/datasets/"+dataset.id)]);
-        if(attempt!==ticket||ctx.signal.aborted)return;
+        if(attempt!==ticket||ctx.signal.aborted||!form.isConnected)return;
         const writer=live.find(g=>g.id===receipt.actor&&g.profile==="writer"&&!g.revoked&&
           Date.parse(g.expires)>Date.now()&&g.datasets.includes(dataset.id));
         if(!writer||receipt.status!=="accepted"){
@@ -40,6 +53,7 @@ export async function commissioning(ctx,datasets,owners){
           return;
         }
         const matches=receipt.schemaVersion===current.version&&!current.archived;
+        mark(form,dataset.id,matches);
         const submitted=receipt.schemaVersion?"v"+receipt.schemaVersion:"unknown";
         output.textContent=(matches?"Confirmed":"Past delivery")+" · "+writer.subject+" · "+date(receipt.at)+
           " · "+receipt.channel+" · Submitted schema "+submitted+" · Current v"+current.version+
@@ -53,9 +67,9 @@ export async function commissioning(ctx,datasets,owners){
     </form>`;
   }
   return html`<details class="panel work-form">
-    <summary>Operator checklist · ${configured.length} of ${datasets.length} datasets configured for automated delivery</summary>
+    <summary>Operator checklist · ${configured.length} of ${datasets.length} datasets configured</summary>
     <p>Automated sources need a writer, an owner, a reporting window and a first delivery.
-      A manual upload or an earlier writer can satisfy the delivery count. Verify the current writer with its batch ID after setup or rotation. Check recovery separately.</p>
+      A manual upload or an earlier writer can satisfy the delivery count. Check recovery separately.</p>
     <p>${datasets.length-connected.length} without a writer · ${connected.length-configured.length} connected with setup remaining</p>
     <p>To start another project from this one, open <a href=${href("backups")}>Backups</a>,
       copy the configuration, verify the package and restore a private copy. Open Project setup
@@ -67,10 +81,16 @@ export async function commissioning(ctx,datasets,owners){
       <li><a href=${href("backups")}>Check recovery</a> · ${full?"Verified local full backup · "+date(full.verified_at):
         "No verified local full backup"} · ${backups.schedule?.due?"Next "+date(backups.schedule.due):"No schedule"}</li>
     </ol>
+    ${keyed(confirmed,html`
+    ${connected.length?html`<p role="status" aria-atomic="true">Writer receipts verified this visit ·
+      <span class="receipt-count">0</span> of ${connected.length} connected datasets</p>
+      <p>Check one accepted batch from an active writer on the current schema for each connected dataset.
+        Refreshing clears these checks. Repeat after changing a writer or schema.</p>`:""}
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
-      ${eligible.get(d.owner_id)||(d.owner_id?html`<a href=${href("health/"+d.id+"/delivery")}>Reassign owner</a>`:"No owner")} · ${windowFor(d)||"No window"} ·
+      ${eligible.get(d.owner_id)||html`<a href=${href("health/"+d.id+"/delivery")}>${d.owner_id?"Reassign owner":"Assign owner"}</a>`} ·
+      <a href=${href("health/"+d.id+"/window")}>${windowFor(d)&&windowFor(d)!=="off"?windowFor(d):"Set reporting window"}</a> ·
       ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>
-      ${connected.includes(d)?proof(d):""}`)}
+      ${connected.includes(d)?proof(d):""}`)}`)}
   </details>`;
 }

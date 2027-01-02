@@ -45,6 +45,12 @@ test("a stale timer edit keeps the new owner and editors get a handoff",async({p
       await expect(editor.getByText(/Contact a project administrator/)).toBeVisible();
       await expect(editor.getByText("Review correction")).toHaveCount(0);
       await expect(editor.getByLabel("Responsible member")).toHaveCount(0);
+      await editor.goto(origin+"/online-store/health/"+dataset+"/window");
+      await expect(editor.getByText(/Ask a project administrator to change the rule/)).toBeVisible();
+      await expect(editor.locator("details.quality-rule[open]")).toBeVisible();
+      await expect(editor.getByLabel("Report period")).toHaveCount(0);
+      await expect(editor.getByRole("button",{name:"Queue history check"})).toHaveCount(0);
+      await expect(editor.getByText("Review correction")).toHaveCount(0);
     }finally{await editor.close();}
   });
 });
