@@ -24,32 +24,50 @@ public sealed record PortfolioSource(PageId Page, string Title, bool FixedPeriod
     /// <summary>
     /// Whether this widget selects weekdays or excludes calendar dates.
     /// </summary>
-    public bool CustomCalendar { get; init; }
+    public bool CustomCalendar
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Published time transformation or prior-period comparison, if any.
     /// </summary>
-    public string? Analysis { get; init; }
+    public string? Analysis
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Label to select in a tabbed chart.
     /// </summary>
-    public string? Tab { get; init; }
+    public string? Tab
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Section visibility control needed to find this reading.
     /// </summary>
-    public string? Visibility { get; init; }
+    public string? Visibility
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Planning year to select for a year-specific section.
     /// </summary>
-    public int? Year { get; init; }
+    public int? Year
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Whether the widget shows separate dimension values instead of an overall reading.
     /// </summary>
-    public bool Grouped { get; init; }
+    public bool Grouped
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Prefers an unrestricted base reading, visible without additional navigation.

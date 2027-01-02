@@ -47,7 +47,11 @@ public sealed class TimeAnalysisTests
     public void PartialInputsRemainVisibleOnlyWithinTheAffectedGroupAndWindow(string mode, int days)
     {
         var start = new DateOnly(2028, 2, 28);
-        string Day(int offset) => start.AddDays(offset).ToString("yyyy-MM-dd");
+        string Day(int offset)
+        {
+            return start.AddDays(offset).ToString("yyyy-MM-dd");
+        }
+
         var source = new Series(new("value"), 1, "items", 2, start, start.AddDays(days + 2),
             "UTC", "day", ImmutableDictionary<string, string>.Empty,
             [new(Day(0), "a", 8) { MissingSummand = true }, new(Day(0), "b", 0),

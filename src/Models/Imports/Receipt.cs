@@ -68,12 +68,18 @@ public sealed record Receipt(BatchId BatchId, string Status, int Inserted, int U
     /// Origin of successful validation counts, either a current forecast or a recorded receipt.
     /// Omitted for submissions and stored receipts.
     /// </summary>
-    public string? ValidationBasis { get; init; }
+    public string? ValidationBasis
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Live dataset version observed during validation, independent of the submitted version.
     /// </summary>
-    public int? CurrentSchemaVersion { get; init; }
+    public int? CurrentSchemaVersion
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Indicates that the accepted input volume is recoverable from the receipt.

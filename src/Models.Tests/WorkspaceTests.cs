@@ -68,11 +68,15 @@ public sealed class WorkspaceTests
         change.DemandCurrent(new(null, 0));
         var active = new DeliveryExpectationSnapshot(owner, 24);
         Assert.Equal("missing_revision", Assert.Throws<Rejection>(() => change.DemandCurrent(active)).Code);
-        var reviewed = change with { Expected = active };
+        var reviewed = change with
+        {
+            Expected = active
+        };
         reviewed.DemandCurrent(active);
         DeliveryExpectationSnapshot[] stale = [new(owner, 0), new(new UserId(Guid.NewGuid()), 24)];
         foreach (var other in stale)
-            Assert.Equal("stale_revision", Assert.Throws<Rejection>(() => reviewed.DemandCurrent(other)).Code);
+            Assert.Equal("stale_revision",
+                Assert.Throws<Rejection>(() => reviewed.DemandCurrent(other)).Code);
     }
 
     [Fact]
