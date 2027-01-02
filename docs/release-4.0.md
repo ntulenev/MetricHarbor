@@ -1,9 +1,24 @@
-# MetricHarbor 4.0.0-rc.7
+# MetricHarbor 4.0.0-rc.8
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.8
+
+- Running totals and rolling averages retain warnings while a partial sum contributes to the result.
+  Corrected live readings are recalculated. Existing captured editions keep their original evidence.
+- [REST and MCP](api.md) reject more than 50 filter values before deduplication. Use increasing
+  dates even for fixed widgets. Put report selections in the URL. Send an empty body or `{}`.
+- [Delivery settings](team-operations.md) protect existing assignments against concurrent changes.
+  External callers editing an existing assignment must include the last reviewed owner and hours
+  in `expected`. Editors get an administrator handoff. Reload open portal tabs after upgrading.
+- Portfolios prefer an unmodified source and explain custom calendars, calculations and visibility.
+  [Agent validation](api.md) distinguishes a fresh forecast from a replay and returns the live
+  schema version. Download updated writer instructions before the next unattended run.
+- RC.7 and RC.8 share schema 034. Keep a pre-upgrade backup and matching application and keys.
+  Use the [release checklist](implementation.md#full-release-verification) for qualification.
 
 ## What changed in RC.7
 
