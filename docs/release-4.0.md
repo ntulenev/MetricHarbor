@@ -1,9 +1,23 @@
-# MetricHarbor 4.0.0-rc.4
+# MetricHarbor 4.0.0-rc.5
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.5
+
+- [REST](api.md) rejects query options on import and validation before writing or reserving a receipt.
+  Use the JSON mode for append. The writer download distinguishes REST from MCP upserts and includes
+  a synthetic envelope. OpenAPI describes discovery results, batch fields and portfolio selection limits.
+- [Operations](team-operations.md) lists outstanding reporting periods per dataset. Refresh queue updates
+  the latest result and counts together. Leads can verify an accepted receipt against a live writer.
+  The CSV wizard displays migration prerequisites only for migrations.
+- [Portfolio](portfolios.md) flags partial sums when any matched row lacks its numeric input and
+  withholds the combined result. Prepared readings identify the failing selection after authorization.
+  Open the source in another tab or retry without the affected project. Narrow screens show the full
+  selection and explain invalid dates.
+- No migration is required from RC.3 or RC.4. Keep a verified pre-upgrade backup and matching keys.
 
 ## What changed in RC.4
 
@@ -106,6 +120,7 @@ node tests/predecessor.mjs v3.4.0
 node tests/predecessor.mjs v4.0.0-rc.1
 node tests/predecessor.mjs v4.0.0-rc.2
 node tests/predecessor.mjs v4.0.0-rc.3
+node tests/predecessor.mjs v4.0.0-rc.4
 ./build/Test-Standards.ps1
 ```
 
