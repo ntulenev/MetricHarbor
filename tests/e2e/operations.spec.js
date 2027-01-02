@@ -18,7 +18,7 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect(response.status,path).toBe(status);
       return response.json();
     }
-    let deliveryId,overlapId;
+    let deliveryId,overlapId,rulePath;
     for(let i=1;i<=3;i++){
       const p=await send("","POST",{admin,name:"Sample "+i,slug:"sample-"+i},201);
       const base="/"+p.id;
@@ -33,6 +33,7 @@ test("five active workspaces reconcile delivery windows and operator visibility"
       expect((await send(base+"/quality/rules"))[0].rule.graceBusinessDays).toBe(2);
       await send(base+"/workspace/health","GET",undefined,404,reader);
       if(i===1){
+        rulePath="/api/v1/projects"+base+"/quality/rules";
         const history=path+"/history?from="+saved.latest.window.start;
         expect((await send(history,"POST",{},428)).code).toBe("missing_revision");
         const response=await fetch(origin+"/api/v1/projects"+history,{method:"POST",
@@ -135,7 +136,15 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await page.setViewportSize({width:360,height:800});
     await page.goto(origin);
     for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
+    await page.route(origin+rulePath,async route=>{
+      const response=await route.fetch();
+      const [rule]=await response.json();
+      await route.fulfill({response,json:[{...rule,pendingPeriods:3}]});
+    },{times:1});
     await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
+    await expect(page.getByRole("link",{name:"Events · 3 pending"})).toHaveAttribute("href",/^\/sample-1\/health\//);
+    await page.getByRole("button",{name:"Refresh checks"}).click();
+    await expect(page.getByText("Events · 3 pending")).toHaveCount(0);
     await expect(page.getByRole("heading",{name:"Operations",exact:true})).toBeVisible();
     await expect(page.locator("article.panel")).toHaveCount(5);
     await page.getByText("Operator inbox",{exact:false}).press("Enter");
@@ -152,6 +161,24 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     await expect(page.getByText(/All queued checks have finished/)).toBeVisible();
     await page.getByRole("button",{name:"Refresh queue"}).press("Enter");
     await expect(page.getByText(/All queued checks have finished/)).toHaveCount(0);
+    const draft=page.getByLabel("Minimum rows");
+    await draft.fill("88");
+    const simulate=async(status,rows,missing=[])=>{
+      await page.route("**/quality/rules",async route=>{
+        const response=await route.fetch();
+        const [rule]=await response.json();
+        await route.fulfill({response,json:[{...rule,latest:{...rule.latest,status,rows,missing}}]});
+      },{times:1});
+      await page.getByRole("button",{name:"Refresh queue"}).press("Enter");
+      await expect(page.locator(".window-period")).toContainText(rows+" of 1");
+      await expect(draft).toHaveValue("88");
+    };
+    await simulate("complete",63);
+    await expect(page.getByText("Reporting window · Complete")).toBeVisible();
+    await simulate("missing_groups",62,["North"]);
+    await expect(page.locator(".missing-groups")).toContainText("North");
+    await simulate("complete",64);
+    await expect(page.locator(".missing-groups")).toBeHidden();
     await page.getByText("Reconcile batches and inspect receipts").click();
     await page.getByText("Reconcile a delivery",{exact:true}).click();
     await page.getByLabel("Batch IDs").fill(deliveryId+" "+deliveryId);
@@ -175,6 +202,16 @@ test("five active workspaces reconcile delivery windows and operator visibility"
     const contract=JSON.parse(readFileSync(await (await download).path(),"utf8"));
     expect(contract.datasets.map(d=>d.key)).toEqual(["events"]);
     expect(contract.datasets[0].fields[0].key).toBe("quantity");
+    await page.goto(origin+"/sample-1/overview/setup");
+    await page.getByText(/Operator checklist/).click();
+    const proof=page.getByLabel("Batch ID for Events");
+    await proof.fill(deliveryId);
+    await page.getByRole("button",{name:"Verify writer receipt"}).click();
+    await expect(page.getByText(/Confirmed · sample-collector/)).toBeVisible();
+    await proof.fill(randomUUID());
+    await expect(page.getByText(/Confirmed · sample-collector/)).toHaveCount(0);
+    await page.getByRole("button",{name:"Verify writer receipt"}).click();
+    await expect(page.getByText(/Could not verify this batch/)).toBeVisible();
     await page.goto(origin);
     await page.getByRole("button",{name:"Operations",exact:true}).press("Enter");
     await page.getByText("Operator inbox",{exact:false}).press("Enter");
@@ -247,6 +284,14 @@ test("a manual correction stays with its rejected receipt and destination",async
     await page.goto(origin);
     for(const name of ["Sign in","owner"])await page.getByRole("link",{name,exact:true}).click();
     const prefix=origin+"/sample-repair/";
+    await page.goto(prefix+"deliveries");
+    const workflow=page.getByLabel("Workflow");
+    await expect(page.locator(".migration-help")).toBeHidden();
+    await workflow.selectOption(first.id);
+    await expect(page.locator(".migration-help")).toBeVisible();
+    await workflow.selectOption("");
+    await expect(page.locator(".migration-help")).toBeHidden();
+    await expect(page.locator(".delivery-help")).toBeVisible();
     await page.goto(prefix+"datasets/"+last.id+"/"+batchId);
     await page.locator("details.receipt summary").press("Enter");
     await button("Review manual import options").press("Enter");

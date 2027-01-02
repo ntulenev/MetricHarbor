@@ -1,4 +1,4 @@
-import {html,all,date} from "./ui.js";
+import {html,all,date,submit} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
@@ -16,10 +16,39 @@ export async function commissioning(ctx,datasets){
   const full=localBackup(backups);
   /** @param {string} path */
   const href=path=>projectPath(ctx.project.slug,path);
+  /** @param {Item} dataset */
+  function proof(dataset){
+    let ticket=0;
+    return html`<form class="row" @input=${(/** @type {Event} */ event)=>{
+      ticket++;
+      const output=/** @type {HTMLFormElement} */(event.currentTarget).querySelector("output");
+      if(output)output.textContent="";
+    }} @submit=${submit(ctx,async(values,form)=>{
+      const output=form.querySelector("output");
+      if(!output)return;
+      const attempt=++ticket;
+      output.textContent="Checking delivery…";
+      try{
+        const receipt=await ctx.api("/datasets/"+dataset.id+"/imports/"+encodeURIComponent(values.batch.trim()));
+        const live=await all(ctx.api,"/integrations");
+        if(attempt!==ticket||ctx.signal.aborted)return;
+        const writer=live.find(g=>g.id===receipt.actor&&g.profile==="writer"&&!g.revoked&&
+          Date.parse(g.expires)>Date.now()&&g.datasets.includes(dataset.id));
+        output.textContent=writer&&receipt.status==="accepted"?
+          "Confirmed · "+writer.subject+" · "+date(receipt.at)+" · "+receipt.channel:
+          "This batch has no accepted receipt from an active writer for this dataset.";
+      }catch{
+        if(attempt===ticket)output.textContent="Could not verify this batch. Check the dataset and batch ID.";
+      }
+    })}>
+      <label>Batch ID for ${dataset.name}<input name="batch" required maxlength="36" minlength="36"
+        autocomplete="off"></label><button>Verify writer receipt</button><output></output>
+    </form>`;
+  }
   return html`<details class="panel work-form">
     <summary>Operator checklist · ${configured.length} of ${datasets.length} datasets configured for automated delivery</summary>
     <p>Automated sources need a writer, an owner, a reporting window and a first delivery.
-      Manual sources can stay without a writer. Check recovery separately.</p>
+      A manual upload or an earlier writer can satisfy the delivery count. Verify the current writer with its batch ID after setup or rotation. Check recovery separately.</p>
     <p>${datasets.length-connected.length} without a writer · ${connected.length-configured.length} connected with setup remaining</p>
     <p>To start another project from this one, open <a href=${href("backups")}>Backups</a>,
       copy the configuration, verify the package and restore a private copy. Open Project setup
@@ -34,6 +63,7 @@ export async function commissioning(ctx,datasets){
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
       ${d.owner_id?"Assigned":"No owner"} · ${windowFor(d)||"No window"} ·
-      ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>`)}
+      ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>
+      ${connected.includes(d)?proof(d):""}`)}
   </details>`;
 }

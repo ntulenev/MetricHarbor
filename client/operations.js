@@ -17,12 +17,12 @@ export async function operations(ctx){
     /** @param {string} path */
     const get=path=>ctx.api("/projects/"+p.id+path,"GET",undefined,undefined,ctx.signal);
     try{
-      const [health,alerts,issues,proposals,backups,capacity,access]=await Promise.all([
+      const [health,alerts,issues,proposals,backups,capacity,access,rules]=await Promise.all([
         get("/workspace/health"),get("/alerts"),get("/quality/issues?closed=false&cursor=0&limit=21"),
         get("/proposals?cursor=0&limit=21"),admin?get("/workspace/backups"):null,
-        admin?get("/reviews/capacity"):null,admin?get("/workspace/access-review"):null
+        admin?get("/reviews/capacity"):null,admin?get("/workspace/access-review"):null,get("/quality/rules")
       ]);
-      rows.push({p,health,alerts,issues,proposals,backups,capacity,access});
+      rows.push({p,health,alerts,issues,proposals,backups,capacity,access,rules});
     }catch{rows.push({unavailable:true});}
   }
   /** @param {Item} row */
@@ -30,6 +30,7 @@ export async function operations(ctx){
     if(row.unavailable)return html`<p class="panel">A project could not be checked. Refresh to retry.</p>`;
     const {p,health,alerts,issues,proposals,backups,capacity}=row;
     const datasets=/** @type {Item[]} */(health.datasets);
+    const queue=/** @type {Item[]} */(row.rules).filter(r=>r.pendingPeriods>0);
     const missing=datasets.filter(d=>d.overdue||!d.last_imported_at);
     const incidents=alerts.filter((/** @type {Item} */ a)=>a.since);
     const pending=proposals.filter((/** @type {Item} */ a)=>a.state==="pending");
@@ -41,6 +42,9 @@ export async function operations(ctx){
         <span>Last upload · ${date(p.lastImportedAt)}</span></div>
       <p>${datasets.length} datasets · ${missing.length} overdue or never delivered
         ${missing.map(d=>html`<a href=${link("health/"+d.id)}>${d.name} </a>`)}</p>
+      <div class="row"><span>Pending reporting periods · ${queue.reduce((sum,r)=>sum+r.pendingPeriods,0)}</span>
+        ${queue.map(r=>html`<a href=${link("health/"+r.dataset)}>
+          ${datasets.find(d=>d.id===r.dataset)?.name||"Dataset"} · ${r.pendingPeriods} pending</a>`)}</div>
       <div class="row"><a href=${link("health/inbox")}>${issues.length>20?"20+":issues.length} unresolved issues</a>
         <a href=${link("health/alerts")}>${incidents.length} active alerts</a>
         <a href=${link("overview/proposals")}>${pending.length} pending in latest ${proposals.length} proposals</a></div>

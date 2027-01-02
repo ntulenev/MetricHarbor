@@ -19,6 +19,7 @@ verify a local full backup for each new project. A configuration copy only prote
 and definition data.
 
 **Operator inbox** shows current work and a rolling 24-hour or seven-day summary of failures.
+Project cards show how many reporting periods are waiting for evaluation. Follow a pending dataset to review its reporting window. Refresh queue updates both the latest result and the remaining work while preserving edits to the rule.
 Each notice links to a project action. Failed imports use the recent issues returned by Project
 health. The summary includes the first 21 unresolved quality issues and most recent 21 proposals,
 plus recent backup jobs. The summary checks the latest ten failures per dataset.
@@ -38,7 +39,8 @@ view. Use the existing [monitor feed](quality.md) for off-site notifications.
    dates, without a holiday calendar. Grace hours then advance by elapsed hours. For example,
    a Friday midnight boundary plus one weekday and eight hours is Monday at 08:00 on a
    normal clock day. The import interval remains a separate check.
-4. Verify an initial delivery, dashboard and backup. Review weekly and rotate credentials before expiry.
+4. Under **Operator checklist**, enter an accepted batch ID for each automated dataset and select **Verify writer receipt**. Confirm the expected subject, time and channel. Repeat after grant rotation. A configured dataset can include a manual seed. A receipt proves a past delivery, so check the reporting window and alert channel separately.
+5. Verify the dashboard and local backup. Review weekly and rotate credentials before expiry.
 
 Version 3.6.0-rc.1 adds migration 032 for the calendar-month correction queue. Back up
 before upgrade and use an isolated pre-upgrade restore to roll back. Weekday grace defaults to zero.
