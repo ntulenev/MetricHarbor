@@ -3,6 +3,15 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.portfolio-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  gap: .75rem;
+  max-width: 32rem;
+}
+.portfolio-dates input { box-sizing: border-box; min-width: 0; width: 100%; }
+.portfolio-dates [aria-invalid=true] { border-color: var(--danger); }
+.portfolio .period-error { color: var(--danger); font-weight: 600; }
 .portfolio-results {
   display: grid;
   gap: 1rem;
@@ -61,5 +70,6 @@
 .portfolio-days .trend-track.gap { background: none; border-top: 1px dashed var(--muted); }
 .trend-track.gap i, .portfolio-pin { display: none; }
 @media (max-width: 48rem) {
+  .portfolio select { text-overflow: ellipsis; }
   .portfolio-pin { display: block; color: var(--muted); overflow-wrap: anywhere; }
 }

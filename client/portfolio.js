@@ -1,7 +1,7 @@
 import {html,all,heading,date} from "./ui.js";
 import {projectPath} from "./routes.js";
 import {repeat} from "lit-html/directives/repeat.js";
-import {bar,dailyRows,formula,mismatch} from "./portfolio-reading.js";
+import {bar,dailyRows,formula,mismatch,periodError,validDate} from "./portfolio-reading.js";
 import "./portfolio.css";
 /** @import {Context,Item} from "./ui.js" */
 
@@ -83,6 +83,7 @@ export async function portfolio(ctx){
       }
       resume.clear();
       draw();
+      document.getElementById("portfolio-refresh")?.focus();
     }catch{if(ticket===generation)unavailable();}
   }
   function unavailable(){
@@ -177,7 +178,8 @@ export async function portfolio(ctx){
           "Reporting period not yet due":"Due periods verified"}</small>`}
       <p>${total.stale?"Overdue":total.lastImportedAt?"Last upload":"No upload"}
         ${total.lastImportedAt?date(total.lastImportedAt):""}</p>
-      <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)}>${board.name} · r${row.revision}</a>
+      <a href=${projectPath(source.p.slug,"overview/"+board.dashboard)} target="_blank" rel="noopener">
+        ${board.name} · r${row.revision} <small>(opens in a new tab)</small></a>
       <details><summary>Definition</summary>
         <p>${d.key} · ${d.aggregation} · ${row.grain} · ${total.timeZone} · all groups</p>
         <p><strong>Published definition</strong> ${d.description?.trim()||
@@ -226,12 +228,12 @@ export async function portfolio(ctx){
   /** @param {string} [error] @param {Item} [failed] */
   function draw(error="",failed){
     const rows=Array.from(selected.values());
-    const valid=rows.length&&rows.every(x=>x.choice!=="")&&from&&until&&
-      until>from&&(Date.parse(until)-Date.parse(from))/86400000<=731;
+    const problem=periodError(from,until);
+    const valid=rows.length&&rows.every(x=>x.choice!=="")&&!problem;
     show(html`${title}
       <section class="panel work-form portfolio">
         <div class="row"><strong>Choose up to five projects</strong>
-          <button @click=${()=>{remember();ctx.run(load);}}>Refresh membership</button></div>
+          <button id="portfolio-refresh" @click=${()=>{remember();ctx.run(load);}}>Refresh membership</button></div>
         <p>Compare published metric versions over the same local dates. Dashboard filters do not apply.</p>
         ${projects.length?html`<div class="row">${projects.map(p=>html`<label>
           <input type="checkbox" .checked=${selected.has(p.id)}
@@ -246,13 +248,17 @@ export async function portfolio(ctx){
               .selected=${x.choice===String(i)}>${opt.m.name} · ${opt.m.key} v${opt.m.version} · ${opt.m.unit} · ${opt.b.name}</option>`)}
           </select>
           ${x.choice!==""?html`<small class="portfolio-pin">${x.options[Number(x.choice)].m.name} ·
+            v${x.options[Number(x.choice)].m.version} · ${x.options[Number(x.choice)].m.unit} ·
             ${x.options[Number(x.choice)].b.name}</small>`:""}</label>`)}
-        ${rows.length?html`<div class="row">
-          <label>From<input type="date" .value=${from} ?disabled=${waiting}
+        ${rows.length?html`<div class="portfolio-dates">
+          <label>From<input type="date" required aria-describedby="portfolio-period"
+            aria-invalid=${String(!validDate(from))} .value=${from} ?disabled=${waiting}
             @change=${(/** @type {Event} */ e)=>{from=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
-          <label>Until (exclusive)<input type="date" .value=${until} ?disabled=${waiting}
+          <label>Until (exclusive)<input type="date" required aria-describedby="portfolio-period"
+            aria-invalid=${String(!validDate(until)||!!problem&&validDate(from))} .value=${until} ?disabled=${waiting}
             @change=${(/** @type {Event} */ e)=>{until=/** @type {HTMLInputElement} */(e.target).value;edited();}}></label>
-        </div><small>Choose 1 to 731 days. Each period starts at local midnight.</small>`:""}
+        </div><small id="portfolio-period" class=${problem?"period-error":""} aria-live="polite">
+          ${problem||"Choose 1 to 731 days. Each period starts at local midnight."}</small>`:""}
         ${rows.length>1?html`<label><input type="checkbox" .checked=${disjoint} ?disabled=${waiting}
           @change=${(/** @type {Event} */ e)=>{
             disjoint=/** @type {HTMLInputElement} */(e.target).checked;

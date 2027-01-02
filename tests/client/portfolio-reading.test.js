@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bar,dailyRows,definitionHint,formula,mismatch} from "../../client/portfolio-reading.js";
+import {bar,dailyRows,definitionHint,formula,mismatch,periodError} from "../../client/portfolio-reading.js";
+
+test("portfolio periods include leap days and explain disabled dates",()=>{
+  assert.equal(periodError("2028-02-29","2028-03-01"),"");
+  assert.equal(periodError("2028-01-01","2030-01-01"),"");
+  assert.match(periodError("2028-01-01","2030-01-02"),/732.*731/);
+  assert.match(periodError("2028-02-29","2028-02-29"),/after/);
+  assert.match(periodError("2028-03-01","2028-02-29"),/after/);
+  assert.match(periodError("2027-02-29","2028-03-01"),/start/);
+  assert.match(periodError("","2028-02-29"),/start/);
+  assert.match(periodError("2028-02-29",""),/end/);
+});
 
 test("negative and positive portfolio values sit on opposite sides of zero",()=>{
   assert.deepEqual(bar(-2,2,true),{state:"negative",left:0,width:50});
