@@ -227,6 +227,16 @@ For a partial sum or conditional sum, `missingSummand: true` on a point means at
 row had no numeric value. REST and MCP keep the known subtotal. Check this flag before using it.
 Older saved editions can lack this evidence. New incomplete captures require review.
 
+Use a strictly increasing date range even for a fixed-period widget. Its saved
+dates override a valid requested range. Each REST filter and MCP filter array
+accepts at most 50 values before deduplication. Excess values return
+`invalid_request`. For example, a widget accepts
+`filter.store=north&filter.store=south`. To capture a report, find the linked
+field UUID on the published widget and send
+`filter.<field UUID>=north&filter.<field UUID>=south` in the URL.
+Supply all capture options in the query and leave the body empty or send `{}`.
+Other JSON bodies are rejected before reserving an edition ID.
+
 Filter names use the lowercase prefix `filter.`. Repeat the same key with the exact
 same casing for alternative values. Differently cased prefixes, empty keys and mixed
 spellings of the same key return HTTP 422 before calculation or report capture.
@@ -342,7 +352,7 @@ the cause and obtain a fresh preview before resubmitting a stale request with a 
 ## Paging and retry boundaries
 
 The public and signed-in series routes require the first included date, the first excluded date and
-the published revision. Pass `filter.<field>` once per dimension. Count each dual-axis widget as two consecutive readings, left then right. For a page over 16 readings, send
+the published revision. Repeat the exact `filter.<field>` name for alternatives. Count each dual-axis widget as two consecutive readings, left then right. For a page over 16 readings, send
 `start=0`, then advance by 16 in stored section order. Request the same revision each time. Reload on
 412. For the metric list, `dashboard` restricts the result to versions referenced by that publication.
 

@@ -51,6 +51,14 @@ await isolated(async ({origin,token,sql,restart})=>{
   const selected=range+"&filter."+widget.filterField+"=Central";
   const spec=await (await fetch(origin+"/openapi/v1.json")).json();
   const readEdition=status=>responseReader(spec,"/api/v1/projects/{projectId}/editions/{id}","post",status);
+  for(const body of [{filters:{[widget.filterField]:"Central"}},{previous:randomUUID()},
+    {from:"2028-01-01"},[],null,false]){
+    assert.equal((await send(path+range,"POST",body,400)).code,"invalid_request");
+  }
+  const malformed=await fetch(origin+"/api/v1/projects"+path+selected,{method:"POST",
+    headers:{authorization:"Bearer "+owner,"content-type":"application/json"},body:"{"});
+  assert.equal(malformed.status,400);
+  await send(path,"GET",undefined,404);
   await send(path+selected.replace("filter.","filters."),"POST",{},400);
   await send(path+selected+"&previousId="+randomUUID(),"POST",{},400);
   await send(path+selected.replace("filter.","Filter."),"POST",{},422);
@@ -74,6 +82,11 @@ await isolated(async ({origin,token,sql,restart})=>{
   }
   const draft=await simultaneous(path+selected);
   await send(path+selected.replace("filter.","fIlter."),"POST",{},422);
+  await send(path+selected,"POST",{filters:{}},400);
+  assert.equal((await send(path+selected,"POST")).id,draft.id);
+  const copies=count=>range+("&filter."+widget.filterField+"=Central").repeat(count);
+  assert.equal((await send(path+copies(50),"POST",{})).id,draft.id);
+  await send(path+copies(51),"POST",{},400);
   assert.equal(draft.dashboardName,design.name);
   assert.equal(draft.readings[0].grouped,false);
   await send(path+selected+"&interval=day","POST",{},422);
