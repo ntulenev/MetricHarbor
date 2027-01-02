@@ -18,22 +18,40 @@ export function ruleEditor(ctx,dataset,saved,manage){
   /** @param {Item} progress */
   const status=progress=>"Monitoring from "+progress.monitoredFrom+" · "+
     (progress.pendingPeriods?progress.pendingPeriods+" periods pending":"No pending checks");
+  let request=0;
+  /** @param {Item} result */
+  const period=result=>(rule?.period==="daily"?"Day":rule?.period==="monthly"?"Month":"Week")+
+    " starting "+result.window.start+" · "+dataset.timeZone+" · due "+date(result.window.due)+
+    " · "+result.rows+" of "+rule?.minimumRows+" minimum rows";
+  /** @param {Item} result */
+  const groups=result=>result.missing.length?"Missing "+rule?.groupField+" · "+result.missing.join(", "):"";
   /** @param {HTMLFormElement} form */
   async function refreshProgress(form){
+    const ticket=++request;
     const rules=await ctx.api("/quality/rules");
+    if(ticket!==request||ctx.signal.aborted||!form.isConnected)return;
     const current=rules.find((/** @type {Item} */ r)=>r.dataset===dataset.id);
-    if(!current||current.revision!==saved?.revision){ctx.refresh();return;}
-    const summary=form.closest("details")?.querySelector(".monitoring");
-    if(summary)summary.textContent=status(current);
+    if(!saved||!current?.latest||current.revision!==saved.revision){ctx.refresh();return;}
+    const editor=form.closest("details");
+    if(!editor)return;
+    const result=current.latest;
+    for(const [selector,text] of [["summary","Reporting window · "+finding(result.status)],
+      [".window-period",period(result)],[".missing-groups",groups(result)],[".monitoring",status(current)]]){
+      const element=editor.querySelector(selector);
+      if(element){element.textContent=text;element.toggleAttribute("hidden",!text);}
+    }
+    const start=form.querySelector("input[name=start]");
+    if(start)start.setAttribute("max",result.window.start);
+    Object.assign(saved,current);
     return current;
   }
   const columns=/** @type {Item[]} */(dataset.fields||[]).filter(f=>f.type==="text");
   return html`<details class="quality-rule">
     <summary>Reporting window · ${last?finding(last.status):"Off"}</summary>
-    ${last?html`<p>${rule.period==="daily"?"Day":rule.period==="monthly"?"Month":"Week"} starting ${last.window.start} · ${dataset.timeZone}
-      · due ${date(last.window.due)} · ${last.rows} of ${rule.minimumRows} minimum rows</p>
-      ${last.missing.length?html`<p>Missing ${rule.groupField} · ${last.missing.join(", ")}</p>`:""}`:""}
-    ${last&&saved?html`<p class="monitoring" aria-live="polite">${status(saved)}</p>
+    ${last&&saved?html`<div aria-live="polite" aria-atomic="true">
+      <p class="window-period">${period(last)}</p>
+      <p class="missing-groups" ?hidden=${!last.missing.length}>${groups(last)}</p>
+      <p class="monitoring">${status(saved)}</p></div>
       <a href=${projectPath(ctx.project.slug,"health/inbox")}>Review delivery issues</a>`:""}
     ${manage?html`<form class="row" @submit=${submit(ctx,async d=>{
       const input=reportingRule(d);

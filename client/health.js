@@ -125,6 +125,7 @@ export async function health(ctx){
     /** @param {Item} row */
     const labels=row=>schema.filter(f=>f.type!=="number"||f.keyPart).map(f=>row.payload[f.key]?.Text??"—").join(" / ");
     ctx.show(html`${heading("Review "+dataset?.name,html`<a href=${path+"health"}>Back to health</a>`)}
+      ${dataset?ruleEditor(ctx,dataset,rules.find((/** @type {Item} */ r)=>r.dataset===dataset.id),admin&&active):""}
       <form class="panel work-fields" @submit=${submit(ctx,find)}>
       ${field("Date in UTC","date",query.date||"","date",false)}
       ${select("Search field","dimension",[["","Any field"],...schema.map(f=>[f.key,f.name])],query.dimension)}

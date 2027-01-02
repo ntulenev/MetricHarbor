@@ -321,6 +321,12 @@ export async function deliveries(ctx) {
         const select=event.target;
         if(!(select instanceof HTMLSelectElement)||select.name!=="source")return;
         const id=select.value;
+        const form=select.form;
+        if(!form)return;
+        form.querySelector(".migration-help")?.toggleAttribute("hidden",!id);
+        form.querySelector(".delivery-help")?.toggleAttribute("hidden",!!id);
+        const file=form.querySelector("input[type=file]");
+        if(file instanceof HTMLInputElement)file.value="";
         const size=document.getElementById("source-size");
         if(!size)return;
         size.textContent=id?"Counting source rows…":"";
@@ -335,9 +341,10 @@ export async function deliveries(ctx) {
     ${select("Delimiter","delimiter",[[",","Comma"],[";","Semicolon"],["\t","Tab"]])}
     <label>CSV with headings<input type="file" name="delivery" accept=".csv,text/csv" multiple required></label></div>
       <output id="source-size" aria-live="polite"></output>
-    <small>Migration needs an empty dataset with no consumers and a verified full backup. Active writer grants · ${panel.writers}</small>
-    <div class="row"><button class="primary">Map columns</button>
+    <small class="delivery-help">Validate the file and review changed keys for the selected dataset before applying rows.</small>
+    <div class="migration-help" hidden><small>Migration needs an empty dataset with no consumers and a verified full backup. Active writer grants · ${panel.writers}</small>
       ${admin?html`<a href=${"#"+ctx.project.id+"/backups"}>${panel.verified?"View verified backup":"Set up a backup"}</a>`:""}</div>
+    <div class="row"><button class="primary">Map columns</button></div>
     </form>`}
     <details class="panel"><summary>Source impact · drafts, publications and retained history</summary>
       ${paging(panel.moreImpact||panel.grants.length>pageSize,dependenciesPage,n=>dependenciesPage=n)}
