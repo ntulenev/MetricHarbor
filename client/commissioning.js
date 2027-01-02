@@ -3,8 +3,8 @@ import {projectPath} from "./routes.js";
 import {localBackup} from "./backup-coverage.js";
 /** @import {Context,Item} from "./ui.js" */
 
-/** @param {Context} ctx @param {Item[]} datasets */
-export async function commissioning(ctx,datasets){
+/** @param {Context} ctx @param {Item[]} datasets @param {Item[]} owners */
+export async function commissioning(ctx,datasets,owners){
   if(ctx.project.role!=="admin")return "";
   const [grants,backups,rules]=await Promise.all([all(ctx.api,"/integrations"),
     ctx.api("/workspace/backups"),ctx.api("/quality/rules")]);
@@ -12,7 +12,8 @@ export async function commissioning(ctx,datasets){
   /** @param {Item} d */
   const windowFor=d=>rules.find((/** @type {Item} */ r)=>r.dataset===d.id)?.rule.period;
   const connected=datasets.filter(d=>writers.some(w=>w.datasets.includes(d.id)));
-  const configured=connected.filter(d=>d.owner_id&&d.last_imported_at&&windowFor(d)&&windowFor(d)!=="off");
+  const eligible=new Map(owners.map(o=>[o.id,o.name]));
+  const configured=connected.filter(d=>eligible.has(d.owner_id)&&d.last_imported_at&&windowFor(d)&&windowFor(d)!=="off");
   const full=localBackup(backups);
   /** @param {string} path */
   const href=path=>projectPath(ctx.project.slug,path);
@@ -68,7 +69,7 @@ export async function commissioning(ctx,datasets){
     </ol>
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
-      ${d.owner_id?"Assigned":"No owner"} · ${windowFor(d)||"No window"} ·
+      ${eligible.get(d.owner_id)||(d.owner_id?html`<a href=${href("health/"+d.id)}>Reassign owner</a>`:"No owner")} · ${windowFor(d)||"No window"} ·
       ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>
       ${connected.includes(d)?proof(d):""}`)}
   </details>`;

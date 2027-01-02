@@ -29,11 +29,11 @@ export async function health(ctx){
     const links=dependencies(d.id);
     return html`<section class="panel work-form">
       <div class="row"><h2><a href=${path+"datasets/"+d.id}>${d.name}</a></h2>
-      <strong>${d.overdue?"Delivery overdue":d.hours?"On time":"No schedule"}</strong>
+      <strong>${d.overdue?"Delivery overdue":d.hours?"On time":"Hourly timer off"}</strong>
       ${active?html`<button @click=${()=>ctx.go("health/"+d.id)}>Review observations</button>`:""}</div>
       ${table(["Last delivery","Last change","Coverage","Expected","Owner"],[[
         date(d.last_imported_at),date(d.last_changed_at||d.last_imported_at),
-        d.first?date(d.first)+" – "+date(d.last):"Empty",d.hours?"Every "+d.hours+" h":"—",check?.name||"Unassigned"
+        d.first?date(d.first)+" – "+date(d.last):"Empty",d.hours?"Every "+d.hours+" h":"—",check?.name||(d.owner_id?"Reassign owner":"Unassigned")
       ]])}
       ${alarms.length?html`<details open><summary>Recent import issues</summary>
         <ul>${alarms.map(r=>html`<li><a href=${path+"datasets/"+d.id+"/"+r.batch_id}>
@@ -45,9 +45,13 @@ export async function health(ctx){
       ${admin&&active?html`<details><summary>Delivery settings</summary>
         <form class="row" @submit=${submit(ctx,async values=>{
           await post("expect",{dataset:d.id,...values});ctx.refresh();
-        })}>${select("Responsible member","owner",owners.map(o=>[o.id,o.name]),d.owner_id)}
-        ${field("Hours between imports · 0 to disable","hours",d.hours||24,"number")}
-        <button>Save schedule</button></form></details>`:""}
+        })}><label>Responsible member<select name="owner" required>
+          <option value="" ?selected=${!check}>Choose an active admin or editor</option>
+          ${owners.map(o=>html`<option value=${o.id} ?selected=${o.id===check?.id}>${o.name}</option>`)}
+        </select></label>
+        ${field("Hours between imports","hours",d.hours??(d.owner_id?0:24),"number")}
+        <button>Save delivery settings</button><small>Use 0 to keep the owner and turn off the hourly timer.
+          Reporting windows are separate.</small></form></details>`:""}
     </section>`;
   }
   function access(){

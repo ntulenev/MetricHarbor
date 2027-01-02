@@ -687,7 +687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal"
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndPortfolioSourceAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -16693,7 +16693,7 @@
           }
         }
       },
-      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal": {
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndPortfolioSourceAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstringAndPortfolioTotal": {
         "required": [
           "rows",
           "combined"
@@ -16706,7 +16706,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring"
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndPortfolioSourceAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring"
             }
           },
           "combined": {
@@ -16714,10 +16714,11 @@
           }
         }
       },
-      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring": {
+      "AnonymousTypeOfPortfolioSelectionAndlongAndPortfolioSourceAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndReaderDefinitionAndstring": {
         "required": [
           "selection",
           "revision",
+          "source",
           "total",
           "days",
           "qualityVerified",
@@ -16740,6 +16741,9 @@
               "string"
             ],
             "format": "int64"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PortfolioSource"
           },
           "total": {
             "$ref": "#/components/schemas/Series"
@@ -19201,6 +19205,39 @@
         },
         "additionalProperties": false,
         "description": "A member-selected metric version pinned to a live dashboard."
+      },
+      "PortfolioSource": {
+        "required": [
+          "page",
+          "title",
+          "fixedPeriod",
+          "wholeMonths",
+          "filtered"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "Page containing this metric version.",
+            "$ref": "#/components/schemas/PageId"
+          },
+          "title": {
+            "type": "string",
+            "description": "Label of the matching widget."
+          },
+          "fixedPeriod": {
+            "type": "boolean",
+            "description": "Whether widget dates override the dashboard selection."
+          },
+          "wholeMonths": {
+            "type": "boolean",
+            "description": "Whether the widget extends the period to calendar boundaries."
+          },
+          "filtered": {
+            "type": "boolean",
+            "description": "Whether a local condition narrows the displayed values."
+          }
+        },
+        "description": "Identifies a published reading and the restrictions that survive navigation from a comparison."
       },
       "PortfolioTotal": {
         "required": [

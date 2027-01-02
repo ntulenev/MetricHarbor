@@ -85,6 +85,7 @@ internal static class MetricRoutes
                 {
                     r.Selection,
                     r.Revision,
+                    r.Source,
                     r.Total,
                     r.Days,
                     r.QualityVerified,

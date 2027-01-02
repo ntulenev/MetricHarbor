@@ -86,7 +86,11 @@ Refresh membership to recheck selected versions. When the tab is hidden, the
 portal clears readings. On return it checks membership and publication pins
 before restoring choices. An unavailable pin rejects the whole comparison.
 No portfolio readings or selections are written to browser storage. A source
-link opens the published dashboard in a separate tab under its current permissions.
+link opens the matching page in a separate tab under its current permissions.
+The link carries the compared dates and publication revision. Personal defaults
+are skipped. Review any fixed dates, whole months or local filters flagged next
+to the link. A changed publication pauses the selection. If two boards have
+the same display name, their labels include a short board identifier.
 Returning from a hidden tab rechecks the selections. Review the dates and confirm
 disjoint populations again before combining. Comparisons accept 1 to 731 days,
 with an exclusive end date.
