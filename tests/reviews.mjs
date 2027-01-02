@@ -53,6 +53,8 @@ export async function reviews({send,base,reader,editor,foreign,restart,sql,origi
     team.id+"'"),"t");
   assert.equal((await get(root+"/capacity")).annual,13);
   assert.equal(created.status,"scheduled");
+  assert.ok(!("dispatchAt" in created));
+  assert.equal(sql("select count(*) from review_schedules where definition ? 'DispatchAt'"),"0");
   assert.equal(updated(JSON.stringify(created)).draft,null);
   assert.equal(list(JSON.stringify(await get(root)))[0].draft,null);
   await send(url,"PUT",enable,412,1);

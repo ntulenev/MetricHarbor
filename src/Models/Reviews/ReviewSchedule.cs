@@ -49,7 +49,6 @@ public sealed record ReviewSchedule(ViewId View, string Name, long ViewRevision,
     /// <summary>
     /// Earliest dispatch read with the active schedule, including any worker backoff.
     /// </summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public DateTime? DispatchAt
     {
         get; init;

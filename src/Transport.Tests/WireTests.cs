@@ -19,6 +19,21 @@ public sealed class WireTests
         => Assert.Equal(allowed, FieldValue.TryNumber(token, out _));
 
     [Fact]
+    public void WorkerDispatchIsAbsentFromReviewContracts()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Wire.Configure(options);
+        var schedule = new ReviewSchedule(new(Guid.NewGuid()), "Orders", 1, new("weekly", true),
+            "UTC", new(2028, 1, 1), 2, "scheduled", 0)
+        {
+            DispatchAt = new DateTime(2028, 1, 2, 12, 0, 0, DateTimeKind.Utc)
+        };
+        var body = JsonSerializer.SerializeToElement(schedule, options);
+        Assert.True(body.TryGetProperty("next", out _));
+        Assert.False(body.TryGetProperty("dispatchAt", out _));
+    }
+
+    [Fact]
     public void OrdinaryPointsKeepTheirWireSizeAndRatesHaveExactInputs()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);

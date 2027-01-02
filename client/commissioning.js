@@ -69,7 +69,7 @@ export async function commissioning(ctx,datasets,owners){
     </ol>
     ${datasets.map(d=>html`<p><a href=${href("datasets/"+d.id)}>${d.name}</a> ·
       ${writers.filter(w=>w.datasets.includes(d.id)).map(w=>w.subject).join(", ")||"No writer"} ·
-      ${eligible.get(d.owner_id)||(d.owner_id?html`<a href=${href("health/"+d.id)}>Reassign owner</a>`:"No owner")} · ${windowFor(d)||"No window"} ·
+      ${eligible.get(d.owner_id)||(d.owner_id?html`<a href=${href("health/"+d.id+"/delivery")}>Reassign owner</a>`:"No owner")} · ${windowFor(d)||"No window"} ·
       ${d.last_imported_at?date(d.last_imported_at):"Awaiting data"}</p>
       ${connected.includes(d)?proof(d):""}`)}
   </details>`;

@@ -29,7 +29,10 @@ public sealed record PeriodComparison(DateOnly From, DateOnly To, string? ExactV
     /// <summary>
     /// Whether the earlier value omitted at least one numeric input.
     /// </summary>
-    public bool MissingSummand { get; init; }
+    public bool MissingSummand
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Compares the exact aggregates and preserves missing values.

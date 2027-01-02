@@ -1,9 +1,26 @@
-# MetricHarbor 4.0.0-rc.6
+# MetricHarbor 4.0.0-rc.7
 
 This candidate introduces [member portfolios](portfolios.md). The latest stable
 version is 3.4.0. The sequence also includes [retention and recovery](retention-3.5.md),
 [team operations and agent deliveries](team-operations.md) and
 [portable standards](templates.md#project-standards).
+
+## What changed in RC.7
+
+- Goals and alerts with incomplete sums stay undecided. An open incident remains open until
+  complete evidence supports a change. Measured zero still counts.
+- Comparisons flag incomplete current or prior values. Review affected captures before publishing.
+  Existing editions retain their original evidence. Check the source before relying on old baselines.
+- The [query contract](api.md) rejects unsupported options, unknown linked fields and conflicting aliases.
+  Validation checks timestamps on accepted replays while the original receipt stays intact.
+  OpenAPI describes the visible portfolio definition and source widget.
+- The [portfolio](portfolios.md) opens a matching published page at the compared dates.
+  Duplicate names have distinct labels. A changed publication requires review.
+- Apply migration 034 before starting this version. Back up the database, keys and previous
+  application together. Roll back with a matching pre-upgrade backup and image.
+  [Delivery settings](team-operations.md) retain ownership with the hourly timer off.
+  Check for previously removed owners and reassign ineligible members.
+- Worker dispatch timing stays private to the scheduler. The domain no longer depends on JSON attributes.
 
 ## What changed in RC.6
 
@@ -292,6 +309,35 @@ timeouts.
 
 The local notification rehearsal checked redaction, retry and deduplication against a loopback receiver.
 Performance, live notification delivery and deployment acceptance were outside this run.
+
+## RC.7 verification
+
+The final application source is `741a9dc`. The release merge also includes this verification record.
+
+- The .NET suite passed 227 tests. All 245 client tests, type checking, formatting, CLI and
+  Visual Studio analyzer controls and the cleanup checks passed.
+- The regression runs covered demo contracts, scoped REST and MCP access, quality, alerts,
+  live views, reports, proposals, data, membership, migration and workspace recovery.
+  The final Chromium run passed 53 tests, including the keyboard handoff after an owner lost
+  access while the setup screen was open.
+- In the synthetic five-project rehearsal all 60 datasets had eligible leads and reporting
+  rules with fixed timers disabled. The isolated restore preserved these assignments,
+  9,671 observations, ten published dashboards and 70 receipts. The combined reading
+  remained 2,710. All five old writers were denied and the source inventory was unchanged.
+- The installation recovery reached schema 034, replayed one batch and attempted no notifications.
+  The report restore compared 85 observations, two editions and two decision revisions.
+  Schedules remained paused, access revoked and public links disabled.
+- All 29 migration paths from 005 through 033 passed. The populated 3.4.0 and 4.0.0-rc.6
+  upgrades reached 034 and both older binaries reopened their matching pre-upgrade backups.
+  Full and configuration-only legacy 1.3.0 packages also restored.
+- Three clean publishes of the final code each passed the isolated demo and 11 focused browser
+  checks covering chart renderers, comparisons, timelines, page consistency and project setup.
+  All 78 files matched after normalizing generated HTTP timestamps. The comparison SHA-256 was
+  `b38d70cad900bb7fc557dcfce590fb52eef3dd2793067dcc0e6bdf68e02ec525`.
+
+Verification used local synthetic data. No performance tests, live team deliveries, external
+notification tests or production acceptance were performed. Before production use, complete
+[commissioning for each project](team-operations.md#commission-five-projects).
 
 ## RC.6 verification
 

@@ -24,7 +24,10 @@ public sealed record PortfolioEntry(
     /// <summary>
     /// Matching published page and restrictions for dashboard navigation.
     /// </summary>
-    public PortfolioSource? Source { get; init; }
+    public PortfolioSource? Source
+    {
+        get; init;
+    }
 
     /// <summary>
     /// Whether an aggregated sum omitted a matching value in this comparison.
