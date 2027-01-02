@@ -39,6 +39,13 @@ view. Use the existing [monitor feed](quality.md) for off-site notifications.
 
 ## Bring a team online
 
+Only project administrators can change delivery settings. Editors can use the
+operator inbox to identify who to contact. If another session changes the owner
+or timer, **Use saved settings** discards your edits. **Review my changes**
+keeps your changed fields and loads the other saved values. Confirm the owner
+before selecting **Save delivery settings**. Setting hours to zero disables the
+timer and keeps the selected owner.
+
 1. Assign its lead as project administrator. For a repeatable structure, copy a configuration
    from Backups, verify and restore into a new private project. Inspect the mapping report.
 2. Open **Project setup → Operator checklist** to reconcile datasets, owners, approved writers,

@@ -61,6 +61,21 @@ public sealed class WorkspaceTests
     }
 
     [Fact]
+    public void DeliveryChangesCompareBothOwnerAndTimerEvenWhenDisabling()
+    {
+        var owner = new UserId(Guid.NewGuid());
+        var change = new DeliveryExpectation(new(Guid.NewGuid()), owner, 0);
+        change.DemandCurrent(new(null, 0));
+        var active = new DeliveryExpectationSnapshot(owner, 24);
+        Assert.Equal("missing_revision", Assert.Throws<Rejection>(() => change.DemandCurrent(active)).Code);
+        var reviewed = change with { Expected = active };
+        reviewed.DemandCurrent(active);
+        DeliveryExpectationSnapshot[] stale = [new(owner, 0), new(new UserId(Guid.NewGuid()), 24)];
+        foreach (var other in stale)
+            Assert.Equal("stale_revision", Assert.Throws<Rejection>(() => reviewed.DemandCurrent(other)).Code);
+    }
+
+    [Fact]
     public void MonitorOnlyWithAnActiveAssigneeInTheProject()
     {
         var expectation = new DeliveryExpectation(new(Guid.NewGuid()), new(Guid.NewGuid()), 1);

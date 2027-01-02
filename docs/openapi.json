@@ -8077,6 +8077,21 @@
                   },
                   "hours": {
                     "type": "integer"
+                  },
+                  "expected": {
+                    "required": [
+                      "hours"
+                    ],
+                    "type": "object",
+                    "properties": {
+                      "owner": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "hours": {
+                        "type": "integer"
+                      }
+                    }
                   }
                 }
               }

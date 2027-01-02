@@ -36,20 +36,28 @@ public sealed class WorkspaceStore : IWorkspaceStore
             foreach (var target in targets)
                 rename.DemandTarget(target.Revision, target.Fields.Select(id => new FieldId(id)));
         }
-        if (command.Input is DeliveryExpectation { Hours: > 0 } expectation &&
+        if (command.Input is DeliveryExpectation expectation &&
             command.Request is { } identity)
         {
             // A retry reads its stored receipt even if the assignee has since left.
             var assignees = await _db.QueryAsync("""
-                select m.role,u.blocked from (select $1::uuid as project) p
+                select m.role,u.blocked,e.owner_id,coalesce(e.hours,0)
+                from (select $1::uuid as project) p
+                left join delivery_expectations e on e.project_id=p.project and e.dataset_id=$5
                 left join memberships m on m.project_id=p.project and m.user_id=$3::uuid
                 left join users u on u.id=m.user_id
                 where not exists(select from project_requests where project_id=$1 and user_id=$2 and id=$4)
                 """, r => (Role: r.IsDBNull(0) ? null : r.GetString(0),
-                    Blocked: r.IsDBNull(1) || r.GetBoolean(1)),
-                project.Value, user.Value, expectation.Owner?.Value, identity.Value);
+                    Blocked: r.IsDBNull(1) || r.GetBoolean(1),
+                    State: new DeliveryExpectationSnapshot(r.IsDBNull(2) ? null : new(r.GetGuid(2)),
+                        r.GetInt32(3))),
+                project.Value, user.Value, expectation.Owner?.Value, identity.Value,
+                expectation.Dataset.Value);
             foreach (var assignee in assignees)
+            {
+                expectation.DemandCurrent(assignee.State);
                 expectation.DemandOwner(assignee.Role, assignee.Blocked);
+            }
         }
         if (command.Input is BackupOrder order && command.Request is { } retry)
         {
