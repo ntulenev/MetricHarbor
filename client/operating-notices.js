@@ -14,7 +14,7 @@ export function notices(rows,days,now=Date.now()){
     }
     for(const d of health.datasets){
       if(d.owner_id&&!health.owners.some((/** @type {Item} */ o)=>o.id===d.owner_id))
-        add("health/"+d.id,d.name+" · reassign delivery owner");
+        add("health/"+d.id+"/delivery",d.name+" · reassign delivery owner");
       if(d.overdue||!d.last_imported_at)add("health/"+d.id,d.name+" · delivery needed",undefined,d.owner_id);
       for(const event of d.issues||[])if(Date.parse(event.at)>=start)
         add("datasets/"+d.id+"/"+event.batch_id,d.name+" · "+event.status+" · "+event.rejected+" rejected",

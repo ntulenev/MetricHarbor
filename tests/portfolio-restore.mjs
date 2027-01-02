@@ -68,10 +68,10 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     }
     await send(lead,path+"/integrations",{subject,profile:"writer",
       datasets:sets.map(d=>d.id),expires:iso(now.getTime()+day*6)},201);
-    await send(lead,path+"/workspace/expect/"+randomUUID(),{owner:admin,hours:0,dataset:sets[0].id});
     const p={lead,path,writer,subject,id,sets,admin};
     projects.push(p);
-    for(const n of [0,1]){
+    for(const n of sets.keys()){
+      await send(lead,path+"/workspace/expect/"+randomUUID(),{owner:admin,hours:0,dataset:sets[n].id});
       await send(lead,path+"/quality/rules/"+sets[n].id,{period:"monthly",graceBusinessDays:0,
         graceHours:0,minimumRows:1,groupField:"group_name",groups:n===0?["First","Second"]:["First"]},200,1,"PUT");
     }
@@ -134,7 +134,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     const health=await send(lead,path+"/workspace/health");
     p.pin=await publish(p,sets[0],"volume","Daily volume","items");
     p.month=await publish(p,sets[1],"month","Monthly volume","items");
-    assert.deepEqual(status,["complete","complete"]);
+    assert.deepEqual(status,Array(12).fill("complete"));
+    assert.ok(health.datasets.every(d=>d.owner_id===admin&&d.hours===null&&!d.overdue));
     assert.equal(health.datasets.length,12);
   }
   const counts=sql("select count(*) from observations group by project_id order by 1");
@@ -328,7 +329,7 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
     (select count(*) from integration_grants where not revoked),
     (select count(*) from dashboards where published is not null),(select count(*) from import_batches))`;
   const initial=sql(inventory);
-  assert.deepEqual(JSON.parse(initial),[5,60,9671,10,10,5,10,70]);
+  assert.deepEqual(JSON.parse(initial),[5,60,9671,60,10,5,10,70]);
   console.log("source",initial);
   const old=env.Database__Connection;
   const archive=execFileSync("docker",["exec",container,"pg_dump","-U","postgres","-Fc","postgres"],
@@ -347,15 +348,15 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
       console.log("restored",read(inventory));
       read("\\set restored_database rehearsal\n"+readFileSync("src/Persistence/Recovery/quarantine.sql","utf8"));
       const quarantined=JSON.parse(read(inventory));
-      assert.deepEqual(quarantined,[5,60,9671,10,10,0,10,70]);
+      assert.deepEqual(quarantined,[5,60,9671,60,10,0,10,70]);
       console.log("quarantined",quarantined.join(", "));
       env.Database__Connection="Host=127.0.0.1;Port="+target.port+";Username=postgres;Database=rehearsal";
       try {
         await restart(false);
         for(const p of projects){
           const h=await send(p.lead,p.path+"/workspace/health");
-          const feed=h.datasets.find(d=>d.id===p.sets[0].id);
-          assert.deepEqual([feed.owner_id,feed.hours,feed.overdue],[p.admin,null,false]);
+          assert.equal(h.datasets.length,12);
+          assert.ok(h.datasets.every(d=>d.owner_id===p.admin&&d.hours===null&&!d.overdue));
         }
         const after=await compare(pins);
         assert.equal(after.combined.reading.exactValue,"2710");
@@ -364,7 +365,8 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
         assert.equal((await send(a.lead,a.delivery+"/"+blocked.batchId)).code,"review_required");
         for(const [index,p] of projects.entries()){
           assert.deepEqual((await send(p.lead,"/portfolio")).map(m=>m.id),[p.id]);
-          assert.equal((await send(p.lead,p.path+"/quality/check",{})).filter(r=>r.latest.status==="complete").length,2);
+          const checks=await send(p.lead,p.path+"/quality/check",{});
+          assert.deepEqual(checks.map(r=>r.latest.status),p.sets.map(()=>"complete"));
           const denied=await send(p.writer,p.delivery+"/validate",upload(p.batch.rows.slice(0,1)),null);
           console.log("after restore",index,"old writer",denied[0],denied[1].code);
           assert.equal(denied[0],404);

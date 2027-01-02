@@ -23,6 +23,20 @@ export async function health(ctx){
     .map((/** @type {Item} */ w)=>html`<li><a href=${path+(w.published?"overview":"design")+"/"+w.dashboard}>
       ${w.name} · ${w.code} v${w.version} · ${w.published?"Published":"Draft"}</a></li>`);
   /** @param {Item} d */
+  function deliverySettings(d){
+    const check=owners.find(o=>o.id===d.owner_id);
+    return html`<form class="row" @submit=${submit(ctx,async values=>{
+          await post("expect",{dataset:d.id,...values});
+          if(ctx.sub==="delivery")ctx.go("overview/setup");else ctx.refresh();
+        })}><label>Responsible member<select name="owner" required>
+          <option value="" ?selected=${!check}>Choose an active admin or editor</option>
+          ${owners.map(o=>html`<option value=${o.id} ?selected=${o.id===check?.id}>${o.name}</option>`)}
+        </select></label>
+        ${field("Hours between imports","hours",d.hours??(d.owner_id?0:24),"number")}
+        <button>Save delivery settings</button><small>Use 0 to keep the owner and turn off the hourly timer.
+          Reporting windows are separate.</small></form>`;
+  }
+  /** @param {Item} d */
   function status(d){
     const alarms=/** @type {Item[]} */ (d.issues||[]);
     const check=owners.find(o=>o.id===d.owner_id);
@@ -43,15 +57,7 @@ export async function health(ctx){
       ${ruleEditor(ctx,sets.find(s=>s.id===d.id)||d,rules.find((/** @type {Item} */ r)=>r.dataset===d.id),admin&&active)}
       <a href=${path+"datasets/"+d.id}>Reconcile batches and inspect receipts</a>
       ${admin&&active?html`<details><summary>Delivery settings</summary>
-        <form class="row" @submit=${submit(ctx,async values=>{
-          await post("expect",{dataset:d.id,...values});ctx.refresh();
-        })}><label>Responsible member<select name="owner" required>
-          <option value="" ?selected=${!check}>Choose an active admin or editor</option>
-          ${owners.map(o=>html`<option value=${o.id} ?selected=${o.id===check?.id}>${o.name}</option>`)}
-        </select></label>
-        ${field("Hours between imports","hours",d.hours??(d.owner_id?0:24),"number")}
-        <button>Save delivery settings</button><small>Use 0 to keep the owner and turn off the hourly timer.
-          Reporting windows are separate.</small></form></details>`:""}
+        ${deliverySettings(d)}</details>`:""}
     </section>`;
   }
   function access(){
@@ -78,6 +84,16 @@ export async function health(ctx){
   }
   let page=0;
   const dataset=sets.find(d=>d.id===ctx.id&&!d.archived);
+  if(ctx.sub==="delivery"&&admin&&active&&dataset){
+    const current=report.datasets.find((/** @type {Item} */ d)=>d.id===dataset.id);
+    if(current){
+      ctx.show(html`${heading("Delivery settings")}
+        <section class="panel work-form"><h2>${current.name}</h2>
+          ${deliverySettings(current)}
+          <a href=${path+"health"}>Project health</a></section>`);
+      return;
+    }
+  }
   if(!dataset||!active){
     /** @param {number} next */
     const history=next=>ctx.run(async()=>{
