@@ -112,7 +112,13 @@ await isolated(async({origin,sql,token,restart,container,env,stop})=>{
           const args={projectId:id,datasetId:d.id,schemaVersion:1,batchId:batch.batchId};
           assert.equal((await tool("validate_batch",{...args,rows:malformed})).code,"invalid_field_type");
           assert.equal((await tool("get_import_status",{projectId:id,datasetId:d.id,batchId:batch.batchId})).status,"accepted");
-          assert.equal((await send(writer,dpath+"/imports/validate",batch)).status,"valid");
+          const replay=await send(writer,dpath+"/imports/validate",batch);
+          assert.equal(replay.status,"valid");
+          assert.equal(replay.validationBasis,"receipt");
+          assert.equal(replay.currentSchemaVersion,1);
+          const fresh=await send(writer,dpath+"/imports/validate",{...batch,batchId:randomUUID()});
+          assert.equal(fresh.validationBasis,"forecast");
+          assert.equal(fresh.unchanged,rows.length);
         }
         if(i===0&&(n===8||n===9)){
           // Cross transports with opposite missing-value encodings. Identical IDs remain strict.

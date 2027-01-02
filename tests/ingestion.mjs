@@ -121,6 +121,11 @@ export async function importChecks({ api, sql, origin, bearer, p, metric }) {
     1,
   );
   assert.deepEqual(await send(days), receipts[0]);
+  const replayed=await api(path+"/imports/validate",days);
+  assert.equal(replayed.validationBasis,"receipt");
+  assert.equal(replayed.schemaVersion,1);
+  assert.equal(replayed.currentSchemaVersion,2);
+  assert.equal((await api(path+"/imports/validate",batch(days.rows),409)).code,"schema_conflict");
   await send(batch(days.rows), 409);
   assert.equal(
     (await send({ ...batch(days.rows), schemaVersion: 2 })).unchanged,

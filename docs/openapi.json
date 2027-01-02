@@ -19250,6 +19250,45 @@
           "filtered": {
             "type": "boolean",
             "description": "Whether a local condition narrows the displayed values."
+          },
+          "customCalendar": {
+            "type": "boolean",
+            "description": "Whether this widget selects weekdays or excludes calendar dates."
+          },
+          "analysis": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Published time transformation or prior-period comparison, if any."
+          },
+          "tab": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Label to select in a tabbed chart."
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Section visibility control needed to find this reading."
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Planning year to select for a year-specific section.",
+            "format": "int32"
+          },
+          "grouped": {
+            "type": "boolean",
+            "description": "Whether the widget shows separate dimension values instead of an overall reading."
           }
         },
         "description": "Identifies a published reading and the restrictions that survive navigation from a comparison."
@@ -20961,6 +21000,23 @@
               "string"
             ],
             "description": "Identifies the schema requested on submission when recorded by the sender.",
+            "format": "int32"
+          },
+          "validationBasis": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Origin of successful validation counts, either a current forecast or a recorded receipt.\r\nOmitted for submissions and stored receipts."
+          },
+          "currentSchemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Live dataset version observed during validation, independent of the submitted version.",
             "format": "int32"
           },
           "inputCountKnown": {

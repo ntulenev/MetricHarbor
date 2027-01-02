@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bar,dailyRows,definitionHint,formula,mismatch,periodError} from "../../client/portfolio-reading.js";
+import {bar,dailyRows,definitionHint,formula,mismatch,periodError,sourceGuidance} from "../../client/portfolio-reading.js";
+
+test("portfolio source guidance explains restrictions before a reader leaves the comparison",()=>{
+  assert.equal(sourceGuidance({}),"");
+  const notes=sourceGuidance({customCalendar:true,analysis:"rolling7",tab:"Events",visibility:"collapsed"});
+  assert.match(notes,/calendar may exclude dates/);
+  assert.match(notes,/7-day average/);
+  assert.match(notes,/Expand.*Events/);
+  assert.match(sourceGuidance({analysis:"previousYear",year:2028,visibility:"records"}),/previous year.*2028.*tables/);
+});
 
 test("portfolio periods include leap days and explain disabled dates",()=>{
   assert.equal(periodError("2028-02-29","2028-03-01"),"");
