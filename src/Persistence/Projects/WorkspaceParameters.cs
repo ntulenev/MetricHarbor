@@ -35,7 +35,13 @@ internal static class WorkspaceParameters
             DashboardSelection o => new { dashboard = o.Dashboard?.Value, o.Before },
             FieldRename o => new { dataset = o.Dataset.Value, o.Revision, field = o.Field.Value, o.Label },
             GrantSelection o => new { grants = o.Grants.Select(g => new { id = g.Id.Value, g.Revision }) },
-            DeliveryExpectation o => new { dataset = o.Dataset.Value, owner = o.Owner?.Value, o.Hours },
+            DeliveryExpectation o => new
+            {
+                dataset = o.Dataset.Value,
+                owner = o.Owner?.Value,
+                o.Hours,
+                expected = o.Expected is { } state ? new { owner = state.Owner?.Value, state.Hours } : null
+            },
             JobTransition o => new { job = o.Job.Value, o.Reason },
             RowSearch o => new
             {

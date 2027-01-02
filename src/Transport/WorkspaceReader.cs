@@ -78,6 +78,15 @@ public static class WorkspaceReader
             return new(Id("target"));
         }
 
+        DeliveryExpectationSnapshot? ExpectedDelivery()
+        {
+            if (!body.TryGetProperty("expected", out var state))
+                return null;
+            UserId? assignee = state.TryGetProperty("owner", out var prior) &&
+                prior.ValueKind != JsonValueKind.Null ? new(prior.GetGuid()) : null;
+            return new(assignee, state.GetProperty("hours").GetInt32());
+        }
+
         SourceStamp Stamp()
         {
             var stamp = body.GetProperty("stamp");
@@ -118,7 +127,10 @@ public static class WorkspaceReader
                 "resume-upload" or "cancel-upload" or "takeover" =>
                 new JobTransition(new(Id("job")), Value("reason")),
             "expect" => new DeliveryExpectation(Dataset(),
-                Optional("owner") is { } owner ? new(owner) : null, Integer("hours")),
+                Optional("owner") is { } owner ? new(owner) : null, Integer("hours"))
+            {
+                Expected = ExpectedDelivery()
+            },
             "label-field" => new FieldRename(Dataset(), body.GetProperty("revision").GetInt64(),
                 new(Id("field")), Required("label")),
             "undo" => new UndoOrder(Dataset(), new(Id("correction")), Required("reason")),

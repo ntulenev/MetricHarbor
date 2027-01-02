@@ -25,8 +25,46 @@ export async function health(ctx){
   /** @param {Item} d */
   function deliverySettings(d){
     const check=owners.find(o=>o.id===d.owner_id);
-    return html`<form class="row" @submit=${submit(ctx,async values=>{
-          await post("expect",{dataset:d.id,...values});
+    let expected={owner:d.owner_id??undefined,hours:d.hours??0};
+    let resolving=false;
+    return html`<form class="row" @submit=${submit(ctx,async(values,form)=>{
+          if(resolving)return;
+          try{
+            await post("expect",{dataset:d.id,...values,expected});
+          }catch(error){
+            if(/** @type {Item} */(error).status!==412)throw error;
+            const latest=await ctx.api("/workspace/health");
+            const saved=latest.datasets.find((/** @type {Item} */ row)=>row.id===d.id);
+            const slot=form.querySelector(".delivery-conflict"),save=form.querySelector("button");
+            if(!saved||!form.isConnected||ctx.signal.aborted||!(slot instanceof HTMLElement)||!save)throw error;
+            const members=/** @type {Item[]} */(latest.owners);
+            const person=members.find(o=>o.id===saved.owner_id);
+            const owner=form.elements.namedItem("owner"),hours=form.elements.namedItem("hours");
+            if(!(owner instanceof HTMLSelectElement)||!(hours instanceof HTMLInputElement))throw error;
+            resolving=true;
+            save.disabled=true;
+            /** @param {boolean} keep */
+            const resolve=keep=>{
+              const selection=keep&&owner.value!==(expected.owner??"")?owner.value:person?.id;
+              if(!keep||Number(hours.value)===expected.hours)hours.value=String(saved.hours??0);
+              owner.replaceChildren(new Option("Choose an active admin or editor",""),
+                ...members.map(o=>new Option(o.name,o.id)));
+              owner.value=members.some(o=>o.id===selection)?selection:"";
+              expected={owner:saved.owner_id??undefined,hours:saved.hours??0};
+              resolving=false;
+              save.disabled=false;
+              render(html`<small role="status">Review the owner and timer, then save to apply changes.</small>`,slot);
+              owner.focus();
+            };
+            render(html`<p role="alert">Delivery settings changed in another session. Your edits are still here.</p>
+              <p>Saved owner · ${person?.name||"Choose a new owner"} ·
+                ${saved.hours?"Every "+saved.hours+" h":"Hourly timer off"}</p>
+              <div class="row"><button type="button" @click=${()=>resolve(false)}>Use saved settings</button>
+                <button type="button" @click=${()=>resolve(true)}>Review my changes</button></div>
+              <small>Review keeps your edited fields and refreshes the others. Neither option saves.</small>`,slot);
+            slot.focus();
+            return;
+          }
           if(ctx.sub==="delivery")ctx.go("overview/setup");else ctx.refresh();
         })}><label>Responsible member<select name="owner" required>
           <option value="" ?selected=${!check}>Choose an active admin or editor</option>
@@ -34,7 +72,8 @@ export async function health(ctx){
         </select></label>
         ${field("Hours between imports","hours",d.hours??(d.owner_id?0:24),"number")}
         <button>Save delivery settings</button><small>Use 0 to keep the owner and turn off the hourly timer.
-          Reporting windows are separate.</small></form>`;
+          Reporting windows are separate.</small>
+        <div class="delivery-conflict" tabindex="-1"></div></form>`;
   }
   /** @param {Item} d */
   function status(d){
@@ -84,7 +123,13 @@ export async function health(ctx){
   }
   let page=0;
   const dataset=sets.find(d=>d.id===ctx.id&&!d.archived);
-  if(ctx.sub==="delivery"&&admin&&active&&dataset){
+  if(ctx.sub==="delivery"){
+    if(!admin||!active||!dataset){
+      ctx.show(html`${heading("Delivery settings")}
+        <section class="panel work-form"><p>Contact a project administrator to manage the delivery owner
+          for an active dataset.</p><a href=${path+"health"}>Project health</a></section>`);
+      return;
+    }
     const current=report.datasets.find((/** @type {Item} */ d)=>d.id===dataset.id);
     if(current){
       ctx.show(html`${heading("Delivery settings")}
@@ -93,6 +138,8 @@ export async function health(ctx){
           <a href=${path+"health"}>Project health</a></section>`);
       return;
     }
+    ctx.go("health");
+    return;
   }
   if(!dataset||!active){
     /** @param {number} next */

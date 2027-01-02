@@ -2,6 +2,53 @@ import {test,expect} from "@playwright/test";
 import {isolated} from "../../build/isolated.mjs";
 import {readFileSync} from "node:fs";
 
+test("a stale timer edit keeps the new owner and editors get a handoff",async({page,browser})=>{
+  await isolated(async({origin,sql})=>{
+    sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));
+    const admin=sql("select id from users where subject='owner'");
+    const project=sql("select project_id from projects where slug='online-store'");
+    const dataset=sql("select id from datasets where project_id='"+project+"' limit 1");
+    sql(`update memberships set role='editor' where project_id='${project}'
+          and user_id=(select id from users where subject='editor');
+        insert into delivery_expectations(project_id,dataset_id,owner_id,hours)
+        select '${project}','${dataset}',id,744 from users where subject='editor'`);
+    const url=origin+"/online-store/health/"+dataset+"/delivery";
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(origin);
+    for(const name of ["Sign in","owner","Online Store"])
+      await page.getByRole("link",{name,exact:true}).click();
+    await page.goto(url);
+    const timer=page.getByLabel("Hours between imports"),save=page.getByRole("button",{name:"Save delivery settings"});
+    await expect(timer).toHaveValue("744");
+    const table="delivery_expectations",scope="where dataset_id='"+dataset+"'";
+    sql(`update ${table} set owner_id='${admin}',hours=48 ${scope}`);
+    await timer.fill("0");
+    await save.press("Enter");
+    await expect(page.getByText(/Delivery settings changed/)).toBeVisible();
+    await expect(page.locator(".delivery-conflict")).toContainText("Saved owner · owner · Every 48 h");
+    await expect(save).toBeDisabled();
+    await page.getByRole("button",{name:"Review my changes"}).press("Enter");
+    await expect(page.getByLabel("Responsible member")).toHaveValue(admin);
+    await expect(timer).toHaveValue("0");
+    expect(sql(`select hours from ${table} ${scope}`)).toBe("48");
+    await save.press("Enter");
+    await expect(page.locator("summary").filter({hasText:"Operator checklist"})).toBeVisible();
+    expect(sql(`select owner_id from ${table} ${scope} and hours is null`)).toBe(admin);
+    sql(`update ${table} set owner_id=(select id from users where subject='reader') ${scope}`);
+    const editor=await browser.newPage({viewport:{width:390,height:844}});
+    try{
+      await editor.goto(origin);
+      for(const name of ["Sign in","editor"])await editor.getByRole("link",{name,exact:true}).click();
+      await editor.getByRole("button",{name:"Operations",exact:true}).press("Enter");
+      await editor.getByText("Operator inbox",{exact:false}).press("Enter");
+      await editor.getByRole("link",{name:/contact an administrator to reassign/}).press("Enter");
+      await expect(editor.getByText(/Contact a project administrator/)).toBeVisible();
+      await expect(editor.getByText("Review correction")).toHaveCount(0);
+      await expect(editor.getByLabel("Responsible member")).toHaveCount(0);
+    }finally{await editor.close();}
+  });
+});
+
 test("refresh detects a demoted owner and opens that feed for keyboard reassignment",async({page})=>{
   await isolated(async({origin,sql})=>{
     sql(readFileSync("src/Persistence/Demo/setup.sql","utf8"));

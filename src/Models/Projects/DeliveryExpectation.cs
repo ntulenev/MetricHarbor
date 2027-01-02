@@ -15,6 +15,25 @@ namespace MetricHarbor.Models;
 public sealed record DeliveryExpectation(DatasetId Dataset, UserId? Owner, int Hours) : WorkspaceInput
 {
     /// <summary>
+    /// Settings the operator reviewed before submitting this change.
+    /// </summary>
+    public DeliveryExpectationSnapshot? Expected { get; init; }
+
+    /// <summary>
+    /// Prevents another operator's assignment or timer change from being overwritten.
+    /// </summary>
+    /// <param name="current">
+    /// Current settings under the project write lock.
+    /// </param>
+    public void DemandCurrent(DeliveryExpectationSnapshot current)
+    {
+        if (Expected == null && current.Owner != null)
+            throw new Rejection("missing_revision");
+        if (Expected != null && Expected != current)
+            throw new Rejection("stale_revision");
+    }
+
+    /// <summary>
     /// Requires an active project editor or administrator while monitoring is enabled.
     /// </summary>
     /// <param name="role">

@@ -299,6 +299,14 @@ anonymous viewers and demonstration sessions. Existing ingestion and querying co
 
 ## Workspace operations
 
+Read `GET /workspace/health` before changing delivery settings. For
+`POST /workspace/expect/{requestId}`, include the previously read state, for example
+`{"dataset":"<dataset UUID>","owner":"<new owner UUID>","hours":0,"expected":{"owner":"<old owner UUID>","hours":48}}`.
+Use `owner_id` as the expected owner, omit it when unassigned, and send zero for a disabled timer.
+Initial assignments may omit `expected`. Existing assignments require it (428).
+If either value changed, 412 leaves both untouched. Reload, review and submit a new request.
+Retry an uncertain response with the identical request ID and payload.
+
 The OpenAPI document describes each route under `/api/v1/projects/{projectId}/workspace/`.
 GET reads a panel. POST appends a UUID to the operation path. Reuse it with the same body after
 a timeout. History, inspection and row searches are read-only and always reflect current data.

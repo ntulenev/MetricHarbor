@@ -410,7 +410,9 @@ internal static class ApiContract
             "expect" => RequiredFields(
                 ("dataset", Text("uuid"), true),
                 ("owner", Text("uuid"), false),
-                ("hours", Integer(), true)),
+                ("hours", Integer(), true),
+                ("expected", RequiredFields(("owner", Text("uuid"), false), ("hours", Integer(), true)),
+                    false)),
             "label-field" => RequiredFields(
                 ("dataset", Text("uuid"), true),
                 ("field", Text("uuid"), true),
