@@ -47,6 +47,12 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
       expect(r.status,JSON.stringify(result).slice(0,160)).toBe(status);
       return result;
     };
+    const latency=(await get(discovery)).find(m=>m.key==="latency");
+    const prepared={project:list[0].id,key:latency.key,version:latency.version,dashboard:latency.publications[0].dashboard};
+    const failure=await query([selections[1],prepared],422);
+    expect(failure.code).toBe("incompatible_grain");
+    expect(failure.errors[0]).toMatchObject({row:2,field:"selections"});
+    await query([prepared,{...selections[1],project:hidden.id}],404);
     const results=await query(selections);
     expect(results.combined.reason).toBe("unit");
     expect(results.rows[1].total.points[0].exactValue).toBe("25");
@@ -97,6 +103,17 @@ test("portfolio reads pins, protects membership and clears revoked results",asyn
     }
     await page.getByLabel("From",{exact:true}).fill("2028-02-29");
     await page.getByLabel("Until (exclusive)").fill("2028-03-01");
+    const engineering=page.getByLabel("Metric for Engineering");
+    const choose=async key=>engineering.selectOption(await engineering.locator("option").filter({hasText:key+" v1"}).first().getAttribute("value"));
+    await choose("latency");
+    await button("Compare readings").press("Enter");
+    await expect(page.locator("#portfolio-refusal")).toBeFocused();
+    await expect(page.locator("#portfolio-refusal")).toContainText("Engineering · Lead time P75");
+    await button("Retry without Engineering").press("Enter");
+    await expect(page.getByText("25 orders",{exact:true})).toBeVisible();
+    await expect(page.locator("#portfolio-readings")).not.toContainText("Combined reading");
+    await page.getByRole("checkbox",{name:"Engineering",exact:true}).press("Space");
+    await choose("volume");
     await button("Refresh membership").press("Enter");
     await expect(button("Compare readings")).toBeEnabled();
     await button("Compare readings").press("Enter");

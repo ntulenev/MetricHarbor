@@ -268,7 +268,11 @@ public sealed class Catalog : ICatalog
                     var date = row.Date?.ToString(pattern, CultureInfo.InvariantCulture);
                     return metric.Aggregation == MetricDefinition.RATIO
                         ? RateInputs.Percentage(date, row.Group, row.Amount, row.Denominator, row.Count)
-                        : new Point(date, row.Group, row.Amount);
+                        : new Point(date, row.Group, row.Amount)
+                        {
+                            MissingSummand = metric.Aggregation is "sum" or MetricDefinition.SUM_IF &&
+                                row.Count > 0
+                        };
                 })];
                 _cache.Remember(key, points[key]);
             }
@@ -310,10 +314,13 @@ public sealed class Catalog : ICatalog
             var countRows = metric.Aggregation == "countRows";
             var fields = countRows ? "field=''" :
                 $"field in ('',{Parameter(metric.ValueField!.Value)})";
+            // The empty field counts all observations. The numeric field counts only supplied values.
+            var missing = countRows ? "0::bigint" :
+                "sum(case when field='' then samples else -samples end)::bigint";
             var amount = countRows ? "sum(samples)" : "sum(amount) filter (where field<>'')";
             return $"""
                 (select {slot} as slot,{bucket} as bucket,null::text as category,
-                    {amount} as num,0::bigint as samples{padding}
+                    {amount} as num,{missing} as samples{padding}
                  from observation_days where project_id={Parameter(schema.ProjectId.Value)}
                    and dataset_id={Parameter(schema.Id.Value)} and {fields}
                    and day>={Parameter(query.From)} and day<{Parameter(query.To)}
@@ -407,6 +414,8 @@ public sealed class Catalog : ICatalog
             MetricDefinition.RATIO => "count(*) - count(num) filter (where basis is not null), " +
                 "sum(basis) filter (where num is not null)",
             MetricDefinition.WEIGHTED => "count(*) filter (where basis<0 and num is not null)",
+            "sum" => "count(*) filter (where num is null)",
+            MetricDefinition.SUM_IF => "count(*) filter (where matched and num is null)",
             _ => "count(num)"
         };
         return $"select bucket,category,{aggregate},{samples} from input " +

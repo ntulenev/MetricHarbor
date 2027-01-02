@@ -35,6 +35,8 @@ public sealed record PortfolioTotal(Point? Reading, string? Reason)
             return new(null, "freshness");
         if (entries.Any(e => !Complete(e)))
             return new(null, "coverage");
+        if (entries.Any(e => e.MissingInputs))
+            return new(null, "missing_inputs");
         var metric = entries[0].Definition;
         try
         {

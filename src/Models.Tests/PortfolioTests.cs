@@ -12,6 +12,15 @@ public sealed class PortfolioTests
         var a = Entry(1);
         var b = Entry(3);
         Assert.Equal(4m, PortfolioTotal.Combine([a, b], true).Reading!.Value);
+        var partial = b with
+        {
+            Total = b.Total with
+            {
+                Points = [b.Total.Points[0] with { MissingSummand = true }]
+            }
+        };
+        Assert.Equal("missing_inputs", PortfolioTotal.Combine([a, partial], true).Reason);
+        Assert.Equal(1m, PortfolioTotal.Combine([a, Entry(0)], true).Reading!.Value);
         Assert.Null(a.InputDifference(b.Definition));
         Assert.Equal("denominator", Entry(1, 2).InputDifference(a.Definition));
         Assert.Equal("unconfirmed", PortfolioTotal.Combine([a, b], false).Reason);

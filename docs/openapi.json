@@ -687,7 +687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal"
+                  "$ref": "#/components/schemas/AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal"
                 }
               }
             }
@@ -16733,7 +16733,7 @@
           }
         }
       },
-      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal": {
+      "AnonymousTypeOfIEnumerableOfAnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstringAndPortfolioTotal": {
         "required": [
           "rows",
           "combined"
@@ -16746,7 +16746,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring"
+              "$ref": "#/components/schemas/AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring"
             }
           },
           "combined": {
@@ -16754,13 +16754,14 @@
           }
         }
       },
-      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring": {
+      "AnonymousTypeOfPortfolioSelectionAndlongAndSeriesAndSeriesAndbooleanAndbooleanAndstringAndDateOnlyAndstringAndObjectAndstring": {
         "required": [
           "selection",
           "revision",
           "total",
           "days",
           "qualityVerified",
+          "missingInputs",
           "qualityState",
           "monitoredFrom",
           "inputDifference",
@@ -16787,6 +16788,9 @@
             "$ref": "#/components/schemas/Series"
           },
           "qualityVerified": {
+            "type": "boolean"
+          },
+          "missingInputs": {
             "type": "boolean"
           },
           "qualityState": {

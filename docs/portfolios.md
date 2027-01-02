@@ -61,6 +61,15 @@ by the sum of paired denominators, multiplied by 100. Incomplete pairs and zero
 denominators suppress the result. Plain percentages, prepared readings and
 percentiles stay separate. Use the published dashboard for grouped shares.
 The comparison covers all groups and all local dates in the interval.
+A sum that skips a missing numeric input carries `missingInputs` even when its reporting window is verified.
+The individual sum remains available with a warning. A combined result is withheld with reason
+`missing_inputs` when daily coverage otherwise passes. Conditional sums check only matching rows.
+Zero is a measured value. Define mandatory inputs as required fields where possible.
+
+Prepared values require exactly one measurement per ungrouped output bucket. When that fails,
+HTTP 422 `incompatible_grain` identifies the one-based selection in `errors[0].row` after
+all access and publication checks. Open the published dashboard or explicitly retry without
+that selection. The server never returns a partial comparison.
 Widget selections, dashboard filters and custom business calendars are excluded.
 
 ## Access and refresh
